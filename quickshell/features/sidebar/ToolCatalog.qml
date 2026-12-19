@@ -34,10 +34,11 @@ Item {
     readonly property int threadCount: assistant ? assistant.threads.length : 0
     readonly property int feedCount: activityFeed.count
     readonly property bool showFeedControls: feedShown && !dragging
+    readonly property bool showToolPalette: !threadShown && !state.pendingInput && !dragging
     readonly property bool showActivityFilter: showFeedControls && feedCount > 0
     // The assistant takes a question when it runs; the row offers setting up a model when none is.
     readonly property bool canAsk: !!assistant && assistant.active
-    readonly property bool showFeedRail: !threadShown && !state.pendingInput && !dragging && (canAsk || showFeedControls)
+    readonly property bool showFeedRail: !threadShown && !state.pendingInput && !dragging && (canAsk || showFeedControls || showToolPalette)
     readonly property Item fieldTop: feedRail.visible ? feedRail : search
     readonly property Item composerTop: firstAttachments.visible ? firstAttachments : fieldTop
     // A one-shot choice for the first message; opening or using the picker does not make a thread.
@@ -59,12 +60,14 @@ Item {
     onCanAskChanged: if (!canAsk && threadShown) leaveThread()
     onShowFeedModelChanged: if (!showFeedModel) feedResponsePanel.close()
     onFeedShownChanged: if (feedShown && jobsService) jobsService.markSeen()
-    onShowFeedControlsChanged: if (!showFeedControls) closeFeedMenus()
+    onShowFeedControlsChanged: if (!showFeedControls) filterMenu.close()
+    onShowToolPaletteChanged: if (!showToolPalette) toolPalette.dismiss(false)
     onShowActivityFilterChanged: if (!showActivityFilter) filterMenu.close()
     onEnabledChanged: if (!enabled) closeFeedMenus()
     readonly property var categories: Tools.orderedCategories(sidebar.toolEntries.map(entry => entry.manifest.tool.category))
     readonly property alias listView: results
     readonly property alias searchField: search
+    readonly property alias toolsPanel: toolPalette
     property bool keyboardSelection: false
     // Something is dragged over the drawer: the drop plan takes the whole catalog, with only the
     // tools that take the input (DropPlanView).
@@ -260,12 +263,18 @@ Item {
     }
     Shortcut {
         sequence: 'Ctrl+F'
-        enabled: root.visible && root.enabled
+        enabled: root.visible && root.enabled && !toolPalette.visible && !toolPalette.opened && !feedResponsePanel.opened && !threadView.responseMenuOpen
         onActivated: { root.showCatalog(); search.forceActiveFocus(); search.selectAll(); }
     }
     function closeFeedMenus() {
-        quickToolsMenu.close();
+        toolPalette.dismiss(false);
         filterMenu.close();
+    }
+    function openToolPalette(button) {
+        closeFeedMenus();
+        firstAttachments.close();
+        feedResponsePanel.close();
+        toolPalette.openFrom(button);
     }
     function openFeedMenu(button) {
         const menu = button.menu;
@@ -316,12 +325,20 @@ Item {
         id: feedAccessories
         Row {
             spacing: Metrics.space1
-            FeedMenuButton {
+            IconButton {
+                id: toolTrigger
                 objectName: 'sidebar-feed-tool-all'
-                menu: quickToolsMenu
-                alignEnd: true
+                visible: root.showToolPalette
+                width: Metrics.controlSmall
+                controlHeight: Metrics.controlSmall
+                showTip: !toolPalette.opened
                 symbol: 'window/grid-view'
-                accessibleName: root.t('Tools')
+                accessibleName: root.t('Show all tools')
+                Accessible.expandable: true
+                Accessible.expanded: toolPalette.opened
+                onClicked: root.openToolPalette(toolTrigger)
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.openToolPalette(toolTrigger); }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.openToolPalette(toolTrigger); }
             }
             FeedMenuButton {
                 objectName: 'sidebar-journal-filter'
@@ -340,6 +357,20 @@ Item {
         pixelSize: Metrics.statusIcon
         color: Theme.tokens.textMuted
         Accessible.ignored: true
+    }
+    ToolPalette {
+        id: toolPalette
+        objectName: 'sidebar-feed-tools-menu'
+        parent: root
+        width: root.width
+        height: root.height
+        services: root.sidebar.services
+        entries: root.sidebar.toolEntries
+        favorites: root.state.favorites
+        recent: root.state.recent
+        describeTool: manifest => root.description(manifest)
+        toolSymbol: id => root.symbol(id)
+        onToolChosen: id => root.openTool(id)
     }
     // The drop plan replaces the catalog while something is dragged over the drawer.
     DropPlanView {
@@ -582,11 +613,12 @@ Item {
             visible: root.showFeedRail
             services: root.sidebar.services
             modelName: feedResponsePanel.currentChoice ? feedResponsePanel.currentChoice.model : ''
+            modelMenuOpen: feedResponsePanel.opened
             modelObjectName: 'sidebar-start-model-picker'
             threadsObjectName: 'sidebar-show-chats'
             showModel: root.showFeedModel
             showThreads: root.canAsk
-            trailingControl: root.showFeedControls && visible ? feedAccessories : null
+            trailingControl: (root.showToolPalette || root.showFeedControls) && visible ? feedAccessories : null
             onPickModel: {
                 firstAttachments.close();
                 root.closeFeedMenus();
@@ -608,23 +640,6 @@ Item {
             onOpening: {
                 root.closeFeedMenus();
                 feedResponsePanel.close();
-            }
-        }
-        PentadMenu {
-            id: quickToolsMenu
-            objectName: 'sidebar-feed-tools-menu'
-            pointerDismiss: false
-            popupType: Popup.Item
-            width: Math.min(search.width, 5 * Metrics.controlLarge)
-            entries: root.showFeedControls ? root.pinned.map(pin => ({ toolId: pin.toolId, text: pin.label, description: pin.purpose }))
-                .concat(root.pinned.length ? [{ separator: true }] : [], [{ text: root.t('All tools', { context: 'tool view' }) }]) : []
-            onActivated: entry => {
-                if (entry.toolId) {
-                    root.openTool(entry.toolId);
-                } else {
-                    root.showCatalog();
-                    search.forceActiveFocus(Qt.TabFocusReason);
-                }
             }
         }
         PentadMenu {
@@ -658,6 +673,7 @@ Item {
                 notice = root.t('For the next chat.');
             }
             onDismissed: if (search.visible && root.visible && root.showFeedModel) search.forceActiveFocus(Qt.TabFocusReason)
+            onManageRequested: if (root.sidebar.services.settings) root.sidebar.services.settings.openPage('models')
         }
         // Open: filters, the list and the file chooser.
         Item {

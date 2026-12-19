@@ -15,6 +15,9 @@ FocusScope {
     property string parentKey: "model"
     property int currentIndex: 0
     property string notice: ""
+    property string modelQuery: ""
+    property var focusedKey: undefined
+    property int focusEpoch: 0
     property bool editingModels: false
     property bool standalone: false
     property string selectedModel: ""
@@ -31,13 +34,40 @@ FocusScope {
     property bool savingVisibility: false
 
     function modelRows() {
-        const rows = ModelRules.chatPickerChoices(modelDocument, modelLists, currentChoice, defaultChoice, editingModels)
-            .map(item => ({ key: item.value, label: item.model, detail: item.providerName + " · " + t(item.cloud ? "Cloud" : "Local"),
-                selected: selectedModel === item.value, locked: item.locked, hidden: item.hidden }));
+        const groups = new Map();
+        const words = modelQuery.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+        function matches(label, detail, group) {
+            const haystack = (label + " " + detail + " " + group).toLocaleLowerCase();
+            return words.every(word => haystack.includes(word));
+        }
+        const rows = [];
         const localOnly = modelDocument && modelDocument.privacy && modelDocument.privacy.localOnly === true;
-        if (!editingModels && defaultChoice && !defaultChoice.missing && (!localOnly || !defaultChoice.cloud))
-            rows.unshift({ key: "", label: t("Default model"), detail: defaultChoice.model, selected: !selectedModel });
+        if (!editingModels && defaultChoice && !defaultChoice.missing && (!localOnly || !defaultChoice.cloud)
+                && matches(t("Default model"), defaultChoice.model, defaultChoice.providerName))
+            rows.push({ key: "", label: t("Default model"), detail: defaultChoice.model, group: "", selected: !selectedModel });
+        for (const item of ModelRules.chatPickerChoices(modelDocument, modelLists, currentChoice, defaultChoice, editingModels)) {
+            const group = item.providerName + " · " + t(item.cloud ? "Cloud" : "Local");
+            if (!matches(item.model, "", group)) continue;
+            if (!groups.has(group)) groups.set(group, []);
+            groups.get(group).push({ key: item.value, label: item.model, group, detail: "",
+                selected: selectedModel === item.value, locked: item.locked, hidden: item.hidden });
+        }
+        for (const group of groups.values()) rows.push(...group);
         return rows;
+    }
+    function resetFilter() {
+        modelQuery = "";
+        modelSearch.text = "";
+    }
+    function selectIndex(index) {
+        currentIndex = rows.length ? Math.max(0, Math.min(index, rows.length - 1)) : -1;
+        focusedKey = currentIndex < 0 ? undefined : rows[currentIndex].key;
+    }
+    function focusAfterLayout() {
+        const epoch = ++focusEpoch;
+        Qt.callLater(function() {
+            if (root.opened && epoch === root.focusEpoch) root.focusRow();
+        });
     }
     function releaseModels() {
         const lease = leasedModels;
@@ -62,11 +92,16 @@ FocusScope {
         const focusedKey = rows[currentIndex] ? rows[currentIndex].key : "";
         editingModels = !editingModels;
         const sameRow = rows.findIndex(item => item.key === focusedKey);
-        currentIndex = sameRow >= 0 ? sameRow : Math.max(0, rows.findIndex(item => item.selected));
+        selectIndex(sameRow >= 0 ? sameRow : rows.findIndex(item => item.selected));
         notice = "";
-        Qt.callLater(focusRow);
+        focusAfterLayout();
     }
-    onPageChanged: if (page !== "model") editingModels = false
+    onPageChanged: {
+        if (page !== "model") {
+            editingModels = false;
+            resetFilter();
+        }
+    }
     readonly property string emptyModelsText: Object.keys(modelLists).some(id => modelLists[id].state === "loading")
         ? t("Asking the providers…") : t("No models available.")
     property bool backward: false
@@ -83,7 +118,10 @@ FocusScope {
 
     objectName: "thread-response-panel"
     visible: opened
-    implicitHeight: panelHeader.height + Math.min(Math.max(1, rows.length) * Metrics.controlMedium, 7 * Metrics.controlMedium) + panelFooter.height + 2 * Metrics.space2
+    // Enumeration and filtering do not resize the model picker or move its search/scroll controls.
+    readonly property int listHeight: (page === "model" ? 7 : Math.min(Math.max(1, rows.length), 7)) * Metrics.controlMedium
+    implicitHeight: panelHeader.height + (modelSearch.visible ? modelSearch.height + Metrics.space2 : 0)
+        + listHeight + panelFooter.height + 2 * Metrics.space2
     Accessible.role: Accessible.Pane
     Accessible.name: sectionName
 
@@ -101,17 +139,18 @@ FocusScope {
             leasedModels.acquire();
         }
         parentKey = target === "settings" ? "model" : target;
+        resetFilter();
         page = target;
         notice = "";
-        const selected = rows.findIndex(item => item.selected === true);
-        currentIndex = Math.max(0, selected);
+        selectIndex(rows.findIndex(item => item.selected === true));
         animate(false);
-        Qt.callLater(focusRow);
+        focusAfterLayout();
     }
     function close() {
         if (!opened) return;
         releaseModels();
         savingVisibility = false;
+        ++focusEpoch;
         page = "";
         notice = "";
         dismissed();
@@ -119,30 +158,34 @@ FocusScope {
     function back() {
         if (standalone || page === "settings") { close(); return; }
         page = "settings";
-        currentIndex = Math.max(0, rows.findIndex(row => row.key === parentKey));
+        selectIndex(rows.findIndex(row => row.key === parentKey));
         notice = "";
         animate(true);
-        Qt.callLater(focusRow);
+        focusAfterLayout();
     }
     function focusRow() {
         if (!opened) return;
-        currentIndex = Math.max(0, Math.min(currentIndex, rows.length - 1));
-        list.positionViewAtIndex(currentIndex, ListView.Contain);
-        const row = list.itemAtIndex(currentIndex);
-        if (row) row.forceActiveFocus(Qt.TabFocusReason);
-        else if (editModels.visible) editModels.forceActiveFocus(Qt.TabFocusReason);
-        else backButton.forceActiveFocus(Qt.TabFocusReason);
+        selectIndex(currentIndex);
+        if (currentIndex >= 0) list.positionViewAtIndex(currentIndex, ListView.Contain);
+        if (page === "model") {
+            // Search keeps the caret and keyboard events. The list still shows the cursor row.
+            if (!modelSearch.activeFocus) modelSearch.forceActiveFocus(Qt.TabFocusReason);
+        } else {
+            const row = list.itemAtIndex(currentIndex);
+            if (row) row.forceActiveFocus(Qt.TabFocusReason);
+            else backButton.forceActiveFocus(Qt.TabFocusReason);
+        }
     }
     function accept(index) {
         if (!opened || !rows[index]) return;
-        currentIndex = index;
+        selectIndex(index);
         const row = rows[index];
         if (page === "settings") {
             if (row.key === "manage") { close(); manageRequested(); return; }
             parentKey = row.key;
             page = row.key;
             notice = "";
-            currentIndex = Math.max(0, rows.findIndex(item => item.selected === true));
+            selectIndex(rows.findIndex(item => item.selected === true));
             animate(false);
         } else if (page === "model" && editingModels) {
             if (row.locked) notice = t("The current and default models stay visible.");
@@ -153,32 +196,49 @@ FocusScope {
         } else {
             applied(page, row.key);
         }
-        Qt.callLater(focusRow);
+        focusAfterLayout();
     }
-    function handle(event, index) {
+    function handle(event, index, inSearch) {
         if (!opened) return;
         const key = event.key;
-        if (key === Qt.Key_Escape || key === Qt.Key_Left) {
+        if (key === Qt.Key_Escape) {
+            event.accepted = true;
+            if (!event.isAutoRepeat) close();
+        } else if (key === Qt.Key_Left && (!inSearch || (modelSearch.cursorPosition === 0
+                && modelSearch.selectionStart === modelSearch.selectionEnd && event.modifiers === Qt.NoModifier))) {
             event.accepted = true;
             if (!event.isAutoRepeat) {
                 if (editingModels) toggleModelEditing();
                 else back();
             }
-        } else if (key === Qt.Key_Up || key === Qt.Key_Down) {
+        } else if (key === Qt.Key_Up || key === Qt.Key_Down || key === Qt.Key_PageUp || key === Qt.Key_PageDown) {
             event.accepted = true;
-            currentIndex = Math.max(0, Math.min(rows.length - 1, index + (key === Qt.Key_Up ? -1 : 1)));
+            const step = key === Qt.Key_PageUp ? -5 : key === Qt.Key_PageDown ? 5 : key === Qt.Key_Up ? -1 : 1;
+            selectIndex(index + step);
             focusRow();
-        } else if (index >= 0 && (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space || key === Qt.Key_Right)) {
-            event.accepted = true;
+        } else if (key === Qt.Key_Return || key === Qt.Key_Enter
+                || (!inSearch && index >= 0 && (key === Qt.Key_Space || key === Qt.Key_Right))) {
+            event.accepted = true; // No Enter, even for an empty result, reaches the composer.
             if (!event.isAutoRepeat && (key !== Qt.Key_Right || page === "settings")) accept(index);
         }
     }
     onRowsChanged: if (opened) Qt.callLater(function() {
-        // Model enumeration may finish asynchronously. Do not steal focus from the back button.
-        if (!backButton.activeFocus && !editModels.activeFocus && (root.activeFocus || root.editingModels))
-            root.focusRow();
+        if (!root.opened) return;
+        const keep = root.rows.findIndex(row => row.key === root.focusedKey);
+        root.selectIndex(keep >= 0 ? keep : root.currentIndex);
+        // Model enumeration does not take focus from buttons or typing.
+        if (root.activeFocus && !backButton.activeFocus && !editModels.activeFocus && !manageModels.activeFocus) {
+            if (root.page === "model" && root.currentIndex >= 0)
+                list.positionViewAtIndex(root.currentIndex, ListView.Contain);
+            else if (root.page !== "model")
+                root.focusRow();
+        }
     })
-    Keys.onPressed: function(event) { root.handle(event, -1); }
+    Keys.onPressed: function(event) {
+        // Search owns editing arrows; ignored editor events must not become panel navigation.
+        if (!modelSearch.activeFocus)
+            root.handle(event, -1, false);
+    }
 
     NumberAnimation {
         id: transition
@@ -207,39 +267,93 @@ FocusScope {
                 onClicked: root.editingModels ? root.toggleModelEditing() : root.back()
             }
             PentadText {
-                anchors { left: backButton.right; leftMargin: Metrics.space2; right: editModels.visible ? editModels.left : parent.right; verticalCenter: parent.verticalCenter }
+                anchors { left: backButton.right; leftMargin: Metrics.space2; right: panelActions.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
                 text: root.sectionName
                 role: "section"
                 font.weight: Font.DemiBold
             }
-            PentadButton {
-                id: editModels
+            Row {
+                id: panelActions
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                visible: root.page === "model" && root.canEditModels
-                variant: "quiet"
-                controlHeight: Metrics.controlSmall
-                text: root.t(root.editingModels ? "Done" : "Edit list")
-                objectName: "thread-model-visibility"
-                onClicked: root.toggleModelEditing()
-                Keys.onReturnPressed: function(event) { if (!event.isAutoRepeat) root.toggleModelEditing(); }
-                Keys.onEnterPressed: function(event) { if (!event.isAutoRepeat) root.toggleModelEditing(); }
+                spacing: Metrics.space1
+                PentadButton {
+                    id: editModels
+                    visible: root.page === "model" && root.canEditModels
+                    variant: "quiet"
+                    controlHeight: Metrics.controlSmall
+                    text: root.t(root.editingModels ? "Done" : "Edit list")
+                    objectName: "thread-model-visibility"
+                    onClicked: root.toggleModelEditing()
+                    Keys.onReturnPressed: function(event) { if (!event.isAutoRepeat) root.toggleModelEditing(); }
+                    Keys.onEnterPressed: function(event) { if (!event.isAutoRepeat) root.toggleModelEditing(); }
+                }
+                PentadButton {
+                    id: manageModels
+                    visible: root.page === "model" && !root.editingModels
+                    variant: "quiet"
+                    controlHeight: Metrics.controlSmall
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/tools/tune-symbolic.svg")
+                    accessibleName: root.t("Manage providers")
+                    objectName: "thread-model-manage"
+                    onClicked: { root.close(); root.manageRequested(); }
+                    Keys.onReturnPressed: function(event) { if (!event.isAutoRepeat) clicked(); }
+                    Keys.onEnterPressed: function(event) { if (!event.isAutoRepeat) clicked(); }
+                    PentadToolTip { visible: manageModels.hovered; text: manageModels.accessibleName }
+                }
+            }
+        }
+        PentadTextField {
+            id: modelSearch
+            objectName: "thread-model-search"
+            anchors { left: parent.left; right: parent.right; top: panelHeader.bottom; topMargin: Metrics.space1 }
+            height: Metrics.controlMedium
+            visible: root.page === "model"
+            placeholderText: root.t("Search models")
+            fill: Theme.tokens.surfaceOverlay
+            Keys.priority: Keys.BeforeItem
+            Keys.onPressed: function(event) { root.handle(event, root.currentIndex, true); }
+            onTextEdited: {
+                root.modelQuery = text;
+                root.selectIndex(0);
+                if (root.currentIndex >= 0) list.positionViewAtIndex(root.currentIndex, ListView.Beginning);
             }
         }
         ListView {
             id: list
-            anchors { top: panelHeader.bottom; bottom: panelFooter.top; left: parent.left; right: parent.right }
+            anchors {
+                top: modelSearch.visible ? modelSearch.bottom : panelHeader.bottom
+                topMargin: modelSearch.visible ? Metrics.space1 : 0
+                bottom: panelFooter.top; left: parent.left; right: parent.right
+            }
             model: root.rows
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             currentIndex: root.currentIndex
+            keyNavigationEnabled: false
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            section.property: root.page === "model" ? "group" : ""
+            section.delegate: Item {
+                required property string section
+                width: list.width
+                height: section ? Metrics.controlSmall : 0
+                PentadText {
+                    anchors { left: parent.left; leftMargin: Metrics.space2; right: parent.right; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                    text: parent.section
+                    textFormat: Text.PlainText
+                    role: "caption"
+                    color: Theme.tokens.textMuted
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                }
+            }
             transform: Translate { x: root.slide }
             delegate: AbstractButton {
                 id: row
                 required property var modelData
                 required property int index
-                width: list.width
+                width: Math.max(0, list.width - Metrics.space1)
                 height: Metrics.controlMedium
                 objectName: "thread-response-row-" + index
                 hoverEnabled: true
@@ -248,19 +362,20 @@ FocusScope {
                 }
                 activeFocusOnTab: index === root.currentIndex
                 readonly property bool chosen: modelData.selected === true
+                readonly property bool cursorRow: root.page === "model" && modelSearch.activeFocus && root.currentIndex === index
                 readonly property string rowDetail: !root.editingModels ? (modelData.detail || "")
                     : root.t(modelData.locked ? "In use" : modelData.hidden ? "Show" : "Hide")
                 Accessible.checkable: root.page !== "settings" && !root.editingModels
                 Accessible.checked: Accessible.checkable && chosen
-                Accessible.name: modelData.label + (rowDetail ? ", " + rowDetail : "")
+                Accessible.name: modelData.label + (modelData.group ? ", " + modelData.group : "") + (rowDetail ? ", " + rowDetail : "")
                 Accessible.role: root.page !== "settings" && !root.editingModels ? Accessible.RadioButton : Accessible.Button
                 Keys.priority: Keys.BeforeItem
-                Keys.onPressed: function(event) { root.handle(event, row.index); }
+                Keys.onPressed: function(event) { root.handle(event, row.index, false); }
                 onClicked: root.accept(index)
                 background: Rectangle {
                     radius: Metrics.radiusSmall
-                    color: row.chosen ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, 0.17))
-                        : row.hovered || row.down || row.activeFocus ? Theme.tokens.surfaceOverlay : "transparent"
+                    color: row.cursorRow || row.activeFocus || row.down ? Theme.tokens.surfaceOverlay
+                        : row.hovered ? Theme.tokens.layerHover : "transparent"
                     border.width: row.visualFocus ? Metrics.focusRing : 0
                     border.color: Theme.tokens.accent
                 }
@@ -308,9 +423,9 @@ FocusScope {
             }
         }
         PentadText {
-            anchors { left: parent.left; top: panelHeader.bottom; margins: Metrics.space2 }
+            anchors { left: parent.left; top: list.top; margins: Metrics.space2 }
             visible: root.page === "model" && !root.rows.length
-            text: root.emptyModelsText
+            text: root.modelQuery.trim() ? root.t("No matching models.") : root.emptyModelsText
             role: "caption"
             color: Theme.tokens.textMuted
         }
@@ -320,6 +435,9 @@ FocusScope {
             leftPadding: Metrics.space2
             rightPadding: Metrics.space2
             topPadding: Metrics.space1
+            height: root.page === "model" ? 2 * Metrics.textCaption + Metrics.space2 : implicitHeight
+            maximumLineCount: root.page === "model" ? 2 : 10
+            elide: Text.ElideRight
             text: root.notice || (root.editingModels ? root.t(root.modelVisibilityBusy ? "Saving…" : "Enter hides or restores. Left arrow finishes.")
                 : root.page === "settings" ? root.t("These settings apply to this thread.")
                 : root.page === "history" ? root.t("Limits older messages sent with new requests, not the model’s token window.")

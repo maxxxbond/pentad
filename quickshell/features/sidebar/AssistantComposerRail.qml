@@ -11,6 +11,7 @@ RowLayout {
     id: root
     required property var services
     property string modelName: ""
+    property bool modelMenuOpen: false
     property string modelObjectName: ""
     property string threadsObjectName: ""
     property bool showModel: true
@@ -37,12 +38,34 @@ RowLayout {
         Layout.maximumWidth: Math.max(Metrics.controlSmall, root.width - (threads.visible ? threads.implicitWidth : 0)
             - (settings.visible ? settings.width + root.spacing : 0)
             - (accessory.visible ? accessory.width + root.spacing : 0) - 2 * root.spacing)
+        Layout.preferredWidth: Metrics.controlMedium * 5
         Layout.fillWidth: false
         controlHeight: Metrics.controlSmall
         restFill: Theme.tokens.surfaceOverlay
-        text: (root.modelName || root.t("Choose a model")) + "  ▾"
+        text: root.modelName || root.t("Choose a model")
+        contentItem: Item {
+            PentadText {
+                anchors { left: parent.left; right: indicator.left; rightMargin: Metrics.space1; verticalCenter: parent.verticalCenter }
+                text: model.text
+                textFormat: Text.PlainText
+                wrapMode: Text.NoWrap
+                elide: Text.ElideRight
+                Accessible.ignored: true
+            }
+            PentadChevron {
+                id: indicator
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                direction: root.modelMenuOpen ? "up" : "down"
+                pixelSize: Metrics.statusIcon
+                color: Theme.tokens.textMuted
+                Accessible.ignored: true
+            }
+        }
+        Accessible.expandable: true
+        Accessible.expanded: root.modelMenuOpen
         accessibleName: root.modelName ? root.t("Model: {model}. Choose another", { model: root.modelName }) : root.t("Choose a model")
         onClicked: root.pickModel()
+        Keys.onDownPressed: event => { if (!event.isAutoRepeat && !root.modelMenuOpen) root.pickModel(); }
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.pickModel(); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.pickModel(); }
     }
