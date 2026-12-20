@@ -82,6 +82,7 @@ QtObject {
     property var filePicker
     property var wallpaper
     property var toolPreviews
+    property var videoMarks
     property var plugins
     property var i18n
     // Null when the host has no capability service, so `services.capabilities &&` still guards.

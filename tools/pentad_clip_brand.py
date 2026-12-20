@@ -10,9 +10,14 @@ of their own buttons:
   edge      one line of edge code up the left side, as on a strip of film: game, moment, Pentad,
             system, date.
 
+Since the marks can be moved, a layout (interface.json videoMarks, see quickshell/logic/video-marks.mjs)
+says which of them show and where; the two looks above are its templates.
+
 Drawing needs pycairo (python-cairo, already used by the screenshot editor); without it the export
 simply has no mark. Also a small command line:
   pentad_clip_brand.py note <clip> <text>   remembers what a game adapter caught in a clip
+  pentad_clip_brand.py preview <json>       draws a layout for the editor and prints where each mark went
+  pentad_clip_brand.py templates            prints the templates
 """
 import json
 import math
@@ -294,14 +299,6 @@ def _title(cr, title, x, axis, alpha):
     return cap
 
 
-def _scrim(cr, top, bottom, strength, down=True):
-    import cairo
-    gradient = cairo.LinearGradient(0, top, 0, bottom)
-    gradient.add_color_stop_rgba(0, 0, 0, 0, 0 if down else strength)
-    gradient.add_color_stop_rgba(1, 0, 0, 0, strength if down else 0)
-    cr.rectangle(0, top, WIDTH, bottom - top)
-    cr.set_source(gradient)
-    cr.fill()
 
 
 STAMP = 58
@@ -374,25 +371,13 @@ def _title_lines(cr, text, width):
     return lines
 
 
-def _caption(cr, text, top, align, alpha):
-    """The person's own title as plain words: from `top` (the cap line of its first line) down, at the
-    left margin or centred. Returns where its last line sits."""
-    if not text:
-        return top
-    _font(cr, TITLE_SIZE)
-    cap = _cap_height(cr)
-    lines = _title_lines(cr, text, WIDTH - 2 * MARGIN)
-    for index, line in enumerate(lines):
-        baseline = top + cap + index * TITLE_LEADING
-        x = MARGIN if align == 'left' else (WIDTH - cr.text_extents(line).x_advance) / 2
-        _shadow_text(cr, lambda: (cr.move_to(x, baseline), cr.show_text(line)), alpha)
-    return top + cap + (len(lines) - 1) * TITLE_LEADING
 
 
-def _edge(cr, parts, alpha):
-    """One line of edge code read upwards along the left side, with a tick for each of 14 seconds."""
+def _edge(cr, parts, alpha, length):
+    """One line of edge code read upwards, as on a strip of film, with a tick for each of 14 seconds,
+    drawn into a box from (0, 0) of its band's width and `length` tall."""
     cr.save()
-    cr.translate(40, SAFE_BOTTOM)
+    cr.translate(STRIP_BAND, length)
     cr.rotate(-math.pi / 2)
     x = 0.0
     for i in range(14):
@@ -412,84 +397,376 @@ def _edge(cr, parts, alpha):
     cr.restore()
 
 
+def _edge_length(cr, parts):
+    _font(cr, 21)
+    return 14 * 24 + 10 + sum(_spaced_width(cr, text, 3.4) for text, _ in parts) + 26 * max(0, len(parts) - 1)
+
+
 def picture_box(fit, width, height):
     """Where the game's picture sits in the 9:16 frame: (top, height). Cropped, it fills the frame;
     whole, it runs across the middle, or fills the height when it is taller than 9:16."""
-    if fit != 'blur' or width <= 0 or height <= 0:
+    if fit not in ('blur', 'whole') or width <= 0 or height <= 0:
         return 0, HEIGHT
     shown = min(HEIGHT, round(WIDTH * height / width / 2) * 2)
     return (HEIGHT - shown) // 2, shown
 
 
-def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fact='', system='', when=None, title='', title_align='center'):
-    """Draws the mark into the PNG `target` (1080 × 1920, transparent). False when there is nothing to
-    draw or pycairo is missing. With `style` "off" only the title is drawn."""
-    if style not in STYLES or (style == 'off' and not str(title or '').strip()):
+# ---- the layout: which marks show and where (quickshell/logic/video-marks.mjs keeps the same rules) ----
+
+KINDS = ('logo', 'stamp', 'moment', 'caption', 'date', 'text', 'strip')
+SIZES = {'s': 0.8, 'm': 1.0, 'l': 1.25}
+ALIGNS = ('left', 'center', 'right')
+VALIGNS = ('top', 'center', 'bottom')
+STICKS = ('', 'above', 'below')
+TEMPLATES = ('stamp', 'edge', 'none')
+TEXT_MAX = 40
+# The header's line in a cropped frame, the line a footer ends on, and the left edges of the film look.
+HEAD, FOOT = SAFE_TOP + 24, SAFE_BOTTOM - GAP
+STRIP_LEFT = 24
+# Marks with the same anchor stack with this much room between them.
+STACK_GAP = 20
+STRIP_BAND = 17
+
+
+def _round(value):
+    return math.floor(value * 10000 + 0.5) / 10000
+
+
+def _item(kind, on, align, x, valign, y, stick=''):
+    return {'id': kind, 'on': on, 'size': 'm', 'align': align, 'x': _round(x / WIDTH), 'valign': valign,
+            'y': _round(y / HEIGHT), 'stick': stick}
+
+
+def clean_words(text):
+    return re.sub(r'\s+', ' ', re.sub(r'[\x00-\x1f\x7f]+', ' ', str(text or ''))).strip()[:TEXT_MAX]
+
+
+def template(name, text=''):
+    """One of the looks Pentad had before marks could be moved, as a layout for both fits."""
+    name = name if name in TEMPLATES else 'stamp'
+    stamp, edge = name == 'stamp', name == 'edge'
+    left, right, middle = MARGIN, WIDTH - MARGIN, WIDTH / 2
+    logo_x = EDGE_MARGIN if edge else left
+    whole = [
+        _item('logo', stamp or edge, 'left', logo_x, 'bottom', HEAD, 'above'),
+        _item('stamp', stamp, 'right', right, 'bottom', HEAD, 'above'),
+        _item('moment', stamp, 'center', middle, 'top', FOOT, 'below'),
+        _item('caption', True, 'center', middle, 'top', FOOT, 'below'),
+        _item('date', False, 'right', right, 'bottom', SAFE_BOTTOM),
+        _item('text', False, 'center', middle, 'top', SAFE_TOP),
+        _item('strip', edge, 'left', STRIP_LEFT, 'bottom', SAFE_BOTTOM),
+    ]
+    crop = [
+        _item('logo', stamp or edge, 'left', logo_x, 'top', HEAD),
+        _item('stamp', stamp, 'right', right, 'top', HEAD),
+        _item('moment', stamp, 'center', middle, 'bottom', FOOT),
+        _item('caption', True, 'center', middle, 'bottom', FOOT),
+        _item('date', False, 'right', right, 'bottom', SAFE_BOTTOM),
+        _item('text', False, 'center', middle, 'top', SAFE_TOP),
+        _item('strip', edge, 'left', STRIP_LEFT, 'bottom', SAFE_BOTTOM),
+    ]
+    return {'version': 1, 'text': clean_words(text), 'crop': crop, 'whole': whole}
+
+
+def from_brand(brand):
+    """The layout for a look chosen before marks could be moved (interface.json replayBrand)."""
+    return template('edge' if brand == 'edge' else 'none' if brand == 'off' else 'stamp')
+
+
+def _fraction(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= 1
+
+
+def _valid_item(value):
+    return (isinstance(value, dict) and value.get('id') in KINDS and isinstance(value.get('on'), bool)
+            and value.get('size') in SIZES and value.get('align') in ALIGNS and value.get('valign') in VALIGNS
+            and value.get('stick') in STICKS and _fraction(value.get('x')) and _fraction(value.get('y')))
+
+
+def valid_marks(value):
+    if not isinstance(value, dict) or value.get('version') != 1:
         return False
+    if not isinstance(value.get('text'), str) or len(value['text']) > TEXT_MAX:
+        return False
+    for fit in ('crop', 'whole'):
+        items = value.get(fit)
+        if not isinstance(items, list) or len(items) != len(KINDS) or not all(_valid_item(i) for i in items):
+            return False
+        if len({i['id'] for i in items}) != len(KINDS):
+            return False
+    return True
+
+
+def marks_of(document):
+    """The layout in a settings document, or the one its older brand choice stands for."""
+    document = document if isinstance(document, dict) else {}
+    value = document.get('videoMarks')
+    return value if valid_marks(value) else from_brand(document.get('replayBrand'))
+
+
+def load_marks(root=None):
+    """The person's layout from interface.json in Pentad's config folder."""
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
+    root = Path(root) if root else config / 'pentad'
+    try:
+        document = json.loads((root / 'interface.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        document = {}
+    return marks_of(document)
+
+
+def _fit_key(fit):
+    return 'whole' if fit in ('blur', 'whole') else 'crop'
+
+
+def _fit_text(cr, text, width, measure):
+    """`text` cut with an ellipsis until `measure(text)` fits `width`."""
+    while text and measure(text) > width:
+        text = text[:-2].rstrip() + '…'
+    return text
+
+
+def _piece(cr, kind, item, data, alpha):
+    """(width, height, draw) of one mark at size 1; draw() paints it in a box from (0, 0). None when the
+    mark has nothing to show (no game, no moment, no caption)."""
+    room = WIDTH - 2 * MARGIN
+    if kind == 'logo':
+        cut = data.get('cut')
+        if cut:
+            w, h = logo_size(*cut[3:])
+            return w, h, lambda: _logo(cr, cut, 0, h / 2, alpha)
+        game = data.get('game')
+        if not game:
+            return None
+        _font(cr, 34, bold=True)
+        game = _fit_text(cr, game, room, lambda t: cr.text_extents(t).x_advance)
+        w, cap = cr.text_extents(game).x_advance, _cap_height(cr)
+        return w, cap, lambda: _title(cr, game, 0, cap / 2, alpha)
+    if kind == 'stamp':
+        system = data.get('system', '')
+        _font(cr, 19)
+        words = _spaced_width(cr, 'PENTAD', 6.5)
+        if system:
+            _font(cr, 15)
+            words = max(words, _spaced_width(cr, system.upper(), 4.5))
+        w = words + 18 + STAMP
+        return w, STAMP, lambda: _hallmark(cr, w, STAMP / 2, system, alpha * QUIET)
+    if kind in ('moment', 'date'):
+        if kind == 'moment':
+            text = data.get('fact', '').upper()
+        else:
+            when = data.get('when')
+            text = time.strftime('%d.%m.%y  %H:%M', time.localtime(when)) if when is not None else ''
+        if not text:
+            return None
+        _font(cr, KICKER_SIZE)
+        text = _fit_text(cr, text, room, lambda t: _spaced_width(cr, t, KICKER_SPACING))
+        w, cap = _spaced_width(cr, text, KICKER_SPACING), _cap_height(cr)
+
+        def draw():
+            _font(cr, KICKER_SIZE)
+            _shadow_text(cr, lambda: _spaced(cr, 0, cap, text, KICKER_SPACING), alpha * QUIET)
+        return w, cap, draw
+    if kind == 'caption':
+        title = clean_text(data.get('title', ''), 90)
+        if not title:
+            return None
+        _font(cr, TITLE_SIZE)
+        lines = _title_lines(cr, title, room)
+        widths = [cr.text_extents(line).x_advance for line in lines]
+        w, cap = max(widths), _cap_height(cr)
+
+        def draw():
+            _font(cr, TITLE_SIZE)
+            for index, (line, lw) in enumerate(zip(lines, widths)):
+                x = 0 if item['align'] == 'left' else w - lw if item['align'] == 'right' else (w - lw) / 2
+                baseline = cap + index * TITLE_LEADING
+                _shadow_text(cr, lambda: (cr.move_to(x, baseline), cr.show_text(line)), alpha * QUIET)
+        return w, cap + (len(lines) - 1) * TITLE_LEADING, draw
+    if kind == 'text':
+        words = clean_words(data.get('text', ''))
+        if not words:
+            return None
+        _font(cr, 28, bold=True)
+        words = _fit_text(cr, words, room, lambda t: cr.text_extents(t).x_advance)
+        w, cap = cr.text_extents(words).x_advance, _cap_height(cr)
+
+        def draw():
+            _font(cr, 28, bold=True)
+            _shadow_text(cr, lambda: (cr.move_to(0, cap), cr.show_text(words)), alpha * QUIET)
+        return w, cap, draw
+    if kind == 'strip':
+        game, fact, system = data.get('game', ''), data.get('fact', ''), data.get('system', '')
+        when = data.get('when')
+        stamp = time.strftime('%d.%m.%y  %H:%M', time.localtime(when)) if when is not None else ''
+        parts = [(' · '.join(filter(None, [game.upper(), fact.upper()])), 1.0)] if game or fact else []
+        parts += [('/', 0.6), (' · '.join(filter(None, ['PENTAD', system.upper()])), 1.0)]
+        if stamp:
+            parts.append((stamp, 0.6))
+        length = _edge_length(cr, parts)
+        return STRIP_BAND, length, lambda: _edge(cr, parts, alpha, length)
+    return None
+
+
+def _scrims(cr, boxes):
+    """Soft dark bands behind marks that sit over the picture, so white reads over a bright scene."""
+    import cairo
+    spans = sorted((b['y'] - 140, b['y'] + b['height'] + 140) for b in boxes if b['id'] != 'strip')
+    merged = []
+    for top, bottom in spans:
+        if merged and top <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], bottom)
+        else:
+            merged.append([top, bottom])
+    for top, bottom in merged:
+        top, bottom = max(0, top), min(HEIGHT, bottom)
+        if bottom - top < 1:
+            continue
+        gradient = cairo.LinearGradient(0, top, 0, bottom)
+        edge = min(0.45, 140 / (bottom - top))
+        gradient.add_color_stop_rgba(0, 0, 0, 0, 0)
+        gradient.add_color_stop_rgba(edge, 0, 0, 0, 0.36)
+        gradient.add_color_stop_rgba(1 - edge, 0, 0, 0, 0.36)
+        gradient.add_color_stop_rgba(1, 0, 0, 0, 0)
+        cr.rectangle(0, top, WIDTH, bottom - top)
+        cr.set_source(gradient)
+        cr.fill()
+
+
+def render_marks(target, marks, fit='crop', size=(1920, 1080), game='', logo=None, fact='', system='', when=None, title='',
+                 text=None):
+    """Draws the layout `marks` (valid_marks) for `fit` into the PNG `target` (1080 × 1920, transparent).
+    Returns the drawn marks as [{id, x, y, width, height}] in frame pixels, or None when nothing is
+    drawn or pycairo is missing (no file is written then)."""
+    if not valid_marks(marks):
+        return None
+    items = [item for item in marks[_fit_key(fit)] if item['on']]
+    if not items:
+        return None
     try:
         import cairo
     except ImportError:
-        return False
+        return None
     _use_shell_fonts()
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, WIDTH, HEIGHT)
     cr = cairo.Context(surface)
-    top, shown = picture_box(fit, *size)
+    pic_top, shown = picture_box(fit, *size)
     whole = shown < HEIGHT
-    game, fact, system = clean_text(game, 60), clean_text(fact), clean_text(system, 40)
     alpha = 0.86
-    cut = _logo_mask(logo) if logo else None
-    if style != 'off':
-        # One header for both looks: the game's logo (or name) on the left and,
-        # for the stamp, the stamp on the right, the logo and the stamp centred on one line. Over a whole
-        # picture it ends GAP above the picture; over a cropped one it starts at the top of the free area.
-        margin = MARGIN if style == 'hallmark' else EDGE_MARGIN
-        stamped = style == 'hallmark'
-        mark_h = logo_size(*cut[3:])[1] if cut else (_title_cap(cr) if game else 0)
-        row = max(mark_h, STAMP if stamped else 0)
-        above = below = row / 2
-        head_top = (top - GAP - above - below) if whole else SAFE_TOP + 24
-        axis = head_top + above
-        if not whole:
-            _scrim(cr, 0, head_top + above + below + 240, 0.38, down=False)
-        if cut:
-            _logo(cr, cut, margin, axis, alpha)
-        elif game:
-            _title(cr, game, margin, axis, alpha)
-        if style == 'hallmark':
-            _hallmark(cr, WIDTH - MARGIN, axis, system, alpha * QUIET)
+    data = dict(game=clean_text(game, 60), cut=_logo_mask(logo) if logo else None, fact=clean_text(fact),
+                system=clean_text(system, 40), when=when, title=title,
+                text=marks.get('text', '') if text is None else text)
+    groups, order = {}, []
+    for item in items:
+        piece = _piece(cr, item['id'], item, data, alpha)
+        if not piece:
+            continue
+        scale = SIZES[item['size']]
+        stick, valign, y = item['stick'], item['valign'], item['y'] * HEIGHT
+        if stick and not whole:
+            # A picture that fills the frame has no edge to stand against: the header's or footer's line.
+            stick, valign, y = '', 'top' if stick == 'above' else 'bottom', HEAD if stick == 'above' else FOOT
+        key = ('stick', stick, item['align'], item['x']) if stick else ('at', item['align'], item['x'], valign, y)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append((item, scale, piece))
+    totals = {key: sum(piece[1] * scale for _, scale, piece in groups[key]) + STACK_GAP * (len(groups[key]) - 1)
+              for key in order}
+    # Stacks on one line side by side (the logo and the stamp) share a middle, as a pair does.
+    line = lambda key: key[:2] if key[0] == 'stick' else (key[0],) + key[3:]
+    rows = {}
+    for key in order:
+        rows[line(key)] = max(rows.get(line(key), 0), totals[key])
+    boxes, draws = [], []
+    for key in order:
+        members, total, row = groups[key], totals[key], rows[line(key)]
+        if key[0] == 'stick':
+            top = pic_top - GAP - (row + total) / 2 if key[1] == 'above' else pic_top + shown + GAP + (row - total) / 2
         else:
-            stamp = time.strftime('%d.%m.%y  %H:%M', time.localtime(when)) if when else ''
-            parts = [(' · '.join(filter(None, [game.upper(), fact.upper()])), 1.0)] if game or fact else []
-            parts += [('/', 0.6), (' · '.join(filter(None, ['PENTAD', system.upper()])), 1.0)]
-            if stamp:
-                parts.append((stamp, 0.6))
-            _edge(cr, parts, alpha)
-    # Under the picture, centred: what the game adapter caught as a small spaced line, and the
-    # person's title under it. The edge look carries the moment on its own line instead.
-    kicker = fact.upper() if style == 'hallmark' and fact else ''
-    title = clean_text(title, 90) if title else ''
-    if kicker or title:
-        _font(cr, KICKER_SIZE)
-        kicker_cap = _cap_height(cr) if kicker else 0
-        _font(cr, TITLE_SIZE)
-        lines = len(_title_lines(cr, title, WIDTH - 2 * MARGIN)) if title else 0
-        title_h = _cap_height(cr) + (lines - 1) * TITLE_LEADING if title else 0
-        height = kicker_cap + (KICKER_GAP if kicker and title else 0) + title_h
-        # Under a whole picture, as far below it as the header is above; over a cropped one, as
-        # high above the free area's end.
-        start = top + shown + GAP if whole else SAFE_BOTTOM - GAP - height
-        if not whole:
-            _scrim(cr, start - 220, HEIGHT, 0.42)
-        if kicker:
-            _font(cr, KICKER_SIZE)
-            while kicker and _spaced_width(cr, kicker, KICKER_SPACING) > WIDTH - 2 * MARGIN:
-                kicker = kicker[:-2].rstrip() + '…'
-            x = (WIDTH - _spaced_width(cr, kicker, KICKER_SPACING)) / 2
-            _shadow_text(cr, lambda: _spaced(cr, x, start + kicker_cap, kicker, KICKER_SPACING), alpha * QUIET)
-        if title:
-            _caption(cr, title, start + kicker_cap + (KICKER_GAP if kicker else 0), title_align, alpha * QUIET)
+            anchor, valign = key[4], key[3]
+            top = (anchor + (row - total) / 2 if valign == 'top' else anchor - (row + total) / 2 if valign == 'bottom'
+                   else anchor - total / 2)
+        top = min(max(0, top), max(0, HEIGHT - total))
+        for item, scale, (w0, h0, draw) in members:
+            w, h = w0 * scale, h0 * scale
+            x = item['x'] * WIDTH
+            left = x if item['align'] == 'left' else x - w if item['align'] == 'right' else x - w / 2
+            left = min(max(0, left), max(0, WIDTH - w))
+            boxes.append({'id': item['id'], 'x': round(left, 1), 'y': round(top, 1), 'width': round(w, 1), 'height': round(h, 1)})
+            draws.append((left, top, scale, draw))
+            top += h + STACK_GAP
+    if not boxes:
+        return None
+    if not whole:
+        _scrims(cr, boxes)
+    else:
+        _scrims(cr, [b for b in boxes if b['y'] < pic_top + shown and b['y'] + b['height'] > pic_top])
+    for left, top, scale, draw in draws:
+        cr.save()
+        cr.translate(left, top)
+        cr.scale(scale, scale)
+        draw()
+        cr.restore()
     surface.write_to_png(str(target))
-    return True
+    return boxes
+
+
+def render(target, style, fit='crop', size=(1920, 1080), game='', logo=None, fact='', system='', when=None, title='', title_align='center'):
+    """Draws one of the older looks (`style` "hallmark", "edge", or "off" for the title alone) into the
+    PNG `target`. False when there is nothing to draw or pycairo is missing."""
+    if style not in STYLES:
+        return False
+    marks = from_brand(style)
+    if title_align == 'left':
+        for key in ('crop', 'whole'):
+            for item in marks[key]:
+                if item['id'] == 'caption':
+                    item.update(align='left', x=_round(MARGIN / WIDTH))
+    return bool(render_marks(target, marks, fit, size, game=game, logo=logo, fact=fact, system=system, when=when, title=title))
+
+
+def preview(request):
+    """The editor's picture of a layout: draws `request["marks"]` over a frame the size of the video
+    (`width` × `height`) into `out`, with sample words where a mark has nothing of its own yet.
+    Returns {ok, boxes, picture: {top, height}, drawable}; `drawable` is false without pycairo."""
+    marks, fit = request.get('marks'), 'whole' if request.get('fit') in ('blur', 'whole') else 'crop'
+    if not valid_marks(marks):
+        return {'ok': False, 'reason': 'Invalid marks'}
+    out = str(request.get('out') or '')
+    if not out.endswith('.png') or '\x00' in out:
+        return {'ok': False, 'reason': 'Invalid target'}
+    try:
+        width, height = int(request.get('width') or 1920), int(request.get('height') or 1080)
+    except (TypeError, ValueError):
+        width, height = 1920, 1080
+    samples = request.get('samples') if isinstance(request.get('samples'), dict) else {}
+    path = Path(str(request.get('path') or ''))
+    game = str(request.get('game') or '')
+    if not game and path.parent.parent.name == 'Clips' and path.parent.name:
+        game = path.parent.name
+    logo = game_art(game) if game else None
+    fact = moment(path) if path.name else ''
+    try:
+        when = path.stat().st_mtime if path.name else time.time()
+    except OSError:
+        when = time.time()
+    boxes = render_marks(out, marks, fit, (width, height), game=game or str(samples.get('game') or ''), logo=logo,
+                         fact=fact or str(samples.get('moment') or ''), system=system_name(), when=when,
+                         title=str(request.get('title') or samples.get('caption') or ''),
+                         text=marks.get('text') or str(samples.get('text') or ''))
+    top, shown = picture_box(fit, width, height)
+    if boxes is None:
+        try:
+            Path(out).unlink()
+        except OSError:
+            pass
+    try:
+        import cairo  # noqa: F401
+        drawable = True
+    except ImportError:
+        drawable = False
+    return {'ok': True, 'boxes': boxes or [], 'picture': {'top': top, 'height': shown}, 'drawable': drawable}
 
 
 _FONTS_READY = False
@@ -521,7 +798,18 @@ def _use_shell_fonts():
 def main(argv):
     if len(argv) == 4 and argv[1] == 'note':
         return 0 if note(argv[2], argv[3]) else 1
-    print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
+    if len(argv) == 3 and argv[1] == 'preview':
+        try:
+            request = json.loads(argv[2])
+        except ValueError:
+            request = None
+        result = preview(request) if isinstance(request, dict) else {'ok': False, 'reason': 'Invalid request'}
+        print(json.dumps(result))
+        return 0 if result.get('ok') else 1
+    if len(argv) == 2 and argv[1] == 'templates':
+        print(json.dumps({name: template(name) for name in TEMPLATES}, sort_keys=True))
+        return 0
+    print('\n'.join(line.strip() for line in __doc__.splitlines() if 'pentad_clip_brand.py ' in line), file=sys.stderr)
     return 2
 
 

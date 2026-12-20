@@ -344,14 +344,15 @@ test('a vertical video can keep the whole picture over a blurred copy', async ()
   assert.equal(exportJob('vertical', clip, null, 0).options.fit, undefined, 'the plain one still crops');
 });
 
-test('a vertical video carries the chosen mark and the game whose logo goes on it', async () => {
+test('a vertical video carries the person\'s marks and the game whose logo goes on them', async () => {
   const { exportJob } = await import('../../quickshell/logic/instant-replay.mjs');
   const clip = { path: '/c/Counter-Strike 2/Replay_1.mp4', kind: 'clip', bytes: 10, game: 'Counter-Strike 2' };
-  assert.deepEqual(exportJob('vertical', clip, null, 0, 'edge').options, { brand: 'edge', game: 'Counter-Strike 2' });
-  assert.equal(exportJob('verticalWhole', clip, null, 0).options.brand, 'hallmark', 'the default stamp');
-  assert.deepEqual(exportJob('vertical', clip, null, 0, 'off').options, { brand: 'off' });
-  assert.equal(exportJob('vertical', { path: '/c/Replay_2.mp4', kind: 'clip' }, null, 0, 'hallmark').options.game, undefined);
-  assert.equal(exportJob('share', clip, null, 0, 'edge').options.brand, undefined, 'only vertical videos are marked');
+  // Where the marks go is the person's layout (interface.videoMarks), read by the helper itself.
+  assert.deepEqual(exportJob('vertical', clip, null, 0, true).options, { marks: 'on', game: 'Counter-Strike 2' });
+  assert.equal(exportJob('verticalWhole', clip, null, 0).options.marks, 'on', 'marked unless asked not to be');
+  assert.deepEqual(exportJob('vertical', clip, null, 0, false).options, { marks: 'off' });
+  assert.equal(exportJob('vertical', { path: '/c/Replay_2.mp4', kind: 'clip' }, null, 0, true).options.game, undefined);
+  assert.equal(exportJob('share', clip, null, 0, true).options.marks, undefined, 'only vertical videos are marked');
 });
 
 test('a vertical video takes the person\'s title, tidied and cut to two lines\' worth', async () => {

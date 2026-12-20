@@ -9,6 +9,7 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 from urllib.parse import quote
 
 from tools import pentad_file_tool as tool
@@ -233,6 +234,17 @@ class FileOperationTests(unittest.TestCase):
                          ['1080,1920'])
         with self.assertRaises(ToolError):
             self.run_op('media.vertical', [clip], brand='gold')
+        # The person's own layout from interface.json, or nothing at all.
+        config = self.root / 'config'
+        (config / 'pentad').mkdir(parents=True)
+        (config / 'pentad' / 'interface.json').write_text('{"replayBrand": "edge"}')
+        with mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': str(config)}):
+            for marks in ('on', 'off'):
+                laid = self.run_op('media.vertical', [clip], start='1', end='2', fit='blur', marks=marks, title='Ace')['outputs'][0]
+                self.assertEqual(probe(self.root / laid['name'], '-select_streams', 'v:0', '-show_entries', 'stream=width,height'),
+                                 ['1080,1920'])
+        with self.assertRaises(ToolError):
+            self.run_op('media.vertical', [clip], marks='maybe')
         gif = self.run_op('media.gif', [clip], start='0', end='1', width='320', fps='10')['outputs'][0]
         self.assertEqual(gif['name'], 'Replay_1.gif')
         with self.assertRaises(ToolError):

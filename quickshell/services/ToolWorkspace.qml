@@ -20,6 +20,18 @@ QtObject {
     property var picked: null
     // Replace/append decision for the next delivery to the selected tool (Add appends).
     property string nextChoice: ''
+    // An action another surface asks the tool to show (Settings' "Marks on vertical videos"), without input.
+    property var requestedAction: null
+    function requestAction(toolId, actionId) {
+        requestedAction = { toolId: toolId, actionId: actionId };
+        selectTool(toolId, true);
+    }
+    function takeRequestedAction(id) {
+        if (!requestedAction || requestedAction.toolId !== id) return '';
+        const actionId = requestedAction.actionId;
+        requestedAction = null;
+        return actionId;
+    }
     function takePreset(id) {
         if (!preset || preset.toolId !== id) return null;
         const value = preset;

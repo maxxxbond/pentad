@@ -22,8 +22,8 @@ export const FRAME_RATES = Object.freeze([30, 60, 120]);
 export const CODECS = Object.freeze(['h264', 'hevc', 'av1']);
 // Which sound goes into clips: everything you hear, or the game alone (no chat, music or browser).
 export const AUDIO_SOURCES = Object.freeze(['everything', 'game']);
-// The mark on vertical exports (tools/pentad_clip_brand.py): a maker's stamp, a line of film edge
-// code, or none.
+// The look of the marks on vertical exports before they could be moved: a maker's stamp, a line of film
+// edge code, or none. Still read once, to start interface.videoMarks (logic/video-marks.mjs fromBrand).
 export const BRANDS = Object.freeze(['hallmark', 'edge', 'off']);
 // The clips folder's size limit in GB; 0 keeps everything.
 export const FOLDER_LIMITS = Object.freeze([0, 10, 25, 50, 100, 200]);
@@ -678,10 +678,11 @@ function fileFromUri(uri) {
   try { return decodeURIComponent(text.slice(7)); } catch (error) { return ''; }
 }
 
-// The job the editor hands to the file tools (services/Jobs.qml start()), or null. `brand` (BRANDS)
-// marks vertical exports; the capture's game names whose logo goes on them, and `title` (the person's
-// own words, up to TITLE_MAX characters) goes under the picture.
-export function exportJob(kind, capture, range, duration, brand, title, audioMix, audioSourceId) {
+// The job the editor hands to the file tools (services/Jobs.qml start()), or null. Vertical exports
+// carry the person's marks (interface.videoMarks, logic/video-marks.mjs) unless `marked` is false; the
+// capture's game names whose logo goes on them, and `title` (the person's own words, up to TITLE_MAX
+// characters) is the caption.
+export function exportJob(kind, capture, range, duration, marked, title, audioMix, audioSourceId) {
   if (!EXPORTS.includes(kind) || !capture || !capture.path || isPicture(capture.kind)) return null;
   const name = String(capture.path).split('/').pop();
   const options = {};
@@ -711,8 +712,8 @@ export function exportJob(kind, capture, range, duration, brand, title, audioMix
   // The whole picture over a blurred copy of itself instead of its middle cut out.
   if (kind === 'verticalWhole') options.fit = 'blur';
   if (kind === 'vertical' || kind === 'verticalWhole') {
-    options.brand = BRANDS.includes(brand) ? brand : replayDefaults.replayBrand;
-    if (options.brand !== 'off' && capture.game) options.game = String(capture.game);
+    options.marks = marked === false ? 'off' : 'on';
+    if (options.marks === 'on' && capture.game) options.game = String(capture.game);
     const words = String(title || '').replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
     if (words) options.title = words;
   }
