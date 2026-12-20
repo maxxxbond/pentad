@@ -24,6 +24,9 @@ test('offers curated quick actions that fit the whole dragged set', () => {
   assert.ok(ids(dragged('a.png'))[0].startsWith('pentad.images image.convert {"format":"jpg"}'));
   assert.deepEqual(quickActions(dragged('a.png', 'b.pdf'), ALL_TOOLS).map(tile => tile.label), ['Zip', 'Checksum']);
   assert.deepEqual(quickActions(dragged('song.flac'), ALL_TOOLS).map(tile => tile.label), ['To MP3', 'Trim', 'Zip', 'Checksum']);
+  // A dropped video can become a 9:16 one in one step, the whole picture over a blurred copy of itself.
+  assert.deepEqual(ids(dragged('clip.mp4')).slice(0, 4), ['pentad.media media.video {}', 'pentad.media media.gif {}',
+    'pentad.media media.vertical {"fit":"blur"}', 'pentad.media media.audio {"format":"mp3"}']);
   assert.equal(quickActions(dragged('backup.zip'), ALL_TOOLS)[0].label, 'Extract here');
   assert.deepEqual(quickActions(dragged('a.pdf'), ['pentad.checksum']).map(tile => tile.label), ['Checksum']);
   assert.deepEqual(quickActions([{ kind: 'text', value: 'hi', mimeType: 'text/plain' }], ALL_TOOLS), []);
