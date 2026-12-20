@@ -59,6 +59,7 @@ test("the manifest is shown with the widget's translations and stays untouched i
       { key: 'name', kind: 'text', label: 'Name', help: 'Who to greet.', group: 'Look' },
       { key: 'tone', kind: 'select', label: 'Tone', options: [{ value: 'loud', label: 'Loud' }, { value: 'calm', label: 'Calm' }] },
     ],
+    requires: [{ command: 'figlet', package: 'figlet', optional: true, purpose: 'Look' }, { command: 'cowsay' }],
   };
   const frozen = JSON.stringify(manifest);
   const shown = localizeManifest(manifest, own);
@@ -67,6 +68,8 @@ test("the manifest is shown with the widget's translations and stays untouched i
   assert.deepEqual(shown.settingsFields[0], { key: 'name', kind: 'text', label: '[Name]', help: '[Who to greet.]', group: '[Look]' });
   assert.deepEqual(shown.settingsFields[1], { key: 'tone', kind: 'select', label: 'Tone', options: [{ value: 'loud', label: '[Loud]' }, { value: 'calm', label: 'Calm' }] },
     'text the catalog lacks stays English for the interface catalog');
+  assert.deepEqual(shown.requires, [{ command: 'figlet', package: 'figlet', optional: true, purpose: '[Look]' }, { command: 'cowsay' }],
+    "a required program's purpose is translated, its names are not");
   assert.equal(shown.id, manifest.id);
   assert.equal(validateManifest(shown).ok, true);
   for (const none of [null, emptyCatalog, { messages: {} }]) assert.equal(localizeManifest(manifest, none), manifest);

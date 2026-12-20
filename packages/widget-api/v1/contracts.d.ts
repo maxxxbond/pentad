@@ -79,12 +79,27 @@ export interface WidgetManifest {
   /** Result sources the widget adds to Spotlight. Hosts older than this key ignore it. */
   spotlight?: SpotlightMetadata;
   /**
+   * Programs the widget runs, looked up on PATH. The host shows what is missing and offers to install
+   * the packages after the user confirms; it never installs by itself. Hosts older than this key ignore it.
+   */
+  requires?: WidgetRequirement[];
+  /**
    * Capabilities the widget may call through `services.capabilities`: unique dotted names, at most 16.
    * A call to an undeclared capability fails with `denied`. Hosts older than this key ignore it.
    */
   capabilities?: string[];
   /** Secret-store references only; never secret values. */
   credentials?: Record<string, `secret://${string}`>;
+}
+export interface WidgetRequirement {
+  /** A program name looked up on PATH, such as "yt-dlp". No directories. */
+  command: string;
+  /** The Arch package that provides it. Without one the host only names the program. */
+  package?: string;
+  /** The widget works without it, except for what `purpose` says. Default false. */
+  optional?: boolean;
+  /** What the program is for, in English, at most 80 characters; translated by the widget's catalog. */
+  purpose?: string;
 }
 export interface SpotlightMetadata {
   protocolVersion: 1;

@@ -199,5 +199,6 @@ Say in your README what the widget does and what it needs. Widgets run with the 
 
 - **Sidebar tools.** A widget in the left menu can join the tool catalog and take dropped text, files and images: the `tool` block in the [reference](../../packages/widget-api/v1/README.md#sidebar-tools).
 - **Spotlight sources.** A widget can add its own results to Spotlight with a small list program: [Spotlight sources](../../packages/widget-api/v1/README.md#spotlight-sources).
+- **Programs it runs.** Name them in `requires`, and Settings offers to install the missing ones: [Programs a widget needs](../../packages/widget-api/v1/README.md#programs-a-widget-needs).
 - **Controllers.** State shared by one placement across displays goes in a controller: [Declare configuration once](widgets.md#declare-configuration-once).
 - **Contributing a built-in widget.** A widget that belongs in Pentad itself follows the same manifest and goes through a pull request: [CONTRIBUTING](../../CONTRIBUTING.md).
