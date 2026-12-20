@@ -1,43 +1,183 @@
-name: PR 114 native runner preflight
+# Branch-only acceptance probe, never deploys, publishes packages or updates a ref.
+name: PR 114 native A/B
 on:
   push:
     branches: [ci/pentad-pr114-native-ab]
 permissions:
   contents: read
+concurrency:
+  group: ci-pentad-pr114-native-ab
+  cancel-in-progress: false
+
 jobs:
-  runner:
+  hyprland:
+    name: Exact runtime in fresh Hyprland VMs
     if: github.repository == 'maxxxbond/pentad' && github.ref == 'refs/heads/ci/pentad-pr114-native-ab'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 75
     steps:
-      - name: Prove a private UNIX socket and inventory the disposable runner
+      - name: Fetch the dedicated harness
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: harness
+          persist-credentials: false
+      - name: Fetch pristine reference
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: base
+          ref: e845011c374e32213cbce2bc3618ff8033672df5
+          persist-credentials: false
+      - name: Fetch exact pull request source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          ref: aa1b64aad05fc3528393ecc93cdda5032ccbbe2c
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.11.1'
+      - name: Prepare disposable VM host
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          sudo apt-get -q update
+          sudo apt-get -yq install --no-install-recommends acl qemu-system-x86 seabios xorriso
+          if test -c /dev/kvm; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          mkdir -p "$RUNNER_TEMP/normal"
+          { qemu-system-x86_64 --version; git --version; node --version; python3 -V;
+            if test -r /dev/kvm && test -w /dev/kvm; then echo 'Accelerator: KVM'; else echo 'Accelerator: TCG'; fi; } | tee "$RUNNER_TEMP/normal/host.txt"
+      - name: Verify the immutable release guest substrate
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 2 --max-time 500 \
+            -o pentad.iso https://github.com/maxxxbond/pentad/releases/download/v0.4.0/pentad-live-0.4.0.iso
+          echo '716bd3668a6d612c781e3c12cbbe11fe78445e91669b938b51275e3f6c443c86  pentad.iso' | sha256sum --check
+      - name: Boot the unchanged source and require staged normal-mode IPC
+        timeout-minutes: 25
+        run: |
+          timeout -k 10 1400 python3 harness/.github/pr114-native/guest.py --role base --iso "$RUNNER_TEMP/pentad.iso" --repo base --out "$RUNNER_TEMP/normal/base"
+      - name: Boot the changed source only after the control passed
+        timeout-minutes: 25
+        run: |
+          timeout -k 10 1400 python3 harness/.github/pr114-native/guest.py --role candidate --iso "$RUNNER_TEMP/pentad.iso" --repo candidate --out "$RUNNER_TEMP/normal/candidate"
+      - name: Compare normal-mode diagnostics and runtime provenance
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os, platform, shutil, socket, tempfile
+          python3 - "$RUNNER_TEMP/normal" <<'PYVM'
+          import collections, json, re, sys
           from pathlib import Path
-          with tempfile.TemporaryDirectory() as raw:
-              root = Path(raw)
-              assert root.stat().st_mode & 0o077 == 0
-              path = str(root / "loop.sock")
-              with socket.socket(socket.AF_UNIX) as server, socket.socket(socket.AF_UNIX) as client:
-                  for s in (server, client):
-                      s.settimeout(4)
-                  server.bind(path)
-                  server.listen(1)
-                  client.connect(path)
-                  peer, _ = server.accept()
-                  with peer:
-                      peer.settimeout(4)
-                      client.sendall(b"PING")
-                      assert peer.recv(4, socket.MSG_WAITALL) == b"PING"
-                      peer.sendall(b"PONG")
-                      assert client.recv(4, socket.MSG_WAITALL) == b"PONG"
-          print("Disposable host UNIX-socket ping/pong passed.")
-          print("architecture:", platform.machine())
-          print("KVM available to runner user:", os.access("/dev/kvm", os.R_OK | os.W_OK))
-          for tool in ("git", "python3", "node", "xorriso", "qemu-system-x86_64", "docker"):
-              print(f"{tool}: {shutil.which(tool) or 'not installed'}")
-          PY
-          echo 'Preflight only. No Quickshell process, QML lint, or candidate validation has run.' >> "$GITHUB_STEP_SUMMARY"
+          root = Path(sys.argv[1])
+          def load(role, name):
+              return json.loads((root / role / "guest" / name).read_text())
+          def signatures(role):
+              data = load(role, "runtime-diagnostics.json")
+              lines = data["diagnostics"]
+              assert len(lines) == data["diagnosticCount"] and all(isinstance(s, str) for s in lines)
+              def stable(s):
+                  s = re.sub(r"\x1b\[[0-9;]*m", "", s)
+                  return re.sub(r"^\[?\d{2}:\d{2}:\d{2}(?:\.\d+)?\]?\s+", "", s).strip()
+              return collections.Counter(stable(s) for s in lines)
+          base, candidate = signatures("base"), signatures("candidate")
+          extra, removed = candidate - base, base - candidate
+          same_versions = load("base", "versions.json") == load("candidate", "versions.json")
+          record = {"sameToolVersions": same_versions, "baselineWarningsOrErrors": base.total(),
+                    "candidateWarningsOrErrors": candidate.total(), "newOrIncreased": dict(extra),
+                    "goneOrDecreased": dict(removed)}
+          (root / "diagnostic-comparison.json").write_text(json.dumps(record, indent=2) + "\n")
+          print("Normal-mode diagnostics:", base.total(), "->", candidate.total())
+          if extra or not same_versions:
+              raise SystemExit("VM versions differ or new/increased runtime diagnostics; see comparison artifact")
+          PYVM
+      - name: Retain isolated VM evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr114-hyprland-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/normal
+          retention-days: 7
+          if-no-files-found: warn
+
+  native:
+    name: Real QML lint and KWin fixtures (Arch 2026-12-19)
+    if: github.repository == 'maxxxbond/pentad' && github.ref == 'refs/heads/ci/pentad-pr114-native-ab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: base
+          ref: e845011c374e32213cbce2bc3618ff8033672df5
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          ref: aa1b64aad05fc3528393ecc93cdda5032ccbbe2c
+          persist-credentials: false
+      - name: Prepare one immutable toolchain for both trees
+        timeout-minutes: 35
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/stand-input"
+          R="$RUNNER_TEMP/checks"
+          mkdir -m700 -p "$D" "$R" "$R"/{base,candidate}
+          test "$(git -C base rev-parse HEAD HEAD^{tree} | paste -sd' ')" = 'e845011c374e32213cbce2bc3618ff8033672df5 2793b265ae96e454388f9552b933976e4885307a'
+          test "$(git -C candidate rev-parse HEAD HEAD^{tree} | paste -sd' ')" = 'aa1b64aad05fc3528393ecc93cdda5032ccbbe2c e1ccb3aca915e2d05cd5a79b3aae741914f3bf74'
+          # Only committed files enter the test image or either native subject mount.
+          # The checkout .git, ignored artefacts and the helper branch are not a test input.
+          subjects="$RUNNER_TEMP/subjects"
+          mkdir -m700 -p "$subjects/base" "$subjects/candidate"
+          git -C base archive e845011c374e32213cbce2bc3618ff8033672df5 | tar -xf - -C "$subjects/base"
+          git -C candidate archive aa1b64aad05fc3528393ecc93cdda5032ccbbe2c | tar -xf - -C "$subjects/candidate"
+          cp "$subjects/base/packaging/pacman/pentad.asc" "$D"
+          cp "$subjects/base/quickshell/assets/fonts/Geist-Variable.ttf" "$D"
+          cp harness/.github/pr114-native/stand.Dockerfile "$D/Dockerfile"
+          pkg=pentad-quickshell-0.3.2-61201-x86_64.pkg.tar.zst
+          for file in "$pkg" "$pkg.sig"; do
+            curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 2 --max-time 180 \
+              -o "$D/$file" "https://github.com/maxxxbond/pentad/releases/download/v0.4.0/$file"
+          done
+          docker build --pull --build-arg "TEST_UID=$(id -u)" --build-arg "TEST_GID=$(id -g)" --iidfile "$R/image-id.txt" "$D"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" "$(cat "$R/image-id.txt")" \
+            pacman -Q kwin pentad-quickshell qt6-declarative qt6-base nodejs-lts-krypton ttf-material-symbols-variable | tee "$R/packages.txt"
+      - name: Collect native diagnostics on both exact revisions
+        timeout-minutes: 46
+        run: |
+          set -euo pipefail
+          R="$RUNNER_TEMP/checks"
+          failed=0
+          for role in base candidate; do
+            name="pentad-pr114-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$role"
+            trap 'docker rm -f "$name" >/dev/null 2>&1 || :' EXIT
+            code=0
+            timeout -k 15 1280 docker run --rm --name "$name" \
+              --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+              --pids-limit 512 --memory 5g --shm-size 384m \
+              --tmpfs /tmp:rw,exec,nosuid,nodev,size=1512m,mode=1777 \
+              --user "$(id -u):$(id -g)" \
+              --mount "type=bind,src=$RUNNER_TEMP/subjects/$role,dst=/run/pr114/source,readonly" \
+              --mount "type=bind,src=$R/$role,dst=/run/pr114/reports/checks" \
+              --mount "type=bind,src=$PWD/harness/.github/pr114-native/native-checks.py,dst=/opt/pr114/native-checks.py,readonly" \
+              "$(cat "$R/image-id.txt")" python3 -B /opt/pr114/native-checks.py "$role" /run/pr114/source /run/pr114/reports/checks || code=$?
+            docker rm -f "$name" >/dev/null 2>&1 || :
+            trap - EXIT
+            printf '%s\t%s\n' "$role" "$code" | tee -a "$R/exit-status.tsv"
+            if test "$code" -ne 0; then failed=1; fi
+          done
+          python3 harness/.github/pr114-native/native-checks.py --compare "$R/base" "$R/candidate" | tee "$R/comparison.json" || failed=1
+          exit "$failed"
+      - name: Retain native receipts, including failures on baseline
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr114-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/checks
+          retention-days: 7
+          if-no-files-found: warn
