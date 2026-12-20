@@ -411,7 +411,16 @@ class RunTests(Fixture):
         local.mkdir(parents=True)
         source = dict(log_manifest()["sources"][0], encoding="utf-16")
         (local / "manifest.json").write_text(json.dumps(log_manifest(sources=[source])))
-        out = self.start("someone.minecraft")
+        # "listening" comes before the first poll: a line written before the log is open would be
+        # read as what happened earlier, so the goal is written only once the adapter has the file.
+        opened, original = threading.Event(), adapters.Tail.open
+
+        def open_and_tell(tail, *args, **kwargs):
+            original(tail, *args, **kwargs)
+            opened.set()
+        with patch.object(adapters.Tail, "open", open_and_tell):
+            out = self.start("someone.minecraft")
+            self.assertTrue(opened.wait(5))
         with latest.open("ab") as handle:
             handle.write("[CHAT] Steve has reached the goal [Ünïcode]\n".encode("utf-16-le"))
         found = self.lines(out, 2)
