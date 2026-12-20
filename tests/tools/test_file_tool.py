@@ -177,6 +177,25 @@ class FileOperationTests(unittest.TestCase):
         self.assertIn('no audio', str(error.exception))
 
     @unittest.skipUnless(have('ffmpeg') and have('ffprobe'), 'ffmpeg is required')
+    def test_vertical_whole_picture_keeps_a_tall_video_whole(self):
+        # A phone recording taller than 9:16 with a thin red band at the very top: over the blurred
+        # copy the picture spans the height, so the band is still the first row in the middle.
+        phone = self.root / 'phone.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=blue:s=180x390:d=1:r=10',
+                        '-vf', 'drawbox=x=0:y=0:w=iw:h=20:color=red:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+                        str(phone)], check=True)
+        out = self.root / self.run_op('media.vertical', [phone], fit='blur')['outputs'][0]['name']
+        size = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                               '-of', 'csv=p=0', str(out)], capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(size, ['1080,1920'])
+        pixel = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-i', str(out), '-frames:v', '1',
+                                '-vf', 'crop=2:2:540:8', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                               capture_output=True, check=True).stdout
+        red, green, blue = pixel[:3]
+        self.assertGreater(red, 180)
+        self.assertLess(blue, 80)
+
+    @unittest.skipUnless(have('ffmpeg') and have('ffprobe'), 'ffmpeg is required')
     def test_game_clip_exports_keep_tracks_and_windows(self):
         # A replay clip as the recorder writes it: game sound and the microphone as two tracks.
         clip = self.root / 'Replay_1.mp4'

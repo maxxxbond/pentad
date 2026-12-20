@@ -79,12 +79,13 @@ def media_gif(job, options):
     return {}
 
 
-# The whole picture across the middle of a 9:16 frame, over a blurred, darkened copy of itself that
-# fills the frame: nothing of the game is cut off.
+# The whole picture in the middle of a 9:16 frame, over a blurred, darkened copy of itself that
+# fills the frame: nothing of the game is cut off. A wide picture spans the width; one taller than
+# 9:16 (a phone recording) spans the height instead of losing its top and bottom.
 VERTICAL_BLUR = ("split[back][front];"
                  "[back]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
                  "boxblur=luma_radius=40:luma_power=2:chroma_radius=20:chroma_power=2,eq=brightness=-0.06[blurred];"
-                 "[front]scale=1080:-2:flags=lanczos[picture];"
+                 "[front]scale='if(gt(a\\,9/16)\\,1080\\,-2)':'if(gt(a\\,9/16)\\,-2\\,1920)':flags=lanczos[picture];"
                  "[blurred][picture]overlay=(W-w)/2:(H-h)/2,setsar=1")
 
 
