@@ -1,0 +1,43 @@
+name: PR 114 native runner preflight
+on:
+  push:
+    branches: [ci/pentad-pr114-native-ab]
+permissions:
+  contents: read
+jobs:
+  runner:
+    if: github.repository == 'maxxxbond/pentad' && github.ref == 'refs/heads/ci/pentad-pr114-native-ab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Prove a private UNIX socket and inventory the disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, platform, shutil, socket, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as raw:
+              root = Path(raw)
+              assert root.stat().st_mode & 0o077 == 0
+              path = str(root / "loop.sock")
+              with socket.socket(socket.AF_UNIX) as server, socket.socket(socket.AF_UNIX) as client:
+                  for s in (server, client):
+                      s.settimeout(4)
+                  server.bind(path)
+                  server.listen(1)
+                  client.connect(path)
+                  peer, _ = server.accept()
+                  with peer:
+                      peer.settimeout(4)
+                      client.sendall(b"PING")
+                      assert peer.recv(4, socket.MSG_WAITALL) == b"PING"
+                      peer.sendall(b"PONG")
+                      assert client.recv(4, socket.MSG_WAITALL) == b"PONG"
+          print("Disposable host UNIX-socket ping/pong passed.")
+          print("architecture:", platform.machine())
+          print("KVM available to runner user:", os.access("/dev/kvm", os.R_OK | os.W_OK))
+          for tool in ("git", "python3", "node", "xorriso", "qemu-system-x86_64", "docker"):
+              print(f"{tool}: {shutil.which(tool) or 'not installed'}")
+          PY
+          echo 'Preflight only. No Quickshell process, QML lint, or candidate validation has run.' >> "$GITHUB_STEP_SUMMARY"
