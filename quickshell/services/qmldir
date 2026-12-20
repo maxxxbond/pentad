@@ -18,6 +18,7 @@ Worker 1.0 Worker.qml
 Capabilities 1.0 Capabilities.qml
 ModelSettings 1.0 ModelSettings.qml
 ToolPreviews 1.0 ToolPreviews.qml
+VideoMarks 1.0 VideoMarks.qml
 FilePicker 1.0 FilePicker.qml
 Wallpaper 1.0 Wallpaper.qml
 Config 1.0 Config.qml

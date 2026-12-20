@@ -294,11 +294,10 @@ Item {
     }
     function exportAs(kind) {
         const jobs = services.jobs;
-        const replay = services.instantReplay;
         const job = Rules.exportJob(kind, capture, {
             start: start,
             end: end
-        }, duration, replay && replay.settings ? replay.settings.brand : "", titleField.text, clipAudio.audioMix, clipAudio.sourceId);
+        }, duration, true, titleField.text, clipAudio.audioMix, clipAudio.sourceId);
         if (!jobs || !job || (kind !== "gif" && clipAudio.status !== "ready"))
             return;
         if (player)

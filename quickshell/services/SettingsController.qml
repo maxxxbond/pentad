@@ -6,6 +6,7 @@ import '../logic/settings-catalog.mjs' as Catalog
 import '../logic/settings-controller.mjs' as Logic
 import '../logic/settings-nav.mjs' as Nav
 import '../logic/settings-state.mjs' as State
+import '../logic/workspaces.mjs' as Workspaces
 
 QtObject {
     id: root
@@ -180,6 +181,19 @@ QtObject {
         layoutEditOpen = false;
     }
 
+    // The marks on vertical videos are placed in the media tool of the left panel: Settings steps aside,
+    // and the panel opens on the focused screen with Vertical video chosen.
+    function openVideoMarks() {
+        const workspace = services.toolWorkspace;
+        const focused = Workspaces.focusedOutput(services.hyprland ? services.hyprland.state : null);
+        if (!workspace || !services.popups || !focused)
+            return false;
+        close();
+        workspace.requestAction('pentad.media', 'media.vertical');
+        services.popups.open('left', focused.name);
+        return true;
+    }
+
     function openWelcome() {
         close();
         welcomeStep = 0;
@@ -228,6 +242,7 @@ QtObject {
 
     function runAction(name) {
         if (name === 'screenshots.open') return services.screenshot.openSettings();
+        if (name === 'videomarks.open') return openVideoMarks();
         if (name === 'gamehub.open') {
             if (!services.instantReplay) return false;
             services.instantReplay.openHub("");

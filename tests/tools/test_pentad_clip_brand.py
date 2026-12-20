@@ -107,6 +107,66 @@ class ClipBrandTest(unittest.TestCase):
         self.assertEqual(len(lines), brand.TITLE_LINES)
         self.assertTrue(lines[-1].endswith("…"))
 
+    def test_the_layout_follows_the_older_choice_until_it_is_saved(self):
+        self.assertEqual(brand.marks_of({}), brand.template("stamp"))
+        self.assertEqual(brand.marks_of({"replayBrand": "edge"}), brand.template("edge"))
+        self.assertEqual(brand.marks_of({"replayBrand": "off"}), brand.template("none"))
+        own = brand.template("none", "  @max  bond ")
+        self.assertEqual(own["text"], "@max bond")
+        self.assertEqual(brand.marks_of({"replayBrand": "edge", "videoMarks": own}), own)
+        broken = brand.template("stamp")
+        broken["crop"][0]["x"] = 2
+        self.assertFalse(brand.valid_marks(broken))
+        self.assertEqual(brand.marks_of({"videoMarks": broken, "replayBrand": "off"}), brand.template("none"))
+        (self.root / "pentad").mkdir()
+        (self.root / "pentad/interface.json").write_text(json.dumps({"videoMarks": own}))
+        self.assertEqual(brand.load_marks(self.root / "pentad"), own)
+        self.assertEqual(brand.load_marks(self.root / "nowhere"), brand.template("stamp"))
+
+    @unittest.skipUnless(HAVE_CAIRO, "pycairo is not installed")
+    def test_marks_go_where_the_layout_puts_them(self):
+        marks = brand.template("stamp", "@player")
+        for item in marks["whole"]:
+            item["on"] = item["id"] in ("logo", "stamp", "moment", "caption", "text")
+        boxes = brand.render_marks(self.root / "a.png", marks, "blur", (1920, 1080), game="A game", fact="Ace",
+                                   system="Arch Linux", title="Clutch")
+        by = {box["id"]: box for box in boxes}
+        self.assertEqual(set(by), {"logo", "stamp", "moment", "caption", "text"})
+        # The logo and the stamp stand on one line above the picture (top 656), centred on each other.
+        self.assertLessEqual(by["stamp"]["y"] + by["stamp"]["height"], 656 - brand.GAP + 0.5)
+        middle = lambda box: box["y"] + box["height"] / 2
+        self.assertAlmostEqual(middle(by["logo"]), middle(by["stamp"]), delta=1)
+        self.assertAlmostEqual(by["stamp"]["x"] + by["stamp"]["width"], 1080 - brand.MARGIN, delta=1)
+        # The moment and the caption stack under the picture in that order.
+        self.assertGreaterEqual(by["moment"]["y"], 656 + 608 + brand.GAP - 0.5)
+        self.assertGreater(by["caption"]["y"], by["moment"]["y"] + by["moment"]["height"])
+        self.assertEqual(by["text"]["y"], brand.SAFE_TOP)
+        # A larger size draws larger, and a mark with nothing to show is left out.
+        for item in marks["whole"]:
+            if item["id"] == "text":
+                item["size"] = "l"
+        bigger = {box["id"]: box for box in brand.render_marks(self.root / "b.png", marks, "blur", (1920, 1080),
+                                                                system="Arch Linux", title="")}
+        self.assertGreater(bigger["text"]["width"], by["text"]["width"])
+        self.assertNotIn("caption", bigger)
+        self.assertNotIn("logo", bigger)
+        for item in marks["whole"]:
+            item["on"] = False
+        self.assertIsNone(brand.render_marks(self.root / "c.png", marks, "blur"))
+        self.assertFalse((self.root / "c.png").exists())
+
+    @unittest.skipUnless(HAVE_CAIRO, "pycairo is not installed")
+    def test_the_preview_shows_samples_and_tells_where_marks_went(self):
+        out = self.root / "preview.png"
+        result = brand.preview({"marks": brand.template("stamp"), "fit": "blur", "width": 1920, "height": 1080,
+                                "out": str(out), "samples": {"game": "Game", "moment": "3 kills", "caption": "Caption"}})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["picture"], {"top": 656, "height": 608})
+        self.assertEqual({box["id"] for box in result["boxes"]}, {"logo", "stamp", "moment", "caption"})
+        self.assertTrue(out.exists())
+        self.assertFalse(brand.preview({"marks": {}, "out": str(out)})["ok"])
+        self.assertFalse(brand.preview({"marks": brand.template("stamp"), "out": str(self.root / "x.txt")})["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -47,7 +47,7 @@ const toolActions = {
     { id: 'media.gif', label: 'To GIF', verb: 'Make GIF', accepts: ['video/*'], max: 10, options: [choice('width', 'Width', [['320', '320'], ['480', '480'], ['640', '640'], ['800', '800']], '480'), choice('fps', 'Frame rate', [['10', '10 fps'], ['15', '15 fps'], ['24', '24 fps']], '15')], timeoutMs: 30 * MINUTE },
     { id: 'media.audio', label: 'Audio', verb: 'Convert', options: [choice('format', 'Format', [['mp3', 'MP3'], ['m4a', 'M4A'], ['opus', 'Opus'], ['flac', 'FLAC'], ['wav', 'WAV']], 'mp3')], timeoutMs: 60 * MINUTE },
     { id: 'media.trim', label: 'Trim', verb: 'Trim', max: 1, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 30 * MINUTE },
-    { id: 'media.vertical', label: 'Vertical video', verb: 'Make vertical', accepts: ['video/*'], max: 10, options: [choice('fit', 'Fit', [['crop', 'Crop the middle'], ['blur', 'Whole, blurred behind']], 'crop'), text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
+    { id: 'media.vertical', label: 'Vertical video', verb: 'Make vertical', accepts: ['video/*'], max: 10, options: [choice('fit', 'Fit', [['crop', 'Crop the middle'], ['blur', 'Whole, blurred behind']], 'crop'), choice('marks', 'Marks', [['on', 'On'], ['off', 'Off']], 'on'), Object.assign(text('title', 'Caption', 'Words under the picture', false), { when: { id: 'marks', equals: 'on' } }), text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
     { id: 'media.fit', label: 'Fit for chat', verb: 'Fit', accepts: ['video/*'], max: 10, options: [choice('size', 'Size', [['8', '8 MB'], ['10', '10 MB'], ['25', '25 MB'], ['50', '50 MB']], '10'), text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
   ],
   'pentad.archive': [
@@ -113,6 +113,12 @@ export function shownOptions(action, asked, options) {
     || String(options?.[option.id] ?? '') !== '');
 }
 
+// Whether an option is shown with the current values: one with `when` { id, equals } only while that
+// other option has that value (the caption only while marks are drawn).
+export function optionShown(option, options) {
+  return !option?.when || String(options?.[option.when.id] ?? '') === option.when.equals;
+}
+
 // The option a failed run asks for, or '': a helper that needs a password says so in its reason
 // ("… is encrypted; enter its password", "Wrong password").
 export function requestedOption(action, reason) {
@@ -141,7 +147,7 @@ export function requestFor(action, items, options) {
   const values = {};
   for (const option of action.options || []) {
     const value = options?.[option.id];
-    if (value === undefined || value === null || String(value).trim() === '') continue;
+    if (value === undefined || value === null || String(value).trim() === '' || !optionShown(option, options)) continue;
     values[option.id] = option.type === 'password' ? String(value) : String(value).trim();
   }
   return { operation: action.id, inputs: items.map(item => item.uri), options: values, timeoutMs: action.timeoutMs || 5 * MINUTE };

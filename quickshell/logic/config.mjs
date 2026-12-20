@@ -33,6 +33,7 @@ import { GUIDE_CHOICES, LIGHTBAR_CHOICES, gamepadDefaults } from './gamepad.mjs'
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { defaults as ringDefaults, parseRing } from './ring.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
+import { fromBrand, template as marksTemplate, validMarks } from './video-marks.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
 import { hubDefaults, validateHub } from './game-hub.mjs';
 import { soundDefaults, validateSounds } from './sounds.mjs';
@@ -90,7 +91,7 @@ export const defaults = {
     replayAudioSource: replayDefaults.replayAudioSource, replayPerGame: replayDefaults.replayPerGame,
     replayFolderLimit: replayDefaults.replayFolderLimit, replayCopy: replayDefaults.replayCopy,
     replaySound: replayDefaults.replaySound, replayIndicator: replayDefaults.replayIndicator, replayBrand: replayDefaults.replayBrand,
-    replayShoutMarks: replayDefaults.replayShoutMarks,
+    replayShoutMarks: replayDefaults.replayShoutMarks, videoMarks: marksTemplate('stamp'),
     gameUpscale: graphicsDefaults.gameUpscale, gameUpscaleQuality: graphicsDefaults.gameUpscaleQuality,
     gameUpscaleSharpness: graphicsDefaults.gameUpscaleSharpness, gameFpsLimit: graphicsDefaults.gameFpsLimit,
     gameLowLatency: graphicsDefaults.gameLowLatency, gameScreen: graphicsDefaults.gameScreen,
@@ -259,6 +260,9 @@ export function parseDocument(name, text) {
       if (!validGameRules(value.gameRules)) throw new Error('Invalid game rules');
       if (!validCareChoices(value)) throw new Error('Invalid play time reminders');
       validateReplay(value);
+      // The marks on vertical videos; a document from before they could be moved keeps its look.
+      if (input.videoMarks === undefined) value.videoMarks = fromBrand(value.replayBrand);
+      if (!validMarks(value.videoMarks)) throw new Error('Invalid marks on vertical videos');
       validateGraphics(value);
       validateHub(value);
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');

@@ -100,11 +100,24 @@ def _picture_size(job, name):
         raise ToolError('No usable stream found') from None
 
 
+def _marks(options):
+    """The layout to draw, or None: `marks` "on" takes the person's own (interface.json videoMarks), "off"
+    none. A job from before marks could be moved carries `brand` (or nothing): its old look, the
+    caption alone for "off"."""
+    import pentad_clip_brand as mark
+    chosen = choice(options, 'marks', ('on', 'off', ''), '')
+    if chosen == 'off':
+        return None
+    if chosen == 'on':
+        return mark.load_marks()
+    return mark.from_brand(choice(options, 'brand', ('hallmark', 'edge', 'off'), 'off'))
+
+
 def _brand(job, path, name, options, fit):
-    """The mark over the vertical frame (tools/pentad_clip_brand.py) as a PNG in the work folder, or
-    None for `brand` "off" without a title, without pycairo, or when it cannot be drawn."""
-    brand = choice(options, 'brand', ('hallmark', 'edge', 'off'), 'off')
-    if brand == 'off' and not str(options.get('title') or '').strip():
+    """The marks over the vertical frame (tools/pentad_clip_brand.py) as a PNG in the work folder, or
+    None when nothing is to be drawn, without pycairo, or when it cannot be drawn."""
+    marks = _marks(options)
+    if not marks:
         return None
     import pentad_clip_brand as mark
     game = str(options.get('game') or '')
@@ -116,9 +129,9 @@ def _brand(job, path, name, options, fit):
     except OSError:
         when = None
     try:
-        drawn = mark.render(target, brand, fit, _picture_size(job, name), game=game, logo=mark.game_art(game),
-                            fact=mark.moment(path), system=mark.system_name(), when=when,
-                            title=str(options.get('title') or ''))
+        drawn = mark.render_marks(target, marks, fit, _picture_size(job, name), game=game, logo=mark.game_art(game),
+                                  fact=mark.moment(path), system=mark.system_name(), when=when,
+                                  title=str(options.get('title') or ''))
     except Exception:  # the mark is decoration: a clip without it beats no clip
         return None
     return target if drawn else None
@@ -230,7 +243,8 @@ def _map_mix(graph):
 def media_vertical(job, options):
     """A 9:16 video for phones and short-video apps, 1080 × 1920, with every audio track mixed into one,
     since those apps play only the first. `fit` is "crop" (the middle of a wide picture fills the
-    frame) or "blur" (the whole picture over a blurred copy of itself). `brand` "hallmark" or "edge"
+    frame) or "blur" (the whole picture over a blurred copy of itself). `marks` "on" draws the person's
+    marks (their layout in interface.json), "off" none; older jobs carry `brand` "hallmark" or "edge"
     lays a small mark over it (the game's logo, what a game adapter caught, Pentad and the system;
     tools/pentad_clip_brand.py), "off" (the default) none; `game` names the game's clips folder and
     `title` puts the person's own words under the picture."""

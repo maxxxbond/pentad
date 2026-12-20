@@ -156,6 +156,16 @@ Item {
         for (const option of (action && action.options) || []) if (option.type !== 'password') stored[option.id] = options[option.id];
         services.toolWorkspace.setDraft(toolId, { files: files, actionId: actionId, options: stored, jobId: jobId, result: result, message: message });
     }
+    // Another surface asked for one of this tool's actions (Settings' "Marks on vertical videos").
+    function takeRequestedAction() {
+        const requested = services.toolWorkspace && services.toolWorkspace.takeRequestedAction ? services.toolWorkspace.takeRequestedAction(toolId) : '';
+        if (requested && actions.some(item => item.id === requested)) selectAction(requested);
+    }
+    Connections {
+        target: root.services.toolWorkspace || null
+        ignoreUnknownSignals: true
+        function onRequestedActionChanged() { root.takeRequestedAction(); }
+    }
     function restore() {
         const draft = services.toolWorkspace.draftFor(toolId);
         if (draft && typeof draft === 'object') {
@@ -171,6 +181,7 @@ Item {
             else if (jobs ? Jobs.isActive(known) : draft.jobId && services.fileTools.requests[draft.jobId]) jobId = draft.jobId;
         }
         if (!actionId) selectAction(Files.pickAction(toolId, files, ''));
+        takeRequestedAction();
         if (Files.actionsFor(toolId).some(item => (item.options || []).some(option => option.source === 'ocr-languages')))
             languageJob = services.fileTools.run('ocr.languages', [], {}, undefined, 15000);
     }
@@ -348,6 +359,7 @@ Item {
             delegate: Column {
                 id: optionBlock
                 required property var modelData
+                visible: Files.optionShown(modelData, root.options)
                 width: content.width
                 spacing: Metrics.space1
                 Caption { text: root.tr(optionBlock.modelData.label) }
@@ -400,6 +412,18 @@ Item {
                     }
                 }
             }
+        }
+
+        // Where the marks of a vertical video go (the game hub's clips use the same places).
+        VideoMarksEditor {
+            objectName: root.toolId + '-marks'
+            visible: root.actionId === 'media.vertical' && root.options.marks !== 'off' && !!root.services.videoMarks
+            width: content.width
+            services: root.services
+            fit: root.options.fit || 'crop'
+            file: root.files.length ? root.files[0] : null
+            title: root.options.title || ''
+            interactive: !root.running
         }
 
         // Run

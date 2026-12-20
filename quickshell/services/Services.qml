@@ -464,6 +464,12 @@ QtObject {
     readonly property ToolPreviews toolPreviews: ToolPreviews {
         helperPath: container.config.helperPath.replace(/pentad-files\.py$/, 'pentad_shelf_preview.py')
     }
+    readonly property VideoMarks videoMarks: VideoMarks {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+        helperPath: container.config.helperPath.replace(/pentad-files\.py$/, 'pentad_clip_brand.py')
+    }
     readonly property Plugins plugins: Plugins {
         safeMode: container.safeMode
         services: container
