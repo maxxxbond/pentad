@@ -414,10 +414,10 @@ def _edge(cr, parts, alpha):
 
 def picture_box(fit, width, height):
     """Where the game's picture sits in the 9:16 frame: (top, height). Cropped, it fills the frame;
-    whole, it runs across the middle."""
+    whole, it runs across the middle, or fills the height when it is taller than 9:16."""
     if fit != 'blur' or width <= 0 or height <= 0:
         return 0, HEIGHT
-    shown = round(WIDTH * height / width / 2) * 2
+    shown = min(HEIGHT, round(WIDTH * height / width / 2) * 2)
     return (HEIGHT - shown) // 2, shown
 
 

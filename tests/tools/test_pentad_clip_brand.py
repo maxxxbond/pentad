@@ -68,6 +68,8 @@ class ClipBrandTest(unittest.TestCase):
         self.assertEqual(brand.picture_box("blur", 1920, 1080), (656, 608))
         self.assertEqual(brand.picture_box("crop", 1920, 1080), (0, 1920))
         self.assertEqual(brand.picture_box("blur", 0, 0), (0, 1920))
+        # Taller than 9:16 (a phone recording): the picture fills the height, nothing runs off the frame.
+        self.assertEqual(brand.picture_box("blur", 1080, 2340), (0, 1920))
 
     def test_off_and_unknown_styles_draw_nothing(self):
         self.assertFalse(brand.render(self.root / "a.png", "off"))
