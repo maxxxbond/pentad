@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
-  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, groupVersions, trashCommand, pruneList, sortedPlace, soundSource,
+  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, groupVersions, trashCommand, fileBusy, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailMade, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES, saveTimeoutMs,
 } from '../../quickshell/logic/instant-replay.mjs';
@@ -493,4 +493,32 @@ test('a buffer of an hour or two keeps the whole session on the disk', () => {
   assert.equal(saveTimeoutMs(0), 15000);
   assert.equal(saveTimeoutMs(7200), 15000 + 144000);
   assert.equal(parseDocument('interface', JSON.stringify({ replayLength: 7200 })).ok, true);
+});
+
+test('fileBusy keeps a clip that a waiting or running job reads or writes', () => {
+  const trim = state => ({
+    state,
+    inputs: [{ uri: 'file:///home/me/Videos/Clips/Counter-Strike%202/Replay_2026-12-20_01-08-54.mp4' }],
+    outputs: state === 'running' ? [] : [{ uri: 'file:///mnt/storage/Videos/Clips/Counter-Strike%202/Replay_2026-12-20_01-08-54-trimmed.mp4' }]
+  });
+  const clip = '/mnt/storage/Videos/Clips/Counter-Strike 2/Replay_2026-12-20_01-08-54.mp4';
+  assert.equal(fileBusy([trim('running')], clip), true, 'the input, named through the link');
+  assert.equal(fileBusy([trim('queued')], clip), true, 'a job still waiting');
+  assert.equal(fileBusy([Object.assign(trim('queued'), { inputs: [] })], clip.replace('.mp4', '-trimmed.mp4')), true, 'the output');
+  assert.equal(fileBusy([trim('done'), trim('failed')], clip), false, 'finished jobs let go');
+  assert.equal(fileBusy([trim('running')], '/mnt/storage/Videos/Clips/Other/Replay_2026-12-20_01-08-54.mp4'), false, 'another game');
+  assert.equal(fileBusy([{ state: 'running', inputs: [{ uri: 'file:///x/%E0%A4%A' }] }], '/x/a.mp4'), false, 'a broken uri');
+  assert.equal(fileBusy(null, clip), false);
+  assert.equal(fileBusy([trim('running')], ''), false);
+});
+
+test('pruneList never deletes a clip a job is working on', () => {
+  const captures = [
+    { path: '/c/G/Replay_1.mp4', modified: 1, bytes: 6e9 },
+    { path: '/c/G/Replay_2.mp4', modified: 2, bytes: 6e9 },
+    { path: '/c/G/Replay_3.mp4', modified: 3, bytes: 1e9 }
+  ];
+  const jobs = [{ state: 'running', inputs: [{ uri: 'file:///c/G/Replay_1.mp4' }], outputs: [] }];
+  assert.deepEqual(pruneList(captures, 5), ['/c/G/Replay_1.mp4', '/c/G/Replay_2.mp4']);
+  assert.deepEqual(pruneList(captures, 5, jobs), ['/c/G/Replay_2.mp4']);
 });

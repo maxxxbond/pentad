@@ -432,9 +432,9 @@ export function moveCommand(path, folder) {
 const OWN_NAME = /^(Replay|Video|Recording|Screenshot)_[0-9_-]+\.(mp4|mkv|webm|flv|mov|png)$/;
 
 // The files to delete so the clips folder fits in `limitGb`: Pentad's own captures (Replay_,
-// Video_, Recording_, Screenshot_ with a time stamp), oldest first. The newest capture always stays. `captures` from
-// parseCaptures with every file.
-export function pruneList(captures, limitGb) {
+// Video_, Recording_, Screenshot_ with a time stamp), oldest first. The newest capture always stays, and
+// so does a file a job is still working on (fileBusy with `jobs`). `captures` from parseCaptures with every file.
+export function pruneList(captures, limitGb, jobs) {
   if (!(limitGb > 0) || !Array.isArray(captures)) return [];
   const limit = limitGb * 1e9;
   let total = captures.reduce((sum, item) => sum + (item.bytes || 0), 0);
@@ -444,7 +444,7 @@ export function pruneList(captures, limitGb) {
   const out = [];
   for (const item of ours) {
     if (total <= limit) break;
-    if (item === newest) continue;
+    if (item === newest || fileBusy(jobs, item.path)) continue;
     out.push(item.path);
     total -= item.bytes || 0;
   }
@@ -624,6 +624,31 @@ function Rules_isScreenshot(item) {
 export function trashCommand(path) {
   const file = String(path || '');
   return file.startsWith('/') ? ['gio', 'trash', '--', file] : [];
+}
+
+// Whether a job that is still waiting or running reads or writes the file at `path`, so it must not
+// be deleted yet: deleting a clip while its trimmed copy is made loses the clip and fails the job.
+// Paths are compared by their last two parts (game folder and file name), because a job names a
+// file through the clips folder's link (~/Videos/Clips) and its output through the real folder.
+export function fileBusy(jobs, path) {
+  const tail = file => String(file || '').replace(/\/+$/, '').split('/').slice(-2).join('/');
+  const wanted = tail(path);
+  if (!wanted || !Array.isArray(jobs)) return false;
+  for (const job of jobs) {
+    if (!isObject(job) || (job.state !== 'queued' && job.state !== 'running')) continue;
+    const files = [].concat(Array.isArray(job.inputs) ? job.inputs : [], Array.isArray(job.outputs) ? job.outputs : []);
+    for (const file of files) {
+      const uri = isObject(file) ? String(file.uri || '') : '';
+      let local = '';
+      try {
+        local = uri.startsWith('file://') ? decodeURIComponent(uri.slice(7)) : '';
+      } catch (error) {
+        local = '';
+      }
+      if (local && tail(local) === wanted) return true;
+    }
+  }
+  return false;
 }
 
 // How long a finished export of a clip stays under it in the hub, so the result can be watched.

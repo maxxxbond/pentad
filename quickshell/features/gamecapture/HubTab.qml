@@ -44,9 +44,23 @@ Item {
             if (col >= 0) {
                 focusRow = row;
                 focusCol = col;
-                return;
+                return true;
             }
         }
+        return false;
+    }
+    // When rows come or go (a clip's new version, an export's row), the focus stays on the item it
+    // was on instead of on its old row and column, which may now hold another button: a press meant
+    // for one button must never land on Delete. `shownRows` are the rows as they were: the row and
+    // column have not moved yet when the rows change, so they still point into those.
+    property var shownRows: []
+    onRowsChanged: {
+        const before = (shownRows || []).map(row => Array.isArray(row) ? row.filter(Boolean) : []);
+        shownRows = rows;
+        const spot = Library.clampFocus(before.map(row => row.length), { row: focusRow, col: focusCol });
+        const held = spot.row < 0 ? null : before[spot.row][spot.col] || null;
+        if (held)
+            focusOn(held);
     }
     function command(name) {
         // An item that takes the arrows itself (a trim handle held, a video to wind) gets them first:

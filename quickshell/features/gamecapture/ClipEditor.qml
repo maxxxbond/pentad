@@ -39,6 +39,8 @@ Item {
     signal versionRequested(string path)
     // Moves the open file to the trash.
     signal deleteRequested(string path)
+    // While a job still makes something from this file (or makes this file), it cannot be deleted.
+    readonly property bool busy: !!services.jobs && Rules.fileBusy(services.jobs.jobs, path)
     // The versions of this clip ({ path, … }, the original first) and how to name one.
     property var versions: []
     property var versionLabel: path => ''
@@ -903,14 +905,16 @@ Item {
                 variant: asking ? 'danger' : 'quiet'
                 leadingIcon: root.icon('tools/delete')
                 text: asking ? root.t('Move to trash?') : root.t('Delete')
-                accessibleName: asking ? root.t('Press again to move this file to the trash') : root.t('Delete')
-                enabled: root.path !== ''
+                accessibleName: root.busy ? root.t('Delete, after the video is processed') : asking ? root.t('Press again to move this file to the trash') : root.t('Delete')
+                enabled: root.path !== '' && !root.busy
                 onClicked: {
                     if (!asking) {
                         asking = true;
                         return;
                     }
                     asking = false;
+                    if (root.busy)
+                        return;
                     if (root.player)
                         root.player.pause();
                     root.deleteRequested(root.path);
@@ -925,6 +929,15 @@ Item {
                     target: root
                     function onPathChanged() {
                         trash.asking = false;
+                    }
+                    // The question only stands while the focus stays on it and nothing is processed.
+                    function onFocusedItemChanged() {
+                        if (root.focusedItem !== trash)
+                            trash.asking = false;
+                    }
+                    function onBusyChanged() {
+                        if (root.busy)
+                            trash.asking = false;
                     }
                 }
             }

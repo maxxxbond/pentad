@@ -249,6 +249,7 @@ QtObject {
         gameQuality: container.gameHub.replayQuality
         privacy: container.gameHub
         sounds: container.sounds
+        jobs: container.jobs
         preview: container.preview
         safeMode: container.safeMode
     }

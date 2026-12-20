@@ -48,6 +48,8 @@ QtObject {
     property var i18n
     property bool preview: false
     property bool safeMode: false
+    // services.jobs: a clip a job is still making something from is neither trashed nor pruned.
+    property var jobs: null
 
     readonly property var documentValue: config && config.documents && config.documents.interface ? config.documents.interface : ({})
     readonly property var baseSettings: Rules.replaySettings(documentValue)
@@ -566,6 +568,10 @@ QtObject {
     function trashCapture(path) {
         const argv = Rules.trashCommand(path);
         if (!live || !argv.length || trasher.running) return false;
+        if (Rules.fileBusy(jobs ? jobs.jobs : [], path)) {
+            Quickshell.execDetached(["notify-send", "-a", "Pentad", "--", root.t("Still processing this video"), root.t("It can be deleted once its export is done.")]);
+            return false;
+        }
         trasher.path = path;
         trasher.command = argv;
         trasher.running = true;
@@ -791,7 +797,7 @@ QtObject {
         stderr: StdioCollector {}
         onExited: function(code) {
             if (code !== 0) return;
-            const doomed = Rules.pruneList(Rules.parseCaptures(String(pruneOut.text || ""), root.directory, Infinity), root.settings.folderLimit);
+            const doomed = Rules.pruneList(Rules.parseCaptures(String(pruneOut.text || ""), root.directory, Infinity), root.settings.folderLimit, root.jobs ? root.jobs.jobs : []);
             if (doomed.length) Quickshell.execDetached(["rm", "-f", "--"].concat(doomed));
             if (doomed.length && root.overlayOpen) Qt.callLater(root.refreshCaptures);
         }
