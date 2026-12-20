@@ -316,10 +316,18 @@ QtObject {
             pruner.running = true;
         }
     }
-    // Puts a capture on the clipboard as a file, ready to paste into a chat or a file manager.
-    function copyCapture(path) {
+    // Put image bytes or a file URI on the clipboard, ready to paste into a chat or file manager.
+    // Returning true admits the request; only the job's exit confirms the copy. Automatic
+    // copies after a save use the same bounded job without subscribing to its result.
+    property var captureCopyJob: null
+    function copyCapture(path, done) {
         if (!live || !path) return false;
-        Quickshell.execDetached(Rules.copyCommand(path));
+        if (!captureCopyJob) captureCopyJob = Qt.createComponent("SpotlightCommand.qml");
+        if (captureCopyJob.status !== Component.Ready) return false;
+        const job = captureCopyJob.createObject(root, { argv: Rules.copyCommand(path) });
+        if (!job) return false;
+        if (typeof done === "function") job.finished.connect(done);
+        job.running = true;
         return true;
     }
 

@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 import urllib.request
+from itertools import count
 from pathlib import Path
 from unittest.mock import patch
 
@@ -401,6 +402,70 @@ class RunTests(Fixture):
         self.assertEqual(len(handles), 1)
         self.addCleanup(handles[0].close)
         self.assertTrue(handles[0].closed)
+
+    def test_log_lines_written_at_readiness_are_live_exactly_once(self):
+        path = self.base / "home" / "game" / "logs" / "latest.log"
+        path.parent.mkdir(parents=True)
+        local = self.base / "data" / "pentad" / "adapters" / "someone.minecraft"
+        local.mkdir(parents=True)
+        source = dict(log_manifest()["sources"][0], encoding="utf-16")
+        (local / "manifest.json").write_text(json.dumps(log_manifest(sources=[source])))
+        header = "Setting user: Steve\n"
+        goal = "[CHAT] Steve has reached the goal [{}]\n"
+        original_get = adapters.Inbox.get
+
+        scenarios = [("append", 0), ("rotate", 0), ("create", 0), ("retry", 0), ("retry-rotate", 0),
+                     ("append", 2100), ("retry", 2100)]
+        for action, old_lines in scenarios:
+            with self.subTest(action=action, old_lines=old_lines):
+                if action == "create":
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_text(header + goal.format("Old") + "other log line\n" * old_lines, encoding="utf-16")
+                trace = self.base / "trace.jsonl"
+                trace.unlink(missing_ok=True)
+                stop, messages = threading.Event(), []
+                refuse_first_open = action.startswith("retry")
+
+                def open_log(name, mode, **kwargs):
+                    nonlocal refuse_first_open
+                    if name == path and mode == "rb" and refuse_first_open:
+                        refuse_first_open = False
+                        raise PermissionError("test: startup log temporarily unreadable")
+                    return open(name, mode, **kwargs)
+
+                def on_emit(message, _):
+                    messages.append(message)
+                    if message.get("status") != "listening":
+                        return
+                    if action in ("rotate", "retry-rotate"):
+                        path.rename(path.with_suffix(".old"))
+                    if action in ("rotate", "create", "retry-rotate"):
+                        path.write_text(header, encoding="utf-16")
+                    with path.open("a", encoding="utf-16") as log:
+                        log.write(goal.format("Ünïcode"))
+
+                def drain(inbox, _):
+                    item = original_get(inbox, 0)
+                    if item is None:
+                        stop.set()
+                    return item
+
+                # Drive the ordinary poll loop without a scheduler race or a real timeout.
+                with patch.object(adapters, "emit", on_emit), patch.object(adapters.Inbox, "get", drain), \
+                        patch.object(adapters.time, "monotonic", side_effect=count(1)), \
+                        patch.object(adapters, "open", open_log, create=True):
+                    self.assertEqual(adapters.run("someone.minecraft", record=str(trace), env=self.env, stop=stop), 0)
+                self.assertFalse(refuse_first_open)
+                self.assertEqual(messages[0]["status"], "listening")
+                self.assertEqual([msg["event"]["label"] for msg in messages if "event" in msg], ["Ünïcode"])
+                recorded = [json.loads(line) for line in trace.read_text().splitlines()]
+                self.assertEqual([entry["line"] for entry in recorded if not entry.get("catchUp")][-1],
+                                 goal.format("Ünïcode").rstrip())
+                if old_lines:
+                    self.assertTrue(any(entry.get("catchUp") and entry["line"] == goal.format("Old").rstrip()
+                                        for entry in recorded))
+                    self.assertLessEqual(len(recorded), 2001)
 
     def test_utf16_logs(self):
         logs = self.base / "home" / "game" / "logs"

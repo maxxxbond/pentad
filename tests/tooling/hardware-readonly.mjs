@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { undefinedQmlAssignment } from '../../scripts/qml-runtime-diagnostics.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const sampleMarker = 'PENTAD_HARDWARE_READONLY ';
@@ -34,6 +35,7 @@ export function classifyRuntimeErrors(output) {
     [/Detected function .* in Connections element[^\n]*no signal .* matches/i, 'qml-connections-signal-mismatch'],
     [/Connections[^\n]*(?:(?:signal|function)[^\n]*(?:not|no signal|no matching|doesn't|cannot|missing)|(?:not|no signal|no matching|doesn't|cannot|missing)[^\n]*(?:signal|function))/i, 'qml-connections-signal-mismatch'],
     [/(?:Cannot assign to non-existent property|Cannot connect .* to .* signal)/i, 'qml-binding-or-signal-error'],
+    [undefinedQmlAssignment, 'qml-binding-or-signal-error'],
     [/Failed to load configuration|Failed to load QML|QML.*(?:failed|error)/i, 'qml-load-error'],
   ];
   for (const [pattern, code] of patterns) if (pattern.test(output)) errors.push(code);

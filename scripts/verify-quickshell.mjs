@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { meetsFloor, parseVersion } from './check-quickshell.mjs';
+import { undefinedQmlAssignment } from './qml-runtime-diagnostics.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const graphicalScenarios = [
@@ -83,7 +84,7 @@ export function assessScenarioReport(report, log = '') {
   if (failed.some((item) => item.status === 'blocked'))
     return { status: 'blocked', reason: `blocked checks: ${[...new Set(failed.filter((item) => item.status === 'blocked').map((item) => item.name))].join(', ')}` };
   if (failed.length) return { status: 'fail', reason: `failed checks: ${[...new Set(failed.map((item) => item.name))].join(', ')}` };
-  if (runtimeFailure.test(log)) return { status: 'fail', reason: 'runtime warning/error found in scenario output' };
+  if (runtimeFailure.test(log) || undefinedQmlAssignment.test(log)) return { status: 'fail', reason: 'runtime warning/error found in scenario output' };
   return { status: 'pass', reason: '' };
 }
 
@@ -331,7 +332,7 @@ export async function main(argv = process.argv.slice(2)) {
       font: { requested: hostFont.requested, resolved: hostFont.resolved, staged: stagedFont.staged, reason: stagedFont.reason },
     };
     records.push(await commandStep('build-quickshell', process.execPath,
-      ['scripts/build-quickshell.mjs'], env, reportDir));
+      ['scripts/build-quickshell.mjs', '--output', path.join(scratch, 'quickshell-build')], env, reportDir));
     const unitFiles = [];
     for (const folder of ['tests/tooling', 'tests/quickshell']) {
       for (const item of (await readdir(path.join(repo, folder))).sort())
