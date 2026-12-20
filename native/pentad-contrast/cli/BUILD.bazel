@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# The command that Pentad runs: glue in the Rust dialect, proved memory safe, with no contract.
+rattle_binary(
+    name = "pentad-contrast",
+    root = "src/main.rs",
+    deps = [
+        "//contrast",
+        "@rattle//library/std",
+    ],
+)

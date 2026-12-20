@@ -1,0 +1,9 @@
+"""pentad-contrast: Pentad's palette contrast gate, proved in Rattle. See README.md."""
+
+module(name = "pentad_contrast")
+
+bazel_dep(name = "rattle")
+
+# Rattle has no registry: point at a checkout of its `rattle/` folder with
+#   bazel build --override_module=rattle=/path/to/rattle-repo/rattle //...
+# or put that line in user.bazelrc (see build.sh).

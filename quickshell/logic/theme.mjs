@@ -228,15 +228,12 @@ export function derivedRoles(base) {
   return roles;
 }
 
-// The contrast rules a palette has to keep, checked on all three tonal levels. Returns the rules
-// that fail as text; an empty list means the palette is usable. The built-in palettes are tested
-// against it, and a generated palette must be too before it is applied.
-export function contrastProblems(tokens) {
-  const problems = [];
-  const need = (name, ink, fill, level) => {
-    const got = contrastLc(ink, fill);
-    if (got < level) problems.push(`${name}: Lc ${got.toFixed(1)} < ${level}`);
-  };
+// The contrast rules a palette has to keep, checked on all three tonal levels: each names an ink, the
+// opaque fill under it and the APCA level (the size of Lc) it needs there. Composited inks are given as
+// the colour they make on that fill, so every rule is a pair of opaque colours.
+export function contrastRules(tokens) {
+  const rules = [];
+  const need = (name, ink, fill, level) => rules.push({ name, ink, fill, level });
   const faint = parseInt(tokens.textFaint.slice(1, 3), 16) / 255;
   for (const level of tonalLevels) {
     const fill = tokens[level];
@@ -249,6 +246,17 @@ export function contrastProblems(tokens) {
   }
   need("onAccent on accent", tokens.onAccent, tokens.accent, contrastLevels.secondary);
   need("onBubble on bubble", tokens.onBubble, tokens.bubble, contrastLevels.body);
+  return rules;
+}
+
+// The rules of contrastRules() that fail, as text; an empty list means the palette is usable. The
+// built-in palettes are tested against it, and a generated palette must be too before it is applied.
+export function contrastProblems(tokens) {
+  const problems = [];
+  for (const { name, ink, fill, level } of contrastRules(tokens)) {
+    const got = contrastLc(ink, fill);
+    if (got < level) problems.push(`${name}: Lc ${got.toFixed(1)} < ${level}`);
+  }
   return problems;
 }
 

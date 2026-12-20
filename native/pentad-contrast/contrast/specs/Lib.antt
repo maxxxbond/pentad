@@ -1,0 +1,123 @@
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- APCA's lightness contrast (APCA-W3 0.0.98G-4g), step by step in binary64, as
+-- quickshell/logic/theme.mjs computes it, with the gate that Pentad puts on a palette. A step that
+-- gives a NaN, or a share of light outside 0 to 1, makes the contrast `none`, which fails every level.
+
+from RattleIeee.Arithmetic use add, div, mul, sub
+from RattleIeee.Compare use le, lt
+from RattleIeee.Float use Float, binary64, fin, with_sign
+from RattleIeee.Convert use of_int
+from RattleIntegers.Integer use negsuc, pos
+from Rattle.core.specs.Numbers.Elementary.Models.Power use powf
+from Rattle.contrast.types use Rule
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from Prim.Native.Nat use ℕ
+
+-- The literals of the code, as binary64 values: m × 2 ^ e with an odd m.
+abbrev pub k_zero : Float
+k_zero = fin false 0 (pos 0)
+abbrev pub k_one : Float
+k_one = fin false 1 (pos 0)
+abbrev pub k_255 : Float
+k_255 = fin false 255 (pos 0)
+abbrev pub k_2_4 : Float
+k_2_4 = fin false 5404319552844595 (negsuc 50)
+abbrev pub k_red : Float
+k_red = fin false 3831174372767211 (negsuc 53)
+abbrev pub k_green : Float
+k_green = fin false 6441518362866381 (negsuc 52)
+abbrev pub k_blue : Float
+k_blue = fin false 5200756849687449 (negsuc 55)
+abbrev pub k_0_022 : Float
+k_0_022 = fin false 3170534137668829 (negsuc 56)
+abbrev pub k_1_414 : Float
+k_1_414 = fin false 6368089873101881 (negsuc 51)
+abbrev pub k_0_0005 : Float
+k_0_0005 = fin false 1152921504606847 (negsuc 60)
+abbrev pub k_0_56 : Float
+k_0_56 = fin false 1261007895663739 (negsuc 50)
+abbrev pub k_0_57 : Float
+k_0_57 = fin false 5134103575202365 (negsuc 52)
+abbrev pub k_0_65 : Float
+k_0_65 = fin false 5854679515581645 (negsuc 52)
+abbrev pub k_0_62 : Float
+k_0_62 = fin false 5584463537939415 (negsuc 52)
+abbrev pub k_1_14 : Float
+k_1_14 = fin false 5134103575202365 (negsuc 51)
+abbrev pub k_0_1 : Float
+k_0_1 = fin false 3602879701896397 (negsuc 54)
+abbrev pub k_minus_0_1 : Float
+k_minus_0_1 = fin true 3602879701896397 (negsuc 54)
+abbrev pub k_0_027 : Float
+k_0_027 = fin false 7782220156096217 (negsuc 57)
+abbrev pub k_100 : Float
+k_100 = fin false 25 (pos 2)
+
+abbrev pub in_unit : Float → Bool
+in_unit x = le k_zero x && le x k_one
+
+abbrev pub of_byte : ℕ → Float
+of_byte c = of_int binary64 (pos c)
+
+-- (c / 255) ^ 2.4
+abbrev pub linear : ℕ → Float
+linear c = powf (div binary64 (of_byte c) k_255) k_2_4
+
+abbrev pub clamped : Float → Option Float
+clamped y =
+    let lift = powf (sub binary64 k_0_022 y) k_1_414 in
+    cond (lt y k_0_022) (cond (in_unit lift) (some (add binary64 y lift)) none) (some y)
+
+abbrev pub screen_luminance : (r g b : ℕ) → Option Float
+screen_luminance r g b =
+    cond (in_unit (linear r) && in_unit (linear g) && in_unit (linear b))
+      (clamped
+        (add binary64
+          (add binary64 (mul binary64 (linear r) k_red) (mul binary64 (linear g) k_green))
+          (mul binary64 (linear b) k_blue)))
+      none
+
+-- The polarity that a lighter fill gives (dark ink): its powers and its offset.
+abbrev pub normal : (under text : Float) → Option Float
+normal under text =
+    let a = powf under k_0_56 in
+    let b = powf text k_0_57 in
+    let value = mul binary64 (sub binary64 a b) k_1_14 in
+    cond (in_unit a && in_unit b)
+      (cond (lt value k_0_1) (some k_zero) (some (mul binary64 (sub binary64 value k_0_027) k_100)))
+      none
+
+abbrev pub reverse : (under text : Float) → Option Float
+reverse under text =
+    let a = powf under k_0_65 in
+    let b = powf text k_0_62 in
+    let value = mul binary64 (sub binary64 a b) k_1_14 in
+    cond (in_unit a && in_unit b)
+      (cond (lt k_minus_0_1 value) (some k_zero) (some (mul binary64 (add binary64 value k_0_027) k_100)))
+      none
+
+abbrev pub contrast : (text under : Float) → Option Float
+contrast text under =
+    cond (lt (with_sign false (sub binary64 under text)) k_0_0005) (some k_zero)
+      (cond (lt text under) (normal under text) (reverse under text))
+
+abbrev pub lc : (ir ig ib fr fg fb : ℕ) → Option Float
+lc ir ig ib fr fg fb =
+    elim screen_luminance ir ig ib [
+    | none ↦ none
+    | some text ↦ elim screen_luminance fr fg fb [ none ↦ none | some under ↦ contrast text under ]
+    ]
+
+-- The gate's verdict on one rule: the size of Lc reaches the level.
+abbrev pub passes : (ir ig ib fr fg fb level : ℕ) → Bool
+passes ir ig ib fr fg fb level =
+    elim lc ir ig ib fr fg fb [ none ↦ false | some v ↦ le (of_byte level) (with_sign false v) ]
+
+abbrev pub Passes : Rule → Type 0
+Passes rule = passes rule.ink.r rule.ink.g rule.ink.b rule.fill.r rule.fill.g rule.fill.b rule.level ≡ true
+
+abbrev pub Fails : Rule → Type 0
+Fails rule = passes rule.ink.r rule.ink.g rule.ink.b rule.fill.r rule.fill.g rule.fill.b rule.level ≡ false

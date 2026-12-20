@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The contrast gate of Pentad's palette, in Rattle.
+//!
+//! `lightness_contrast` is APCA's lightness contrast (the constants of APCA-W3 0.0.98G-4g), the same
+//! formula as `quickshell/logic/theme.mjs`. `first_failure` is the gate: it finds the first rule whose
+//! ink has less than its level of contrast on its fill. The contracts say that the gate lets a palette
+//! through only if every rule's contrast, computed in binary64 exactly as `specs.lc` writes it, reaches
+//! its level, and that a NaN anywhere fails the rule instead of passing it.
+
+#![targets("x86_64-linux")]
+
+ghost { from native.List use get_elem? as item_at };
+
+#[derive(Clone, Copy)]
+pub struct Rgb {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+#[derive(Clone, Copy)]
+pub struct Rule {
+    pub ink: Rgb,
+    pub fill: Rgb,
+    pub level: u8,
+}
+
+/// `(channel / 255) ^ 2.4`, the channel's share of light on an sRGB screen.
+#[total]
+pub fn linear(channel: u8) -> f64
+    ensures { result ≡ specs.linear channel }
+{
+    (channel as f64 / 255.0).powf(2.4)
+}
+
+/// APCA's screen luminance: the weighted sum of the channels, with the soft clamp near black.
+/// `None` if a step gave a NaN or left the range 0 to 1.
+#[total]
+pub fn screen_luminance(color: Rgb) -> Option<f64>
+    ensures { result ≡ specs.screen_luminance color.r color.g color.b }
+{
+    let r = linear(color.r);
+    let g = linear(color.g);
+    let b = linear(color.b);
+    if !(specs_in_unit(r) && specs_in_unit(g) && specs_in_unit(b)) {
+        return None;
+    }
+    let y = r * 0.2126729 + g * 0.7151522 + b * 0.072175;
+    if y < 0.022 {
+        let lift = (0.022 - y).powf(1.414);
+        if !specs_in_unit(lift) {
+            return None;
+        }
+        Some(y + lift)
+    } else {
+        Some(y)
+    }
+}
+
+/// Whether `x` is a number from 0 to 1. A NaN is not.
+#[total]
+pub fn specs_in_unit(x: f64) -> bool
+    ensures { result ≡ specs.in_unit x }
+{
+    0.0 <= x && x <= 1.0
+}
+
+/// APCA's lightness contrast of `ink` on `fill`: positive for dark ink on a light fill, negative for
+/// light ink on a dark one. `None` where `screen_luminance` gives none.
+#[total]
+pub fn lightness_contrast(ink: Rgb, fill: Rgb) -> Option<f64>
+    ensures { result ≡ specs.lc ink.r ink.g ink.b fill.r fill.g fill.b }
+{
+    let text = match screen_luminance(ink) {
+        Some(y) => y,
+        None => return None,
+    };
+    let under = match screen_luminance(fill) {
+        Some(y) => y,
+        None => return None,
+    };
+    if (under - text).abs() < 0.0005 {
+        return Some(0.0);
+    }
+    if under > text {
+        let a = under.powf(0.56);
+        let b = text.powf(0.57);
+        if !(specs_in_unit(a) && specs_in_unit(b)) {
+            return None;
+        }
+        let value = (a - b) * 1.14;
+        if value < 0.1 { Some(0.0) } else { Some((value - 0.027) * 100.0) }
+    } else {
+        let a = under.powf(0.65);
+        let b = text.powf(0.62);
+        if !(specs_in_unit(a) && specs_in_unit(b)) {
+            return None;
+        }
+        let value = (a - b) * 1.14;
+        if value > -0.1 { Some(0.0) } else { Some((value + 0.027) * 100.0) }
+    }
+}
+
+/// Whether `rule`'s ink reaches its level of contrast (the size of Lc) on its fill.
+#[total]
+pub fn passes(rule: Rule) -> bool
+    ensures { result ≡ specs.passes rule.ink.r rule.ink.g rule.ink.b rule.fill.r rule.fill.g rule.fill.b rule.level }
+{
+    match lightness_contrast(rule.ink, rule.fill) {
+        Some(lc) => lc.abs() >= rule.level as f64,
+        None => false,
+    }
+}
+
+/// The gate: the index of the first rule that fails, or `None` if every rule passes.
+#[total]
+pub fn first_failure(rules: &[Rule]) -> Option<usize>
+    ensures all_pass { result ≡ None → (i : ℕ) → (rule : _) → item_at rules.now i ≡ Some rule → specs.Passes rule }
+    ensures fails { (i : ℕ) → result ≡ Some i → (rule : _) → item_at rules.now i ≡ Some rule → specs.Fails rule }
+    ensures earliest { (i : ℕ) → result ≡ Some i → (j : ℕ) → j < i → (rule : _) → item_at rules.now j ≡ Some rule → specs.Passes rule }
+{
+    let mut i = 0;
+    while i < rules.len() {
+        if !passes(rules[i]) {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}

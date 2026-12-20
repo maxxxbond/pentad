@@ -1,0 +1,4 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# The proved part: APCA's lightness contrast and the gate over a palette's rules.
+rattle_library(name = "contrast")
