@@ -317,6 +317,7 @@ const QUICK = [
   { tool: 'pentad.image-text', action: 'image.barcode', label: 'Read QR code', symbol: 'tools/qr-code-2' },
   { tool: 'pentad.media', action: 'media.video', label: 'Compress video', symbol: 'tools/movie' },
   { tool: 'pentad.media', action: 'media.gif', label: 'Make GIF', symbol: 'tools/movie' },
+  { tool: 'pentad.media', action: 'media.vertical', options: { fit: 'blur' }, label: 'Vertical, whole picture', symbol: 'tools/aspect-ratio' },
   { tool: 'pentad.media', action: 'media.audio', options: { format: 'mp3' }, label: 'To MP3', symbol: 'volume-up' },
   { tool: 'pentad.media', action: 'media.trim', label: 'Trim', symbol: 'tools/movie' },
   { tool: 'pentad.archive', action: 'archive.extract', label: 'Extract here', symbol: 'tools/folder-zip' },
