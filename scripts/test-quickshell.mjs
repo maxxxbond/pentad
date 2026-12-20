@@ -6,9 +6,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { meetsFloor, parseVersion } from './check-quickshell.mjs';
+import { undefinedQmlAssignment } from './qml-runtime-diagnostics.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const known = new Set(['shell-entrypoint', 'lock-entrypoint','runtime', 'output-lifecycle', 'design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'plugin-host', 'config-store', 'organizer', 'bar', 'tray-context-menu', 'menu-pointer-native', 'bar-visual', 'workspace-capsule', 'telemetry-live', 'telemetry-motion', 'media', 'artwork', 'popups', 'menu-motion', 'control-center', 'notification-popup', 'system-controls', 'sidebar', 'sidebar-tools', 'sidebar-file-tools', 'clock-timer', 'shelf', 'shelf-files', 'stash-window', 'sidebar-stash', 'drag-and-drop', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight', 'spotlight-service', 'screenshot-editor', 'spotlight-emoji-grid', 'settings-primitives', 'settings-field', 'settings-window', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'spotlight-lifecycle', 'menu-prebuild', 'cheatsheet', 'submap-hint', 'overnight', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'worker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit']);
+  const known = new Set(['shell-entrypoint', 'lock-entrypoint','runtime', 'output-lifecycle', 'design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'plugin-host', 'config-store', 'organizer', 'bar', 'tray-context-menu', 'menu-pointer-native', 'bar-visual', 'workspace-capsule', 'telemetry-live', 'telemetry-motion', 'media', 'artwork', 'popups', 'menu-motion', 'control-center', 'notification-popup', 'system-controls', 'sidebar', 'sidebar-tools', 'sidebar-file-tools', 'clock-timer', 'shelf', 'shelf-files', 'stash-window', 'sidebar-stash', 'drag-and-drop', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight', 'spotlight-service', 'screenshot-editor', 'replay-copy', 'spotlight-emoji-grid', 'settings-primitives', 'settings-field', 'settings-window', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'spotlight-lifecycle', 'menu-prebuild', 'cheatsheet', 'submap-hint', 'overnight', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'worker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit']);
 
 // A minimal RGB PNG so fixtures need no image tools. pixel(x, y) -> [r, g, b].
 export async function writeFixturePng(file, width, height, pixel) {
@@ -43,7 +44,7 @@ export function parseTestOutput(output) {
 }
 
 export function qmlRuntimeErrors(output) {
-  return output.split(/\r?\n/).filter(line => /TypeError:|ReferenceError:|SyntaxError:|Binding loop detected|Failed to load configuration|Cannot load controller|Cannot assign to non-existent property|Detected function .* in Connections element[^\n]*no signal .* matches/i.test(line));
+  return output.split(/\r?\n/).filter(line => undefinedQmlAssignment.test(line) || /TypeError:|ReferenceError:|SyntaxError:|Binding loop detected|Failed to load configuration|Cannot load controller|Cannot assign to non-existent property|Detected function .* in Connections element[^\n]*no signal .* matches/i.test(line));
 }
 
 export async function main(args = process.argv.slice(2)) {
@@ -210,6 +211,13 @@ export async function main(args = process.argv.slice(2)) {
           await symlink(real, path.join(fakeBin, tool));
         }
       }
+      if (scenario === 'replay-copy') {
+        await writeFixturePng(path.join(roots.cache, 'Screenshot #?%20.png'), 96, 48, () => [16, 48, 96]);
+        await writeFixturePng(path.join(roots.cache, 'Next screenshot.png'), 48, 96, () => [96, 48, 16]);
+        // A 6×4 GIF made of two solid-colour frames, with a 160 ms delay on each.
+        await writeFile(path.join(roots.cache, 'Saved moment.gif'), Buffer.from(
+          'R0lGODlhBgAEAPAAABEiMwAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAEAAAACwAAAAABgAEAAACBISPqVcAIfkEABAAAAAsAAAAAAYABACAZpnMAAAAAgSEj6lXADs=', 'base64'));
+      }
       if (scenario === 'wallpaper') {
         // HOME is the scratch directory: a folder with a mostly blue, a gray and an orange image.
         const folder = path.join(scratch, 'Pictures', 'Wallpapers');
@@ -243,6 +251,9 @@ export async function main(args = process.argv.slice(2)) {
           path.join(stagedConfig, 'tests', 'external-example'), { recursive: true });
       }
       let fixtureSource = await readFile(sourceFixture, 'utf8');
+      const notificationArt = path.join(roots.cache, 'preview #?%20\u{1f4f7}.png');
+      if (scenario === 'notification-popup')
+        await writeFixturePng(notificationArt, 4, 4, () => [76, 120, 132]);
       let dragDriver = '';
       if (scenario === 'menu-pointer-native')
         await cp(path.join(repo, 'tests/tools/fake-tray-menu.py'), path.join(stagedConfig, 'tests/fake-tray-menu.py'));
@@ -307,6 +318,7 @@ export async function main(args = process.argv.slice(2)) {
         ? process.env.WAYLAND_DISPLAY
         : path.join(process.env.XDG_RUNTIME_DIR, process.env.WAYLAND_DISPLAY);
       const env = {
+        ...(scenario === 'notification-popup' ? { PENTAD_NOTIFICATION_ART: notificationArt } : {}),
         ...(scenario === 'tool-context' ? { FAKE_RECORDING_ROOT: scratch } : {}),
         PATH: scenario === 'overnight' ? fakeBin : fakeBin
           ? `${fakeBin}:${process.env.PATH || '/usr/bin:/bin'}`
@@ -315,6 +327,10 @@ export async function main(args = process.argv.slice(2)) {
         XDG_STATE_HOME: roots.state, XDG_CACHE_HOME: roots.cache,
         XDG_RUNTIME_DIR: roots.runtime, WAYLAND_DISPLAY: waylandDisplay,
         PENTAD_PREVIEW: '1', PENTAD_SAFE_MODE: '1',
+        ...(scenario === 'replay-copy' ? {
+          PENTAD_REPLAY_FIXTURE_ROOT: roots.cache,
+          PENTAD_REPLAY_MISSING_CONTROL: process.env.PENTAD_REPLAY_MISSING_CONTROL === '1' ? '1' : '',
+        } : {}),
         ...(scenario === 'stash-window' ? { PENTAD_FAKE_OPEN: '1' } : {}),
         LANG: 'C.UTF-8',
       };

@@ -5,6 +5,7 @@ import qs.services
 import qs.features.notifications
 import qs.theme
 import "../logic/i18n.mjs" as I18nLogic
+import "../logic/notifications.mjs" as Policy
 
 ShellRoot {
     id: root
@@ -80,6 +81,19 @@ ShellRoot {
         if (item.objectName === name) found.push(item);
         const items = item.children || [];
         for (let index = 0; index < items.length; ++index) collectNamed(items[index], name, found);
+    }
+    function truncatedMediaRecord() {
+        // A valid deep path puts the camera emoji at UTF-16 index 511.
+        const path = "/" + ["a".repeat(170), "b".repeat(169), "c".repeat(169)].join("/") + "\ud83d\udcf7.png";
+        const controller = Policy.createNotificationController("media-fixture", {
+            wallNow: function() { return 1000; },
+            monotonicNow: function() { return 0; },
+            schedule: function() { return function() {}; }
+        }, { closed: function() {}, changed: function() {} });
+        controller.notify({ icon: path, image: path, hints: {} });
+        const record = controller.read().history[0];
+        controller.dispose();
+        return record;
     }
     function addFixtures() {
         const controller = services.notifications.controller;
@@ -246,12 +260,25 @@ ShellRoot {
                 const glyph = root.findNamed(root.lateCard, "notification-app-icon-fallback");
                 root.check("missing-app-icon-shows-the-default-glyph", !!appIcon && appIcon.imageStatus === Image.Error
                     && !appIcon.visible && !!glyph && glyph.visible && glyph.imageStatus === Image.Ready);
-                if (root.lateCard) root.lateCard.destroy();
+                if (root.lateCard) {
+                    const art = Quickshell.env("PENTAD_NOTIFICATION_ART");
+                    root.lateCard.record = Object.assign({}, root.lateCard.record, { icon: art, image: art });
+                }
                 root.capture(secondHost.cardColumn, "");
                 const restHeadline = root.findNamed(root.popupCards()[0], "notification-headline");
                 root.restHeadlineWidth = restHeadline ? restHeadline.width : -1;
                 root.galleryRecords = root.fakeNotifications.state.popups.slice();
             } else if (root.step === 6) {
+                const artCard = root.lateCard;
+                const artIcon = root.findNamed(artCard, "notification-app-icon");
+                root.check("literal-local-icon-and-thumbnail", !!artIcon && artIcon.imageStatus === Image.Ready
+                    && artCard.hasImage && artCard.imageSource === artCard.appIconSource);
+                if (artCard) {
+                    const clipped = root.truncatedMediaRecord();
+                    root.check("notification-ingress-clips-the-surrogate", clipped.icon === clipped.image
+                        && clipped.icon.length === 512 && clipped.icon.charCodeAt(511) === 0xd83d);
+                    artCard.record = Object.assign({}, artCard.record, { icon: clipped.icon, image: clipped.image });
+                }
                 const shape = root.galleryCards("source").map(function(card) {
                     const line = root.findNamed(card, "notification-source-line");
                     const flow = root.findNamed(card, "notification-actions-flow");
@@ -266,6 +293,13 @@ ShellRoot {
                 const inline = line.length === 3 ? root.findNamed(line[2], "notification-inline-detail") : null;
                 root.check("line-style-keeps-detail-inline", !!inline && inline.visible && inline.width > 0);
             } else if (root.step === 7) {
+                const artCard = root.lateCard;
+                const artIcon = root.findNamed(artCard, "notification-app-icon");
+                const glyph = root.findNamed(artCard, "notification-app-icon-fallback");
+                root.check("malformed-local-media-clears-the-previous-images", !!artIcon && artIcon.imageStatus === Image.Null
+                    && artCard.appIconSource === "" && artCard.imageSource === "" && !artCard.hasImage
+                    && !!glyph && glyph.visible && glyph.imageStatus === Image.Ready);
+                if (artCard) artCard.destroy();
                 const line = root.galleryCards("line");
                 if (line.length === 3) root.pointer.mouseMove(line[2], line[2].width / 2, 20, 0, Qt.NoButton, Qt.NoModifier);
             } else if (root.step === 8) {

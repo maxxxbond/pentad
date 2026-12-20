@@ -325,12 +325,10 @@ Item {
                 return PopoverGeometry.attachedPopoverGeometry(
                     surfaceWidth, surfaceHeight, triggerCenterX, root.anchorItem ? Math.max(32, Math.min(64, root.anchorItem.width)) : 40,
                     root.neckHeight, 20, root.neckShoulder);
-            if (capsuleNeck) {
-                const join = PopoverGeometry.attachedPopoverGeometry(surfaceWidth, surfaceHeight,
+            if (capsuleNeck)
+                return PopoverGeometry.attachedPopoverGeometry(surfaceWidth, surfaceHeight,
                     capsuleNeck.center, capsuleNeck.width, capsuleNeck.height,
                     Metrics.attachedRadius, BarAttachment.barNeck.shoulder);
-                return { path: join.path, contentLeft: 0, contentRight: surfaceWidth, bodyTop: join.bodyTop };
-            }
             if (root.detached) {
                 const card = CornerGeometry.surfaceGeometry(surfaceWidth, surfaceHeight, Metrics.attachedRadius);
                 return { path: card.path, contentLeft: 0, contentRight: surfaceWidth, bodyTop: 0, radius: card.radius };
@@ -366,10 +364,10 @@ Item {
             }
             Item {
                 id: pointerField
-                x: popup.barAttachment ? popup.geometry.contentLeft : 0
+                // Read one contour snapshot: the anchor can move into or out of the bar in this frame.
+                x: popup.geometry.contentLeft
                 y: popup.geometry.bodyTop
-                width: popup.barAttachment
-                    ? popup.geometry.contentRight - popup.geometry.contentLeft : popup.surfaceWidth
+                width: popup.geometry.contentRight - popup.geometry.contentLeft
                 height: Math.max(0, popup.surfaceHeight - y)
             }
             Item {

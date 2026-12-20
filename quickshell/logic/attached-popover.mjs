@@ -20,7 +20,8 @@ export function attachedPopoverGeometry(width, height, neckCenter, neckWidth = 4
       || [width, height, neckWidth, neckHeight, radius, shoulder].some(value => value < 0)) {
     throw new TypeError("Popover geometry must contain finite nonnegative dimensions");
   }
-  if (width === 0 || height === 0) return { path: "", neckCenter: 0, neckWidth: 0, bodyTop: 0 };
+  if (width === 0 || height === 0)
+    return { path: "", neckCenter: 0, neckWidth: 0, bodyTop: 0, contentLeft: 0, contentRight: width };
 
   const actualCenter = Math.max(0, Math.min(width, neckCenter));
   const actualNeckWidth = Math.min(neckWidth, 2 * actualCenter, 2 * (width - actualCenter));
@@ -58,5 +59,5 @@ export function attachedPopoverGeometry(width, height, neckCenter, neckWidth = 4
   curve.path = "";
   corner([r, height], r, [-1, 0], [0, -1]);
   path += curve.path + ` L 0 ${bodyTop + r} Z`;
-  return { path, neckCenter: actualCenter, neckWidth: actualNeckWidth, bodyTop };
+  return { path, neckCenter: actualCenter, neckWidth: actualNeckWidth, bodyTop, contentLeft: 0, contentRight: width };
 }

@@ -837,22 +837,15 @@ Item {
                 onClicked: root.exportAs('share')
                 HubFocusRing { shown: root.focusedItem === shareButton }
             }
-            PentadButton {
-                iconRasterScale: root.zoom
+            CaptureCopyButton {
                 id: copy
-                property bool copied: false
+                iconRasterScale: root.zoom
+                services: root.services
+                capturePath: root.path
+                allowed: root.canShareSource
                 variant: 'quiet'
-                leadingIcon: root.icon('screenshot/content-copy')
-                text: copied ? root.t('Copied') : root.t('Copy')
                 accessibleName: root.t('Copy the whole clip')
-                enabled: root.canShareSource && !!root.capture && !!root.services.instantReplay
-                onClicked: copied = root.services.instantReplay.copyCapture(root.capture.path)
                 HubFocusRing { shown: root.focusedItem === copy }
-                Timer {
-                    running: copy.copied
-                    interval: 2000
-                    onTriggered: copy.copied = false
-                }
             }
             PentadButton {
                 iconRasterScale: root.zoom
