@@ -575,18 +575,26 @@ class Inbox:
 
     def __init__(self):
         self.items = queue.Queue(maxsize=2000)
+        # Catch-up puts and all gets happen on the same thread.
+        self.history_pending = 0
 
     def put(self, source_id, payload, catch_up=False):
         try:
             self.items.put_nowait((source_id, payload, catch_up, time.monotonic()))
         except queue.Full:
             pass  # a flood only loses data, never memory
+        else:
+            if catch_up:
+                self.history_pending += 1
 
     def get(self, timeout):
         try:
-            return self.items.get(timeout=timeout)
+            item = self.items.get(timeout=timeout)
         except queue.Empty:
             return None
+        if item[2]:
+            self.history_pending -= 1
+        return item
 
 
 def gsi_server(port: int, token: str, source_id: str, inbox: Inbox) -> ThreadingHTTPServer:
@@ -624,22 +632,25 @@ class Tail:
     def __init__(self, source: dict, manifest: dict, inbox: Inbox, env=os.environ):
         self.source, self.manifest, self.inbox, self.env = source, manifest, inbox, env
         self.path, self.handle, self.identity, self.position = None, None, None, 0
-        self.decoder, self.pending, self.opened = None, "", False
+        self.decoder, self.pending, self.first_poll = None, "", True
+        self.startup_log = None
         self.looked = 0.0
 
     def poll(self):
+        # Only the log present at the initial probe holds history. A later first file is live.
+        initial, self.first_poll = self.first_poll, False
         now = time.monotonic()
         if self.handle is None or now - self.looked >= 2:
             self.looked = now
             found = resolve_file(self.source["paths"], self.manifest, self.env)
             if found is not None and (self.handle is None or found != self.path or self.changed(found)):
-                self.open(found)
-        if self.handle is None:
+                self.open(found, initial=initial)
+        if initial or self.handle is None:
             return
         try:
             info = os.stat(self.path)
             if (info.st_dev, info.st_ino) != self.identity or info.st_size < self.position:
-                self.open(self.path, fresh=True)
+                self.open(self.path)
                 return
             self.read(catch_up=False)
         except OSError:
@@ -652,36 +663,55 @@ class Tail:
         except OSError:
             return True
 
-    def open(self, path, fresh=False):
+    def open(self, path, initial=False):
         self.close()
         try:
             self.handle = open(path, "rb")
             info = os.fstat(self.handle.fileno())
         except OSError:
             self.close()
+            if initial:
+                # A known file may be unreadable for one poll. Remember its old bytes,
+                # not the whole log as it will look later when the open finally works.
+                try:
+                    startup = path.stat()
+                except OSError:
+                    pass
+                else:
+                    self.startup_log = (startup.st_dev, startup.st_ino, startup.st_size)
             return
         self.path, self.identity, self.pending = path, (info.st_dev, info.st_ino), ""
         self.decoder = codecs.getincrementaldecoder(self.source.get("encoding", "utf-8"))(errors="replace")
-        # The first file holds what happened before Pentad listened; a file that turns up later is
-        # the game's new session and counts from its first line.
-        new_file = fresh or self.opened
-        self.opened = True
-        if not new_file and info.st_size > CATCH_UP_BYTES:
-            self.handle.seek(info.st_size - CATCH_UP_BYTES)
-            self.handle.readline()
-        self.position = self.handle.tell()
-        self.read(catch_up=not new_file)
+        startup, self.startup_log = self.startup_log, None
+        history_end = info.st_size if initial else None
+        if startup and startup[:2] == self.identity and startup[2] <= info.st_size:
+            history_end = startup[2]
+        self.position = 0
+        if history_end is not None:
+            if history_end > CATCH_UP_BYTES:
+                self.handle.seek(history_end - CATCH_UP_BYTES)
+                self.handle.readline(CATCH_UP_BYTES)
+                self.position = self.handle.tell()
+            self.read(catch_up=True, end=history_end)
+        if not initial:
+            self.read(catch_up=False)
 
-    def read(self, catch_up):
-        chunk = self.handle.read(256 * 1024)
-        while chunk:
+    def read(self, catch_up, end=None):
+        # Keep new bytes in the file while queued history is seeding the rules.
+        # Reading them now could advance the position even if a full inbox drops them.
+        if not catch_up and self.inbox.history_pending:
+            return
+        while end is None or self.position < end:
+            limit = 256 * 1024 if end is None else min(256 * 1024, end - self.position)
+            chunk = self.handle.read(limit)
+            if not chunk:
+                break
             self.position += len(chunk)
             text = self.pending + self.decoder.decode(chunk)
             lines = text.split("\n")
             self.pending = lines.pop()[-rules.MAX_LINE:]
             for line in lines:
                 self.inbox.put(self.source["id"], line.rstrip("\r")[:rules.MAX_LINE], catch_up)
-            chunk = self.handle.read(256 * 1024)
 
     def close(self):
         if self.handle is not None:
@@ -755,6 +785,10 @@ def run(adapter_id: str, record: str = "", env=os.environ, stdout=sys.stdout, st
                 pollers.append(Watch(source, checked, inbox, env))
         recording = open(record, "a", encoding="utf-8") if record else None
         started = time.monotonic()
+        # Establish the history boundary before consumers can react to the readiness signal.
+        for poller in pollers:
+            if isinstance(poller, Tail):
+                poller.poll()
         emit({"status": "listening", "id": adapter_id}, stdout)
         last_poll = 0.0
         while stop is None or not stop.is_set():
@@ -767,6 +801,8 @@ def run(adapter_id: str, record: str = "", env=os.environ, stdout=sys.stdout, st
             events = engine.tick(now)
             if item is not None:
                 source_id, payload, catch_up, at = item
+                if catch_up and not inbox.history_pending:
+                    last_poll = 0.0  # Read deferred log bytes as soon as the history is applied.
                 if recording is not None:
                     line = {"t": round(at - started, 3), "source": source_id}
                     line["line" if isinstance(payload, str) else "data"] = payload

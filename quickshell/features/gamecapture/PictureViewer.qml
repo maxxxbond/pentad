@@ -32,7 +32,6 @@ Item {
     readonly property var next: capture ? Rules.neighbourCapture(captures, capture.path, 1) : null
     readonly property var rows: [[back], [picture], [copyButton, folderButton, openButton, trashButton]]
     readonly property Item firstStop: picture
-    property bool copied: false
 
     function t(source, args) {
         return typeof services.text === 'function' ? services.text(source, args) : source;
@@ -45,11 +44,7 @@ Item {
         if (target)
             moveRequested(target.path);
     }
-    function copyPicture() {
-        if (capture && replay)
-            copied = replay.copyCapture(capture.path);
-    }
-    onCaptureChanged: copied = false
+    function copyPicture() { return copyButton.copy(); }
 
     implicitHeight: column.implicitHeight
 
@@ -120,11 +115,12 @@ Item {
             }
             readonly property bool moving: !!root.capture && root.capture.kind === 'gif'
             readonly property string address: root.capture ? 'file://' + String(root.capture.path).split('/').map(encodeURIComponent).join('/') : ''
+            // ContinuousSurface puts these children in its clipped content host.
             Image {
                 id: image
                 anchors.fill: parent
-                visible: !parent.moving
-                source: parent.moving ? '' : parent.address
+                visible: !picture.moving
+                source: picture.moving ? '' : picture.address
                 sourceSize.width: Math.ceil(width * root.zoom)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
@@ -134,8 +130,8 @@ Item {
             AnimatedImage {
                 id: moving
                 anchors.fill: parent
-                visible: parent.moving
-                source: parent.moving ? parent.address : ''
+                visible: picture.moving
+                source: picture.moving ? picture.address : ''
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: false
@@ -144,7 +140,7 @@ Item {
             PentadIcon {
                 rasterScale: root.zoom
                 anchors.centerIn: parent
-                visible: parent.moving ? moving.status !== Image.Ready : image.status !== Image.Ready
+                visible: picture.moving ? moving.status !== Image.Ready : image.status !== Image.Ready
                 source: root.icon('tools/image')
                 pixelSize: Metrics.statusIcon
                 color: Theme.tokens.textFaint
@@ -191,21 +187,14 @@ Item {
         // What to do with it.
         Row {
             spacing: Metrics.space2
-            PentadButton {
-                iconRasterScale: root.zoom
+            CaptureCopyButton {
                 id: copyButton
+                iconRasterScale: root.zoom
+                services: root.services
+                capturePath: root.capture ? root.capture.path : ''
                 variant: 'primary'
-                leadingIcon: root.icon('screenshot/content-copy')
-                text: root.copied ? root.t('Copied') : root.t('Copy')
                 accessibleName: root.t('Copy the picture')
-                enabled: !!root.capture && !!root.replay
-                onClicked: root.copyPicture()
                 HubFocusRing { shown: root.focusedItem === copyButton }
-                Timer {
-                    running: root.copied
-                    interval: 2000
-                    onTriggered: root.copied = false
-                }
             }
             PentadButton {
                 iconRasterScale: root.zoom

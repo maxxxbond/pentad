@@ -54,6 +54,15 @@ test("popover contour clamps neck placement and handles narrow surfaces", () => 
   assert.ok(narrow.path.endsWith(" Z"));
 });
 
+test("the pointer field gets finite full-width bounds from an ordinary neck, including before layout", () => {
+  for (const [width, height] of [[0, 0], [0, 64], [96, 0], [0.5, 64], [96, 64]]) {
+    const geometry = attachedPopoverGeometry(width, height, 0);
+    assert.equal(geometry.contentLeft, 0);
+    assert.equal(geometry.contentRight - geometry.contentLeft, width);
+    assert.ok(Number.isFinite(geometry.bodyTop));
+  }
+});
+
 test("popover geometry rejects invalid dimensions", () => {
   assert.throws(() => attachedPopoverGeometry(100, -1, 50), /finite nonnegative/);
 });

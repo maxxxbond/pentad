@@ -5,6 +5,7 @@ import qs.components
 import qs.theme
 import "../../logic/notifications.mjs" as Policy
 import "../../logic/important.mjs" as Important
+import "../../logic/local-file-uri.mjs" as LocalFile
 
 FocusScope {
     id: root
@@ -73,19 +74,28 @@ FocusScope {
     readonly property var message: hidden
         ? ({ headline: record.title || appName, detail: services.text("Content hidden") })
         : Policy.notificationText(record)
+    function localMediaSource(path) {
+        try {
+            return LocalFile.fileUri(path);
+        } catch (error) {
+            if (!(error instanceof URIError)) throw error;
+            // Ingress can truncate a path between UTF-16 surrogates. Clear the old image.
+            return "";
+        }
+    }
     readonly property string appIconSource: {
         const icon = String(record.icon || "");
         if (!icon) return "";
         if (Quickshell.hasThemeIcon(icon)) return Quickshell.iconPath(icon, true);
         if (icon.startsWith("file://")) return icon;
-        if (icon.startsWith("/")) return "file://" + icon;
+        if (icon.startsWith("/")) return root.localMediaSource(icon);
         return "";
     }
     readonly property url glyphSource: Qt.resolvedUrl("../../assets/icons/material/notifications/notifications-symbolic.svg")
     readonly property string imageSource: {
         // A local file or the server's own pixmap; an app's image-path is never fetched from the network.
         const image = String(record.image || "");
-        if (image.startsWith("/")) return "file://" + image;
+        if (image.startsWith("/")) return root.localMediaSource(image);
         return /^(?:file|image):\/\//.test(image) ? image : "";
     }
     readonly property bool hasImage: imageSource !== "" && thumbImage.status !== Image.Error

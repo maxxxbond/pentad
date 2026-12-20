@@ -171,23 +171,15 @@ Item {
                         onClicked: root.watchRequested(row.modelData.output)
                         HubFocusRing { shown: root.focusedItem === watch }
                     }
-                    PentadButton {
-                        iconRasterScale: root.zoom
+                    CaptureCopyButton {
                         id: copy
-                        property bool copied: false
+                        iconRasterScale: root.zoom
+                        services: root.services
                         visible: row.ready
+                        capturePath: row.ready ? row.modelData.output : ''
                         variant: 'quiet'
-                        leadingIcon: root.icon('screenshot/content-copy')
-                        text: copied ? root.t('Copied') : root.t('Copy')
                         accessibleName: root.t('Copy the file to paste it into a chat')
-                        enabled: !!root.services.instantReplay
-                        onClicked: copied = root.services.instantReplay.copyCapture(row.modelData.output)
                         HubFocusRing { shown: root.focusedItem === copy }
-                        Timer {
-                            running: copy.copied
-                            interval: 2000
-                            onTriggered: copy.copied = false
-                        }
                     }
                     PentadButton {
                         iconRasterScale: root.zoom
