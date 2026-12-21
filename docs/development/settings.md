@@ -51,7 +51,7 @@ Pure state helpers: `logic/settings-state.mjs` (`modifiedItems`, `enabledWidgetC
 
 The window is `quickshell/shell/SettingsWindow.qml`, wired into `quickshell/shell.qml` through `Loader { active: services.settings.open }`, like `ScreenshotSettingsWindow`.
 
-Edit layout keeps its preview document and write queue in `services.settings.layoutEditSession`. Closing the editor releases the window, not the pending write; reopening shows the queued layout until it is confirmed. Undo and drag state belong to the window. Failed writes discard the optimistic document instead of replaying it on top of a newer file; a conflict reloads the stored layout.
+The first call to `services.settings.openLayoutEdit()` creates `services.settings.layoutEditSession` before the window opens. Settings keeps the preview document and write queue in that session when the window closes. Reopening shows the queued layout until it is confirmed. Undo and drag state belong to the window. Failed writes discard the optimistic document. A conflict reloads the stored layout.
 
 IPC: the `settings` command in `quickshell/shell/IpcBridge.qml` with the payload `{ page? }`. `page` must be a string, otherwise the reply is `{ ok: false, reason: 'invalid-payload' }`. The reply is `{ ok }`; an unknown `page` does not open the window.
 

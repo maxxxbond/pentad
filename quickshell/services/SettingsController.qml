@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
 import '../logic/chat.mjs' as ChatLogic
@@ -26,9 +27,14 @@ QtObject {
     property bool welcomeOpen: false
     // Edit layout (shell/LayoutEditWindow.qml): the five sections as drop targets over the desktop.
     property bool layoutEditOpen: false
-    readonly property LayoutEditSession layoutEditSession: LayoutEditSession {
-        config: root.services.config
-        readOnly: root.services.preview === true || root.services.safeMode === true
+    // The first open creates the write queue. Settings owns it across window closes.
+    property LayoutEditSession _layoutEditSession: null
+    readonly property LayoutEditSession layoutEditSession: _layoutEditSession
+    readonly property Component layoutSessionFactory: Component {
+        LayoutEditSession {
+            config: root.services.config
+            readOnly: root.services.preview === true || root.services.safeMode === true
+        }
     }
     // The live bar of each output, by output name, for the layout editor.
     property var layoutBars: ({})
@@ -165,6 +171,10 @@ QtObject {
 
     // Opens the layout editor on the focused screen; the Settings window steps aside for it.
     function openLayoutEdit() {
+        if (!_layoutEditSession)
+            _layoutEditSession = layoutSessionFactory.createObject(root);
+        if (!_layoutEditSession)
+            return false;
         close();
         layoutEditOpen = true;
         return true;
