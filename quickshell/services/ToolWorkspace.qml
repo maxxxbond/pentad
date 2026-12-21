@@ -11,6 +11,8 @@ QtObject {
     property var favorites: []
     property var recent: []
     property var pendingInput: null
+    // Targeted drops belong to the receiving drawer, not another output's preloaded view.
+    property string deliveryOutput: ''
     property string ingressMessage: ''
     // Set by a drop on a quick-action tile: the tool that receives the input selects this action.
     property var preset: null
@@ -65,9 +67,10 @@ QtObject {
         favorites = favorites.indexOf(id) >= 0 ? favorites.filter(function(value) { return value !== id; }) : favorites.concat([id]);
     }
     function receive(value, compatibleIds, targetId) {
+        deliveryOutput = '';
         if (!targetId) selectedTool = '';
         ingressMessage = '';
         pendingInput = { value: value, compatibleIds: compatibleIds, targetId: targetId || '' };
     }
-    function clearIngress() { pendingInput = null; }
+    function clearIngress() { pendingInput = null; deliveryOutput = ''; }
 }

@@ -7,6 +7,7 @@ import '../../logic/tool-catalog.mjs' as Tools
 
 PentadPopup {
     id: root
+    required property var sidebar
     required property var services
     required property var entries
     required property var favorites
@@ -14,6 +15,7 @@ PentadPopup {
     required property var describeTool
     required property var toolSymbol
     property Item restoreItem: null
+    property Item dragRow: null
     property point lastPointer: Qt.point(-1, -1)
     readonly property alias searchField: find
     signal toolChosen(string toolId)
@@ -88,6 +90,13 @@ PentadPopup {
     }
 
     contentItem: Item {
+        // Accept entry through the padding/header so a file manager keeps sending moves when
+        // the pointer later reaches a row. A release in empty space does not launch anything.
+        DropArea {
+            anchors { fill: parent; margins: -root.padding }
+            onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.dragInfo(drag))); }
+            onDropped: function(drop) { drop.accepted = false; }
+        }
         Item {
             id: heading
             anchors { top: parent.top; left: parent.left; right: parent.right }
@@ -170,7 +179,7 @@ PentadPopup {
                 required property var modelData
                 required property int index
                 readonly property var manifest: modelData.manifest
-                readonly property bool highlighted: ListView.isCurrentItem && find.activeFocus
+                readonly property bool highlighted: root.dragRow ? root.dragRow === row : ListView.isCurrentItem && find.activeFocus
                 objectName: 'sidebar-tool-palette-row-' + manifest.id
                 width: ListView.view.width - Metrics.space1
                 height: Math.max(Metrics.controlLarge, lines.implicitHeight + 2 * Metrics.space1)
@@ -188,6 +197,26 @@ PentadPopup {
                     acceptedButtons: Qt.NoButton
                     cursorShape: Qt.PointingHandCursor
                     onPositionChanged: mouse => root.pickPointer(row.index, mapToItem(null, mouse.x, mouse.y))
+                }
+                // Keep the modal list under the pointer. A drag previews a row; only a release
+                // routes the file to it. An ordinary click/keyboard activation still launches empty.
+                DropArea {
+                    id: rowDrop
+                    objectName: 'sidebar-tool-palette-drop-' + row.manifest.id
+                    anchors.fill: parent
+                    onEntered: function(drag) {
+                        root.sidebar.offer(drag, root.sidebar.toolAccepts(row.manifest.id, root.sidebar.dragInfo(drag)));
+                    }
+                    onContainsDragChanged: {
+                        if (containsDrag) root.dragRow = row;
+                        else if (root.dragRow === row) root.dragRow = null;
+                    }
+                    function receive(drop) {
+                        const accepted = root.sidebar.dropOnTile(drop, { toolId: row.manifest.id }, rowDrop);
+                        if (accepted) root.dismiss(false);
+                        return accepted;
+                    }
+                    onDropped: drop => rowDrop.receive(drop)
                 }
                 background: ContinuousSurface {
                     fill: row.down ? Theme.tokens.layerPressed

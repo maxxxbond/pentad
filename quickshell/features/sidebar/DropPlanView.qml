@@ -25,6 +25,19 @@ Item {
     opacity: active ? 1 : 0
     Behavior on opacity { PentadEffectsAnimation {} }
 
+    // Scroll bands overlap real rows. Resolve the visible row at the release coordinates,
+    // including after scrolling under a stationary pointer; a gap is genuinely untargeted.
+    function edgeRow(edge, x, y) {
+        const p = bodyColumn.mapFromItem(edge, x, y);
+        const block = bodyColumn.childAt(p.x, p.y);
+        const q = bestGrid.mapFromItem(edge, x, y);
+        const row = (block === bestGrid ? bestGrid.childAt(q.x, q.y) : block) as PlanRow;
+        return row && row.takes ? row : null;
+    }
+    component PlanRow: Item {
+        required property var aim
+        property bool takes: true
+    }
     function label(value) { return value ? root.sidebar.tr(value.source, value.args) : ''; }
     function same(a, b) { return !!a && !!b && root.sidebar.aimKey(a) === root.sidebar.aimKey(b); }
 
@@ -222,6 +235,7 @@ Item {
                 transform: Arrival { order: 1 }
             }
             Grid {
+                id: bestGrid
                 objectName: 'sidebar-drop-best'
                 visible: root.plan.best.length > 0
                 width: parent.width
@@ -229,10 +243,10 @@ Item {
                 transform: Arrival { order: 1 }
                 Repeater {
                     model: root.plan.best
-                    delegate: Item {
+                    delegate: PlanRow {
                         id: best
                         required property var modelData
-                        readonly property var aim: ({ kind: 'action', tile: modelData })
+                        aim: ({ kind: 'action', tile: modelData })
                         readonly property bool hot: bestDrop.hot
                         readonly property bool dimmed: !!root.sidebar.dragTarget && root.sidebar.dragTarget.kind === 'action' && !hot
                         objectName: 'sidebar-best-' + modelData.toolId + (modelData.actionId ? '-' + modelData.actionId : '')
@@ -328,12 +342,12 @@ Item {
             }
             Repeater {
                 model: root.rows
-                delegate: Item {
+                delegate: PlanRow {
                     id: toolRow
                     required property var modelData
                     readonly property string toolId: modelData.manifest.id
-                    readonly property bool takes: root.plan.tools.indexOf(toolId) >= 0
-                    readonly property var aim: ({ kind: 'tool', toolId: toolRow.toolId })
+                    takes: root.plan.tools.indexOf(toolId) >= 0
+                    aim: ({ kind: 'tool', toolId: toolRow.toolId })
                     objectName: 'sidebar-plan-tool-' + toolId
                     width: bodyColumn.width
                     // Tools that cannot take the input fold away; they are not greyed out.
@@ -424,15 +438,30 @@ Item {
             y: modelData < 0 ? body.y : body.y + body.height - height
             height: 24
             enabled: root.active && (modelData < 0 ? body.contentY > 0 : body.contentY < last)
-            onEntered: function(drag) { root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.enterDrag(drag, edge))); }
-            onPositionChanged: function(drag) { root.sidebar.trackDrag(drag, edge); }
+            function previewRow() {
+                if (!edge.containsDrag) return;
+                const row = root.edgeRow(edge, edge.drag.x, edge.drag.y);
+                if (row) root.sidebar.aimAt(row.aim, row);
+                else root.sidebar.aimAway(root.sidebar.dragTarget);
+            }
+            onEntered: function(drag) {
+                root.sidebar.offer(drag, root.sidebar.generalAccepts(root.sidebar.enterDrag(drag, edge)));
+                if (drag.accepted) edge.previewRow();
+            }
+            onPositionChanged: function(drag) { root.sidebar.trackDrag(drag, edge); edge.previewRow(); }
             onExited: root.sidebar.leaveDrag()
-            onDropped: function(drop) { root.sidebar.dropOnTile(drop, null, edge); }
+            onDropped: function(drop) {
+                const row = root.edgeRow(edge, drop.x, drop.y);
+                root.sidebar.dropOnTile(drop, row ? row.aim.tile || { toolId: row.aim.toolId } : null, edge);
+            }
             Timer {
                 interval: 16
                 repeat: true
                 running: edge.containsDrag
-                onTriggered: body.contentY = Math.max(0, Math.min(edge.last, body.contentY + edge.modelData * 6))
+                onTriggered: {
+                    body.contentY = Math.max(0, Math.min(edge.last, body.contentY + edge.modelData * 6));
+                    edge.previewRow();
+                }
             }
         }
     }

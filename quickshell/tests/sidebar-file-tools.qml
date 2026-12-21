@@ -433,6 +433,39 @@ ShellRoot {
             root.check('yaml-converts-current-mode', /b:\s*2/.test(tool.result) && tool.resultMime === 'text/yaml', tool.result || tool.message);
             tool.acceptInput([{ kind: 'text', mimeType: 'text/plain', value: '{"c":3}' }], 'replace');
             root.check('yaml-edit-clears-copyable-result-before-debounce', tool.result === '', tool.result);
+            sidebar.showCatalog();
+            const catalog = root.findNamed(sidebar, 'sidebar-catalog');
+            catalog.toolsPanel.openFrom(null);
+            return true;
+        },
+        function() {
+            const panel = root.findNamed(sidebar, 'sidebar-catalog').toolsPanel;
+            if (!panel.opened) return false;
+            panel.searchField.text = 'image';
+            // Keep the open, filtered palette even when the drag first crosses the drawer.
+            root.hover('text/uri-list', root.fixture('photo.png'));
+            return true;
+        },
+        function() {
+            const panel = root.findNamed(sidebar, 'sidebar-catalog').toolsPanel;
+            const target = root.findNamed(panel.contentItem, 'sidebar-tool-palette-drop-pentad.images');
+            if (!target || !target.visible) {
+                if (root.stageTicks < 16) return false;
+                root.check('palette-keeps-target-during-drag', false);
+                return root.finish();
+            }
+            root.check('palette-keeps-target-during-drag', panel.opened && !sidebar.toolState.selectedTool);
+            // An empty draft receives the file straight away; other cases above cover append and replace.
+            sidebar.toolState.setDraft('pentad.images', {});
+            const event = root.offer('text/uri-list', root.fixture('photo.png'));
+            root.check('palette-release-is-targeted', target.receive(event) && event.accepted);
+            return true;
+        },
+        function() {
+            const tool = root.view();
+            if ((!tool || !tool.files || !tool.files.length) && root.stageTicks < 80) return false;
+            root.check('palette-file-reaches-the-selected-view', !!tool && tool.toolId === 'pentad.images'
+                && tool.files.length === 1 && tool.files[0].uri === root.fixture('photo.png'), sidebar.ingressError);
             return root.finish();
         },
     ]

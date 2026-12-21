@@ -61,7 +61,7 @@ Item {
     onShowFeedModelChanged: if (!showFeedModel) feedResponsePanel.close()
     onFeedShownChanged: if (feedShown && jobsService) jobsService.markSeen()
     onShowFeedControlsChanged: if (!showFeedControls) filterMenu.close()
-    onShowToolPaletteChanged: if (!showToolPalette) toolPalette.dismiss(false)
+    onShowToolPaletteChanged: if (!showToolPalette && !dragging) toolPalette.dismiss(false)
     onShowActivityFilterChanged: if (!showActivityFilter) filterMenu.close()
     onEnabledChanged: if (!enabled) closeFeedMenus()
     readonly property var categories: Tools.orderedCategories(sidebar.toolEntries.map(entry => entry.manifest.tool.category))
@@ -361,6 +361,7 @@ Item {
     ToolPalette {
         id: toolPalette
         objectName: 'sidebar-feed-tools-menu'
+        sidebar: root.sidebar
         parent: root
         width: root.width
         height: root.height

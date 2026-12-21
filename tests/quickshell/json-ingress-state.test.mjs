@@ -21,11 +21,11 @@ const method = (src, name) => {
   return src.slice(start, src.indexOf('{', start)) + block(src, start);
 };
 function setup() {
-  const side = { ingressError: '', toolState: {
+  const side = { ingressError: '', activeInstanceId: 'sidebar-tool-pentad.json', outputId: 'output-a', toolState: {
     selectedTool: 'pentad.json', nextChoice: '', clearIngress() { this.pendingInput = null; }
   }, toolEntries: [{ manifest: { id: 'pentad.json', tool: { maxBytes: 262144 } } }] };
   const draft = new Map();
-  const root = { services: { text: s => s, toolWorkspace: { setDraft: (k, v) => draft.set(k, v) } } };
+  const root = { instanceId: side.activeInstanceId, services: { text: s => s, toolWorkspace: { setDraft: (k, v) => draft.set(k, v) } } };
   const source = {};
   const ctx = vm.createContext({ Tools, root, source });
   for (const name of ['t','format','acceptInput']) root[name] = vm.runInContext('(' + method(widget, name) + ')', ctx);
@@ -36,6 +36,7 @@ function setup() {
   const environment = vm.createContext({ root: side, activeTool: { view: root }, ToolLogic: Tools });
   Object.defineProperty(environment, 'ingressError', { get() { return side.ingressError; },
     set(v) { side.ingressError = v; } });
+  environment.receivingView = vm.runInContext('(' + method(sidebar, 'receivingView') + ')', environment);
   const apply = vm.runInContext('(' + method(sidebar, 'applyIncoming') + ')', environment);
   function deliver(value, choice = 'replace') {
     side.toolState.pendingInput = { compatibleIds: ['pentad.json'], value: [{ kind:'text', mimeType:'text/plain', value }] };

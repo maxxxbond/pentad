@@ -34,8 +34,7 @@ Item {
     }
     property string ingressError: ''
     property string fileReadRequestId: ''
-    property string fileReadTargetId: ''
-    property var fileReadOtherItems: []
+    property var fileReadIntent: null
     property var dragHover: ({ compatibleIds: [], mime: '' })
     // Tool names in the interface language, for the drag plan and its preview.
     readonly property var toolNames: {
@@ -106,7 +105,7 @@ Item {
         if (accepted) drag.accept(Qt.CopyAction);
     }
 
-    function routeItems(items, targetId) {
+    function routeItems(items, targetId, preset) {
         const compatible = ToolLogic.compatibleTools(root.toolEntries, items).map(entry => entry.manifest.id);
         if (!compatible.length) {
             ingressError = 'No available tool accepts this input.';
@@ -118,10 +117,18 @@ Item {
             root.toolState.preset = null;
             return false;
         }
+        if (preset && !Files.availableActions(targetId, items).some(action => action.id === preset.actionId)) {
+            // The reader can disprove a filename-based hover guess. Never substitute another action.
+            ingressError = root.tr('This action is unavailable right now.');
+            root.toolState.preset = null;
+            return false;
+        }
         ingressError = '';
+        root.toolState.preset = preset || null;
         if (targetId) root.toolState.selectTool(targetId, true);
         else root.toolState.selectedTool = '';
         root.toolState.receive(items, compatible, targetId || '');
+        if (targetId) root.toolState.deliveryOutput = root.outputId;
         if (targetId) inputDelivery.restart();
         return true;
     }
@@ -228,11 +235,15 @@ Item {
     // A drop on a tile targets its tool and, for quick actions, preselects the action and options.
     // `area` is the DropArea that took it, so a refusal can be explained where it was released.
     function dropOnTile(drop, tile, area) {
-        clearDrag();
+        // Clearing the plan can destroy this delegate. Snapshot the destination, action and
+        // release coordinates before changing it, and carry the preset with the file read.
+        const id = tile ? tile.toolId : '';
+        const preset = tile && tile.actionId ? { toolId: id, actionId: tile.actionId,
+            options: Object.assign({}, tile.options || {}), run: !!tile.runs } : null;
         if (area && typeof drop.x === 'number' && typeof drop.y === 'number') noticePoint = area.mapToItem(root, drop.x, drop.y);
-        // A one-step target whose action needs nothing more starts as soon as the tool has the input.
-        root.toolState.preset = tile && tile.actionId ? { toolId: tile.toolId, actionId: tile.actionId, options: tile.options || {}, run: !!tile.runs } : null;
-        handleDrop(drop, tile ? tile.toolId : '');
+        const accepted = handleDrop(drop, id, preset);
+        clearDrag();
+        return accepted;
     }
     // Pressing a tile opens its tool; with pending input it delivers that input, as a drop would.
     function openTile(tile) {
@@ -277,37 +288,44 @@ Item {
             'pentad.translate': 'translate', 'pentad.codec': 'tools/code', 'pentad.timestamp': 'tools/schedule',
             'pentad.color': 'tools/palette', 'pentad.text-case': 'tools/match-case', 'pentad.yaml': 'tools/data-array' })[id] || 'tools/extension';
     }
-    function loadUris(uris, targetId) {
+    function cancelFileRead() {
+        const previous = fileReadRequestId;
+        fileReadRequestId = '';
+        fileReadIntent = null;
+        if (previous && root.services.fileInput) root.services.fileInput.cancel(previous);
+    }
+    function loadUris(uris, targetId, preset) {
         const parsed = ToolLogic.parseUriList(uris.join('\n'));
         if (!parsed.ok) { ingressError = 'The selected files could not be read.'; return false; }
         const files = parsed.items.filter(item => item.kind === 'file');
         const other = parsed.items.filter(item => item.kind !== 'file');
-        if (!files.length) return routeItems(other, targetId);
+        if (!files.length) return routeItems(other, targetId, preset);
         if (!root.services.fileInput) { ingressError = 'Local file reading is unavailable.'; return false; }
-        if (fileReadRequestId) root.services.fileInput.cancel(fileReadRequestId);
+        cancelFileRead();
         const entry = targetId ? root.toolEntries.find(item => item.manifest.id === targetId) : null;
         const limit = entry ? entry.manifest.tool.maxBytes : 262144;
-        fileReadTargetId = targetId || '';
-        fileReadOtherItems = other;
+        fileReadIntent = { targetId: targetId || '', preset: preset || null, other: other };
         fileReadRequestId = root.services.fileInput.readUris(files.map(item => item.uri), limit);
         return !!fileReadRequestId;
     }
-    function handleDrop(drop, targetId) {
+    function handleDrop(drop, targetId, preset) {
         // A new attempt: the reason of an earlier refusal no longer stands.
         ingressError = '';
         droppedInput = true;
-        const accepted = takeDrop(drop, targetId);
+        cancelFileRead();
+        const accepted = takeDrop(drop, targetId, preset);
         if (accepted) drop.accept(Qt.CopyAction);
         else drop.accepted = false;
         dropHandled();
+        return accepted;
     }
-    function takeDrop(drop, targetId) {
+    function takeDrop(drop, targetId, preset) {
         const offer = DropLogic.readOffer(drop);
         if (!offer.ok) {
             ingressError = offer.reason === 'too-large' ? 'The dropped input exceeds the size limit.' : 'This data type is not supported.';
             return false;
         }
-        if (offer.mime !== 'text/uri-list') return root.routeItems([ToolLogic.classifyText(offer.value)], targetId);
+        if (offer.mime !== 'text/uri-list') return root.routeItems([ToolLogic.classifyText(offer.value)], targetId, preset);
         const parsed = ToolLogic.parseUriList(offer.value);
         if (!parsed.ok) {
             ingressError = parsed.reason === 'empty' ? root.tr('The drop was empty.')
@@ -315,8 +333,8 @@ Item {
             return false;
         }
         if (parsed.items.some(item => item.kind === 'file'))
-            return root.loadUris(parsed.items.map(item => item.kind === 'file' ? item.uri : item.value), targetId);
-        return root.routeItems(parsed.items, targetId);
+            return root.loadUris(parsed.items.map(item => item.kind === 'file' ? item.uri : item.value), targetId, preset);
+        return root.routeItems(parsed.items, targetId, preset);
     }
     // A refused drop says why at the point of release, and keeps the reason in the drawer after that.
     onIngressErrorChanged: {
@@ -340,21 +358,30 @@ Item {
             delay: 0
         }
     }
+    // PluginHost loads arbitrary widget components; every view is created for one instance.
+    function receivingView(view) { return view && view.instanceId === root.activeInstanceId; }
     function applyIncoming(choice) {
         const pending = root.toolState.pendingInput;
         const id = root.toolState.selectedTool;
-        // A quick action works on what was just dropped, not on files already in the tool;
-        // files picked with Add join the ones already there.
+        if (!pending || !id || pending.compatibleIds.indexOf(id) < 0
+            || (pending.targetId && pending.targetId !== id)
+            || (root.toolState.deliveryOutput && root.toolState.deliveryOutput !== root.outputId)) return;
+        const entry = root.toolEntries.find(item => item.manifest.id === id);
+        // A Loader can briefly have no view or still expose the previous instance. onViewChanged
+        // retries. Do not lose the action or append/replace choice before the recipient exists.
+        if (!entry || !receivingView(activeTool.view)) {
+            if (activeTool.diagnostic) ingressError = activeTool.diagnostic;
+            return;
+        }
+        // A quick action works on what was just dropped; files picked with Add are appended.
         if (!choice && root.toolState.preset && root.toolState.preset.toolId === id) choice = 'replace';
         if (!choice && root.toolState.nextChoice) choice = root.toolState.nextChoice;
         root.toolState.nextChoice = '';
-        if (!pending || !id || pending.compatibleIds.indexOf(id) < 0) return;
-        const entry = root.toolEntries.find(item => item.manifest.id === id);
         if (ToolLogic.inputBytes(pending.value) > entry.manifest.tool.maxBytes) {
             ingressError = 'The combined input exceeds this tool’s limit.';
             return;
         }
-        if (!activeTool.view || typeof activeTool.view.acceptInput !== 'function'
+        if (typeof activeTool.view.acceptInput !== 'function'
             || !activeTool.view.acceptInput(pending.value, choice || '')) {
             ingressError = 'This tool could not read the supplied input; its draft is unchanged.';
             root.toolState.preset = null;
@@ -368,12 +395,11 @@ Item {
         target: root.services.fileInput || null
         function onCommandFinished(requestId, result) {
             if (requestId !== root.fileReadRequestId) return;
-            const targetId = root.fileReadTargetId;
-            const otherItems = root.fileReadOtherItems;
+            const intent = root.fileReadIntent;
             root.fileReadRequestId = '';
-            root.fileReadOtherItems = [];
+            root.fileReadIntent = null;
             if (!result.ok) { root.ingressError = result.reason || 'Could not read selected files.'; return; }
-            root.routeItems(result.items.concat(otherItems), targetId);
+            if (intent) root.routeItems(result.items.concat(intent.other), intent.targetId, intent.preset);
         }
     }
     Timer {
