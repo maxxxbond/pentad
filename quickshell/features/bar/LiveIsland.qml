@@ -1,19 +1,13 @@
 import QtQuick
-import QtQuick.Shapes
-import Quickshell
-import Quickshell.Wayland
 import qs.components
 import qs.theme
 import '../media'
 import '../../logic/media.mjs' as MediaLogic
 import '../../logic/playback-clock.mjs' as PlaybackClock
 import '../../logic/lyrics.mjs' as LyricsLogic
-import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/artwork.mjs' as Artwork
 import '../../logic/island-activities.mjs' as IslandLogic
 import '../../logic/center-panel.mjs' as CenterLogic
-import '../../logic/tool-feedback.mjs' as Feedback
-import '../../logic/jobs.mjs' as JobsLogic
 
 Item {
     id: root
@@ -23,188 +17,28 @@ Item {
     property bool initialized: false
     property var acquiredServices: null
     property string acquiredConsumerId: ''
+    IslandActivityState {
+        id: activityState
+        services: root.services
+        outputId: root.outputId
+        recordingVisible: root.visible && ((!!root.activity && root.activity.kind === 'recording')
+            || (!!root.sideActivity && root.sideActivity.kind === 'recording'))
+        text: root.text
+        plural: root.plural
+        onTransientArrived: if (!Motion.reducedMotion && !root.holding) arrival.restart()
+    }
+    readonly property var unseen: activityState.unseen
+    readonly property alias panelActivities: activityState.panelActivities
+    onPanelActivitiesChanged: activityState.publishProcesses()
+    // Used by the showcase fixture to produce a recording with a known elapsed time.
+    property alias areaRecordingSince: activityState.areaRecordingSince
+    property alias activityNow: activityState.activityNow
     readonly property var mediaState: services.media.state
-    readonly property var timerState: services.activity.timerState
-        || ClockLogic.idleTimerState()
-    readonly property bool timerRunning: ['running', 'paused', 'finished'].indexOf(timerState.status) >= 0
-    // Activities besides music (a recording, screen sharing, the timer, file jobs and passing events such
-    // as a charger or a headset connecting) take the island in the order logic/island-activities.mjs sets.
-    readonly property var desktopState: services.desktop ? services.desktop.state : null
-    readonly property bool areaRecording: !!desktopState && desktopState.kind === 'ready' && desktopState.value.recording === true
-    // A recording of the whole game (services.instantReplay), shown and stopped like a screen recording.
-    readonly property var gameCapture: services.instantReplay || null
-    readonly property bool gameRecording: !!gameCapture && gameCapture.recording === true
-    readonly property bool recording: areaRecording || gameRecording
-    property double areaRecordingSince: 0
-    readonly property double recordingSince: gameRecording && !areaRecording ? (gameCapture.recordingSince || Date.now()) : areaRecordingSince
-    readonly property string recordingSource: gameRecording && !areaRecording ? 'game' : 'screen'
-    readonly property string recordingAudio: areaRecording ? String(desktopState.value.recordingAudio || '')
-        : gameRecording && gameCapture.settings ? (gameCapture.settings.audio ? 'system' : 'none') : ''
-    onAreaRecordingChanged: { areaRecordingSince = areaRecording ? Date.now() : 0; activityNow = Date.now() }
-    onGameRecordingChanged: activityNow = Date.now()
-    readonly property bool screenShare: !!services.hyprland && services.hyprland.screencasting === true
-    // A meeting from the calendars about to start or in its first minutes (logic/meetings.mjs); earlier the bar's chip shows it.
-    readonly property var meeting: services.calendars && services.calendars.meeting && services.calendars.meeting.phase === 'live'
-        ? services.calendars.meeting : null
-    readonly property int fileJobs: services.fileTools ? services.fileTools.activeCount : 0
-    // Sidebar tool jobs (services.jobs): the island names the job and fills its ring, and shows the
-    // result for a moment when one ends. Pressing it opens the Activity feed.
-    readonly property var jobs: services.jobs || null
-    readonly property var jobsActivity: jobs ? JobsLogic.islandJobs(jobs.jobs, jobs.progress, text, plural) : null
-    Connections {
-        target: root.jobs
-        ignoreUnknownSignals: true
-        function onJobFinished(jobId) {
-            root.showTransient(IslandLogic.toolResultEvent(JobsLogic.finishedNotice(root.jobs.find(jobId), root.text, root.plural), 'jobs'));
-        }
-    }
-    // A saved recording opens in the person's video player; a game clip opens in the clip editor.
-    function openFile(path) {
-        transientActivity = null;
-        activityNow = Date.now();
-        Quickshell.execDetached(['xdg-open', path]);
-    }
-    function editClip(path) {
-        transientActivity = null;
-        activityNow = Date.now();
-        gameCapture.openEditor(path);
-    }
-    function openActivity() {
-        if (services.toolWorkspace) services.toolWorkspace.showActivity();
-        if (services.popups) services.popups.open('left', outputId);
-        if (jobs) jobs.markSeen();
-    }
-    // Finished results nobody looked at: a dot on the idle logo, "!" while one failed. Opening the
-    // Tools panel on its Activity feed counts as looking.
-    readonly property var unseen: jobs && jobs.unseen ? jobs.unseen : ({ count: 0, failed: 0 })
-    readonly property bool activityInView: !!services.popups && services.popups.isOpen('left', outputId)
-        && !!services.toolWorkspace && services.toolWorkspace.selectedTool === ''
-    onActivityInViewChanged: if (activityInView && jobs) jobs.markSeen()
-    onUnseenChanged: if (activityInView && jobs && unseen.count > 0) jobs.markSeen()
-    readonly property var focusSessions: services.focusSessions || null
-    readonly property var focusActivity: focusSessions && focusSessions.phase !== 'idle'
-        ? { phase: focusSessions.phase, remainingSeconds: focusSessions.remaining,
-            totalSeconds: focusSessions.session ? (focusSessions.session.endsAt - focusSessions.session.startedAt) / 1000 : 0 } : null
-    // Games left in the background (services.gameMode): the island names one and leads back to it; with
-    // several, the mouse wheel goes through them.
-    readonly property var gameMode: services.gameMode || null
-    // A game played on another screen shows here too, so a second monitor says a game is on.
-    readonly property bool gameElsewhere: !!gameMode && gameMode.phase === 'playing' && !!gameMode.playingOn
-        && gameMode.playingOn !== outputId
-    readonly property var gameActivity: gameMode && gameMode.phase !== 'playing' && gameMode.pickedGame
-        ? { title: gameMode.pickedGame.title, elapsedSeconds: gameMode.pickedElapsed,
-            position: gameMode.pickedIndex + 1, count: gameMode.games.length, waiting: gameMode.waiting }
-        : gameElsewhere ? { title: gameMode.title, elapsedSeconds: gameMode.elapsed, position: 1, count: 1, waiting: 0 } : null
-    // What waited while the game had the screen, until the notification center is opened.
-    readonly property var missedActivity: gameMode && gameMode.missed
-        ? Object.assign({ played: gameMode.missedPlayed }, gameMode.missed) : null
-    readonly property bool centerInView: !!services.popups && services.popups.isOpen('right', outputId)
-    onCenterInViewChanged: if (centerInView && gameMode && missedActivity) gameMode.clearMissed()
-    function openMissed() {
-        if (services.popups) services.popups.open('right', outputId);
-        if (gameMode) gameMode.clearMissed();
-    }
-    Connections {
-        target: root.gameMode
-        ignoreUnknownSignals: true
-        function onReminded(kind, played) { root.showTransient(IslandLogic.gameReminderEvent(kind, played)); }
-        // The summary after a game says the same and more, when it is on.
-        function onSessionEnded(title, played) {
-            if (!root.gameHub || !root.gameHub.settings.summary) root.showTransient(IslandLogic.gamePlayedEvent(title, played));
-        }
-    }
-    // Each game's summary when it closes, and Steam's downloads (services.gameHub).
-    readonly property var gameHub: services.gameHub || null
-    Connections {
-        target: root.gameHub
-        ignoreUnknownSignals: true
-        function onSummaryReady(summary) { root.showTransient(IslandLogic.gameSummaryEvent(summary)); }
-        function onWeekReady(recap) { root.showTransient(IslandLogic.gameWeekEvent(recap)); }
-        function onFriendsStarted(event) { root.showTransient(event); }
-    }
-    Connections {
-        target: root.services.gameDiagnostics || null
-        ignoreUnknownSignals: true
-        function onCopied(card) { root.showTransient(IslandLogic.toolResultEvent({ tone: 'success', title: root.text('Report copied'), detail: card && card.title ? card.title : '' })); }
-    }
-    // A game that crashed or stuttered, until its card is dismissed (services.gameDiagnostics).
-    readonly property var gameReports: services.gameDiagnostics && Array.isArray(services.gameDiagnostics.cards) ? services.gameDiagnostics.cards : []
-    readonly property var battery: services.power && services.power.state.kind === 'ready' ? services.power.state.value.battery : null
-    property var lastBattery: null
-    onBatteryChanged: {
-        showTransient(IslandLogic.chargingEvent(lastBattery, battery) || IslandLogic.lowBatteryEvent(lastBattery, battery));
-        lastBattery = battery;
-    }
-    readonly property var quickSettingsState: services.quickSettings ? services.quickSettings.state : null
-    readonly property var bluetoothDevices: !!quickSettingsState && quickSettingsState.kind === 'ready'
-        ? quickSettingsState.value.bluetoothDevices || [] : null
-    property var lastBluetoothDevices: null
-    onBluetoothDevicesChanged: {
-        showTransient(IslandLogic.deviceEvent(lastBluetoothDevices, bluetoothDevices));
-        lastBluetoothDevices = bluetoothDevices;
-    }
-    // Gamepads, over USB too (services.gamepad reads them for the shell's own controls).
-    readonly property var gamepads: services.gamepad && services.gamepad.listed
-        ? IslandLogic.gamepadDevices(services.gamepad.connected, bluetoothDevices) : null
-    property var lastGamepads: null
-    onGamepadsChanged: {
-        showTransient(IslandLogic.deviceEvent(lastGamepads, gamepads));
-        lastGamepads = gamepads;
-    }
-    // A capture tool at work after its area was chosen, then its result for a moment (logic/tool-feedback.mjs).
-    readonly property string toolWorking: !!desktopState && desktopState.kind === 'ready' ? desktopState.value.toolWorking || '' : ''
-    // New colours on their way: a wallpaper sampled for its accent, the theme being saved, a recoloured
-    // wallpaper being made, the surfaces taking their pictures before the fade. A fast machine is done
-    // before the island would move, so only a change that lasts shows.
-    readonly property bool recolorBusy: (!!services.wallpaper && services.wallpaper.recoloring === true)
-        || (!!services.config && !!services.config.writing && services.config.writing.theme > 0) || Theme.pendingConfig !== null
-    property bool recoloring: false
-    onRecolorBusyChanged: {
-        if (recolorBusy) recolorDelay.restart();
-        else { recolorDelay.stop(); recoloring = false; }
-    }
-    Timer {
-        id: recolorDelay
-        interval: 600
-        onTriggered: root.recoloring = root.recolorBusy
-    }
-    Connections {
-        target: root.services.desktop || null
-        ignoreUnknownSignals: true
-        function onToolFinished(kind, result) {
-            root.showTransient(IslandLogic.toolResultEvent(Feedback.feedbackFor(kind, result, root.text, root.plural)));
-        }
-    }
-    Connections {
-        target: root.services.screenshot || null
-        ignoreUnknownSignals: true
-        function onExported(closeAfter) {
-            if (closeAfter) root.showTransient(IslandLogic.toolResultEvent(Feedback.exportFeedback(root.services.screenshot.lastExport, root.text)));
-        }
-    }
-    property var transientActivity: null
-    property double activityNow: Date.now()
-    // Build the processes once per island. Only a recording needs the clock here; passing notices
-    // and widget placement affect the compact island, not the processes published to the panel.
-    readonly property var panelActivities: IslandLogic.islandProcesses({ now: recording ? activityNow : 0,
-        recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
-        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports })
-    readonly property var liveActivities: IslandLogic.compactIslandActivities(panelActivities, transientActivity, activityNow, kindsElsewhere)
-    function publishProcesses() {
-        if (services.activity && services.activity.processes !== undefined)
-            services.activity.processes = panelActivities;
-    }
-    onPanelActivitiesChanged: publishProcesses()
-    // Focus and the timer, downloads and file jobs have bar widgets of their own; while one is placed,
-    // what it shows stays off the island.
-    readonly property var kindsElsewhere: services.config && services.config.documents && services.config.documents.layout
-        ? IslandLogic.kindsElsewhere(services.config.documents.layout.widgets) : []
     // The island has two places: the main island and a small bubble beside it. Music keeps the main
     // island and the most important activity becomes the bubble; without music the first activity is the
     // main island and the next one the bubble (logic/island-activities.mjs islandSlots).
     readonly property bool musicReady: mediaState.kind === 'ready' && !!mediaState.value.current
-    readonly property var liveSlots: IslandLogic.islandSlots(liveActivities, musicReady)
+    readonly property var liveSlots: IslandLogic.islandSlots(activityState.liveActivities, musicReady)
     // While the pointer rests on the island, a new activity waits instead of reshaping the island under
     // the click: the island keeps what it showed, the bubble included, and swells as if pressed from
     // inside; the change lands once the pointer leaves. Ticking numbers (time, percent) still update.
@@ -230,32 +64,12 @@ Item {
         return typeof services.plural === 'function' ? services.plural(count, one, other, args)
             : (count === 1 ? one : other).replace('{count}', count);
     }
-    function showTransient(event) {
-        if (!event) return;
-        activityNow = Date.now();
-        transientActivity = IslandLogic.transientFrom(event, activityNow);
-        transientEnd.interval = IslandLogic.transientMs(event);
-        transientEnd.restart();
-        if (!Motion.reducedMotion && !holding) arrival.restart();
-    }
     // A passing event lands with a small nudge of the island, so the eye catches it.
     property real arrivalScale: 1
     SequentialAnimation {
         id: arrival
         NumberAnimation { target: root; property: 'arrivalScale'; to: 1.06; duration: Motion.fastEffects / 2; easing.type: Motion.easeEnter }
         PentadSpatialAnimation { target: root; property: 'arrivalScale'; to: 1 }
-    }
-    Timer {
-        id: transientEnd
-        interval: IslandLogic.TRANSIENT_MS
-        onTriggered: { root.transientActivity = null; root.activityNow = Date.now() }
-    }
-    Timer {
-        interval: 1000
-        running: root.visible && ((!!root.activity && root.activity.kind === 'recording')
-            || (!!root.sideActivity && root.sideActivity.kind === 'recording'))
-        repeat: true
-        onTriggered: root.activityNow = Date.now()
     }
     readonly property bool playing: !!player && player.playback === 'playing'
     readonly property var players: mediaState.kind === 'ready' ? mediaState.value.players || [] : []
@@ -296,31 +110,20 @@ Item {
     readonly property var lyricsState: services.lyrics.state
     readonly property var lines: lyricsState.kind === 'ready' ? lyricsState.value.lines : []
     readonly property bool expanded: karaoke && lines.length > 0 && !menuOpen
-    // The karaoke overhang lives in its own layer surface on the bar's layer: Hyprland gave the bar
-    // no pointer below its 40 px, however tall the surface and its input mask were. It is not an
-    // xdg popup, because Hyprland draws popups above every layer, the screenshot overlay included.
+
+    // The karaoke overhang lives in its own layer surface on the bar's layer.
     readonly property var inputRegion: null
-    readonly property alias overhangSurface: expandedSurface
-    readonly property alias overhangRegion: contourRegion
+    readonly property alias overhangSurface: karaokeWindow.surface
+    readonly property alias overhangRegion: karaokeWindow.region
     // 0 is the resting pill, 1 the karaoke overhang. One value drives the island width, the overhang
     // depth and the cross-fade, so the island and the overhang grow as one shape.
     readonly property real expandProgress: expandProgressEase.value
     PentadEasedValue { id: expandProgressEase; to: root.expanded ? 1 : 0 }
-    // Karaoke is a small notch: the song's item in the bar is a tab, and a card hangs from it with the
-    // line being sung and the next one, in the cover's colour, inside the bar's colour (the same two
-    // layers and outline as the centre's notch, continuous-corners.mjs notchGeometry).
-    readonly property real karaokeCardWidth: 352
-    readonly property real expandedWidth: karaokeCardWidth + 2 * (Metrics.attachedShoulder + Metrics.activityPadding)
-    // The tab's top in the overhang window (the island's place in the bar) and the card's top under it.
-    readonly property real karaokeTabTop: (barHeight - CenterLogic.TAB_HEIGHT) / 2
-    readonly property real karaokeCardTop: karaokeTabTop + CenterLogic.TAB_HEIGHT + CenterLogic.NOTCH_GAP
-    // The card holds the two lines, and grows to hold the player while the pointer is on it.
-    readonly property real karaokeLinesHeight: karaokeNotch.linesHeight
-    readonly property real karaokeCardHeight: karaokeLinesHeight + (karaokeNotch.focusHeight - karaokeLinesHeight) * hoverProgress
+    readonly property alias karaokeTabTop: karaokeWindow.karaokeTabTop
     readonly property real barHeight: services.config.documents.layout.barHeight
     // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
     // short grace keeps that crossing from reading as a leave.
-    readonly property bool pointerInside: hover.hovered || expandedHover.hovered || dropHover.hovered || sideHover.hovered
+    readonly property bool pointerInside: hover.hovered || expandedHover.hovered || dropWindow.hovered || sideHover.hovered
     property bool islandHovered: false
     onPointerInsideChanged: {
         if (pointerInside) { hoverGrace.stop(); islandHovered = true; }
@@ -332,7 +135,7 @@ Item {
     // stays with the place the card belongs to.
     property string hoverPart: ''
     readonly property string pointerPart: sideHover.hovered ? 'side' : hover.hovered || expandedHover.hovered ? 'main'
-        : dropHover.hovered ? shownDropOwner : ''
+        : dropWindow.hovered ? shownDropOwner : ''
     onPointerPartChanged: if (pointerPart) hoverPart = pointerPart
     // A place with the keyboard (the bar's Focus the bar, Super+F2) counts as one under the pointer,
     // so its card drops for the keyboard too.
@@ -369,8 +172,7 @@ Item {
         for (let item = root; item; item = item.parent) offsets += item.x + item.y;
         return isFinite(offsets) ? root.mapToItem(null, 0, 0) : Qt.point(0, 0);
     }
-    readonly property real overhangHeight: karaokeCardTop + Math.max(karaokeLinesHeight, karaokeNotch.focusHeight) + Metrics.activityPadding
-    readonly property real karaokeShownHeight: karaokeCardTop + karaokeCardHeight + Metrics.activityPadding
+    readonly property alias overhangHeight: karaokeWindow.overhangHeight
     readonly property var playbackClock: PlaybackClock.createPlaybackClock()
     property double now: Date.now()
     readonly property real position: playbackClock.at(now) / 1000000
@@ -410,10 +212,6 @@ Item {
     // Where the card hangs from: the middle and width of its place in the island.
     readonly property real dropAnchorWidth: shownDropOwner === 'side' ? sideWidth : mainWidth
     readonly property real dropAnchorCentre: shownDropOwner === 'side' ? sideX + sideWidth / 2 : mainX + mainWidth / 2
-    readonly property real dropBodyHeight: dropCard.implicitHeight
-    // The capsule is a little wider than the island it grows from, so its shoulders reach past it.
-    readonly property real dropShoulder: Metrics.space4
-    readonly property real dropSurfaceWidth: Math.max(dropCard.implicitWidth, dropAnchorWidth + 2 * Metrics.space3) + 2 * dropShoulder
     signal activated()
     // The island's own action, the same from the compact island and from its card's button.
     // `part` says which place was pressed: 'main' (the default) or 'side', the bubble.
@@ -423,25 +221,11 @@ Item {
         // While the notch is open the island is its row: a press beside the items closes it.
         if (notchOpen && !direct) { activated(); return; }
         const activity = part === 'side' ? sideActivity : root.activity;
-        const kind = activity ? activity.kind : '';
         // What runs (a recording, a game, a download, the timer) opens its own scene in the notch, and
         // the player opens the player's; the scene holds the buttons that act on it.
-        if (!direct && CenterLogic.opensScene(activity)) openScene(kind);
+        if (!direct && CenterLogic.opensScene(activity)) openScene(activity.kind);
         else if (!direct && !activity && player) openScene('music');
-        else if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
-        else if (kind === 'recording' && services.desktop) services.desktop.command('record');
-        else if ((kind === 'focus' || kind === 'focus-break') && focusSessions) focusSessions.stop();
-        else if (kind === 'game' && gameMode) gameMode.resume();
-        // The link was checked to be https on a known meeting host (logic/meetings.mjs).
-        else if (kind === 'meeting' && meeting && meeting.link) Quickshell.execDetached(['xdg-open', meeting.link.url]);
-        else if (IslandLogic.opensNotifications(activity)) openMissed();
-        else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
-        else if (kind === 'game-week' && gameHub) { transientActivity = null; gameHub.showWeek(); }
-        else if (kind === 'game-friends' && gameHub) { transientActivity = null; gameHub.openFriend(activity.id); }
-        else if (IslandLogic.editablePath(activity) && gameCapture) editClip(IslandLogic.editablePath(activity));
-        else if (IslandLogic.openablePath(activity)) openFile(IslandLogic.openablePath(activity));
-        else if (IslandLogic.opensActivity(activity)) openActivity();
-        else activated();
+        else if (!activityState.activate(activity)) activated();
         // What was pressed is done with; what waited behind it may show now.
         holding = false;
         heldSlots = null;
@@ -474,7 +258,7 @@ Item {
         wheelPending += delta;
         if (Math.abs(wheelPending) < (pixels ? 40 : 120)) return;
         wheelPending = 0;
-        if (games) gameMode.cycle(delta < 0 ? 1 : -1);
+        if (games) activityState.cycleGames(delta < 0 ? 1 : -1);
         else cycleSource(delta < 0 ? 1 : -1);
     }
     // The island hugs what it shows: the idle logo, the player at its fixed width, or an activity at the
@@ -490,7 +274,7 @@ Item {
     // 1 while the island is a capsule (player or activity), 0 while it is the idle logo.
     readonly property real pillShown: pillShownEase.value
     PentadEasedValue { id: pillShownEase; kind: "effects"; to: root.pill ? 1 : 0 }
-    readonly property real pillWidth: restWidth + (expandedWidth - restWidth) * expandProgress
+    readonly property real pillWidth: restWidth + (karaokeWindow.expandedWidth - restWidth) * expandProgress
     readonly property real mainWidth: pillWidth + (Math.max(pillWidth, notchWidth) - pillWidth) * notchProgress
     // The bubble sits to the right of the main island and the pair is centred in the bar together, so the
     // main island slides left by half the bubble's room when one comes.
@@ -561,7 +345,7 @@ Item {
     onServicesChanged: sync()
     onConsumerIdChanged: sync()
     Connections { target: Theme; function onTokensChanged() { root.sync() } }
-    Component.onCompleted: { initialized = true; sync(); publishProcesses(); }
+    Component.onCompleted: { initialized = true; sync(); activityState.publishProcesses(); }
     Component.onDestruction: releaseAll()
     // Karaoke lines follow the playback clock every frame; otherwise a coarse tick is enough.
     FrameAnimation {
@@ -603,7 +387,7 @@ Item {
     HoverHandler { id: hover; blocking: false }
     HoverHandler {
         id: expandedHover
-        parent: expandedSurface
+        parent: root.overhangSurface
         enabled: root.expanded
         blocking: false
     }
@@ -928,180 +712,41 @@ Item {
             : root.height / 2 * (1 - root.notchProgress)
         color: Theme.tokens.surface
     }
-    PanelWindow {
-        id: overhang
-        objectName: 'island-overhang-window'
-        readonly property var hostWindow: root.QsWindow.window
-        screen: hostWindow ? hostWindow.screen : null
+    IslandKaraokeWindow {
+        id: karaokeWindow
+        barItem: root
+        windowOrigin: root.windowOrigin
+        barHeight: root.barHeight
+        mainX: root.mainX
+        mainWidth: root.mainWidth
+        expanded: root.expanded
+        expandProgress: root.expandProgress
+        hoverProgress: root.hoverProgress
         visible: root.expandProgress > 0 && root.visible
-        color: 'transparent'
-        // The window spans the bar strip under the island and the overhang below it, at the island's
-        // full expanded width, so it never resizes while the island grows; the shape grows inside it.
-        anchors { top: true; left: true }
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: 'pentad-island-overhang'
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        implicitWidth: Math.ceil(root.expandedWidth)
-        implicitHeight: Math.max(1, Math.ceil(root.overhangHeight))
-        // The bar window sits at the output's top left, so a point in it is a point on the output.
-        margins.left: Math.round(root.windowOrigin.x + root.mainX + (root.mainWidth - root.expandedWidth) / 2)
-        margins.top: Math.round(root.windowOrigin.y - (root.barHeight - root.height) / 2)
-        mask: SurfaceRegion { id: contourRegion; surface: expandedSurface }
-        ContinuousSurface {
-            id: expandedSurface
-            objectName: 'island-outer-surface'
-            visible: root.expandProgress > 0
-            x: (overhang.width - width) / 2
-            y: 0
-            width: root.mainWidth
-            height: root.barHeight + (root.karaokeShownHeight - root.barHeight) * root.expandProgress
-            extent: Metrics.attachedRadius
-            concaveShoulder: Metrics.attachedShoulder
-            joinOffset: root.barHeight
-            // The full contour, bar strip included, keeps the pointer and the input mask; only the part
-            // below the bar is painted, so the shoulders leave the bar's bottom edge instead of laying a
-            // second strip over the bar.
-            fill: 'transparent'
-            clipContent: false
-            Item {
-                objectName: 'island-overhang-paint'
-                y: expandedSurface.joinOffset
-                width: parent.width
-                height: Math.max(0, parent.height - y)
-                clip: true
-                opacity: root.expandProgress
-                Shape {
-                    y: -expandedSurface.joinOffset
-                    width: expandedSurface.width
-                    height: expandedSurface.height
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: Theme.tokens.surface
-                        strokeColor: 'transparent'
-                        PathSvg { path: expandedSurface.contour || 'M 0 0' }
-                    }
-                }
-            }
-            MouseArea {
-                cursorShape: Qt.PointingHandCursor
-                anchors.fill: parent
-                objectName: 'island-expanded-menu-trigger'
-                enabled: root.expanded
-                acceptedButtons: Qt.LeftButton
-                onPressed: root.activated()
-                onWheel: function(wheel) { root.handleWheel(wheel, 'main') }
-            }
-            // Layer 2: the song's item as a tab and the card under it, one shape in the cover's colour.
-            KaraokeNotch {
-                id: karaokeNotch
-                objectName: 'island-karaoke-notch'
-                x: (parent.width - width) / 2
-                y: root.karaokeTabTop
-                width: root.karaokeCardWidth
-                cardHeight: root.karaokeCardHeight
-                progress: root.expandProgress
-                hover: root.hoverProgress
-                services: root.services
-                player: root.player
-                consumerId: root.consumerId
-                lines: root.lines
-                lineIndex: root.lineIndex
-                gap: root.gap
-                position: root.position
-                text: root.text
-                plural: root.plural
-            }
-        }
+        services: root.services
+        player: root.player
+        consumerId: root.consumerId
+        lines: root.lines
+        lineIndex: root.lineIndex
+        gap: root.gap
+        position: root.position
+        text: root.text
+        plural: root.plural
+        onActivated: root.activated()
+        onWheelMoved: wheel => root.handleWheel(wheel, 'main')
     }
-    PanelWindow {
-        id: drop
-        objectName: 'island-drop-window'
-        readonly property var hostWindow: root.QsWindow.window
-        screen: hostWindow ? hostWindow.screen : null
+    IslandDropWindow {
+        id: dropWindow
+        barItem: root
+        windowOrigin: root.windowOrigin
+        barHeight: root.barHeight
+        anchorCentre: root.dropAnchorCentre
+        anchorWidth: root.dropAnchorWidth
+        dropProgress: root.dropProgress
         visible: root.dropProgress > 0 && root.visible
-        color: 'transparent'
-        // Like the karaoke overhang: one window over the bar strip and the card below it, at the card's
-        // full width, so only the shape grows inside it.
-        anchors { top: true; left: true }
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: 'pentad-island-drop'
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        implicitWidth: Math.ceil(root.dropSurfaceWidth)
-        implicitHeight: Math.max(1, Math.ceil(root.barHeight + root.dropBodyHeight))
-        margins.left: Math.round(root.windowOrigin.x + root.dropAnchorCentre - root.dropSurfaceWidth / 2)
-        margins.top: Math.round(root.windowOrigin.y - (root.barHeight - root.height) / 2)
-        // Only the island's own place in the bar and the card take the pointer; the shoulders and the
-        // bar beside the island stay the bar's.
-        mask: Region {
-            item: dropStripBox
-            regions: [ Region { item: dropBodyBox } ]
-        }
-        ContinuousSurface {
-            id: dropSurface
-            objectName: 'island-drop-surface'
-            readonly property real progress: Math.max(0, root.dropProgress)
-            x: (drop.width - width) / 2
-            y: 0
-            // Grows out of the island: as wide as the island at first, as wide as the capsule at the end.
-            width: root.dropAnchorWidth + (root.dropSurfaceWidth - root.dropAnchorWidth) * Math.min(1, progress)
-            height: root.barHeight + root.dropBodyHeight * progress
-            extent: root.dropBodyHeight / 2
-            concaveShoulder: root.dropShoulder
-            joinOffset: root.barHeight
-            fill: 'transparent'
-            clipContent: false
-            Item {
-                id: dropStripBox
-                x: (dropSurface.width - root.dropAnchorWidth) / 2
-                width: root.dropAnchorWidth
-                height: root.barHeight
-            }
-            Item {
-                id: dropBodyBox
-                x: dropSurface.cornerGeometry.shoulder
-                y: dropSurface.joinOffset
-                width: Math.max(0, dropSurface.width - 2 * x)
-                height: Math.max(0, dropSurface.height - y)
-            }
-            HoverHandler { id: dropHover; blocking: false }
-            MouseArea {
-                cursorShape: Qt.PointingHandCursor
-                anchors.fill: parent
-                objectName: 'island-drop-trigger'
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                onPressed: function(mouse) { root.press(mouse.button, root.shownDropOwner) }
-                onWheel: function(wheel) { root.handleWheel(wheel, root.shownDropOwner) }
-            }
-            Item {
-                objectName: 'island-drop-paint'
-                y: dropSurface.joinOffset
-                width: parent.width
-                height: Math.max(0, parent.height - y)
-                clip: true
-                Shape {
-                    y: -dropSurface.joinOffset
-                    width: dropSurface.width
-                    height: dropSurface.height
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: Theme.tokens.surface
-                        strokeColor: 'transparent'
-                        PathSvg { path: dropSurface.contour || 'M 0 0' }
-                    }
-                }
-                IslandCard {
-                    id: dropCard
-                    x: (parent.width - width) / 2
-                    y: root.dropBodyHeight * (dropSurface.progress - 1) * 0.35
-                    width: implicitWidth
-                    height: implicitHeight
-                    presentation: root.shownDrop
-                    opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
-                    onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner, true)
-                }
-            }
-        }
+        presentation: root.shownDrop
+        onPressed: button => root.press(button, root.shownDropOwner)
+        onWheelMoved: wheel => root.handleWheel(wheel, root.shownDropOwner)
+        onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner, true)
     }
 }

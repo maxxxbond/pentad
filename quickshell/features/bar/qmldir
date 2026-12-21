@@ -2,6 +2,9 @@ WorkspaceSwitcher 1.0 WorkspaceSwitcher.qml
 BarFace 1.0 BarFace.qml
 BarSlot 1.0 BarSlot.qml
 LiveIsland 1.0 LiveIsland.qml
+internal IslandActivityState IslandActivityState.qml
+internal IslandKaraokeWindow IslandKaraokeWindow.qml
+internal IslandDropWindow IslandDropWindow.qml
 StatusCluster 1.0 StatusCluster.qml
 KeyboardLayoutIndicator 1.0 KeyboardLayoutIndicator.qml
 ReplayIndicator 1.0 ReplayIndicator.qml

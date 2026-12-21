@@ -111,7 +111,7 @@ Read these by range (`grep -n` first, then `offset`/`limit`):
 | `features/sidebar/ToolCatalog.qml` | 1386 | Not split yet: catalog, Activity feed page, chats and the model picker share one state |
 | `shell/SpotlightHost.qml` | 1296 | Not split yet |
 | `quickshell/tests/control-center.qml` | 1154 | Fixture; the harness loads scenarios by file name, so it is not split |
-| `features/bar/LiveIsland.qml` | 1108 | Not split yet |
+| `features/bar/LiveIsland.qml` | 752 | Activity sources and service actions live in `IslandActivityState`. `IslandKaraokeWindow` and `IslandDropWindow` own their layer surfaces. |
 | `services/InstantReplay.qml` | 1094 | Not split yet |
 | `services/Desktop.qml` | 1079 | Not split: `tailscale-launch.test.mjs` runs its `command()` and `openTailscale()` from the source text, and the native fixtures read its internals |
 | `features/gamecapture/ClipEditor.qml` | 997 | Not split yet |
