@@ -11,6 +11,9 @@ import "../logic/wallpaper.mjs" as WallpaperLogic
 // behind the current one and is revealed only once it is ready, so a switch never flashes.
 // A fade cross-fades the two image layers. Wipe, disc, pixelate and iris draw a shader over
 // both layers for the length of the change only, so a settled wallpaper is a plain image.
+// A live wallpaper (a video or a GIF) draws its still like any image and plays over it in a
+// third layer, paused while a window covers this screen or a game holds background work, and
+// left out with reduced motion.
 PanelWindow {
     id: window
     required property var services
@@ -57,8 +60,15 @@ PanelWindow {
     property real sweepCenterY: 0.5
     // Shader transitions that failed to load; their changes fade instead.
     property var brokenShaders: ({})
+    // The live file of the picture on screen; with no still (no ffmpeg) the one the screen is set to.
+    readonly property string livePath: wallpaper.liveFor(front ? front.original : (source === "" ? original : ""))
+    readonly property bool covered: !!services.hyprland && Array.isArray(services.hyprland.fullscreenOutputs)
+        && services.hyprland.fullscreenOutputs.indexOf(outputId) >= 0
+    readonly property string playback: WallpaperLogic.livePlayback({ live: livePath, reducedMotion: reducedMotion,
+        held: wallpaper.held === true, covered: covered })
+    readonly property alias liveLayer: live
 
-    visible: source !== ""
+    visible: source !== "" || livePath !== ""
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: Theme.tokens.surface
@@ -143,7 +153,15 @@ PanelWindow {
         retireBack();
     }
     onSourceChanged: load()
-    Component.onCompleted: load()
+    Component.onCompleted: { load(); syncLive(); }
+    // The live layer changes its file only once the previous one has faded out over the stills.
+    function syncLive() {
+        const wanted = playback === "still" ? "" : livePath;
+        if (live.path === wanted) return;
+        if (live.path === "" || live.opacity === 0) live.path = wanted;
+    }
+    onLivePathChanged: syncLive()
+    onPlaybackChanged: syncLive()
 
     onColorsComingChanged: {
         if (colorsComing) {
@@ -239,6 +257,31 @@ PanelWindow {
     }
     Layer { id: first; objectName: "wallpaperLayerA" }
     Layer { id: second; objectName: "wallpaperLayerB" }
+
+    // The playing video or GIF. Shown once its first frame is ready, over the still of the same file.
+    Loader {
+        id: live
+        objectName: "wallpaperLive"
+        property string path: ""
+        readonly property bool wanted: path !== "" && path === window.livePath && window.playback !== "still"
+        anchors.fill: parent
+        z: 3
+        active: path !== ""
+        source: path === "" ? "" : WallpaperLogic.isVideoPath(path) ? Qt.resolvedUrl("WallpaperVideo.qml") : Qt.resolvedUrl("WallpaperAnimated.qml")
+        opacity: wanted && status === Loader.Ready && !!item && item.ready ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            enabled: !window.reducedMotion
+            NumberAnimation { duration: window.fadeDuration; easing.type: Motion.easeStandard }
+        }
+        onOpacityChanged: if (opacity === 0) window.syncLive()
+        onStatusChanged: if (status === Loader.Error) console.warn("WallpaperWindow: cannot play " + path + "; the still stays.")
+        onLoaded: {
+            item.file = Qt.binding(function() { return live.path; });
+            item.fill = Qt.binding(function() { return window.fill; });
+            item.paused = Qt.binding(function() { return window.playback !== "playing"; });
+        }
+    }
 
     // Exists only while a sweep runs and is destroyed with its two textures afterwards, so a
     // settled wallpaper costs nothing beyond its image. Both layers stay shown underneath; the
