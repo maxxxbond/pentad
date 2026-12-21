@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.4.1](https://github.com/maxxxbond/pentad/compare/v0.4.0...v0.4.1) (2026-12-21)
+
+
+### Features
+
+* **files:** offer a blurred vertical video for a dropped video ([e6c79cd](https://github.com/maxxxbond/pentad/commit/e6c79cdf78457b26c01c066590fe9b093a487a6f))
+* **media:** place the marks on vertical videos yourself ([#116](https://github.com/maxxxbond/pentad/issues/116)) ([3c018d8](https://github.com/maxxxbond/pentad/commit/3c018d8108f3000c9a17ceab338bdb4ed00e155d))
+* **sidebar:** separate model and tool pickers ([1617b1a](https://github.com/maxxxbond/pentad/commit/1617b1a86f3075163e36151902507fa28c409be6))
+
+
+### Fixes
+
+* **bar:** attach popups and media contours to visible capsules ([7949579](https://github.com/maxxxbond/pentad/commit/7949579fc0ba6a0d79a9eaef8302bd80fa098c56))
+* **media:** keep a tall video whole in the blurred vertical export ([f72a8e8](https://github.com/maxxxbond/pentad/commit/f72a8e81e53343c00469db65fd22580bdfce68f7))
+* **replay:** play and mix recorded microphone audio ([7f8bd34](https://github.com/maxxxbond/pentad/commit/7f8bd34e7598481360837eb975815023188a0d70))
+* **shell:** improve popovers, replay media and game log handling ([6227fe2](https://github.com/maxxxbond/pentad/commit/6227fe2f61d943a0091931be66a232e61ea37dc0))
+* **shell:** verify the first overnight fixes ([6ce0c19](https://github.com/maxxxbond/pentad/commit/6ce0c19f6b20db1677ae30138eaab404bb46eaa1))
+* **sidebar:** deliver dropped files to the chosen tool and action ([de0ae68](https://github.com/maxxxbond/pentad/commit/de0ae68577c9d7592af3e96ebce223c7a7f1df98))
+* **sidebar:** prevent a blank left drawer after preload ([bf3d927](https://github.com/maxxxbond/pentad/commit/bf3d9279a4d1e1d88c4eeffce7d051a68eff8e5c))
+* **sidebar:** separate attachments from standalone tools ([8d9bab1](https://github.com/maxxxbond/pentad/commit/8d9bab134441d0640b7eb1aad1b1be92356a2511))
+* **sidebar:** show real thread actions and compact the controls ([354d200](https://github.com/maxxxbond/pentad/commit/354d20053abf5b1aa7f1fae6f7f3523e90fb7344))
+* **spotlight:** keep Recent in one borderless list ([6d80b64](https://github.com/maxxxbond/pentad/commit/6d80b64eb6a480d1d799274598b250e7e88e7002))
+* **spotlight:** keep result focus stable between mouse and keys ([8bf75b0](https://github.com/maxxxbond/pentad/commit/8bf75b04835f07e6734459383972977a7b9423f3))
+* **stash:** use an icon in the collapsed sidebar strip ([bc7cce5](https://github.com/maxxxbond/pentad/commit/bc7cce5c825cdc69760becc11283f113e7df3c08))
+* **switcher:** keep Alt+Tab previews across window updates ([4d42915](https://github.com/maxxxbond/pentad/commit/4d4291533d6d6f413baa4d1cb31f0713e52ebf8b))
+
+
+### Chores
+
+* release 0.4.1 ([3e96c50](https://github.com/maxxxbond/pentad/commit/3e96c50a78e42494fdbc1402e93d9340fdc212e3))
+
 ## [0.4.0](https://github.com/maxxxbond/pentad/compare/v0.3.3...v0.4.0) (2026-12-19)
 
 ### Highlights
