@@ -102,6 +102,51 @@ ShellRoot {
         for (let child of item.children || []) { let result = find(child, name); if (result) return result; }
         return null;
     }
+    // Rebuilding a card also discards its captured frame, flashing its fallback icon each time.
+    // Drive the same navigation and compositor notifications as Alt+Tab; compare live Qt items,
+    // not equal client values. No video capture protocol is needed to catch delegate replacement.
+    function checkSwitcherRefresh() {
+        const adapter = root.navigation.services.hyprland;
+        const original = adapter.overviewSnapshot;
+        const game = original.value.clients.find(c => c.instanceId === 'g:1');
+        const clients = original.value.clients.concat([Object.assign({}, game, { address: '0xfeed', instanceId: 'old-game:1' })]);
+        const publish = rows => {
+            adapter.overviewSnapshot = { kind: 'ready', value: Object.assign({}, original.value, { clients: rows }) };
+        };
+        publish(clients);
+        navigation.beginSwitcher('all', 1);
+        const first = find(switcher, 'window-switcher-card-0');
+        const second = find(switcher, 'window-switcher-card-1');
+        const stack = find(switcher, 'window-switcher-stack-0');
+        const preview = first && find(first, 'navigation-window-preview');
+        let stayed = !!first && !!preview && !!stack;
+        for (let i = 0; i < 8; ++i) {
+            navigation.stepSwitcher(i % 2 ? -1 : 1);
+            // One window changes its title; all other window data is unchanged.
+            publish(clients.map(c => Object.assign({}, c, { title: c.instanceId === 'b:1' ? c.title + i : c.title })));
+            const current = find(switcher, 'window-switcher-card-0');
+            stayed = stayed && current === first && find(current, 'navigation-window-preview') === preview
+                && find(switcher, 'window-switcher-card-1') === second && second.client.title.endsWith(String(i))
+                && find(switcher, 'window-switcher-stack-0') === stack;
+        }
+        check('alt-tab-refresh-keeps-window-cards-and-previews', stayed);
+        navigation.selectWindow({ instanceId: 'g:1' });
+        navigation.openSwitcherStack();
+        check('opening-stack-reveals-member-without-replacing-front',
+            !!find(switcher, 'window-switcher-stack-1') && stack === find(switcher, 'window-switcher-stack-0'));
+        navigation.foldSwitcherStack();
+        check('folding-stack-keeps-front-and-removes-member',
+            !find(switcher, 'window-switcher-stack-1') && stack === find(switcher, 'window-switcher-stack-0'));
+        // A recycled address is not the same window. Removing row zero must move row one intact.
+        publish(clients.map(c => c.instanceId === 'a:1' ? Object.assign({}, c, { instanceId: 'a:2' }) : c));
+        const survivor = find(switcher, 'window-switcher-card-0');
+        check('closing-first-window-keeps-survivor-and-excludes-recycled-address',
+            !!survivor && survivor === second && survivor.client.instanceId === 'b:1'
+            && !navigation.session.candidates.some(c => c.address === '0xa'));
+        navigation.cancel();
+        adapter.overviewSnapshot = original;
+    }
+
     function capture(suffix) {
         waiting = true;
         frame.grabToImage(function(result) {
@@ -216,6 +261,7 @@ ShellRoot {
                     && root.moves[1].destination === '1' && root.navigation.active && root.calls.length === 1
                     && !here.visible && !root.navigation.moveHere());
                 root.navigation.cancel();
+                root.checkSwitcherRefresh();
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed; })
                     ? 'pass' : 'fail', checks: root.checks }));
                 Qt.quit();

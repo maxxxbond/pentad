@@ -195,5 +195,10 @@ test('the stack row lays an open stack out on one concentric field', async () =>
         ({ ...w, instanceId: String(i), appClass: i < 4 ? 'a' + i : 'web' })) }, { screenHeight: 1080, availableWidth: 1800 });
     assert.equal(layout.recentClients.length, 4);
     assert.equal(layout.stacks.items.length, 1);
+    // Geometry is refreshed freely, but both rows expose one stable key per window instance.
+    assert.deepEqual(layout.recent.items.map(slot => [slot.instanceId, slot.client]),
+        layout.recentClients.map(client => [client.instanceId, client]));
+    assert.equal(layout.stacks.items[0].instanceId, '4');
+    assert.equal(layout.stacks.items[0].client.instanceId, '4');
     assert.equal(layout.stacks.height, Math.round(layout.recent.height * 0.55));
 });

@@ -214,7 +214,8 @@ function slotFor(client, height, minWidth, maxWidth, padding) {
     const scale = Math.min(inner / aspect, height) / height;
     const previewHeight = Math.max(1, Math.round(height * scale));
     const previewWidth = Math.max(1, Math.min(inner, Math.round(previewHeight * aspect)));
-    return { width: inner + 2 * padding, inner, previewWidth, previewHeight };
+    // The view keys cards by window lifetime, never by position, caption or recycled address.
+    return { instanceId: client ? instanceId(client) : '', client, width: inner + 2 * padding, inner, previewWidth, previewHeight };
 }
 
 // The stack row: one card per stack at its newest window; an open stack lays its windows side by
@@ -231,7 +232,7 @@ export function switcherStackRow(stacks, options = {}) {
         const open = stack.app === options.openApp && stack.windows.length > 1;
         if (!open) {
             const client = stack.windows[0];
-            items.push(Object.assign({ x, client, app: stack.app, count: stack.windows.length, open: false },
+            items.push(Object.assign({ x, app: stack.app, count: stack.windows.length, open: false },
                 slotFor(client, height, minWidth, maxWidth, padding)));
             x = items[items.length - 1].x + items[items.length - 1].width + gap;
             continue;
@@ -240,7 +241,7 @@ export function switcherStackRow(stacks, options = {}) {
         x += inset;
         stack.windows.forEach((client, index) => {
             const slot = slotFor(client, height, minWidth, maxWidth, padding);
-            items.push(Object.assign({ x, client, app: stack.app, count: 1, open: true }, slot));
+            items.push(Object.assign({ x, app: stack.app, count: 1, open: true }, slot));
             x += slot.width + (index < stack.windows.length - 1 ? inset : 0);
         });
         x += inset;

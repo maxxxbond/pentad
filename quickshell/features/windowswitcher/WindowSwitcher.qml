@@ -41,6 +41,11 @@ Item {
     readonly property var layout: Logic.switcherLayout(session, { screenHeight: screenHeight,
         availableWidth: width - 2 * inset - 2 * Metrics.space2, chrome: chromeHeight + 48 + stackRowHeightGuess,
         gap: Metrics.space1, padding: padding, inset: groupInset })
+    // Session refreshes and keyboard steps allocate new layout arrays. Preserve each window's
+    // Card (and its frozen screencopy) while its title, selection or position changes.
+    KeyedRows { id: recentRows; keyField: 'instanceId'; items: root.layout.recent.items }
+    KeyedRows { id: stackRows; keyField: 'instanceId'; items: root.layout.stacks.items }
+    readonly property var emptySlot: ({ x: 0, width: 0, inner: 0, previewWidth: 1, previewHeight: 1 })
     // The stack row takes about half the recent row; the recent row leaves room for it.
     readonly property int stackRowHeightGuess: Math.round(Math.min(380, screenHeight * 0.26) * 0.55) + stackLift + 2 * padding + labelHeight
     readonly property int recentCardHeight: layout.recent.height + 2 * padding + labelHeight
@@ -102,8 +107,8 @@ Item {
     // carries the count of its windows; while it is selected and folded a chevron says ↓ opens it.
     component Card: ContinuousSurface {
         id: card
-        required property var client
         required property var slot
+        readonly property var client: slot.client || null
         required property int pictureHeight
         property int count: 1
         property bool titled: false
@@ -142,7 +147,7 @@ Item {
             client: card.client
             showFallbackTitle: false
             showIconWithContent: false
-            captureEnabled: root.navigation.revealed && root.canCapture && card.visible
+            captureEnabled: !!card.client && root.navigation.revealed && root.canCapture && card.visible
             source: captureEnabled && root.services?.hyprland
                 ? root.services.hyprland.captureSourceFor(root.refFor(card.client)) : null
         }
@@ -264,13 +269,12 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Repeater {
-                    model: root.layout.recentClients
+                    model: recentRows.model
                     delegate: Card {
-                        required property var modelData
+                        required property string key
                         required property int index
                         objectName: 'window-switcher-card-' + index
-                        client: modelData
-                        slot: root.layout.recent.items[index] || ({ x: 0, width: 0, inner: 0, previewWidth: 1, previewHeight: 1 })
+                        slot: recentRows.item(key) || root.emptySlot
                         pictureHeight: root.layout.recent.height
                         // Inside one app the name repeats, so each picture carries its title.
                         titled: root.applicationMode
@@ -296,33 +300,33 @@ Item {
                 readonly property real lead: Math.max(0, (width - root.layout.stacks.contentWidth) / 2)
                 // An open stack: its windows side by side on one raised field.
                 Repeater {
-                    model: root.layout.stacks.groups
+                    model: root.layout.stacks.groups.length
                     delegate: ContinuousSurface {
-                        required property var modelData
+                        required property int index
+                        readonly property var group: root.layout.stacks.groups[index] || root.emptySlot
                         objectName: 'window-switcher-open-stack'
-                        x: stackFlick.lead + modelData.x
+                        x: stackFlick.lead + group.x
                         y: root.stackLift - root.groupInset
-                        width: modelData.width
+                        width: group.width
                         height: root.stackCardHeight - root.stackLift + 2 * root.groupInset
                         extent: root.cardRadius + root.groupInset
                         fill: Theme.tokens.surfaceRaised
                     }
                 }
                 Repeater {
-                    model: root.layout.stacks.items
+                    model: stackRows.model
                     delegate: Card {
-                        required property var modelData
+                        required property string key
                         required property int index
                         objectName: 'window-switcher-stack-' + index
-                        client: modelData.client
-                        slot: modelData
-                        count: modelData.count
+                        slot: stackRows.item(key) || root.emptySlot
+                        count: slot.count || 1
                         pictureHeight: root.layout.stacks.height
                         // Folded stacks lift their picture under the sheets; open ones line up with them.
-                        lift: modelData.open ? 0 : root.stackLift
-                        y: modelData.open ? root.stackLift : 0
-                        titled: modelData.open
-                        x: stackFlick.lead + modelData.x
+                        lift: slot.open ? 0 : root.stackLift
+                        y: slot.open ? root.stackLift : 0
+                        titled: !!slot.open
+                        x: stackFlick.lead + slot.x
                     }
                 }
             }
