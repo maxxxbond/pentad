@@ -75,7 +75,7 @@ export const defaults = {
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
     focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
     focusSummary: focusDefaults.focusSummary,
-    batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask',
+    batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask', resourceWarnings: true,
     focusLength: 25, screenTime: true,
     gameMode: gameDefaults.gameMode, gamePlaySpace: gameDefaults.gamePlaySpace,
     gameHoldNotifications: gameDefaults.gameHoldNotifications, gameKeepAwake: gameDefaults.gameKeepAwake,
@@ -252,6 +252,7 @@ export function parseDocument(name, text) {
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!isTime(value.focusFrom) || !isTime(value.focusTo)) throw new Error('Invalid Do not disturb schedule');
       if (typeof value.batteryWarnings !== 'boolean') throw new Error('Invalid battery warnings toggle');
+      if (typeof value.resourceWarnings !== 'boolean') throw new Error('Invalid resource warnings toggle');
       if (!batteryScreenOffChoices.includes(value.batteryScreenOff)) throw new Error('Invalid battery screen-off delay');
       if (!sessionRestoreModes.includes(value.sessionRestore)) throw new Error('Invalid session restore mode');
       if (!FOCUS_CHOICES.includes(value.focusLength)) throw new Error('Invalid focus session length');

@@ -69,5 +69,36 @@ class TemperatureTest(unittest.TestCase):
                 stats.shutil.which = original
 
 
+
+class SensorsTest(unittest.TestCase):
+    def test_finds_the_biggest_card_and_the_processor_package_sensor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            drm, hwmon = Path(directory) / 'drm', Path(directory) / 'hwmon'
+            for card, vram in (('card0', '536870912'), ('card1', '17163091968')):
+                monitor = drm / card / 'device' / 'hwmon' / 'hwmon3'
+                monitor.mkdir(parents=True)
+                (drm / card / 'device' / 'mem_info_vram_total').write_text(vram)
+                (drm / card / 'device' / 'mem_info_vram_used').write_text('1024')
+                (monitor / 'temp1_input').write_text('50000')
+                (monitor / 'temp1_label').write_text('edge')
+            for name, sensors in (('nvme', [('Composite', '40000')]), ('k10temp', [('Tccd1', '60000'), ('Tctl', '70000')])):
+                monitor = hwmon / ('hwmon' + name)
+                monitor.mkdir(parents=True)
+                (monitor / 'name').write_text(name)
+                for index, (label, value) in enumerate(sensors, 1):
+                    (monitor / f'temp{index}_input').write_text(value)
+                    (monitor / f'temp{index}_label').write_text(label)
+            found = stats.sensors(drm, hwmon)
+            card = drm / 'card1' / 'device'
+            self.assertEqual(found['vramUsed'], str(card / 'mem_info_vram_used'))
+            self.assertEqual(found['vramTotal'], str(card / 'mem_info_vram_total'))
+            self.assertEqual(found['gpuTemp'], str(card / 'hwmon' / 'hwmon3' / 'temp1_input'))
+            self.assertEqual(found['cpuTemp'], str(hwmon / 'hwmonk10temp' / 'temp2_input'))
+
+    def test_reports_nothing_without_sensors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / 'none'
+            self.assertEqual(stats.sensors(missing, missing), {'vramUsed': '', 'vramTotal': '', 'gpuTemp': '', 'cpuTemp': ''})
+
 if __name__ == '__main__':
     unittest.main()
