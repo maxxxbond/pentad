@@ -85,7 +85,6 @@ ShellRoot {
         }
         property SettingsController settings: SettingsController {
             services: fake
-            layoutEditOpen: true
         }
         property QtObject config: QtObject {
             property var documents: ({
@@ -186,8 +185,10 @@ ShellRoot {
         onTriggered: {
             root.step++;
             if (root.step === 1) {
+                root.check("layout-session-waits-for-first-open", fake.settings.layoutEditSession === null);
                 root.registry.registerManifest(root.media, Qt.resolvedUrl("tests/"), true);
                 root.registry.registerManifest(root.plain, Qt.resolvedUrl("tests/"), true);
+                root.check("first-open-has-a-layout-session", fake.settings.openLayoutEdit() && !!fake.settings.layoutEditSession);
             } else if (root.step === 3) {
                 const a = root.findNamed(view, "layout-edit-preview-a");
                 const b = root.findNamed(view, "layout-edit-preview-b");
