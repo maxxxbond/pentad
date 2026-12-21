@@ -69,11 +69,14 @@ jobs:
     container: archlinux:base-devel
     timeout-minutes: 15
     steps:
-      - run: pacman -Syu --noconfirm --needed git nodejs dbus kwin mesa
+      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - name: Install the signed Pentad Quickshell build for Arch's Qt
         shell: bash
         run: |
@@ -83,7 +86,8 @@ jobs:
           trap 'rm -f -- "$installer"' EXIT
           git show HEAD^:packaging/pacman/install.sh > "$installer"
           sh "$installer" --yes
-          pacman -Q pentad-quickshell qt6-base qt6-declarative kwin mesa nodejs
+          pacman -Q pentad-quickshell qt6-base qt6-declarative kwin mesa python
+          node --version
       - name: Compare first bar frame against the first parent
         shell: bash
         run: |
@@ -94,4 +98,4 @@ jobs:
           trap 'rm -rf -- "$base"' EXIT
           git archive HEAD^ | tar -x -C "$base"
           chmod 755 "$base"
-          timeout -k 10 300 runuser -u nobody -- node scripts/test-quickshell-headless.mjs --startup "$base"
+          timeout -k 10 300 runuser -u nobody -- env "PATH=$PATH" node scripts/test-quickshell-headless.mjs --startup "$base"
