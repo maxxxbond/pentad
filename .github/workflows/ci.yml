@@ -94,8 +94,13 @@ jobs:
           set -euo pipefail
           # For a pull request HEAD is the test merge and HEAD^ is the target branch.
           git log -2 --first-parent --format='%H'
-          base=$(mktemp -d)
-          trap 'rm -rf -- "$base"' EXIT
-          git archive HEAD^ | tar -x -C "$base"
-          chmod 755 "$base"
-          timeout -k 10 300 runuser -u nobody -- env "PATH=$PATH" node scripts/test-quickshell-headless.mjs --startup "$base"
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          chmod 755 "$scratch"
+          install -d -m 755 "$scratch/base" "$scratch/bin"
+          git archive HEAD^ | tar -x -C "$scratch/base"
+          # Arch gives KWin CAP_SYS_NICE, which Docker's default bounding set excludes.
+          # The virtual compositor runs without that capability in a private copy.
+          install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
+          timeout -k 10 300 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+            node scripts/test-quickshell-headless.mjs --startup "$scratch/base"
