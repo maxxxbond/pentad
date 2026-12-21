@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.4.1](https://github.com/maxxxbond/pentad/compare/v0.4.0...v0.4.1) (2026-12-21)
+
+### Highlights
+
+* **Place the marks on vertical videos yourself.** Tools → Video and audio → Vertical video shows a small 9:16 picture with the marks drawn by the export itself. Drag a mark and it settles on the side margins, the middle, the edges that short-video apps leave free, or right above or below a whole picture. Each mark (game logo, game moment, Pentad and system, date and time, caption, your own text, film strip) turns on and off and has three sizes; Stamp, Film edge and No marks start the layout again. The game hub's vertical exports use the same layout.
+* **A vertical copy of any video in one drop.** Drag a video onto the left panel and pick Vertical, whole picture: a 1080 × 1920 copy with the whole picture over a blurred copy of itself, ready for Shorts and Reels.
+
+### New
+
+* **Left panel.** The model picker is searchable and works from the keyboard, and the whole tool list opens from its own button, even without a model.
+
+### Fixes
+
+* A phone video taller than 9:16 keeps its top and bottom in the blurred vertical export.
+* A file dropped on the left panel reaches the tool and action you chose.
+* The left drawer no longer opens blank, attachments and standalone tools are kept apart, thread actions show their real status and undo, and the collapsed Stash strip shows an icon.
+* Spotlight keeps Recent and results in one list, and the selection stays put when you switch between the mouse and the keys.
+* Alt+Tab keeps its window previews when a window changes its title or size.
+* Bar popups and media outlines attach to the visible capsules.
+* Instant replay plays and mixes the recorded microphone.
+* Popovers, game logs, replay copies, notification pictures and the gallery behave more reliably.
+
 ## [0.4.0](https://github.com/maxxxbond/pentad/compare/v0.3.3...v0.4.0) (2026-12-19)
 
 ### Highlights
