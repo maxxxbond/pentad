@@ -43,3 +43,36 @@ No Pentad baseline is published here yet. A synthetic process sample verifies
 the collector, not Pentad; the first real row needs a separately measured
 fixture with the setup recorded above. [Menu motion profiling](menu-motion-profiling.md)
 measures a different interval and must not be used as startup evidence.
+
+## First bar frame in CI
+
+The startup job compares the checkout with its first parent, the target branch
+for a pull request's test merge. On a disposable Arch runner, the installer
+supplies a signed Quickshell package matched to Qt. The job reports the
+revisions, package versions, kernel, clock tick rate and all timings in the job log.
+For a local comparison outside quiet mode, point the private harness at a
+second Pentad checkout. Passing `.` compares the same code to itself.
+
+```sh
+timeout -k 10 300 node scripts/test-quickshell-headless.mjs --startup "$base_checkout"
+```
+
+The harness builds both runtime trees in scratch. Each uses the production
+shell entry point with default widgets, preview and safe mode, a private
+session bus, an unavailable system bus, two virtual 1280 × 1080 KWin outputs
+at scale 1, software rendering and Qt's basic render loop. The staged bar
+reports the first `frameSwapped` with a visible, nonempty bar on either output.
+The parent stamps receipt of that marker on `CLOCK_BOOTTIME`, so the interval
+from process birth includes log delivery and scheduler latency. Compositor and
+build time, presentation, idle services, and live desktop integration are
+outside this measurement. A missing marker, QML runtime error, timeout or
+unclean exit fails the job.
+
+Discard one warm-up per build, then alternate launch order for 11 pairs with
+warm caches. The report shows the median for each build, the median paired
+percentage change and its median absolute deviation in percentage points.
+The initial relative budget is **15%**. The job fails when at least **9 of 11**
+pairs exceed it. This tolerates occasional slow launches on shared runners.
+Keep the raw pairs and check same-revision variation on the runner before
+tightening this budget. A comparison against the immediate parent cannot
+detect an accumulation of smaller changes.

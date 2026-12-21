@@ -63,3 +63,35 @@ jobs:
         run: |
           cargo fmt --check
           timeout 300 cargo test --locked
+
+  startup:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 15
+    steps:
+      - run: pacman -Syu --noconfirm --needed git nodejs dbus kwin mesa
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install the signed Pentad Quickshell build for Arch's Qt
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          installer=$(mktemp)
+          trap 'rm -f -- "$installer"' EXIT
+          git show HEAD^:packaging/pacman/install.sh > "$installer"
+          sh "$installer" --yes
+          pacman -Q pentad-quickshell qt6-base qt6-declarative kwin mesa nodejs
+      - name: Compare first bar frame against the first parent
+        shell: bash
+        run: |
+          set -euo pipefail
+          # For a pull request HEAD is the test merge and HEAD^ is the target branch.
+          git log -2 --first-parent --format='%H'
+          base=$(mktemp -d)
+          trap 'rm -rf -- "$base"' EXIT
+          git archive HEAD^ | tar -x -C "$base"
+          chmod 755 "$base"
+          timeout -k 10 300 runuser -u nobody -- node scripts/test-quickshell-headless.mjs --startup "$base"
