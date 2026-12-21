@@ -72,6 +72,16 @@ def snapshot(proc):
     return start, ticks, at_ns, pss_kib, wakes
 
 
+def startup_ms(start, hz, ready_ns, now_boot_ns):
+    if ready_ns is None:
+        return None
+    # /proc/PID/stat starttime is boottime-based and quantized to CLK_TCK.
+    start_ns = start * 1_000_000_000 // hz
+    if not start_ns <= ready_ns <= now_boot_ns:
+        raise ValueError('first-frame stamp is not between process birth and now')
+    return (ready_ns - start_ns) / 1e6
+
+
 def summarize(before, after, hz, ready_ns=None, now_boot_ns=None):
     start, ticks, at_ns, pss, wakes = before
     end_start, end_ticks, end_ns, end_pss, end_wakes = after
@@ -84,13 +94,7 @@ def summarize(before, after, hz, ready_ns=None, now_boot_ns=None):
     if (wakes and end_wakes and wakes.keys() == end_wakes.keys()
             and all(end_wakes[tid] >= count for tid, count in wakes.items())):
         wake_delta = sum(end_wakes[tid] - count for tid, count in wakes.items())
-    start_to_frame_ms = None
-    if ready_ns is not None:
-        # /proc/PID/stat starttime is boottime-based and quantized to CLK_TCK.
-        start_ns = start * 1_000_000_000 // hz
-        if not start_ns <= ready_ns <= now_boot_ns:
-            raise ValueError('first-frame stamp is not between process birth and now')
-        start_to_frame_ms = (ready_ns - start_ns) / 1e6
+    start_to_frame_ms = startup_ms(start, hz, ready_ns, now_boot_ns)
     return {
         'scope': 'one explicitly selected process; helpers excluded',
         'clock_ticks_per_second': hz,

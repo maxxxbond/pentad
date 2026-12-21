@@ -9,11 +9,14 @@ const self = fileURLToPath(import.meta.url);
 const repo = path.resolve(path.dirname(self), '..');
 const args = process.argv.slice(2);
 const inside = args[0] === '--inside';
+const startup = args[inside ? 1 : 0] === '--startup';
 
 async function main() {
   if (!inside) {
     const scratch = await mkdtemp(path.join(tmpdir(), 'pentad-headless-'));
-    const env = { ...process.env, PENTAD_PARENT_DBUS: process.env.DBUS_SESSION_BUS_ADDRESS || '' };
+    const env = startup
+      ? { PATH: process.env.PATH, LANG: 'C.UTF-8', DBUS_SYSTEM_BUS_ADDRESS: 'unix:path=/dev/null' }
+      : { ...process.env, PENTAD_PARENT_DBUS: process.env.DBUS_SESSION_BUS_ADDRESS || '' };
     for (const [key, folder] of Object.entries({ HOME: 'home', XDG_RUNTIME_DIR: 'runtime',
       XDG_CONFIG_HOME: 'config', XDG_DATA_HOME: 'data', XDG_CACHE_HOME: 'cache', XDG_STATE_HOME: 'state' })) {
       env[key] = path.join(scratch, folder);
@@ -72,7 +75,10 @@ async function main() {
       PENTAD_HEADLESS: '1', QT_SCALE_FACTOR: String(scale),
       PATH: path.join(repo, 'artifacts/quickshell-runtime/bin') + ':' + process.env.PATH };
     return await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [path.join(repo, 'scripts/test-quickshell.mjs'), ...args.slice(1)],
+      const command = startup
+        ? ['python3', path.join(repo, 'scripts/bench-startup.py'), ...args.slice(2)]
+        : [process.execPath, path.join(repo, 'scripts/test-quickshell.mjs'), ...args.slice(1)];
+      const child = spawn(command[0], command.slice(1),
         { cwd: repo, env, stdio: 'inherit' });
       child.once('error', reject);
       child.once('close', (code) => resolve(code ?? 1));
@@ -85,4 +91,4 @@ async function main() {
   }
 }
 
-main().then((code) => { process.exitCode = code; }).catch((error) => { console.error(error.message); process.exitCode = 1; });
+main().then((code) => { process.exitCode = code; }).catch((error) => { console.error(error.stack || error.message); process.exitCode = 1; });

@@ -63,3 +63,44 @@ jobs:
         run: |
           cargo fmt --check
           timeout 300 cargo test --locked
+
+  startup:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 15
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install the signed Pentad Quickshell build for Arch's Qt
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          installer=$(mktemp)
+          trap 'rm -f -- "$installer"' EXIT
+          git show HEAD^:packaging/pacman/install.sh > "$installer"
+          sh "$installer" --yes
+          pacman -Q pentad-quickshell qt6-base qt6-declarative kwin mesa python
+          node --version
+      - name: Compare first bar frame against the first parent
+        shell: bash
+        run: |
+          set -euo pipefail
+          # For a pull request HEAD is the test merge and HEAD^ is the target branch.
+          git log -2 --first-parent --format='%H'
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          chmod 755 "$scratch"
+          install -d -m 755 "$scratch/base" "$scratch/bin"
+          git archive HEAD^ | tar -x -C "$scratch/base"
+          # Arch gives KWin CAP_SYS_NICE, which Docker's default bounding set excludes.
+          # The virtual compositor runs without that capability in a private copy.
+          install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
+          timeout -k 10 300 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+            node scripts/test-quickshell-headless.mjs --startup "$scratch/base"
