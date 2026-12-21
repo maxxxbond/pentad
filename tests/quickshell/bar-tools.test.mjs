@@ -199,3 +199,11 @@ test('text from the screen never reaches notify-send as an option', () => {
     for (const call of calls) assert.match(call, /^notify-send -a Pentad -- /, call);
   }
 });
+
+test('a translation is copied and printed for the card over the area, with no notification', () => {
+  for (const provider of ['deepl', 'google']) {
+    const script = translateScript({ target: 'UK', languages: 'eng', provider });
+    assert.match(script, /printf %s "\$out" \| wl-copy; printf %s "\$out"$/);
+    assert.doesNotMatch(script, /Translation copied/);
+  }
+});

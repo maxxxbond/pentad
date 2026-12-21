@@ -33,6 +33,30 @@ export function areaOnScreen(area, screen) {
   return { x: area.x - screen.x, y: area.y - screen.y, width: area.width, height: area.height };
 }
 
+// The screen (an index into `screens`, each { x, y, width, height }) whose middle holds the area's
+// middle, or -1.
+export function screenFor(area, screens) {
+  const list = Array.isArray(screens) ? screens : [];
+  for (let i = 0; i < list.length; i++) if (areaOnScreen(area, list[i])) return i;
+  return -1;
+}
+
+// Where the card with a translation sits on its screen: over the area it was read from, at least as
+// wide as a short line and at most as wide as a comfortable one, and kept `margin` inside the screen.
+// `height` is the card's own height. Returns { x, y, width } in screen coordinates, or null.
+export function cardPlacement(area, screen, { height = 0, minWidth = 280, maxWidth = 560, margin = 16 } = {}) {
+  const local = areaOnScreen(area, screen);
+  if (!local) return null;
+  const room = Math.max(0, screen.width - 2 * margin);
+  const width = Math.min(room, Math.max(minWidth, Math.min(maxWidth, local.width)));
+  const clamp = (value, low, high) => Math.max(low, Math.min(value, Math.max(low, high)));
+  return {
+    x: clamp(local.x, margin, screen.width - width - margin),
+    y: clamp(local.y, margin, screen.height - Math.max(0, height) - margin),
+    width,
+  };
+}
+
 const english = (source, args) => String(source).replace(/\{(\w+)\}/g, (match, key) =>
   args && Object.prototype.hasOwnProperty.call(args, key) ? String(args[key]) : match);
 const englishPlural = (count, one, other, args) => english(count === 1 ? one : other, Object.assign({ count }, args));
