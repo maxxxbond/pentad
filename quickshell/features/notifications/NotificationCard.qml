@@ -154,11 +154,18 @@ FocusScope {
         const name = record.desktopEntry || record.app;
         return name ? DesktopEntries.heuristicLookup(name) : null;
     }
-    function canActivate() { return Policy.hasDefaultAction(record) || !!sourceWindow() || !!sourceEntry(); }
+    function canActivate() { return record.summary === true || Policy.hasDefaultAction(record) || !!sourceWindow() || !!sourceEntry(); }
     // The app's own default action may only navigate internally, and Hyprland ignores most
     // activation requests, so the matching window is focused as well; launching is the last resort.
     function activate() {
         const key = record.key;
+        // The summary after automatic Do not disturb stands for what waits in the center.
+        if (record.summary === true) {
+            services.notifications.dismiss(key);
+            if (services.popups) services.popups.open("right", outputId);
+            root.activated();
+            return;
+        }
         const window = sourceWindow();
         let handled = Policy.hasDefaultAction(record) && services.notifications.invoke(key, "default");
         if (window) {

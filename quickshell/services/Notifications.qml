@@ -7,6 +7,7 @@ import "../logic/notifications.mjs" as Policy
 import "../logic/notification-focus.mjs" as Focus
 import "../logic/important.mjs" as Important
 import "../logic/sounds.mjs" as Sounds
+import "../logic/i18n.mjs" as Words
 
 QtObject {
     id: root
@@ -19,6 +20,8 @@ QtObject {
     property bool privacy: false
     // services.sounds: a new popup plays the notification sound (logic/sounds.mjs soundForNotification).
     property var sounds: null
+    // services.i18n: the summary card after automatic Do not disturb is written in the shell's language.
+    property var i18n: null
     property var state: ({ status: preview ? "unavailable" : "starting", dnd: false, history: [], popups: [], unread: 0 })
     property var controller: null
     property var nativeById: ({})
@@ -390,7 +393,24 @@ QtObject {
     property var effects: ({ changed: function(next) { root.setState(next); },
         closed: function(id, reason) { root.closeNative(id, reason); },
         action: function(id, key) { root.invokeNative(id, key); },
-        reply: function(id, text) { root.replyNative(id, text); } })
+        reply: function(id, text) { root.replyNative(id, text); },
+        summary: function(held) { root.showHeldSummary(held); } })
+    function words(source, args) { return i18n ? i18n.text(source, args) : Words.translate(null, source, args); }
+    function countWords(count, one, other, args) {
+        return i18n ? i18n.plural(count, one, other, args) : Words.plural(null, count, one, other, args);
+    }
+    // The card after automatic Do not disturb (logic/notifications.mjs heldSummary): why it was on,
+    // how many notifications it kept back and from which apps. Pressing it opens the center.
+    function showHeldSummary(held) {
+        if (!controller || !held || !(held.count > 0)) return;
+        const titles = { "game": "While you played", "fullscreen": "While you were in full screen",
+            "screen-share": "While you shared your screen", "focus-session": "While you focused" };
+        let apps = (held.apps || []).join(", ");
+        if (held.more > 0) apps = words("{apps} and {count} more", { apps: apps, count: held.more });
+        controller.showSummary({ app: "Pentad",
+            title: words(titles[held.reason] || "While Do not disturb was on"),
+            body: countWords(held.count, "{count} notification from {apps}", "{count} notifications from {apps}", { apps: apps }) });
+    }
     // Important notifications (logic/important.mjs): unread ones from listed people, apps and words,
     // calls and critical ones, as rows for the notch sheet and the light at the notch's end.
     readonly property var importantSettings: Important.importantSettings(config.documents.interface)
@@ -421,7 +441,10 @@ QtObject {
         if (kept !== root.snoozed) root.snoozed = kept;
         if (controller) controller.setFocus(root.focus.active, root.focus.reason);
     }
-    onFocusSettingsChanged: root.armScheduleClock()
+    onFocusSettingsChanged: {
+        root.armScheduleClock();
+        if (controller) controller.setSummary(focusSettings.summary);
+    }
     function minutesNow() {
         const now = new Date();
         return now.getHours() * 60 + now.getMinutes();
@@ -457,6 +480,7 @@ QtObject {
     Component.onCompleted: {
         controller = Policy.createNotificationController(Quickshell.processId.toString(), scheduler, effects);
         controller.setPopupPolicy(popupPolicy);
+        controller.setSummary(focusSettings.summary);
         controller.setFocus(focus.active, focus.reason);
         armScheduleClock();
         if (!restoreComplete) loadArchive();

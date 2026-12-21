@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNotificationController, parseNotificationArchive, groupNotifications, routeNotifications,
   notificationButtons, hasDefaultAction, findNotificationWindow, formatNotificationTime, popupPolicy,
-  notificationText, isNotice, offersOpen } from '../../quickshell/logic/notifications.mjs';
+  notificationText, isNotice, offersOpen, heldSummary } from '../../quickshell/logic/notifications.mjs';
 
 function harness() {
   let wall = 1000, mono = 0, next = 1;
-  const timers = new Map(), closed = [], actions = [], changes = [];
+  const timers = new Map(), closed = [], actions = [], changes = [], summaries = [];
   const scheduler = {
     wallNow: () => wall,
     monotonicNow: () => mono,
@@ -16,7 +16,8 @@ function harness() {
     },
   };
   const effects = { closed: (id, reason) => closed.push([id, reason]), action: (id, key) => actions.push([id, key]),
-    reply: (id, text) => actions.push([id, 'reply', text]), changed: state => changes.push(state) };
+    reply: (id, text) => actions.push([id, 'reply', text]), changed: state => changes.push(state),
+    summary: held => summaries.push(held) };
   const controller = createNotificationController('test-session', scheduler, effects);
   controller.setStatus('available');
   function advance(ms) {
@@ -28,7 +29,7 @@ function harness() {
     return controller.notify(Object.assign({ app: 'Example', replacesId: 0, icon: '', title: 'Title', body: 'Body',
       actions: [], hints: {}, expireTimeout: -1, sender: ':1.42' }, extra));
   }
-  return { controller, advance, notify, closed, actions, changes };
+  return { controller, advance, notify, closed, actions, changes, summaries };
 }
 
 test('replacement preserves archive key and swaps live actions without a duplicate record', () => {
@@ -406,4 +407,87 @@ test('markRead marks only the given records and leaves the rest unread', () => {
   assert.equal(state.unread, 1);
   controller.markRead([first.key]);
   assert.equal(controller.read().unread, 1);
+});
+
+test('automatic Do not disturb reports what it held once it ends, and only that', () => {
+  const { controller, notify, summaries } = harness();
+  notify({ app: 'Before', title: 'Shown' });
+  controller.setFocus(true, 'game');
+  notify({ app: 'Telegram', title: 'One' });
+  notify({ app: 'Telegram', title: 'Two' });
+  notify({ app: 'Discord', title: 'Three' });
+  notify({ app: 'Alarm', title: 'Urgent', hints: { urgency: 2 } });
+  notify({ app: 'Muted', title: 'Quiet', rule: 'quiet' });
+  notify({ app: 'Calls', title: 'Ring', rule: 'through' });
+  assert.deepEqual(controller.read().history.filter(record => record.held).map(record => record.title).sort(), ['One', 'Three', 'Two']);
+  assert.equal(summaries.length, 0);
+  controller.setFocus(true, 'fullscreen');
+  assert.equal(summaries.length, 0, 'a change of reason is not an end');
+  controller.setFocus(false);
+  assert.deepEqual(summaries, [{ reason: 'fullscreen', count: 3, apps: ['Telegram', 'Discord'], more: 0 }]);
+  assert.equal(controller.read().history.some(record => record.held), false);
+  controller.setFocus(true, 'game');
+  controller.setFocus(false);
+  assert.equal(summaries.length, 1, 'nothing held means no summary');
+});
+
+test('the held summary skips read records, the user switch and a turned-off setting', () => {
+  const { controller, notify, summaries } = harness();
+  controller.setFocus(true, 'game');
+  notify({ app: 'Telegram', title: 'One' });
+  controller.setCenterPresented('out', true);
+  controller.setCenterPresented('out', false);
+  controller.setFocus(false);
+  assert.equal(summaries.length, 0, 'everything was read in the center');
+  controller.setFocus(true, 'game');
+  notify({ app: 'Telegram', title: 'Two' });
+  controller.setDnd(true);
+  controller.setFocus(false);
+  assert.equal(summaries.length, 0, 'the user switch stays quiet');
+  controller.setDnd(false);
+  controller.setSummary(false);
+  controller.setFocus(true, 'game');
+  notify({ app: 'Telegram', title: 'Three' });
+  controller.setFocus(false);
+  assert.equal(summaries.length, 0);
+});
+
+test('heldSummary names three apps at most, busiest first, and counts the rest', () => {
+  const records = ['A', 'B', 'B', 'C', 'D', 'E', 'C', 'B'].map((app, index) => ({ app, held: true, read: false, key: String(index) }));
+  records.push({ app: 'Read', held: true, read: true }, { app: 'Shown', read: false });
+  assert.deepEqual(heldSummary(records), { count: 8, apps: ['B', 'C', 'A'], more: 2 });
+  assert.deepEqual(heldSummary(null), { count: 0, apps: [], more: 0 });
+});
+
+test('the summary card is one ephemeral popup that never enters the center', () => {
+  const { controller, notify, advance, closed } = harness();
+  controller.setFocus(true, 'game');
+  assert.equal(controller.showSummary({ title: 'While you played', body: '2 notifications' }), '', 'no card while it holds');
+  controller.setFocus(false);
+  const key = controller.showSummary({ title: 'While you played', body: '2 notifications from Telegram' });
+  assert.ok(key);
+  const second = controller.showSummary({ title: 'While you played', body: '3 notifications from Telegram' });
+  const popups = controller.read().popups.filter(record => record.summary);
+  assert.equal(popups.length, 1, 'a new summary replaces the old one');
+  assert.equal(popups[0].key, second);
+  assert.equal(popups[0].body, '3 notifications from Telegram');
+  assert.equal(controller.read().history.some(record => record.summary), false);
+  controller.setPresented(second, true);
+  advance(7000);
+  assert.equal(controller.read().popups.some(record => record.summary), false, 'it times out like any popup');
+  assert.ok(closed.length >= 2);
+  controller.setDnd(true);
+  assert.equal(controller.showSummary({ title: 'x', body: 'y' }), '');
+  controller.setDnd(false);
+  const third = controller.showSummary({ title: 'x', body: 'y' });
+  controller.dismiss(third);
+  assert.equal(controller.read().popups.length, 0);
+  assert.equal(notify({ title: 'after' }) > 0, true);
+});
+
+test('held marks never reach the saved archive', () => {
+  const { controller, notify } = harness();
+  controller.setFocus(true, 'game');
+  notify({ app: 'Telegram', title: 'One' });
+  assert.equal(controller.archive().records[0].held, undefined);
 });
