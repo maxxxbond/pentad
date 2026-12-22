@@ -3,12 +3,12 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { detectIntent } from '../../quickshell/logic/spotlight-intent.mjs';
-import { createSearchDispatcher, LauncherSession, moveGridSelection, parseHistory, rankResults, recordLaunch, togglePinned } from '../../quickshell/logic/spotlight-dispatch.mjs';
+import { createSearchDispatcher, LauncherSession, moveGridSelection, parseHistory, rankResults, recordLaunch, restoreHomeTile, togglePinned } from '../../quickshell/logic/spotlight-dispatch.mjs';
 import {
   createAppsProvider, createClipboardProvider, createFilesProvider, fileKind, formatFileSize, searchFileEntries, createDefaultProviders, createMathProvider, createWebSearchProvider,
   evaluateExpression, fuzzyScore, keyboardEmojiLayouts, parseCliphistLine, parseEmojiPreferences,
   resolveEmojiLanguages, searchClipboardEntries, searchEmojiRecords, clipboardKind, pasteKeys, parseSpotlightOptions,
-  searchIndexedApps, quickLookUri, selectionUri,
+  searchIndexedApps, fileRevealCommands, quickLookUri, selectionUri,
 } from '../../quickshell/logic/spotlight-providers.mjs';
 
 const app = (name, score = 100) => ({ id: `app-${name}`, category: 'app', title: name, score, actions: [] });
@@ -33,6 +33,7 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   for (const [, key] of handler.matchAll(/Qt\.(Key_\w+)/g)) if (!(key in Qt)) Qt[key] = 100 + Object.keys(Qt).length;
   const moves = [];
   const context = vm.createContext({ Qt, emojiMode: true, home: false, homeTileCount: 0, browseAll: false,
+    Dispatch: { restoreHomeTile }, homeTileBookmark: { id: '', index: 0 },
     activeContent: { resultList: { positionViewAtBeginning() {}, revealSelection() {} } },
     openMenu() { moves.push('menu'); },
     Search: { quickLookUri }, previewFile: null,
@@ -70,6 +71,7 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   context.spotlight.selectedIndex = 0;
   assert.equal(key('Key_Right'), true);
   assert.equal(context.spotlight.selectedIndex, 1);
+  context.spotlight.selectedResult = context.spotlight.results[1];
   key('Key_Down');
   assert.equal(context.spotlight.selectedIndex, 6, 'from the tiles ↓ goes to the first row');
   context.spotlight.selectedIndex = 8;
@@ -81,9 +83,9 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   assert.equal(context.spotlight.selectedIndex, 11, 'Down on the last result does not wrap');
   context.spotlight.selectedIndex = 6;
   key('Key_Up');
-  assert.equal(context.spotlight.selectedIndex, 0, 'Up returns to the tile header');
+  assert.equal(context.spotlight.selectedIndex, 1, 'Up returns to the tile the keyboard left');
   key('Key_Up');
-  assert.equal(context.spotlight.selectedIndex, 0, 'Up on the first tile does not wrap');
+  assert.equal(context.spotlight.selectedIndex, 1, 'Up on a tile does not wrap');
   assert.equal(key('Key_Tab'), true);
   assert.equal(moves.at(-1), 'menu', 'Tab opens the actions menu');
   context.home = false;
@@ -110,6 +112,33 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   context.spotlight.page = 'results';
   assert.equal(key('Key_M', Qt.ControlModifier | Qt.ShiftModifier), true);
   assert.equal(moves.at(-1), 'clear');
+});
+
+test('returning to Spotlight home preserves identity before using the nearest column', () => {
+  const tiles = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].map(name => app(name));
+  const fourth = { id: tiles[3].id, index: 3 };
+  assert.equal(restoreHomeTile(tiles, 6, fourth), 3);
+  assert.equal(restoreHomeTile([tiles[3], ...tiles], 6, fourth), 0);
+  assert.equal(restoreHomeTile(tiles.filter(tile => tile.id !== fourth.id), 6, fourth), 3);
+  assert.equal(restoreHomeTile(tiles.slice(0, 2), 2, fourth), 1);
+  assert.equal(restoreHomeTile([], 0, fourth), 0);
+});
+
+test('indexed-file reveal passes the exact encoded sibling and a separate parent fallback', () => {
+  const result = path => ({ category: 'file', preview: { path, type: 'file', kind: 'text' } });
+  const a = fileRevealCommands(result('/fixture/Résumé #,1.txt'));
+  const b = fileRevealCommands(result('/fixture/Résumé #,2.txt'));
+  assert.equal(a.showItems[6], 'org.freedesktop.FileManager1.ShowItems');
+  assert.equal(a.showItems[7], 'array:string:file:///fixture/R%C3%A9sum%C3%A9%20%23%2C1.txt');
+  assert.equal(b.showItems[7], 'array:string:file:///fixture/R%C3%A9sum%C3%A9%20%23%2C2.txt');
+  assert.deepEqual(a.openFolder, b.openFolder);
+  assert.deepEqual(a.openFolder.slice(-2), ['xdg-open', '/fixture']);
+  const subfolder = { category: 'file', preview: { path: '/fixture/child/', type: 'file', kind: 'folder' } };
+  assert.equal(fileRevealCommands(subfolder).openFolder.at(-1), '/fixture');
+  assert.equal(selectionUri(subfolder), '', 'revealing a folder does not make it selectable for Stash');
+  for (const path of ['relative.md', '//host/file', '/fixture/../file', '/fixture/danger\nname'])
+    assert.equal(fileRevealCommands(result(path)), null);
+  assert.equal(fileRevealCommands({ ...result('/fixture/a.txt'), category: 'source' }), null);
 });
 
 test('intent precedence, clean queries and input length are bounded', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placeWords, lineBoxes, wordAt, selectRange, allRange, selectionText, selectionBoxes, redactionBoxes, MAX_WORDS }
+import { placeWords, lineBoxes, wordAt, selectRange, allRange, selectionText, selectionBoxes, redactionBoxes, statusCardPosition, MAX_WORDS }
   from '../../quickshell/logic/live-text.mjs';
 
 const raw = [
@@ -61,4 +61,25 @@ test('selection and redaction boxes', () => {
     { x: 103, y: 233, width: 49, height: 18 },
   ]);
   assert.deepEqual(redactionBoxes(words, range, 0, { x: 500, y: 500, width: 10, height: 10 }), []);
+});
+
+test('right-edge OCR card stays in the view and prefers keeping the selected crop clear', () => {
+  const view = { width: 320, height: 560 }, crop = { x: 160, y: 84, width: 144, height: 302 };
+  const toolbar = { x: 116, y: 100, width: 36, height: 285 };
+  assert.deepEqual(statusCardPosition(view, crop, { width: 264, height: 100 }, toolbar, 8), { x: 48, y: 394 });
+  assert.deepEqual(statusCardPosition(view, crop, { width: 264, height: 36 }, toolbar, 8), { x: 48, y: 394 });
+  const lowerBar = { x: 8, y: 397, width: 304, height: 40 };
+  assert.deepEqual(statusCardPosition(view, crop, { width: 264, height: 100 }, lowerBar, 8), { x: 48, y: 445 });
+  assert.deepEqual(statusCardPosition(view, crop, { width: 264, height: 36 }, lowerBar, 8), { x: 48, y: 445 });
+  assert.deepEqual(statusCardPosition(view, null, { width: 264, height: 36 }, toolbar, 8), { x: 0, y: 0 });
+});
+
+test('OCR status moves away from a toolbar near the crop, with a contained fallback on short views', () => {
+  const crop = { x: 15, y: 84, width: 189, height: 160 }, size = { width: 204, height: 66 };
+  assert.deepEqual(statusCardPosition({ width: 220, height: 420 }, crop, size,
+    { x: 8, y: 250, width: 204, height: 36 }, 8), { x: 8, y: 294 });
+  const fallback = statusCardPosition({ width: 220, height: 145 }, { ...crop, y: 9 }, size,
+    { x: 8, y: 8, width: 204, height: 129 }, 8);
+  assert.equal(fallback.x, 8);
+  assert.ok(fallback.y >= 8 && fallback.y + size.height <= 137);
 });

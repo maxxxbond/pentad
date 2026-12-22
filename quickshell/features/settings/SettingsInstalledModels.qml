@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
 import qs.components
 import qs.theme
 import "../../logic/models-settings.mjs" as Rules
@@ -28,8 +29,11 @@ Item {
     readonly property real gap: Metrics.settingsCardGap
     readonly property real cardWidth: Math.floor((width - gap * (columns - 1)) / columns)
     readonly property real pad: Metrics.space4
-    readonly property real cardHeight: 116
+    readonly property real minimumCardHeight: 116
     readonly property color localInk: Rules.hue(Theme.config.appearance, "local")
+    property Item hintedTitle: null
+    property string hintedName: ""
+    property bool hoveringTitle: false
     objectName: "settings-installed-models"
     implicitHeight: root.view === "ready" ? grid.height : note.implicitHeight + 2 * Metrics.space3
 
@@ -77,120 +81,143 @@ Item {
         }
     }
 
-    Grid {
+    GridLayout {
         id: grid
         visible: root.view === "ready"
         width: root.width
         columns: root.columns
         columnSpacing: root.gap
         rowSpacing: root.gap
+        uniformCellHeights: true
         Repeater {
             model: root.cards
             delegate: SettingsTintCard {
                 id: card
                 required property var modelData
                 objectName: "settings-installed-model-" + modelData.name
-                width: root.cardWidth
-                height: root.cardHeight
+                Layout.minimumWidth: root.cardWidth
+                Layout.maximumWidth: root.cardWidth
+                Layout.preferredHeight: Math.max(root.minimumCardHeight, modelContent.implicitHeight + 2 * root.pad)
+                Layout.fillHeight: true
+                readonly property var sizeText: Rules.formatBytes(modelData.sizeBytes, root.tr)
                 hue: modelData.loaded ? root.localInk : "transparent"
                 tint: 0.12
                 raised: modelData.loaded
 
                 Column {
-                    id: content
+                    id: modelContent
                     x: root.pad
                     y: root.pad
-                    width: card.width - 2 * root.pad
+                    width: Math.max(0, card.width - 2 * root.pad)
                     spacing: Metrics.space2
-                    Item {
+
+                    PentadText {
+                        id: title
+                        objectName: "settings-installed-model-title"
                         width: parent.width
-                        height: Metrics.space5
-                        Item {
-                            id: pulse
-                            visible: card.modelData.loaded
-                            width: visible ? Metrics.space2 : 0
-                            height: Metrics.space2
-                            anchors.verticalCenter: parent.verticalCenter
-                            Rectangle {
-                                id: halo
-                                anchors.centerIn: parent
-                                width: Metrics.space4
-                                height: width
-                                radius: width / 2
-                                color: Qt.alpha(Theme.tokens.success, 0.18)
-                                SequentialAnimation on scale {
-                                    running: card.modelData.loaded && !Theme.tokens.reducedMotion && root.visible
-                                    loops: Animation.Infinite
-                                    NumberAnimation { from: 0.6; to: 1.15; duration: Motion.long * 3; easing.type: Motion.easeStandard }
-                                    NumberAnimation { from: 1.15; to: 0.6; duration: Motion.long * 3; easing.type: Easing.InOutQuad }
+                        text: card.modelData.title
+                        textFormat: Text.PlainText
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        wrapMode: Text.NoWrap
+                        Accessible.name: card.modelData.name
+
+                        HoverHandler {
+                            enabled: title.truncated || title.text !== card.modelData.name
+                            onHoveredChanged: {
+                                if (hovered) {
+                                    root.hintedTitle = title;
+                                    root.hintedName = card.modelData.name;
+                                    root.hoveringTitle = true;
+                                } else if (root.hintedTitle === title) {
+                                    root.hoveringTitle = false;
                                 }
-                            }
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: width / 2
-                                color: Theme.tokens.success
-                            }
-                        }
-                        PentadText {
-                            id: title
-                            anchors.left: pulse.right
-                            anchors.leftMargin: pulse.visible ? Metrics.space2 : 0
-                            anchors.right: badge.left
-                            anchors.rightMargin: Metrics.space2
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: card.modelData.title
-                            textFormat: Text.PlainText
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
-                            wrapMode: Text.NoWrap
-                        }
-                        Item {
-                            id: badge
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: inMemory.visible ? inMemory.implicitWidth : tooBig.visible ? tooBig.implicitWidth : 0
-                            height: Metrics.space5
-                            PentadText {
-                                id: inMemory
-                                visible: card.modelData.loaded
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.t("in memory")
-                                textFormat: Text.PlainText
-                                role: "caption"
-                                color: Theme.tokens.textMuted
-                            }
-                            SettingsModelTag {
-                                id: tooBig
-                                visible: !card.modelData.loaded && card.modelData.tooBig
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.t("larger than VRAM")
-                                ink: Rules.hue(Theme.config.appearance, "cloud")
                             }
                         }
                     }
-                    Row {
-                        spacing: Metrics.space1
-                        PentadText {
-                            id: sizeValue
-                            objectName: "settings-installed-size-" + card.modelData.name
-                            text: card.modelData.cloud ? root.t("cloud") : Rules.formatBytes(card.modelData.sizeBytes, root.tr).value
-                            textFormat: Text.PlainText
-                            role: "title"
-                            font.weight: Font.Bold
-                            font.features: ({ tnum: 1 })
-                            color: card.modelData.cloud ? Rules.hue(Theme.config.appearance, "cloud") : Theme.tokens.text
-                            wrapMode: Text.NoWrap
+
+                    Flow {
+                        id: facts
+                        width: parent.width
+                        spacing: Metrics.space2
+                        Row {
+                            spacing: Metrics.space1
+                            PentadText {
+                                id: sizeValue
+                                objectName: "settings-installed-size-" + card.modelData.name
+                                text: card.modelData.cloud ? root.t("cloud") : card.sizeText.value
+                                textFormat: Text.PlainText
+                                role: "title"
+                                font.weight: Font.Bold
+                                font.features: ({ tnum: 1 })
+                                color: card.modelData.cloud ? Rules.hue(Theme.config.appearance, "cloud") : Theme.tokens.text
+                                wrapMode: Text.NoWrap
+                            }
+                            PentadText {
+                                visible: !card.modelData.cloud
+                                anchors.baseline: sizeValue.baseline
+                                text: card.sizeText.unit
+                                textFormat: Text.PlainText
+                                color: Theme.tokens.textMuted
+                                font.weight: Font.Medium
+                                wrapMode: Text.NoWrap
+                            }
                         }
-                        PentadText {
-                            visible: !card.modelData.cloud
-                            anchors.baseline: sizeValue.baseline
-                            text: Rules.formatBytes(card.modelData.sizeBytes, root.tr).unit
-                            textFormat: Text.PlainText
-                            color: Theme.tokens.textMuted
-                            font.weight: Font.Medium
-                            wrapMode: Text.NoWrap
+
+                        Item {
+                            id: stateTag
+                            visible: card.modelData.loaded || card.modelData.tooBig
+                            readonly property bool warning: !card.modelData.loaded && card.modelData.tooBig
+                            readonly property color ink: warning ? Rules.hue(Theme.config.appearance, "cloud") : Theme.tokens.textMuted
+                            readonly property int inset: warning ? Metrics.space2 : 0
+                            readonly property int leading: pulse.visible ? pulse.width + Metrics.space2 : 0
+                            width: Math.min(facts.width, statusText.implicitWidth + 2 * inset + leading)
+                            implicitHeight: Math.max(Metrics.space5, statusText.implicitHeight + (warning ? Metrics.space1 : 0))
+
+                            Rectangle {
+                                visible: stateTag.warning
+                                anchors.fill: parent
+                                radius: Metrics.radiusPill
+                                color: Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(stateTag.ink, 0.12))
+                            }
+                            Item {
+                                id: pulse
+                                visible: card.modelData.loaded
+                                width: visible ? Metrics.space2 : 0
+                                height: Metrics.space2
+                                anchors.verticalCenter: parent.verticalCenter
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: Metrics.space4
+                                    height: width
+                                    radius: width / 2
+                                    color: Qt.alpha(Theme.tokens.success, 0.18)
+                                    SequentialAnimation on scale {
+                                        running: card.modelData.loaded && !Theme.tokens.reducedMotion && root.visible
+                                        loops: Animation.Infinite
+                                        NumberAnimation { from: 0.6; to: 1.15; duration: Motion.long * 3; easing.type: Easing.InOutQuad }
+                                        NumberAnimation { from: 1.15; to: 0.6; duration: Motion.long * 3; easing.type: Easing.InOutQuad }
+                                    }
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: width / 2
+                                    color: Theme.tokens.success
+                                }
+                            }
+                            PentadText {
+                                id: statusText
+                                objectName: "settings-installed-model-status"
+                                x: stateTag.inset + stateTag.leading
+                                width: Math.max(0, stateTag.width - x - stateTag.inset)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: card.modelData.loaded ? root.t("in memory")
+                                    : stateTag.warning ? root.t("larger than VRAM") : ""
+                                textFormat: Text.PlainText
+                                color: stateTag.ink
+                                role: "caption"
+                                wrapMode: Text.Wrap
+                            }
                         }
                     }
                     Flow {
@@ -213,5 +240,13 @@ Item {
                 }
             }
         }
+    }
+
+    // One passive name hint for the whole grid, not a popup in every model delegate.
+    PentadHint {
+        objectName: "settings-installed-full-model-name"
+        parent: root.hintedTitle || root
+        text: root.hintedTitle ? root.hintedName : ""
+        shown: root.hintedTitle !== null && root.hoveringTitle
     }
 }

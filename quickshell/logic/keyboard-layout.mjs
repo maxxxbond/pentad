@@ -51,6 +51,37 @@ export function keyboardLayoutName(layout, names) {
     return (layout.variant && table[layout.code + '(' + layout.variant + ')']) || table[layout.code] || layout.label;
 }
 
+const variantAbbreviations = { dvorak: 'DV', 'dvorak-l': 'DVL', 'dvorak-r': 'DVR', colemak: 'CM',
+    'colemak-dh': 'CDH', intl: 'INT', altgr_intl: 'AGR', nodeadkeys: 'ND', phonetic: 'PH' };
+
+// A short status mark is only needed when the ordinary code would be ambiguous. Leave the
+// unmodified base layout alone (US vs US·DV), and keep unfamiliar or identical variants distinct.
+export function keyboardLayoutMenuRows(layouts, names) {
+    if (!Array.isArray(layouts)) return [];
+    const groups = new Map(), candidates = new Map();
+    const rows = layouts.map(layout => {
+        const label = String(layout.label || '').toUpperCase();
+        const code = String(layout.code || ''), variant = String(layout.variant || '').toLowerCase();
+        // Sway/Niri can supply human keymap names instead of separate code/variant fields.
+        const human = /\(([^()]+)\)\s*$/.exec(code);
+        const detail = variant || (human ? human[1].toLowerCase() : '');
+        const hint = Object.prototype.hasOwnProperty.call(variantAbbreviations, detail) ? variantAbbreviations[detail]
+            : detail.replace(/[^a-z0-9]/g, '').slice(0, 3).toUpperCase();
+        // Numeric marks are reserved for configured slots; raw variants cannot conflict with them.
+        const tag = /^[A-Z]/.test(hint) ? hint : '';
+        const candidate = label + (tag ? '·' + tag : '');
+        groups.set(label, (groups.get(label) || 0) + 1);
+        candidates.set(candidate, (candidates.get(candidate) || 0) + 1);
+        let name = keyboardLayoutName(layout, names);
+        if (variant && !(names && names[code + '(' + variant + ')'])) name += ' (' + variant + ')';
+        else if (!variant && human && name === layout.label) name = code;
+        return { index: layout.index, label, name, candidate };
+    });
+    return rows.map(({ index, label, name, candidate }) => ({ index, label, name,
+        barLabel: groups.get(label) === 1 ? label : candidates.get(candidate) === 1
+            ? candidate : label + '·' + String(index + 1) }));
+}
+
 // The layout reached after `steps` wheel notches; it wraps around like Hyprland's next/prev.
 export function keyboardLayoutAfter(index, count, steps) {
     if (!(count > 1) || !Number.isInteger(steps) || steps === 0) return -1;

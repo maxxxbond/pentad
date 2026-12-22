@@ -111,6 +111,7 @@ Item {
                         visible: !lead.cover
                         size: Metrics.controlSmall
                         presentation: root.view
+                        progressAccessibleName: root.text("In progress")
                     }
                     // A game's cover, a rounded square like the player's.
                     Rectangle {

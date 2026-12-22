@@ -35,6 +35,8 @@ Item {
     property real saturation: 0
     property real brightness: 1
     property bool dragging: false
+    // Pointer cancellation returns to the exact pre-gesture draft, including a half-entered hex.
+    property var pointerOrigin: null
     readonly property string draft: ColorLogic.hsvToHex(hue, saturation, brightness)
     readonly property color hueColor: Qt.hsva(hue, 1, 1, 1)
     readonly property color paper: Qt.hsva(hue, 0, 1, 1)
@@ -63,7 +65,38 @@ Item {
     function preview() {
         input.text = draft;
     }
+    function beginPointerEdit() {
+        pointerOrigin = { hue: hue, saturation: saturation, brightness: brightness,
+            text: input.text, value: value, resumeKeyboardEdit: settle.running };
+        settle.stop();
+        dragging = true;
+    }
+    function cancelPointerEdit() {
+        const original = pointerOrigin;
+        if (!original) return;
+        pointerOrigin = null;
+        dragging = false;
+        if (value !== original.value) {
+            // Another source changed the saved colour. Do not overwrite that newer choice.
+            follow(value);
+            revert();
+            return;
+        }
+        hue = original.hue;
+        saturation = original.saturation;
+        brightness = original.brightness;
+        input.text = original.text;
+        if (original.resumeKeyboardEdit) {
+            dragging = true;
+            settle.restart();
+        }
+    }
     function commitDraft() {
+        if (pointerOrigin && value !== pointerOrigin.value) {
+            cancelPointerEdit();
+            return;
+        }
+        pointerOrigin = null;
         dragging = false;
         if (!ColorLogic.sameColor(draft, root.value)) root.committed(draft);
     }
@@ -242,12 +275,12 @@ Item {
                 font.letterSpacing: 0.6
                 accessibleName: root.accessibleName
                 // A color outside the presets is told apart by the missing check; the word stays for readers.
-                Accessible.description: !root.preset && root.valid ? root.customLabel : ""
+                Accessible.description: root.invalid ? root.invalidText : (!root.preset && root.valid ? root.customLabel : "")
                 error: root.invalid
                 onTextEdited: if (root.valid) root.follow(root.normalized)
-                onEditingFinished: {
-                    if (!root.commit()) root.revert();
-                }
+                // Invalid input is recoverable: show the existing hint and keep what was typed.
+                // Escape explicitly discards the draft, while a valid edit still applies on blur.
+                onEditingFinished: root.commit()
                 Keys.onEscapePressed: function(event) { root.revert(); root.follow(root.value); event.accepted = true; }
                 Rectangle {
                     objectName: "colorChip"
@@ -340,10 +373,10 @@ Item {
                             root.brightness = 1 - Math.min(1, Math.max(0, (mouse.y - Metrics.space2) / field.height));
                             root.preview();
                         }
-                        onPressed: function(mouse) { field.forceActiveFocus(); root.dragging = true; place(mouse); }
+                        onPressed: function(mouse) { field.forceActiveFocus(); root.beginPointerEdit(); place(mouse); }
                         onPositionChanged: function(mouse) { if (pressed) place(mouse); }
                         onReleased: root.commitDraft()
-                        onCanceled: root.commitDraft()
+                        onCanceled: root.cancelPointerEdit()
                     }
                 }
                 // The hue, all the way round.
@@ -401,10 +434,10 @@ Item {
                             root.hue = Math.min(0.9999, Math.max(0, (mouse.x - Metrics.space2) / strip.width));
                             root.preview();
                         }
-                        onPressed: function(mouse) { strip.forceActiveFocus(); root.dragging = true; place(mouse); }
+                        onPressed: function(mouse) { strip.forceActiveFocus(); root.beginPointerEdit(); place(mouse); }
                         onPositionChanged: function(mouse) { if (pressed) place(mouse); }
                         onReleased: root.commitDraft()
-                        onCanceled: root.commitDraft()
+                        onCanceled: root.cancelPointerEdit()
                     }
                 }
             }

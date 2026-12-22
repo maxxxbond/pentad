@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  createCancellation, createWeatherManager, describeWeather, forecastUrl, geocodingUrl, parseCityResults,
+  cachedAfterFailure, createCancellation, createWeatherManager, describeWeather, forecastUrl, geocodingUrl, parseCityResults,
   parseForecast, weatherConfig,
 } from '../../quickshell/logic/weather.mjs';
 import { readFile } from 'node:fs/promises';
@@ -251,3 +251,26 @@ for (const outcome of ['ready', 'unavailable']) {
     manager.dispose();
   });
 }
+
+test('a cached forecast shows its last confirmed failure, not every background fetch', async () => {
+  let now = 1000, pending, calls = 0;
+  const manager = createWeatherManager({
+    now: () => now, changed: () => {}, every: () => () => {},
+    fetchJson: () => { calls++; return new Promise((resolve, reject) => { pending = { resolve, reject }; }); },
+  });
+  const a = manager.acquire(config); await flush(); pending.resolve(forecast()); await flush();
+  const original = manager.read(a).value.updatedAt; assert.equal(cachedAfterFailure(manager.read(a)), false);
+  now += 6 * 60 * 60 * 1000;
+  const failed = manager.refresh(a); await flush();
+  assert.equal(cachedAfterFailure(manager.read(a)), false);
+  pending.reject(Error('offline')); await failed;
+  assert.equal(cachedAfterFailure(manager.read(a)), true);
+  assert.equal(manager.read(a).value.updatedAt, original);
+  const retry = manager.refresh(a); await flush(); const b = manager.acquire(config);
+  assert.equal(cachedAfterFailure(manager.read(b)), true);
+  assert.equal(calls, 3, 'a second observer shares the retry');
+  pending.resolve(forecast(52)); await retry;
+  assert.equal(cachedAfterFailure(manager.read(a)), false);
+  assert.equal(manager.read(a).value.updatedAt, now);
+  manager.release(a); manager.release(b); manager.dispose();
+});

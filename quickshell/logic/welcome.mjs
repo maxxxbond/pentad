@@ -56,6 +56,18 @@ export function clampStep(index) {
   return Math.max(0, Math.min(steps.length - 1, Number.isInteger(index) ? index : 0));
 }
 
+// Reserve room for a glyph, a label and its selection indicator, rather than a fixed tile count.
+export function widgetGridColumns(width, spacing = 8) {
+  const available = Number.isFinite(width) ? Math.max(0, width) : 0;
+  const gap = Number.isFinite(spacing) ? Math.max(0, spacing) : 8;
+  return Math.max(1, Math.min(3, Math.floor((available + gap) / (208 + gap))));
+}
+
+// Long key legends can need a second line even on an otherwise wide tour.
+export function stackShortcutRow(width, keyWidth, gap) {
+  return width < 400 || keyWidth + gap > width * 0.45;
+}
+
 // ---- the widgets card ----
 // One card for all five sections: a map of the desktop picks the section, and below it the
 // section's widgets switch on and off. Widgets come from the installed catalog, so a widget someone

@@ -12,7 +12,7 @@ Settings → Input edits Hyprland's `input` options: keyboard layouts and their 
   ```
 
 - Overrides are applied at start, after each change and after every Hyprland config reload: one `hyprctl eval 'hl.config({ input = { ... } })'` on a Lua configuration, or `hyprctl keyword input:<key> <value>` per option on hyprlang.
-- A changed row carries the amber marker. Resetting it removes the override and runs `hyprctl reload`, so the value from your Hyprland configuration comes back; the other overrides and the display profile are applied again after the reload.
+- A changed row has an amber reset arrow in its leading gutter. Select it with a click, or Tab to it and press Space. Resetting the row removes the override and runs `hyprctl reload`, so the value from your Hyprland configuration comes back; the other overrides and the display profile are applied again after the reload.
 - The Hyprland configuration files are never written. Safe mode shows the values and changes nothing.
 
 ## Layouts

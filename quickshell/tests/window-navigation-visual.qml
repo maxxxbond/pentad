@@ -144,6 +144,38 @@ ShellRoot {
             !!survivor && survivor === second && survivor.client.instanceId === 'b:1'
             && !navigation.session.candidates.some(c => c.address === '0xa'));
         navigation.cancel();
+
+        // Without captured pixels, four windows of one app must have four different visible
+        // identities. Do not use the already-correct accessible names as a proxy for the ink.
+        const savedSafeMode = root.services.safeMode;
+        root.services.safeMode = true;
+        const docs = ['Release notes', 'Calendar mockups', 'Window switcher issue', 'Design checklist']
+            .map((title, index) => Object.assign({}, original.value.clients[0], {
+                title: title, appId: 'FixtureWeb', appClass: 'FixtureWeb',
+                address: '0xdoc' + index, instanceId: 'doc:' + index,
+            }));
+        publish(docs);
+        navigation.beginSwitcher('all', 1);
+        check('no-capture-same-app-shows-each-visible-document-name', switcher.documentStrip
+            && docs.every((doc, index) => {
+                const card = find(switcher, 'window-switcher-card-' + index);
+                const caption = card && find(card, 'window-switcher-caption');
+                return caption && caption.text === card.client.title && caption.width > 0;
+            }));
+        navigation.cancel();
+
+        const chats = [0, 1].map(index => Object.assign({}, docs[0], { appId: 'FxChat', appClass: 'FxChat',
+            title: 'Chat ' + index, width: 300, height: 900, address: '0xchat' + index, instanceId: 'chat:' + index }));
+        publish(docs.concat(chats));
+        navigation.beginSwitcher('all', 1);
+        navigation.selectWindow({ instanceId: 'chat:0' });
+        const group = find(switcher, 'window-switcher-stack-0');
+        const caption = group && find(group, 'window-switcher-caption');
+        check('portrait-folded-group-keeps-its-count-and-readable-app-name',
+            group && group.count === 2 && group.selected && caption && caption.text === group.app.name
+            && caption.width >= caption.implicitWidth);
+        navigation.cancel();
+        root.services.safeMode = savedSafeMode;
         adapter.overviewSnapshot = original;
     }
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HUB_TABS, weekRecap, weekStart, latestClock, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
-  launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, achievementShowcase, percentText, steamAppId }
+  dayBarHeight, launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, achievementShowcase, percentText, steamAppId }
   from '../../quickshell/logic/game-library.mjs';
 
 test('the hub opens on what runs now during a game, else on the library; LB and RB wrap', () => {
@@ -246,4 +246,13 @@ test('the week card sums the last finished week, Monday to Sunday', () => {
   assert.equal(recap.highlights, 3);
   assert.equal(latestClock(recap.latest), '01:30');
   assert.equal(weekRecap({ games: {} }, '2026-12-17'), null);
+});
+
+test('the weekly chart does not convert an empty day into play time', () => {
+  assert.equal(dayBarHeight(0, 90, 160, 4), 0);
+  assert.equal(dayBarHeight(0, 0, 160, 4), 0);
+  assert.equal(dayBarHeight(1, 90, 160, 4), 4);
+  assert.equal(dayBarHeight(45, 90, 160, 4), 80);
+  assert.equal(dayBarHeight(90, 90, 160, 4), 160);
+  assert.equal(dayBarHeight(1, 90, 2, 4), 2);
 });

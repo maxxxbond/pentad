@@ -9,6 +9,14 @@ Settings → Appearance → Mode is **Dark**, **Light** or **Automatic** (`theme
 - The quick settings tile "Dark theme" shows "Automatic" in automatic mode. Pressing it picks a fixed mode, the opposite of the one in effect.
 - The rules are in `logic/appearance.mjs`. The palettes are in `logic/theme.mjs`: the light one carries the same sage tint as the dark one. On the light theme the accent is deepened in OKLCH, keeping its hue and growing its chroma up to 1.3 times, until it has Lc 60 (APCA) on the highest tonal level, so accent fills carry the light ink at Lc 75 or more and read as a richer tone rather than a grey one (`deepenedOn` in `logic/theme.mjs`). Colours taken from elsewhere and drawn as ink, such as the cover colour on the music card, go through `Theme.readable()`, which does the same on the raised level. The dark theme keeps accents as they are.
 
+## Wallpaper gallery
+
+The wallpaper gallery keeps its full screen picker on wide layouts and uses a dropdown on narrow
+ones. Choosing a screen is separate from changing wallpaper. If the selected screen disconnects,
+it stays identified as unavailable until you explicitly pick a different target; the gallery never
+falls back to applying on all screens. The narrow thumbnail grid uses one column rather than
+shrinking two cards past their useful size.
+
 ## Apps
 
 With `theme.appThemes` on (Settings → Appearance → Applications → Match apps to the theme, on by default), `shell/AppAppearance.qml` runs `tools/pentad_appearance.py dark|light` once the saved theme is loaded and whenever the appearance in effect changes. The helper:

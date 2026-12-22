@@ -49,6 +49,10 @@ close, or use Up/Down, Home/End and Escape when it has focus. The strip's item c
 full sheet in place. Closing returns to the same conversation and draft. This route does not
 change the global shortcut, the standalone window mode or the saved Stash settings.
 
+The quick tab gives the newest file, note or link the first row when it is newer than the photo
+shelf. Photos keep their own group. In the full list, the time and row actions share a fixed slot
+so file names do not shift on hover or selection.
+
 ### Overlay and window
 
 `interface.stashWindow` is `'overlay'` (default) or `'window'`; the header button detaches the overlay into a window or attaches it back. The query, filter, selection, unsent draft, scroll position and expanded days live in `services.stash` (`StashController`), so switching mode keeps them.
@@ -69,7 +73,7 @@ change the global shortcut, the standalone window mode or the saved Stash settin
 | --- | --- |
 | ↑ / ↓ | Move the selection (Shift extends it) |
 | Enter | Open the selected entry |
-| Ctrl+C | Copy it |
+| Ctrl+C | Copy the current item, or all selected local files; a mixed selection offers the choice |
 | P | Pin or unpin |
 | Delete | Remove from the Stash |
 | Ctrl+V | Paste text, a link, files or an image from the clipboard |
@@ -77,6 +81,11 @@ change the global shortcut, the standalone window mode or the saved Stash settin
 | Esc | Clear the search, then close the overlay |
 
 P and `/` also work on non-Latin layouts (for example Cyrillic ones, where P arrives as з and `/` as the period key).
+
+A drop shows progress until the Stash confirms the save; failed drops can be retried without dragging again.
+If you start the next note before a save finishes, its text stays in the composer. If opening a file
+fails, the row stays selected and offers its folder or path. After a bulk removal, only the failed
+entries are available for Retry; the original files outside the Stash are not deleted.
 
 ### Data
 

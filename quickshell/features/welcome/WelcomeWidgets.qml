@@ -129,21 +129,26 @@ Column {
     }
 
     // ---- what the chosen section is for ----
-    Row {
+    Item {
+        id: sectionHeading
         width: root.width
-        spacing: Metrics.space2
+        readonly property bool stacked: sectionName.implicitWidth + Metrics.space2 + purpose.implicitWidth > width
+        implicitHeight: stacked ? sectionName.implicitHeight + Metrics.space1 + purpose.implicitHeight
+            : Math.max(sectionName.implicitHeight, purpose.implicitHeight)
         PentadText {
             id: sectionName
             objectName: "welcome-widgets-section"
+            width: Math.min(implicitWidth, sectionHeading.width)
             font.weight: Font.DemiBold
-            wrapMode: Text.NoWrap
             text: root.t(Welcome.sectionLabel(root.zone))
+            Accessible.role: Accessible.Heading
         }
         PentadText {
-            width: parent.width - sectionName.width - parent.spacing
+            id: purpose
+            x: sectionHeading.stacked ? 0 : sectionName.width + Metrics.space2
+            y: sectionHeading.stacked ? sectionName.height + Metrics.space1 : 0
+            width: Math.max(0, parent.width - x)
             color: Theme.tokens.textMuted
-            wrapMode: Text.NoWrap
-            elide: Text.ElideRight
             text: root.t(Welcome.sectionPurpose(root.zone))
         }
     }
@@ -154,13 +159,14 @@ Column {
         objectName: "welcome-widgets-tiles"
         readonly property int count: root.choices.length
         width: root.width
-        columns: 3
+        // Leave enough width for a real name between the leading glyph and the trailing check.
+        columns: Welcome.widgetGridColumns(width, spacing)
         spacing: Metrics.space2
         Repeater {
             model: root.choices
             delegate: WidgetTile {
                 required property var modelData
-                width: Math.floor((tiles.width - 2 * tiles.spacing) / 3)
+                width: Math.max(0, Math.floor((tiles.width - (tiles.columns - 1) * tiles.spacing) / tiles.columns))
                 choice: modelData
             }
         }
@@ -221,17 +227,18 @@ Column {
                 }
             }
         }
-        // Name at the start, the icons of what the section shows at the end, on one line in every
-        // section, so the five read as one kind of thing.
+        // Keep the section name first. On a narrow map its second word can use the spare height;
+        // icons use only what remains beside it.
         PentadText {
             id: zoneLabel
             x: Metrics.space3
             y: zoneItem.lineY - Math.round(height / 2)
-            width: Math.min(implicitWidth, zoneItem.width - 2 * Metrics.space3)
+            width: Math.min(implicitWidth, Math.max(0, zoneItem.width - 2 * Metrics.space3))
             role: "caption"
             font.weight: Font.Medium
             color: zoneItem.chosen ? Theme.tokens.onAccent : Theme.tokens.textMuted
-            wrapMode: Text.NoWrap
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             elide: Text.ElideRight
             text: root.t(Welcome.sectionLabel(zoneItem.zoneId))
         }
@@ -240,7 +247,7 @@ Column {
             readonly property real room: zoneItem.width - zoneLabel.width - 3 * Metrics.space3
             x: zoneItem.width - Metrics.space3 - width
             y: zoneItem.lineY - Metrics.panelIcon / 2
-            width: Math.min(implicitWidth, room)
+            width: Math.max(0, Math.min(implicitWidth, room))
             height: Metrics.panelIcon
             clip: true
             layoutDirection: Qt.RightToLeft
@@ -269,7 +276,8 @@ Column {
         id: tile
         property var choice: ({})
         readonly property bool on: choice.on === true
-        height: 56
+        readonly property bool wrapLabels: tiles.columns < 3
+        height: Math.max(56, words.implicitHeight + Metrics.space4)
         activeFocusOnTab: true
         Accessible.role: Accessible.CheckBox
         Accessible.name: root.t(choice.label || "")
@@ -302,15 +310,17 @@ Column {
             }
         }
         Column {
+            id: words
             x: well.x + well.width + Metrics.space3
             anchors.verticalCenter: parent.verticalCenter
-            width: disc.x - x - Metrics.space2
+            width: Math.max(0, disc.x - x - Metrics.space2)
             spacing: 0
             PentadText {
                 width: parent.width
                 font.weight: Font.Medium
                 color: tile.on ? Theme.tokens.textStrong : Theme.tokens.text
-                wrapMode: Text.NoWrap
+                wrapMode: tile.wrapLabels ? Text.Wrap : Text.NoWrap
+                maximumLineCount: tile.wrapLabels ? 2 : 1
                 elide: Text.ElideRight
                 text: root.t(tile.choice.label || "")
             }
@@ -319,7 +329,8 @@ Column {
                 width: parent.width
                 role: "caption"
                 color: Theme.tokens.textMuted
-                wrapMode: Text.NoWrap
+                wrapMode: tile.wrapLabels ? Text.Wrap : Text.NoWrap
+                maximumLineCount: tile.wrapLabels ? 2 : 1
                 elide: Text.ElideRight
                 text: root.t(tile.choice.purpose || "")
             }
@@ -327,8 +338,8 @@ Column {
         // The current choice is a filled accent disc with a check; off is an empty ring.
         Rectangle {
             id: disc
-            // Same corner centre as the well: the disc sits as far in as the capsule end is round.
-            x: tile.width - tile.height / 2 - width / 2
+            // A fixed end inset keeps the text column independent of wrapped row height.
+            x: tile.width - Metrics.space3 - width
             anchors.verticalCenter: parent.verticalCenter
             width: 20
             height: 20

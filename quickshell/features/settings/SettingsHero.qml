@@ -166,6 +166,7 @@ ContinuousSurface {
                     to: 1
                     value: sound.level
                     valueKnown: !!sound.device
+                    unknownDescription: root.t("Unknown")
                     muted: !!sound.device && sound.device.muted
                     enabled: !!sound.device
                     accessibleName: root.t("Volume")

@@ -6,6 +6,16 @@ export function applicationId(client) {
     return client.appId?.trim() || (client.appClass || '').trim().toLocaleLowerCase();
 }
 
+// Count only known identities. Unrelated windows with no app metadata must not become one app.
+export function switcherAppCounts(candidates) {
+    const counts = new Map();
+    for (const client of candidates || []) {
+        const key = applicationId(client);
+        if (key) counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return counts;
+}
+
 function inScope(client, snapshot, scope) {
     if (scope === 'all') return true;
     const output = snapshot.desktop.outputs.find(item => item.id === snapshot.desktop.focusedOutputId);
@@ -232,8 +242,11 @@ export function switcherStackRow(stacks, options = {}) {
         const open = stack.app === options.openApp && stack.windows.length > 1;
         if (!open) {
             const client = stack.windows[0];
+            // A folded card has to name the app alongside its count even if the picture is portrait.
+            // slotFor keeps the original aspect within this wider caption field.
+            const minInner = stack.windows.length > 1 ? Math.max(minWidth, positive(options.foldedLabelWidth, minWidth)) : minWidth;
             items.push(Object.assign({ x, app: stack.app, count: stack.windows.length, open: false },
-                slotFor(client, height, minWidth, maxWidth, padding)));
+                slotFor(client, height, minInner, Math.max(minInner, maxWidth), padding)));
             x = items[items.length - 1].x + items[items.length - 1].width + gap;
             continue;
         }
@@ -256,9 +269,14 @@ export function switcherStackRow(stacks, options = {}) {
 export function switcherLayout(session, options = {}) {
     const application = !session || session.mode === 'application';
     const groups = application ? { recent: session?.candidates || [], stacks: [] } : switcherGroups(session.candidates);
-    const recent = fitSwitcherStrip(groups.recent, options);
+    // An explicit no-capture, single-app document strip uses label-sized cells rather than
+    // window-shaped empty rectangles. The caller never switches strip geometry on frame arrival.
+    const documentWidth = positive(options.documentWidth, 0);
+    const recent = documentWidth ? switcherStrip(groups.recent, {
+        height: 1, minWidth: documentWidth, maxWidth: documentWidth, padding: options.padding, gap: options.gap,
+    }) : fitSwitcherStrip(groups.recent, options);
     const availableWidth = positive(options.availableWidth, Infinity);
-    const rowOptions = { gap: options.gap, padding: options.padding, inset: options.inset, openApp: session?.openApp || '' };
+    const rowOptions = { gap: options.gap, padding: options.padding, inset: options.inset, foldedLabelWidth: options.foldedLabelWidth, openApp: session?.openApp || '' };
     const tallest = Math.max(48, Math.round(recent.height * 0.55));
     const lowest = Math.min(tallest, 64);
     const at = height => switcherStackRow(groups.stacks, Object.assign({ height }, rowOptions));

@@ -135,9 +135,10 @@ QtObject {
     }
 
     function applyState(state) {
-        pendingId = state.pendingId;
         pendingKey = state.pendingKey;
         error = state.error;
+        // Fields finish their optimistic edit when the ticket changes. Publish its result first.
+        pendingId = state.pendingId;
     }
 
     // Pages that moved into a tab of another page keep working for IPC and older callers.

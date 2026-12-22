@@ -71,6 +71,18 @@ ShellRoot {
         implicitHeight: 760
         color: Theme.tokens.surface
         SidebarView { id: sidebar; services: root.fakeServices; outputId: 'fixture-output' }
+        // The narrow and wide variants of the shared feed/reply control, kept outside the
+        // visible gallery. Changing model IDs must not leave the user looking at a fragment.
+        AssistantComposerRail {
+            id: modelRail
+            x: -1000
+            width: 250
+            modelName: 'claude-sonnet-5-5-max-context-2026'
+            modelObjectName: 'regression-model-button'
+            showResponseSettings: true
+            services: root.fakeServices
+        }
+
     }
     Repeater {
         model: root.names
@@ -254,18 +266,31 @@ ShellRoot {
             const catalog = root.findNamed(sidebar, 'sidebar-catalog');
             const state = root.fakeServices.toolWorkspace;
             switch (root.catalogStep++) {
-            case 0:
+            case 0: {
+                const trigger = root.findNamed(modelRail, 'regression-model-button');
+                const name = root.findNamed(modelRail, 'assistant-model-label');
+                const chevron = root.findNamed(modelRail, 'assistant-model-chevron');
+                const glyph = root.findNamed(modelRail, 'assistant-model-compact-glyph');
+                root.checkCatalog('model-trigger-narrow-has-no-name-fragment',
+                    trigger && name && !name.visible && chevron && chevron.visible && glyph && glyph.visible
+                    && trigger.text === modelRail.modelName);
+                modelRail.width = 390;
+                modelRail.modelName = 'qwen3:8b';
                 root.fakeConfig.showWidgets = false;
                 state.clearIngress();
                 sidebar.showCatalog();
                 catalog.resetFilters();
                 break;
+            }
             case 1:
                 // The sheet springs open over the widgets: measure the field once it has settled.
                 if (root.findNamed(sidebar, 'sidebar-tool-sheet').height !== catalog.height) {
                     root.catalogStep--;
                     return;
                 }
+                const fullName = root.findNamed(modelRail, 'assistant-model-label');
+                root.checkCatalog('model-trigger-shows-whole-name-when-it-fits',
+                    fullName && fullName.visible && fullName.text === modelRail.modelName && !fullName.truncated);
                 root.savedSearchY = catalog.searchField.y;
                 root.captureCatalog('');
                 break;

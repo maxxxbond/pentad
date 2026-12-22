@@ -61,6 +61,19 @@ HubTab {
     }
     readonly property string problem: launcher ? Library.anticheatMissing(services.i18n, shown, launcher.anticheat) : ''
     readonly property bool blocked: problem !== ''
+    readonly property var unmetNames: blocked ? Library.unmetRequirementNames(shown, launcher.anticheat) : []
+    readonly property string requirementsGame: shown ? shown.id : ''
+    readonly property bool narrowWarning: blocked && width < 560
+    property bool requirementsExpanded: false
+    onRequirementsGameChanged: requirementsExpanded = false
+    onVisibleChanged: if (!visible) requirementsExpanded = false
+    backHandler: function() {
+        if (!requirementsExpanded) return false;
+        requirementsExpanded = false;
+        focusOn(requirementsButton);
+        Qt.callLater(pageViewport.revealFocus);
+        return true;
+    }
     readonly property bool squares: Hub.hubSettings(services.config && services.config.documents ? services.config.documents.interface : null).shelf === 'icons'
     readonly property bool padConnected: !!services.gamepad && services.gamepad.connected.length > 0
     readonly property string padFamily: services.gamepad ? services.gamepad.family || 'xbox' : 'xbox'
@@ -88,8 +101,8 @@ HubTab {
         return Qt.resolvedUrl('../../assets/icons/material/' + symbol + '-symbolic.svg');
     }
     function duration(seconds) {
-        const parts = Library.durationParts(seconds);
-        return parts.hours > 0 ? t('{hours} h {minutes} min', parts) : t('{minutes} min', parts);
+        return Library.playHistoryLabel(root.services.i18n, seconds, !!root.services.gameHub
+            && root.services.gameHub.countPlayTime === true);
     }
     function storeName(game) {
         return game.store || t('Shortcut');
@@ -108,29 +121,64 @@ HubTab {
 
     // The buttons follow the shown game; like the clips they are filled afterwards, not bound,
     // because the shown game follows the focus.
-    property var actionButtons: []
+    property var actionRows: []
     function collectActions() {
-        actionButtons = blocked ? [guideButton, playButton, clipsButton] : [playButton, clipsButton];
+        actionRows = blocked ? [[requirementsButton], [guideButton, playButton, clipsButton]] : [[playButton, clipsButton]];
     }
-    onBlockedChanged: Qt.callLater(collectActions)
+    onBlockedChanged: {
+        if (!blocked) {
+            requirementsExpanded = false;
+            if (pageViewport) pageViewport.contentY = 0;
+        }
+        Qt.callLater(collectActions);
+    }
     Component.onCompleted: collectActions()
 
-    rows: [tiles, actionButtons, clipTiles]
+    rows: [tiles].concat(actionRows, [clipTiles])
     focusRow: 0
     onFocusedItemChanged: {
         if (focusedItem && focusedItem.game) {
             picked = focusedItem.game;
             shelf.reveal(focusedItem);
         }
+        if (blocked && pageViewport) Qt.callLater(pageViewport.revealFocus);
     }
     onLibraryChanged: if (picked && !library.some(game => game.id === picked.id))
         picked = null
     onSecondary: if (root.shown)
         root.clipsRequested(root.shown.title)
 
+    // A small screen must not leave the warning or its actions underneath the hub footer.
+    // Normal game pages retain their previous coordinates. Only an overflowing warning page scrolls.
+    Flickable {
+        id: pageViewport
+        objectName: 'game-hub-warning-viewport'
+        anchors.fill: parent
+        contentWidth: width
+        readonly property real tail: Math.max(questCard.visible ? questCard.height : 0, clipBlock.visible ? clipBlock.height : 0)
+        contentHeight: root.blocked ? Math.max(height,
+            Math.max(details.y + details.height, heroCard.visible ? heroCard.y + heroCard.height : 0)
+            + (tail ? tail + root.gutter : 0) + Metrics.space2) : height
+        interactive: root.blocked && contentHeight > height
+        clip: root.blocked
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        function revealFocus() {
+            const item = root.focusedItem;
+            if (!root.blocked || !item || !item.visible || !height) return;
+            const top = item.mapToItem(contentItem, 0, 0).y;
+            const pad = Metrics.space2;
+            if (top < contentY + pad) contentY = Math.max(0, top - pad);
+            else if (top + item.height > contentY + height - pad)
+                contentY = Math.min(contentHeight - height, top + item.height + pad - height);
+        }
+        onContentHeightChanged: if (contentY > contentHeight - height) contentY = Math.max(0, contentHeight - height)
+    }
+
     // ---- the shelf ----
     Flickable {
         id: shelf
+        parent: pageViewport.contentItem
         objectName: 'game-hub-shelf'
         anchors.left: parent.left
         anchors.top: parent.top
@@ -140,34 +188,40 @@ HubTab {
         // cut; tiles are square, like a console's home row.
         readonly property int smallWidth: root.squares ? 108 : 100
         readonly property int smallHeight: root.squares ? smallWidth : smallWidth * 3 / 2
-        readonly property int bigWidth: root.squares ? 136 : 124
+        readonly property int bigWidth: smallWidth + Metrics.space3
         readonly property int bigHeight: root.squares ? bigWidth : bigWidth * 3 / 2
+        readonly property int edgeInset: Metrics.space1
         readonly property int smallRadius: root.squares ? Metrics.radiusLarge + Metrics.space1 : Metrics.radiusLarge
         readonly property int bigRadius: root.squares ? Metrics.radiusLarge + Metrics.space3 : Metrics.radiusLarge + Metrics.space1
-        contentWidth: coverRow.width + 2 * Metrics.space4
+        contentWidth: Math.max(width, coverRow.width + 2 * edgeInset)
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         // Scrolls the focused cover into view.
         function reveal(item) {
-            const left = item.x + Metrics.space4;
-            const right = left + shelf.bigWidth;
-            if (left - Metrics.space4 < contentX)
-                contentX = Math.max(0, left - Metrics.space4);
-            else if (right + Metrics.space4 > contentX + width)
-                contentX = Math.min(Math.max(0, contentWidth - width), right + Metrics.space4 - width);
+            if (width <= 0 || !item || item.parent !== coverRow)
+                return;
+            const left = item.x + coverRow.x - edgeInset;
+            const right = item.x + coverRow.x + item.width + edgeInset;
+            if (left < contentX)
+                contentX = Math.max(0, left);
+            else if (right > contentX + width)
+                contentX = Math.min(Math.max(0, contentWidth - width), right - width);
         }
+        onWidthChanged: if (root.focusedItem && root.focusedItem.game) reveal(root.focusedItem)
         Behavior on contentX {
             enabled: !Theme.tokens.reducedMotion
             NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
         }
         Row {
             id: coverRow
-            x: 0
+            x: shelf.edgeInset
             y: Metrics.space4
             height: shelf.bigHeight
-            spacing: Metrics.space4
+            // A small cover has the old 16 px gap. When the face grows, only its own slot is
+            // used, not the next hit target; rapidly changing focus cannot make faces collide.
+            spacing: Metrics.space1
             Repeater {
                 id: covers
                 model: root.library
@@ -186,27 +240,30 @@ HubTab {
                         enabled: !Theme.tokens.reducedMotion
                         NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
                     }
-                    width: focused ? shelf.bigWidth : shelf.smallWidth
-                    height: focused ? shelf.bigHeight : shelf.smallHeight
-                    // Covers stand on one line; square tiles hang on one middle line.
-                    y: root.squares ? (shelf.bigHeight - height) / 2 : shelf.bigHeight - height
-                    Behavior on width {
-                        enabled: !Theme.tokens.reducedMotion
-                        NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
-                    }
-                    Behavior on height {
-                        enabled: !Theme.tokens.reducedMotion
-                        NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
-                    }
+                    width: shelf.bigWidth
+                    height: shelf.bigHeight
                     onClicked: root.launchRequested(tile.game)
                     Accessible.role: Accessible.Button
                     Accessible.name: tile.game.title
+                    Accessible.onPressAction: tile.clicked()
                     ContinuousSurface {
                         rasterScale: root.zoom
                         id: face
-                        anchors.fill: parent
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        // Tall covers share a bottom line, square tiles share a center line.
+                        y: root.squares ? (tile.height - height) / 2 : tile.height - height
+                        width: tile.focused ? shelf.bigWidth : shelf.smallWidth
+                        height: tile.focused ? shelf.bigHeight : shelf.smallHeight
                         extent: tile.focused ? shelf.bigRadius : shelf.smallRadius
                         fill: root.tokens.surfaceRaised
+                        Behavior on width {
+                            enabled: !Theme.tokens.reducedMotion
+                            NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+                        }
+                        Behavior on height {
+                            enabled: !Theme.tokens.reducedMotion
+                            NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard }
+                        }
                         // A made cover: a glow of the accent, the game's own icon (or else its first
                         // letter, large) and its name.
                         Rectangle {
@@ -282,7 +339,7 @@ HubTab {
                         }
                     }
                     MouseArea {
-                        anchors.fill: face
+                        anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onEntered: root.focusOn(tile)
@@ -293,6 +350,7 @@ HubTab {
         }
     }
     PentadText {
+        parent: pageViewport.contentItem
         anchors.top: shelf.bottom
         anchors.topMargin: Metrics.space6
         anchors.left: parent.left
@@ -305,11 +363,12 @@ HubTab {
     // ---- the focused game: where it is from, its name and numbers, then what to do ----
     Column {
         id: details
+        parent: pageViewport.contentItem
         objectName: 'game-hub-details'
         anchors.top: shelf.bottom
         anchors.topMargin: root.squares ? Metrics.space6 + Metrics.space5 : Metrics.space6 + Metrics.space2
         anchors.left: parent.left
-        width: root.leftWidth
+        width: root.narrowWarning ? root.width : root.leftWidth
         spacing: 0
         visible: !!root.shown
         PentadText {
@@ -322,41 +381,30 @@ HubTab {
             width: 1
             height: Metrics.space2
         }
-        // The game's logo when its store keeps one (Steam, Heroic), as a console shows it; else its name.
-        Item {
+        // The game's name is literal text, even when the store provides a wordmark or logo.
+        // Art loading cannot change its baseline or move the Play and Clips controls.
+        PentadText {
+            id: title
+            objectName: 'game-hub-title'
             width: parent.width
-            height: logo.shows ? logo.paintedHeight : title.height
-            Image {
-                id: logo
-                readonly property bool shows: status === Image.Ready && source.toString() !== ''
-                width: Math.min(parent.width, 560)
-                // At most as tall as two lines of the title would be, so the page keeps its gaps.
-                height: root.squares ? 144 : 128
-                source: root.shown && root.shown.logo ? root.shown.logo : ''
-                fillMode: Image.PreserveAspectFit
-                horizontalAlignment: Image.AlignLeft
-                verticalAlignment: Image.AlignBottom
-                y: shows ? -(height - paintedHeight) : 0
-                asynchronous: true
-                visible: shows
-                sourceSize.width: Math.ceil(width * root.zoom)
-                Accessible.ignored: true
-            }
-            PentadText {
-                id: title
-                objectName: 'game-hub-title'
-                width: parent.width
-                visible: !logo.shows
-                solid: true
-                // Big but not heavy: semibold and slightly tightened.
-                font.pixelSize: root.squares ? Metrics.textHero * 2 : Math.round(Metrics.textHero * 5 / 3)
-                font.weight: Font.DemiBold
-                font.letterSpacing: -font.pixelSize * 0.025
-                // Opaque: a translucent ink goes grey over the game's picture.
-                color: Qt.alpha(root.tokens.textStrong, 1)
-                text: root.shown ? root.shown.title : ''
-                elide: Text.ElideRight
-                wrapMode: Text.NoWrap
+            readonly property int displaySize: Math.min(root.squares ? Metrics.textHero * 2 : Math.round(Metrics.textHero * 5 / 3),
+                Math.max(Metrics.textTitle + Metrics.space1, Math.round(width / 7)))
+            solid: true
+            font.pixelSize: displaySize
+            font.weight: Font.DemiBold
+            font.letterSpacing: -displaySize * 0.025
+            color: Qt.alpha(root.tokens.textStrong, 1)
+            text: root.shown ? root.shown.title : ''
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+            Accessible.role: Accessible.Heading
+            Accessible.name: text
+            HoverHandler { id: titleHover }
+            PentadToolTip {
+                anchorItem: title
+                visible: title.truncated && titleHover.hovered
+                text: title.text
             }
         }
         Item {
@@ -370,8 +418,8 @@ HubTab {
             spacing: Metrics.space6 + Metrics.space2
             Repeater {
                 model: !root.shown ? [] : [
-                    { value: root.shown.week >= 60 ? root.duration(root.shown.week) : '—', label: root.t('this week') },
-                    { value: root.shown.total >= 60 ? root.duration(root.shown.total) : '—', label: root.t('in all') },
+                    { value: root.duration(root.shown.week), label: root.t('this week') },
+                    { value: root.duration(root.shown.total), label: root.t('in all') },
                     { value: String(root.shown.clips || 0), label: root.t('clips') }
                 ].concat(root.launchAdvice.facts.map(item => ({ value: root.t(item.value), label: root.t(item.label) })))
                 delegate: Column {
@@ -411,52 +459,116 @@ HubTab {
             width: 1
             height: Metrics.space6
         }
-        // A game that Easy Anti-Cheat would close at start: a red block that cannot be missed,
-        // and How to fix becomes the first button.
+        // A short disclosure, not a long warning spilling into the artwork. The names come from
+        // the existing read-only report; expanding it is distinct from opening the guide or playing.
         Rectangle {
             id: blockedCard
             objectName: 'game-hub-blocked'
             visible: root.blocked
-            width: Math.min(parent.width, blockedRow.implicitWidth + 2 * Metrics.space4)
-            height: blockedRow.implicitHeight + 2 * Metrics.space4
-            radius: Metrics.radiusLarge + Metrics.space1
-            color: Qt.alpha(root.tokens.error, 0.2)
-            Row {
-                id: blockedRow
-                x: Metrics.space4
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Metrics.space4
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Metrics.controlLarge + Metrics.space2
-                    height: width
-                    radius: width / 2
-                    color: root.tokens.error
-                    PentadIcon {
-                        anchors.centerIn: parent
-                        source: root.icon('controls/lock')
-                        pixelSize: Metrics.space5 + Metrics.space1
-                        rasterScale: root.zoom
-                        color: root.tokens.onAccent
+            width: parent.width
+            height: warningContents.height + 2 * Metrics.space3
+            radius: Metrics.radiusLarge
+            color: Qt.alpha(root.tokens.error, warningHover.hovered || root.focusedItem === requirementsButton ? 0.15 : 0.09)
+            Column {
+                id: warningContents
+                x: Metrics.space3
+                y: x
+                width: parent.width - 2 * x
+                spacing: Metrics.space3
+                Item {
+                    id: requirementsButton
+                    objectName: 'game-hub-requirements'
+                    width: parent.width
+                    height: Math.max(Metrics.controlMedium, warningTitle.height + Metrics.space1 + provider.height)
+                    signal clicked
+                    onClicked: {
+                        root.focusOn(requirementsButton);
+                        root.requirementsExpanded = !root.requirementsExpanded;
+                        Qt.callLater(pageViewport.revealFocus);
                     }
+                    // Read a long expanded list by gamepad before moving on to the actions.
+                    function nudge(direction) {
+                        if (!root.requirementsExpanded || (direction !== 'up' && direction !== 'down')) return false;
+                        const top = blockedCard.y + details.y;
+                        const step = Math.max(Metrics.controlMedium, pageViewport.height * 0.7);
+                        const here = pageViewport.contentY;
+                        const next = direction === 'down' ? Math.min(here + step, top + blockedCard.height + Metrics.space2 - pageViewport.height,
+                            pageViewport.contentHeight - pageViewport.height) : Math.max(0, here - step, top - Metrics.space2);
+                        if (direction === 'down' ? next <= here + 1 : next >= here - 1) return false;
+                        pageViewport.contentY = next;
+                        return true;
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: warningTitle.text
+                    Accessible.description: provider.text + '. ' + (root.requirementsExpanded ? root.t('Hide details') : root.t('Show details'))
+                    Accessible.expandable: true
+                    Accessible.expanded: root.requirementsExpanded
+                    Accessible.onPressAction: clicked()
+                    PentadIcon {
+                        id: warningGlyph
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: root.icon('controls/lock')
+                        pixelSize: Metrics.panelIcon
+                        rasterScale: root.zoom
+                        color: root.tokens.error
+                    }
+                    Column {
+                        anchors.left: warningGlyph.right
+                        anchors.leftMargin: Metrics.space3
+                        anchors.right: disclosureGlyph.left
+                        anchors.rightMargin: Metrics.space2
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Metrics.space1
+                        PentadText {
+                            id: warningTitle
+                            role: 'body'
+                            solid: true
+                            width: parent.width
+                            font.weight: Font.DemiBold
+                            color: root.tokens.textStrong
+                            text: root.t('Cannot launch yet')
+                            Accessible.ignored: true
+                        }
+                        PentadText {
+                            id: provider
+                            width: parent.width
+                            role: 'caption'
+                            solid: true
+                            color: root.tokens.textMuted
+                            text: 'Easy Anti-Cheat'
+                            Accessible.ignored: true
+                        }
+                    }
+                    PentadIcon {
+                        id: disclosureGlyph
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: root.icon('chevron-right')
+                        pixelSize: Metrics.statusIcon
+                        rasterScale: root.zoom
+                        rotation: root.requirementsExpanded ? 90 : 0
+                        color: root.tokens.textMuted
+                    }
+                    HoverHandler { id: warningHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: requirementsButton.clicked() }
                 }
                 Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Metrics.space1
-                    PentadText {
-                        solid: true
-                        font.pixelSize: Metrics.textTitle + Metrics.space1
-                        font.weight: Font.DemiBold
-                        color: Qt.alpha(root.tokens.textStrong, 1)
-                        text: root.t("Can't play yet")
-                    }
-                    PentadText {
-                        solid: true
-                        font.pixelSize: Metrics.textSection
-                        color: Qt.alpha(root.tokens.textStrong, 0.8)
-                        text: root.t('Easy Anti-Cheat will close the game. Missing: {list}', {
-                            list: root.problem
-                        })
+                    visible: root.requirementsExpanded
+                    width: parent.width
+                    spacing: Metrics.space2
+                    Repeater {
+                        model: root.requirementsExpanded ? root.unmetNames : []
+                        delegate: PentadText {
+                            required property string modelData
+                            objectName: 'game-hub-requirement-name'
+                            width: warningContents.width
+                            role: 'body'
+                            color: root.tokens.text
+                            text: modelData
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
             }
@@ -466,10 +578,12 @@ HubTab {
             width: 1
             height: Metrics.space5
         }
-        Row {
+        Flow {
+            width: root.blocked ? parent.width : Math.max(parent.width, playButton.width + clipsButton.width + spacing)
             spacing: Metrics.space3
             HubActionButton {
                 id: guideButton
+                compact: root.blocked && details.width < 460
                 tokens: root.tokens
                 objectName: 'game-hub-guide'
                 visible: root.blocked
@@ -480,10 +594,11 @@ HubTab {
                 padButton: root.padConnected ? 'a' : ''
                 padFamily: root.padFamily
                 onClicked: root.guideRequested()
-                HubFocusRing { shown: root.focusedItem === guideButton }
+                HubFocusRing { shown: root.focusedItem === guideButton; grow: guideButton.compact ? 1 : 1.08 }
             }
             HubActionButton {
                 id: playButton
+                compact: root.blocked && details.width < 460
                 tokens: root.tokens
                 objectName: 'game-hub-play'
                 primary: !root.blocked
@@ -493,17 +608,18 @@ HubTab {
                 padButton: root.padConnected && !root.blocked ? 'a' : ''
                 padFamily: root.padFamily
                 onClicked: root.launchRequested(root.shown)
-                HubFocusRing { shown: root.focusedItem === playButton }
+                HubFocusRing { shown: root.focusedItem === playButton; grow: playButton.compact ? 1 : 1.08 }
             }
             HubActionButton {
                 id: clipsButton
+                compact: root.blocked && details.width < 460
                 tokens: root.tokens
                 zoom: root.zoom
                 icon: root.icon('tools/movie')
                 text: root.t('Clips')
                 count: root.shown && root.shown.clips > 0 ? String(root.shown.clips) : ''
                 onClicked: root.clipsRequested(root.shown ? root.shown.title : '')
-                HubFocusRing { shown: root.focusedItem === clipsButton }
+                HubFocusRing { shown: root.focusedItem === clipsButton; grow: clipsButton.compact ? 1 : 1.08 }
             }
         }
     }
@@ -517,15 +633,16 @@ HubTab {
     readonly property bool stepsOut: cutoutPath !== '' && heroPicture.status === Image.Ready && cutoutPicture.status === Image.Ready
     ContinuousSurface {
         id: heroCard
+        parent: pageViewport.contentItem
         objectName: 'game-hub-hero'
         rasterScale: root.zoom
-        x: root.rightX
-        y: details.y
-        width: root.rightWidth
-        height: details.height
+        x: root.narrowWarning ? 0 : root.rightX
+        y: root.narrowWarning ? details.y + details.height + root.gutter : details.y
+        width: root.narrowWarning ? root.width : root.rightWidth
+        height: root.narrowWarning ? Math.round(width * 9 / 16) : details.height
         extent: Metrics.radiusLarge * 2 + Metrics.space1
         fill: root.tokens.surfaceRaised
-        visible: !!root.shown && root.heroArt !== ''
+        visible: !!root.shown && (root.heroArt !== '' || heroBrand.status === Image.Ready)
         Image {
             id: heroPicture
             anchors.right: parent.right
@@ -554,6 +671,7 @@ HubTab {
     }
     Item {
         id: stepOut
+        parent: pageViewport.contentItem
         objectName: 'game-hub-hero-cutout'
         x: heroCard.x
         width: heroCard.width
@@ -562,7 +680,7 @@ HubTab {
         y: 0
         height: heroCard.y + heroCard.height - heroCard.extent
         clip: true
-        visible: heroCard.visible && root.stepsOut
+        visible: heroCard.visible && root.stepsOut && !root.narrowWarning
         Image {
             id: cutoutPicture
             x: heroPicture.x
@@ -576,6 +694,42 @@ HubTab {
             smooth: true
             mipmap: true
             sourceSize.height: Math.ceil(heroPicture.height * root.zoom)
+        }
+    }
+
+    // A store's logo belongs to the artwork, not the name column. Keep it bounded over the
+    // quiet end of the card even when a character's cutout extends out of the picture.
+    ContinuousSurface {
+        anchors.fill: heroCard
+        extent: heroCard.extent
+        rasterScale: root.zoom
+        fill: 'transparent'
+        visible: heroCard.visible && heroBrand.status === Image.Ready
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: heroBrand.height + Metrics.space6
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(root.tokens.scrim, 0.50) }
+                GradientStop { position: 1; color: 'transparent' }
+            }
+        }
+        Image {
+            id: heroBrand
+            objectName: 'game-hub-brand-art'
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.margins: Metrics.space4
+            width: Math.min(256, Math.max(0, parent.width - 2 * Metrics.space4) / 2)
+            height: Math.min(72, Math.max(0, parent.height - 2 * Metrics.space4) / 3)
+            source: root.shown && root.shown.logo ? root.shown.logo : ''
+            fillMode: Image.PreserveAspectFit
+            horizontalAlignment: Image.AlignLeft
+            verticalAlignment: Image.AlignTop
+            asynchronous: true
+            sourceSize.height: Math.ceil(height * root.zoom)
+            Accessible.ignored: true
         }
     }
 
@@ -654,6 +808,7 @@ HubTab {
     }
     ContinuousSurface {
         id: questCard
+        parent: pageViewport.contentItem
         objectName: 'game-hub-achievements'
         rasterScale: root.zoom
         anchors.left: parent.left
@@ -705,6 +860,7 @@ HubTab {
                         anchors.fill: parent
                         running: false
                         progress: root.showcase ? root.showcase.share : 0
+                        accessibleName: root.t("Achievements")
                         lineWidth: Metrics.space2
                         color: root.tokens.accent
                     }
@@ -767,6 +923,7 @@ HubTab {
     // ---- its newest clips, with their heading ----
     Column {
         id: clipBlock
+        parent: pageViewport.contentItem
         objectName: 'game-hub-clips'
         x: root.rightX
         anchors.bottom: parent.bottom

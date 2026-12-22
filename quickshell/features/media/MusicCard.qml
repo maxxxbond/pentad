@@ -389,7 +389,7 @@ Column {
                     pausedProminent: !root.player || root.player.playback !== "playing"
                     accent: root.artAccent
                     enabled: !!root.player && !!root.player.canPlayPause
-                    onPressed: root.services.media.command(root.player.id, "play-pause")
+                    onClicked: root.services.media.command(root.player.id, "play-pause")
                 }
                 Item {
                     id: sheetTimeLine
@@ -444,7 +444,7 @@ Column {
                         diameter: 24
                         glyphPixelSize: 22
                         enabled: !!root.player && !!root.player.canPrevious
-                        onPressed: root.services.media.command(root.player.id, "previous")
+                        onClicked: root.services.media.command(root.player.id, "previous")
                     }
                     WaveSeek {
                         objectName: "music-sheet-seek"
@@ -465,7 +465,7 @@ Column {
                         diameter: 24
                         glyphPixelSize: 22
                         enabled: !!root.player && !!root.player.canNext
-                        onPressed: root.services.media.command(root.player.id, "next")
+                        onClicked: root.services.media.command(root.player.id, "next")
                     }
                 }
             }
@@ -577,7 +577,7 @@ Column {
                         pausedProminent: !root.player || root.player.playback !== "playing"
                         accent: root.artAccent
                         enabled: !!root.player && !!root.player.canPlayPause
-                        onPressed: root.services.media.command(root.player.id, "play-pause")
+                        onClicked: root.services.media.command(root.player.id, "play-pause")
                     }
                 }
                 Row {
@@ -592,7 +592,7 @@ Column {
                         diameter: 24
                         glyphPixelSize: 20
                         enabled: !!root.player && !!root.player.canPrevious
-                        onPressed: root.services.media.command(root.player.id, "previous")
+                        onClicked: root.services.media.command(root.player.id, "previous")
                     }
                     WaveSeek {
                         objectName: "music-seek"
@@ -613,7 +613,7 @@ Column {
                         diameter: 24
                         glyphPixelSize: 20
                         enabled: !!root.player && !!root.player.canNext
-                        onPressed: root.services.media.command(root.player.id, "next")
+                        onClicked: root.services.media.command(root.player.id, "next")
                     }
                 }
             }

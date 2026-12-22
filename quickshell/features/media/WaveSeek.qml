@@ -17,7 +17,7 @@ Slider {
     readonly property string trackKey: player ? [player.id, player.trackId || "", revisionFor(player)].join("|") : ""
     property string dragKey: ""
     property bool dragged: false
-    readonly property real chipRatio: pressed ? displayRatio : hoverRatio
+    readonly property real chipRatio: pressed || (visualFocus && !hovered) ? displayRatio : hoverRatio
     readonly property string hoverTime: {
         var total = Math.floor(chipRatio * duration / 1000000);
         return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0");
@@ -148,7 +148,7 @@ Slider {
         id: timeChip
         readonly property real centerX: root.leftPadding + 8 + (root.availableWidth - 16) * root.chipRatio
         visible: opacity > 0
-        opacity: root.enabled && (root.hovered || root.pressed) ? 1 : 0
+        opacity: root.enabled && (root.hovered || root.pressed || root.visualFocus) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Motion.short; easing.type: Motion.easeStandard } }
         x: Math.max(0, Math.min(root.width - width, centerX - width / 2))
         y: -height - 2

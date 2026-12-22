@@ -142,6 +142,17 @@ class Cancellation {
 
 export function createCancellation() { return new Cancellation(); }
 
+// A retained value is normal while refreshing. Its age matters to the UI only after a real
+// fetch or response error; a retry keeps that last confirmed state until it succeeds.
+export function cachedAfterFailure(state) {
+  return !!state && state.status === 'stale' && state.reason === 'offline' && !!state.value;
+}
+
+function refreshing(entry) {
+  return { status: 'stale', reason: entry.retryAttempt > 0 ? 'offline' : 'refreshing',
+    value: entry.value, message: 'Refreshing weather…' };
+}
+
 export function createWeatherManager(dependencies) {
   const entries = new Map();
   let disposed = false;
@@ -175,7 +186,7 @@ export function createWeatherManager(dependencies) {
     const generation = ++entry.generation;
     entry.cancellation = cancellation;
     entry.state = entry.value
-      ? { status: 'stale', value: entry.value, message: 'Refreshing weather…' }
+      ? refreshing(entry)
       : { status: 'loading', value: null, message: '' };
     const ownsRequest = () => !disposed && entry.cancellation === cancellation && !cancellation.isCancelled() && entry.generation === generation && entry.references > 0;
     const request = Promise.resolve().then(() => {
@@ -199,7 +210,7 @@ export function createWeatherManager(dependencies) {
       if (!ownsRequest()) return;
       const age = entry.value ? dependencies.now() - entry.updatedAt : Infinity;
       if (entry.value && age >= 0 && age <= CACHE_MS) {
-        entry.state = { status: 'stale', value: entry.value, message: 'Weather service is offline; showing cached data.' };
+        entry.state = { status: 'stale', reason: 'offline', value: entry.value, message: 'Weather service is offline; showing cached data.' };
       } else {
         entry.value = null;
         entry.updatedAt = 0;
@@ -263,9 +274,12 @@ export function createWeatherManager(dependencies) {
       schedule(entry);
       if (entry.value) {
         const age = dependencies.now() - entry.updatedAt;
-        if (age >= 0 && age < REFRESH_MS) entry.state = { status: 'ready', value: entry.value, message: '' };
+        if (age >= 0 && age < REFRESH_MS) {
+          if (!entry.request && entry.retryAttempt === 0)
+            entry.state = { status: 'ready', value: entry.value, message: '' };
+        }
         else if (age >= 0 && age <= CACHE_MS) {
-          entry.state = { status: 'stale', value: entry.value, message: 'Refreshing weather…' };
+          entry.state = refreshing(entry);
           void refresh(entry);
         } else {
           entry.value = null;

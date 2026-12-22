@@ -111,21 +111,51 @@ Column {
             }
             Repeater {
                 model: deviceRows.model
-                delegate: SelectorOption {
+                delegate: PentadListRow {
+                    id: routeOption
                     required property string key
                     required property int index
                     readonly property var modelData: deviceRows.item(key) || ({ id: key, label: "" })
+                    readonly property bool selected: !!section.device && modelData.id === section.device.id
+                    readonly property string accessibleName: String(modelData.label || title)
                     width: section.width
-                    text: modelData.shortLabel || modelData.label
-                    tooltipText: modelData.label
+                    height: Math.max(implicitHeight, Metrics.controlLarge + Metrics.space1)
+                    title: modelData.shortLabel || modelData.label
                     iconSource: Qt.resolvedUrl("../../assets/icons/" + (modelData.icon
                         || (section.kind === "input" ? "material/media/mic-symbolic.svg" : "material/volume-up-symbolic.svg")))
-                    selected: !!section.device && modelData.id === section.device.id
-                    accessibleName: modelData.label + (section.device && modelData.id === section.device.id
-                        ? section.owner.services.text(" · selected") : "")
-                    enabled: !!section && section.owner.services.audio.active && !section.owner.services.audio.safeMode
+                    Accessible.name: accessibleName
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.checkable: true
+                    Accessible.checked: selected
+                    enabled: section.owner.services.audio.active && !section.owner.services.audio.safeMode
                         && !(section.kind === "output" ? section.owner.outputDefaultRequest : section.owner.inputDefaultRequest)
-                    onPressed: section.owner.requestDefault(section.kind, index)
+                    onActivated: section.owner.requestDefault(section.kind, index)
+                    background: Rectangle {
+                        radius: Metrics.radiusMedium
+                        color: Qt.alpha(Theme.tokens.text, routeOption.visualFocus ? Metrics.trackRest
+                            : routeOption.down ? Metrics.statePressed : routeOption.hovered ? Metrics.stateHover : 0)
+                    }
+                    readonly property PentadHint deviceHint: PentadHint {
+                        parent: routeOption
+                        text: routeOption.accessibleName
+                        shown: routeOption.enabled && routeOption.visible && (routeOption.hovered || routeOption.visualFocus)
+                    }
+                    // Reserve the same trailing column in every row. Only the backend's current route is marked.
+                    Item {
+                        implicitWidth: Metrics.statusIcon
+                        implicitHeight: implicitWidth
+                        width: implicitWidth
+                        height: implicitHeight
+                        PentadIcon {
+                            objectName: "audio-route-confirmed"
+                            anchors.centerIn: parent
+                            visible: routeOption.selected
+                            source: Qt.resolvedUrl("../../assets/icons/material/screenshot/check-symbolic.svg")
+                            pixelSize: Metrics.panelIcon
+                            color: Theme.tokens.accent
+                            Accessible.ignored: true
+                        }
+                    }
                 }
             }
             PentadText {

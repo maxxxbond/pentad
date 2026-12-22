@@ -22,7 +22,11 @@ Item {
     signal editRequested()
     readonly property int controlSize: 40
     readonly property int inset: Metrics.capsulePadding
-    implicitHeight: 48
+    readonly property int actionSize: controlSize - 2 * inset
+    readonly property real identityRoom: width - controlSize - 2 * Metrics.space3 - 4 * actionSize - 2 * inset
+    readonly property bool stacked: width > 0 && identityRoom < Math.min(Metrics.textBody * 10,
+        Math.max(userText.implicitWidth, hostText.implicitWidth))
+    implicitHeight: stacked ? controlSize * 2 + Metrics.space1 : 48
 
     // The session service re-reads what the session may do only while a header is on screen.
     property var heldSession: null
@@ -61,7 +65,7 @@ Item {
         id: logoMark
         objectName: "control-center-logo"
         anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.stacked ? 0 : Math.floor((parent.height - height) / 2)
         width: root.controlSize
         height: width
         radius: height / 2
@@ -77,10 +81,11 @@ Item {
     Column {
         anchors.left: logoMark.right
         anchors.leftMargin: Metrics.space3
-        anchors.right: actionGroup.left
-        anchors.rightMargin: Metrics.space3
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.right: root.stacked ? parent.right : actionGroup.left
+        anchors.rightMargin: root.stacked ? 0 : Metrics.space3
+        y: Math.floor(((root.stacked ? root.controlSize : parent.height) - height) / 2)
         PentadText {
+            id: userText
             objectName: "control-center-user-name"
             width: parent.width
             text: root.displayName
@@ -91,6 +96,7 @@ Item {
             wrapMode: Text.NoWrap
         }
         PentadText {
+            id: hostText
             objectName: "control-center-host-name"
             width: parent.width
             text: root.session.hostName || "—"
@@ -107,8 +113,8 @@ Item {
         property url iconSource: ""
         property bool selected: false
         property bool busy: false
-        width: root.controlSize - root.inset * 2
-        height: width
+        width: root.stacked ? Math.max(root.actionSize, (root.width - 2 * root.inset) / 4) : root.actionSize
+        height: root.actionSize
         padding: 0
         hoverEnabled: true
         Accessible.name: text
@@ -153,7 +159,7 @@ Item {
     Rectangle {
         id: actionGroup
         anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.stacked ? root.controlSize + Metrics.space1 : Math.floor((parent.height - height) / 2)
         width: actionRow.width + root.inset * 2
         height: root.controlSize
         radius: height / 2

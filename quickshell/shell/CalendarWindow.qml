@@ -17,6 +17,14 @@ FloatingWindow {
     color: Theme.tokens.surface
     readonly property var toplevel: ToplevelManager.toplevels.values.find(item =>
         item.appId === Quickshell.appId && item.title === window.title) || null
+    // Quickshell's onClosed is a notification after hiding. Veto a user close on the
+    // backing Qt Quick Window before that notification can unload this workspace.
+    Connections {
+        target: workspace.Window.window
+        function onClosing(close) {
+            if (!workspace.allowWindowClose()) close.accepted = false;
+        }
+    }
     onClosed: services.organizer.closeCalendarApp()
     Connections {
         target: window.services.organizer

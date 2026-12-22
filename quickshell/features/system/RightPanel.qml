@@ -55,6 +55,7 @@ Item {
         return Math.max(0, Math.floor((limit + grid.spacing) / row) * row - grid.spacing);
     }
     readonly property real centerHeight: Math.max(0, sectionSpace - topHeight)
+    readonly property bool inboxRequested: !!outputId && !!services.notifications && services.notifications.inboxRequest === outputId
     objectName: "right-control-center"
 
     function syncBrightness() { brightness = outputId ? services.brightnessFor(outputId) : null; }
@@ -90,10 +91,23 @@ Item {
         detailProgress = 0;
         if (Theme.tokens.reducedMotion) renderedSection = "";
     }
+    function revealRequestedInbox() {
+        if (!presented || !inboxRequested || sections.height <= 0 || notificationCenter.height <= 0) return;
+        const top = notificationCenter.y;
+        const visibleHeight = Math.min(notificationCenter.height, notificationCenter.minimumViewportHeight, sections.height);
+        if (top < sections.contentY || top + visibleHeight > sections.contentY + sections.height) {
+            sections.cancelFlick();
+            sections.contentY = Math.max(0, Math.min(top, sections.contentHeight - sections.height));
+        }
+        notificationCenter.showInboxStart();
+        services.notifications.takeInboxRequest(outputId);
+    }
+    onInboxRequestedChanged: if (inboxRequested) Qt.callLater(root.revealRequestedInbox)
     onOutputIdChanged: Qt.callLater(syncBrightness)
     Component.onCompleted: syncBrightness()
     onPresentedChanged: if (presented) {
         sections.contentY = 0;
+        if (inboxRequested) Qt.callLater(root.revealRequestedInbox);
     } else {
         quickGrid.finishEdit();
         if (services.session) services.session.cancel();
@@ -140,6 +154,7 @@ Item {
         clip: true
         contentWidth: width
         contentHeight: Math.max(height, root.minimumBodyHeight)
+        onHeightChanged: if (root.inboxRequested) Qt.callLater(root.revealRequestedInbox)
         interactive: contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
@@ -284,6 +299,8 @@ Item {
         y: topScroll.y + topScroll.height + root.sectionGap
         width: Math.max(0, root.width - 24)
         height: root.centerHeight
+        onYChanged: if (root.inboxRequested) Qt.callLater(root.revealRequestedInbox)
+        onHeightChanged: if (root.inboxRequested) Qt.callLater(root.revealRequestedInbox)
         services: root.services
         outputId: root.outputId
         presented: root.presented

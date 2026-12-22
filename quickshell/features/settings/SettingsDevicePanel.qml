@@ -67,6 +67,7 @@ Item {
                     accessibleName: "Wi-Fi"
                     checked: wifiCard.wifiOn
                     pending: wifiCard.pendingRequest !== ""
+                    pendingDescription: root.t("In progress")
                     requestedEnabled: wifiCard.adapter.kind === "ready" && wifiCard.adapter.value.wifiHardwareEnabled
                         && !root.services.safeMode && wifiCard.pendingRequest === ""
                     onToggled: {
@@ -134,6 +135,7 @@ Item {
                         to: 1
                         value: micCard.device ? micCard.device.volume : 0
                         valueKnown: !!micCard.device
+                        unknownDescription: root.t("Unknown")
                         muted: !!micCard.device && micCard.device.muted
                         enabled: !!micCard.device
                         accessibleName: root.t("Microphone volume")
@@ -367,6 +369,7 @@ Item {
                     accessibleName: limitRow.label
                     checked: !!limitRow.limit && limitRow.limit.enabled
                     pending: !!limitRow.care && limitRow.care.limitBusy
+                    pendingDescription: root.t("In progress")
                     requestedEnabled: !!limitRow.care && !limitRow.care.limitBusy && !root.services.safeMode
                     onToggled: {
                         limitRow.limitError = "";
@@ -457,6 +460,7 @@ Item {
                     accessibleName: "Bluetooth"
                     checked: root.bluetoothOn
                     pending: root.bluetoothRequest !== ""
+                    pendingDescription: root.t("In progress")
                     requestedEnabled: root.quickValue.bluetoothAvailable === true && root.bluetoothRequest === ""
                     onToggled: {
                         root.runBluetooth(root.quick.toggleBluetooth());

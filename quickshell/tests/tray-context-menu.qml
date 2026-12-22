@@ -10,6 +10,7 @@ ShellRoot {
     id: root
     property bool previewBlocked: true
     property bool safeModeBlocked: false
+    property bool needsFirst: true
     property var activated: []
     property var entries: [
         { text: 'Open', enabled: true, isSeparator: false, hasChildren: false,
@@ -54,6 +55,7 @@ ShellRoot {
     }
     property QtObject tray: QtObject {
         readonly property var state: ({ kind: 'ready', value: { items: [{ id: 'fixture-tray' }, { id: 'second-tray' }] } })
+        function needsAttention(id) { return id === "fixture-tray" && root.needsFirst; }
         function nativeItemFor(id) {
             return id === 'fixture-tray' ? root.nativeItem : id === 'second-tray' ? root.secondNativeItem : null;
         }
@@ -119,6 +121,10 @@ ShellRoot {
         onTriggered: {
             const cell = root.findNamed(trayWidget, 'tray-icon-cell')
             if (step === 0) {
+                const marker = root.findNamed(cell, "tray-attention-mark");
+                root.check('visible-tray-item-exposes-real-attention', cell.itemId === "fixture-tray" && marker
+                    && marker.visible && cell.Accessible.description === "Needs attention");
+                root.needsFirst = false;
                 root.pointer.mouseClick(cell, cell.width / 2, cell.height / 2,
                     Qt.RightButton, Qt.NoModifier, 0)
                 root.check('preview-blocks-tray-context-menu', !cell.contextMenu.opened)
@@ -126,6 +132,9 @@ ShellRoot {
                 root.previewBlocked = false
                 root.safeModeBlocked = true
             } else if (step === 1) {
+                const marker = root.findNamed(cell, "tray-attention-mark");
+                root.check('clearing-tray-attention-keeps-id-and-menu-closed', cell.itemId === "fixture-tray"
+                    && marker && !marker.visible && !cell.attentionLabel && !cell.contextMenu.opened);
                 root.pointer.mouseClick(cell, cell.width / 2, cell.height / 2,
                     Qt.RightButton, Qt.NoModifier, 0)
                 root.check('safe-mode-blocks-tray-context-menu', !cell.contextMenu.opened)

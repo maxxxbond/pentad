@@ -150,8 +150,8 @@ Item {
             text: parent.accessibleName
         }
     }
-    // One line of the journal. `mark` is what stands before the words; `edge` holds the buttons that
-    // take the place of the fact and the time while the pointer is on the row.
+    // One line of the journal. `mark` stands before the words; `edge` reserves room for actions
+    // beside the fact and time without hiding them or moving the title on hover.
     component Line: Item {
         id: line
         property string title: ''
@@ -164,6 +164,7 @@ Item {
         property bool strong: false
         // Buttons that stay in sight (a way out of a stop) instead of showing with the pointer.
         property bool pinEdge: false
+        property real minimumEdgeWidth: 0
         // A second, quieter line under the words.
         property string note: ''
         property color noteColor: Theme.tokens.textMuted
@@ -171,9 +172,12 @@ Item {
         property alias edge: edgeRow.data
         readonly property bool hovered: lineHover.hovered
         readonly property string time: at > 0 ? root.ago(at) : ''
+        readonly property real edgeWidth: Math.max(minimumEdgeWidth, edgeRow.implicitWidth)
         // The fact stands at the edge while the words and it share one line; with a long name it
         // goes under the words, so a name never breaks to make room for it.
-        readonly property bool factFits: fact === '' || note !== '' || titleWidth.advanceWidth + factWidth.advanceWidth + Metrics.space2 <= width - root.textLine - Metrics.space3
+        readonly property bool factFits: fact === '' || note !== ''
+            || titleWidth.advanceWidth + factWidth.advanceWidth + Metrics.space2 <= width - root.textLine
+                - Metrics.space3 - (edgeWidth > 0 ? edgeWidth + Metrics.space2 : 0)
         readonly property string wholeFact: [factLead, fact].filter(Boolean).join(' ')
         readonly property string under: note !== '' ? note : factFits ? '' : [wholeFact, time].filter(Boolean).join(' · ')
         TextMetrics {
@@ -251,13 +255,12 @@ Item {
                 right: parent.right
                 rightMargin: Metrics.space3
             }
-            // The words keep their room when the buttons come: nothing in the row moves.
-            width: line.pinEdge ? edgeRow.implicitWidth : edgeWords.implicitWidth
+            width: edgeWords.implicitWidth + line.edgeWidth
+                + (edgeWords.implicitWidth > 0 && line.edgeWidth > 0 ? Metrics.space2 : 0)
             height: root.lineHeight
             Row {
                 id: edgeWords
                 readonly property font font: edgeTime.font
-                visible: !line.acting
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Metrics.space1
                 PentadText {
@@ -282,38 +285,6 @@ Item {
                     role: 'caption'
                     color: Theme.tokens.textMuted
                     textFormat: Text.PlainText
-                }
-            }
-            // The buttons stand on the row's own fill; the words under them fade out instead of
-            // being cut.
-            Rectangle {
-                id: edgeBack
-                readonly property color fill: Qt.tint(Theme.tokens.surfaceRaised, Theme.tokens.layerHover)
-                visible: line.acting && !line.pinEdge
-                anchors {
-                    fill: edgeRow
-                    rightMargin: -Metrics.space1
-                }
-                color: fill
-            }
-            Rectangle {
-                visible: edgeBack.visible
-                anchors {
-                    right: edgeBack.left
-                    top: edgeBack.top
-                    bottom: edgeBack.bottom
-                }
-                width: Metrics.space5
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop {
-                        position: 0
-                        color: Qt.alpha(edgeBack.fill, 0)
-                    }
-                    GradientStop {
-                        position: 1
-                        color: edgeBack.fill
-                    }
                 }
             }
             Row {
@@ -365,7 +336,8 @@ Item {
     ListView {
         id: feedList
         objectName: 'sidebar-activity-feed'
-        anchors.fill: parent
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+            top: deletionNotice.visible ? deletionNotice.bottom : parent.top }
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         // Short or long, the newest journal rows start at the top. Live updates preserve
@@ -511,9 +483,10 @@ Item {
                     }
                     edge: SmallButton {
                         objectName: 'activity-undo-change'
-                        visible: change.row.undoable && !!root.journal && root.journal.active !== false
-                        enabled: visible && !root.journal.undoPending
-                        width: visible ? implicitWidth : 0
+                        readonly property bool canUndo: change.row.undoable && !!root.journal && root.journal.active !== false
+                        visible: canUndo
+                        enabled: canUndo && !root.journal.undoPending
+                        width: canUndo ? implicitWidth : 0
                         text: root.t('Undo')
                         accessibleName: root.t('Undo {label}', {
                             label: change.row.label
@@ -525,7 +498,7 @@ Item {
             Component {
                 id: doneRow
                 // A finished run in one line: the file it made, what changed and when. The row
-                // opens the file and drags it out; its buttons show in the place of the time.
+                // opens the file and drags it out; its buttons show beside the time.
                 Line {
                     id: done
                     readonly property var job: slot.modelData.job
@@ -600,6 +573,7 @@ Item {
                     note: [view.state, view.detail].filter(Boolean).join(' · ')
                     noteColor: failed ? Theme.tokens.error : Theme.tokens.textMuted
                     pinEdge: true
+                    minimumEdgeWidth: 2 * Metrics.controlSmall + Metrics.space1
                     Accessible.role: Accessible.ListItem
                     Accessible.name: [view.title, view.state, view.detail].filter(Boolean).join(', ')
                     mark: Mark {
@@ -648,6 +622,7 @@ Item {
                         PentadProgressRing {
                             anchors.centerIn: parent
                             visible: live.running
+                            Accessible.ignored: true
                             running: visible
                             progress: typeof live.progress === 'number' ? live.progress : -1
                         }
@@ -712,6 +687,7 @@ Item {
                                 PentadProgressRing {
                                     anchors.centerIn: parent
                                     visible: thread.working
+                                    Accessible.ignored: true
                                     running: visible && !Theme.tokens.reducedMotion
                                 }
                             }
@@ -897,6 +873,12 @@ Item {
                 }
             }
         }
+    }
+    ThreadRemovalNotice {
+        id: deletionNotice
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.space1 }
+        services: root.services
+        onRestored: id => root.openThread(id)
     }
     PentadText {
         visible: root.count > 0 && root.rows.length === 0

@@ -6,6 +6,7 @@ import qs.components
 import qs.theme
 import "../../logic/organizer.mjs" as Org
 import "../../logic/calendar-workspace.mjs" as Dates
+import "../../logic/theme.mjs" as Palette
 
 FocusScope {
     id: root
@@ -18,11 +19,17 @@ FocusScope {
     property string viewMode: "week"
     property var selectedEvent: null
     property var draft: null
+    property var conflictReview: null
+    property bool draftDirty: false
+    property bool confirmDiscard: false
+    property bool discardClosesWindow: false
     property string editingSignature: ""
     property string deletingSignature: ""
     property var hiddenSources: []
     property string query: ""
     property string agendaDayKey: ""
+    property bool agendaKeyboardFocus: false
+    property string agendaAnchor: ""
     property bool filtersOpen: false
     property bool confirmDelete: false
     property string pendingRequest: ""
@@ -31,8 +38,9 @@ FocusScope {
     property string notice: ""
     readonly property bool editing: draft !== null
     readonly property bool detailsOpen: editing || selectedEvent !== null
-    readonly property bool hasSidebar: width >= 980
-    readonly property bool overlayDetails: width < 880
+    readonly property var composition: Dates.plannerLayout(width, detailsOpen)
+    readonly property bool hasSidebar: composition.hasSidebar
+    readonly property bool overlayDetails: composition.overlayDetails
     readonly property bool hasFilters: !overlayDetails || !detailsOpen
     readonly property bool searching: query.trim().length > 0
     readonly property string effectiveMode: searching ? "agenda" : viewMode
@@ -48,12 +56,37 @@ FocusScope {
         return source ? source.label : (id || "");
     }
     function hue(event) { return Org.eventColor(event && event.color) || Theme.tokens.accent; }
+    function eventCount(count) {
+        return typeof services.plural === "function" ? services.plural(count, "{count} event", "{count} events")
+            : tr(count === 1 ? "{count} event" : "{count} events", {count});
+    }
+    function marker(event, background) {
+        // Only a presentation colour: keep the actual subscription colour and its data unchanged.
+        const source = hue(event);
+        const fill = String(background);
+        if (!Palette.isHexColor(source) || !Palette.isHexColor(fill)) return Theme.tokens.textMuted;
+        // A two-pixel rail can lose contrast to fractional-pixel coverage.
+        const level = Palette.contrastLevels.content;
+        return Theme.config.appearance === "light"
+            ? Palette.deepenedOn(source, fill, level) : Palette.raisedOn(source, [fill], level);
+    }
     function dateLabel(date, format) { return date.toLocaleDateString(locale, format); }
     function clock(date) { return date.toLocaleTimeString(locale, "HH:mm"); }
+    function minuteLabel(minute) {
+        return minute === 1440 ? "24:00" : clock(new Date(2000, 0, 15, 0, minute));
+    }
+    function eventClock(date) {
+        const offset = Dates.foldOffset(date);
+        return clock(date) + (offset === null ? "" : " UTC" + Dates.offsetLabel(offset));
+    }
+    function dayClock(date, day, end) {
+        if (Org.dayKey(date) !== Org.dayKey(day)) return end ? "24:00" : "00:00";
+        return eventClock(date);
+    }
     function eventTime(event) {
         if (event.allDay) return tr("All day");
         const start = Dates.dateOf(event), end = Dates.dateOf(event, true);
-        return start && end ? clock(start) + " – " + (Org.dayKey(start) === Org.dayKey(end) ? "" : dateLabel(end, "d MMM") + " ") + clock(end) : "";
+        return start && end ? eventClock(start) + " – " + (Org.dayKey(start) === Org.dayKey(end) ? "" : dateLabel(end, "d MMM") + " ") + eventClock(end) : "";
     }
     function titleForDate() {
         if (effectiveMode !== "week") return dateLabel(shownDate, "MMMM yyyy");
@@ -64,6 +97,8 @@ FocusScope {
         if (!date || isNaN(date.getTime())) return;
         shownDate = date;
         agendaDayKey = "";
+        agendaAnchor = "";
+        agendaKeyboardFocus = false;
         const key = Org.dayKey(date);
         // Keep the compact panel's month and selected-day preview in agreement.
         if (organizer.selectedDayKey !== key || organizer.monthKey !== key.slice(0, 7))
@@ -72,10 +107,15 @@ FocusScope {
     }
     function step(direction) { navigate(effectiveMode === "week" ? Dates.plusDays(shownDate, direction * 7) : Dates.plusMonths(shownDate, direction)); }
     function pickDay(date) { navigate(date); if (!hasSidebar) filtersOpen = false; }
-    function showDayAgenda(date) {
-        navigate(date); viewMode = "agenda"; agendaDayKey = Org.dayKey(date); filtersOpen = false;
+    function showDayAgenda(date, keyboard, firstEvent) {
+        navigate(date);
+        agendaDayKey = Org.dayKey(date);
+        filtersOpen = false;
+        agendaAnchor = Dates.identity(firstEvent);
+        agendaKeyboardFocus = keyboard === true && Org.eventsForDay(visibleEvents, date).length > 0;
+        viewMode = "agenda";
     }
-    function changeMode(value) { viewMode = value; agendaDayKey = ""; }
+    function changeMode(value) { viewMode = value; agendaDayKey = ""; agendaAnchor = ""; agendaKeyboardFocus = false; }
     function pickEvent(event, date) {
         if (editing || pendingRequest) return;
         if (date && Org.dayKey(date) !== shownKey) navigate(date, false);
@@ -102,6 +142,7 @@ FocusScope {
     function newEvent() {
         if (pendingRequest || editing || !organizer.localEventWritable) return;
         filtersOpen = false; selectedEvent = null; notice = ""; confirmDelete = false;
+        draftDirty = false; confirmDiscard = false; conflictReview = null;
         draft = Dates.draftFrom(shownDate, null);
     }
     function localRecord() {
@@ -115,26 +156,72 @@ FocusScope {
     function editEvent() {
         const item = localRecord();
         if (!item || pendingRequest || !organizer.localEventWritable) return;
-        notice = ""; confirmDelete = false; editingSignature = recordSignature(item); draft = Dates.draftFrom(shownDate, item);
+        notice = ""; confirmDelete = false; draftDirty = false; confirmDiscard = false; conflictReview = null;
+        editingSignature = recordSignature(item); draft = Dates.draftFrom(shownDate, item);
+    }
+    function allowWindowClose() {
+        if (pendingRequest) return false;
+        if (!editing || !draftDirty) return true;
+        discardClosesWindow = true;
+        confirmDiscard = true;
+        return false;
+    }
+    function keepEditing() { discardClosesWindow = false; confirmDiscard = false; }
+    function discardDraft() {
+        if (!editing || !confirmDiscard || pendingRequest) return;
+        if (discardClosesWindow) {
+            draft = null;
+            draftDirty = false;
+            discardClosesWindow = false;
+            confirmDiscard = false;
+            conflictReview = null;
+            organizer.closeCalendarApp();
+        } else finishCloseDetails();
     }
     function closeDetails() {
         if (pendingRequest) return;
+        if (confirmDiscard) { keepEditing(); return; }
+        if (editing && draftDirty) { confirmDiscard = true; return; }
+        finishCloseDetails();
+    }
+    function finishCloseDetails() {
         if (editing) {
             draft = null;
-            if (selectedEvent && selectedEvent.editable) {
-                const prior = selectedEvent, start = prior.start;
-                selectedEvent = organizer.events.find(e => e.localUid === prior.localUid && e.start === start)
-                    || organizer.events.find(e => e.localUid === prior.localUid) || null;
-            }
+            if (selectedEvent && selectedEvent.editable)
+                selectedEvent = Dates.refreshedOccurrence(organizer.events, selectedEvent);
         } else selectedEvent = null;
+        draftDirty = false; confirmDiscard = false; conflictReview = null;
         notice = ""; confirmDelete = false;
         if (queuedRoute) route();
         else root.forceActiveFocus();
     }
+    function beginConflict(reviewAgain) {
+        const latest = localRecord();
+        conflictReview = {
+            record: latest, signature: recordSignature(latest), reviewAgain: reviewAgain === true
+        };
+        notice = "";
+    }
+    function resolveConflict(entered, keepMine) {
+        if (!conflictReview || !editing || pendingRequest || !conflictReview.record) return null;
+        const latest = localRecord();
+        const signature = recordSignature(latest);
+        if (!latest || signature !== conflictReview.signature) {
+            beginConflict(true);
+            return null;
+        }
+        const baseline = Dates.draftFrom(shownDate, latest);
+        const next = Dates.rebaseDraft(draft, entered, baseline, keepMine).draft;
+        editingSignature = signature;
+        draft = baseline;
+        conflictReview = null;
+        notice = "";
+        return next;
+    }
     function submit(input) {
         if (pendingRequest) return;
         if (draft && draft.uid && recordSignature(localRecord()) !== editingSignature) {
-            notice = tr("This event changed elsewhere. Cancel and reopen it before saving.");
+            beginConflict(false);
             return;
         }
         notice = ""; pendingRemoval = false;
@@ -166,7 +253,7 @@ FocusScope {
             return;
         }
         const old = draft, removed = pendingRemoval;
-        pendingRemoval = false; confirmDelete = false; draft = null; selectedEvent = null; notice = "";
+        pendingRemoval = false; confirmDelete = false; draft = null; draftDirty = false; confirmDiscard = false; conflictReview = null; selectedEvent = null; notice = "";
         if (queuedRoute) { route(); return; }
         if (!removed && old) {
             const record = (organizer.document.localEvents || []).find(e => e.uid === result.uid);
@@ -199,9 +286,8 @@ FocusScope {
         function onCommandFinished(requestId, result) { root.finish(requestId, result); }
         function onEventsChanged() {
             if (!root.selectedEvent || root.editing || root.pendingRequest) return;
-            const key = Dates.identity(root.selectedEvent);
-            const current = root.organizer.events.find(e => Dates.identity(e) === key);
-            if (current) root.selectedEvent = current;
+            root.selectedEvent = Dates.refreshedOccurrence(root.organizer.events, root.selectedEvent);
+            if (!root.selectedEvent) { root.confirmDelete = false; root.notice = ""; }
         }
     }
     // Key handling belongs to this focus scope, never to the shell's other windows.
@@ -233,7 +319,7 @@ FocusScope {
         visible: root.hasSidebar || root.filtersOpen
         enabled: !root.editing && !root.pendingRequest && root.hasFilters
         z: root.hasSidebar ? 1 : 4
-        width: Math.min(196, parent.width - Metrics.space6)
+        width: Math.max(0, Math.min(root.composition.sidebarWidth, parent.width - Metrics.space6))
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.bottom: parent.bottom
@@ -247,9 +333,10 @@ FocusScope {
     }
     ColumnLayout {
         id: center
+        objectName: "calendar-planner"
         enabled: !root.editing && !root.pendingRequest && !(root.overlayDetails && root.detailsOpen) && (root.hasSidebar || !root.filtersOpen)
-        x: root.hasSidebar ? sidebar.width : 0
-        width: Math.max(0, root.width - x - (root.detailsOpen && !root.overlayDetails ? inspector.width : 0))
+        x: root.composition.centerX
+        width: root.composition.centerWidth
         height: parent.height
         spacing: 0
         ColumnLayout {
@@ -278,6 +365,7 @@ FocusScope {
                 PentadText {
                     leftPadding: Metrics.space2; Layout.fillWidth: true; Layout.minimumWidth: 0
                     role: center.width >= 575 ? "title" : "section"; font.weight: Font.DemiBold; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                    Accessible.role: Accessible.Heading
                     text: root.titleForDate()
                 }
                 PentadSegmented {
@@ -316,7 +404,7 @@ FocusScope {
     CalendarInspector {
         id: inspector
         calendar: root; visible: root.detailsOpen; z: 2
-        width: root.overlayDetails ? root.width : 266
+        width: root.overlayDetails ? root.width : root.composition.inspectorWidth
         anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
     }
 }

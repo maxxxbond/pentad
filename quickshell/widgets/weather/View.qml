@@ -337,11 +337,13 @@ Item {
             visible: !!root.shownState.value
             PentadText {
                 width: parent.width - sourceLabel.implicitWidth - 8
-                text: root.shownState.status === 'stale'
-                    ? 'Offline · updated ' + new Date(root.shownState.value.updatedAt).toLocaleTimeString(Qt.locale().name, { hour: '2-digit', minute: '2-digit' })
-                    : root.shownState.status === 'loading' ? 'Updating…' : ''
+                text: WeatherLogic.cachedAfterFailure(root.shownState)
+                    ? root.tr("Cached forecast. Last updated {time}.", {
+                        time: Qt.locale().toString(new Date(root.shownState.value.updatedAt), Locale.ShortFormat) })
+                    : ''
                 role: 'caption'
-                color: root.shownState.status === 'stale' ? Theme.tokens.warning : Theme.tokens.textMuted
+                color: Theme.tokens.textMuted
+                wrapMode: Text.Wrap
             }
             PentadText { id: sourceLabel; text: 'Open-Meteo'; role: 'caption'; horizontalAlignment: Text.AlignRight }
         }

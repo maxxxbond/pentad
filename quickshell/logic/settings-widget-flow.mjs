@@ -3,6 +3,47 @@ import { validateSettings } from './plugin-manifest.mjs';
 
 const find = (registry, id) => (Array.isArray(registry) ? registry : []).find((entry) => entry.id === id);
 
+// Chooser copy for bundled widgets; deliberately not an addition to the widget manifest contract.
+const builtInDescriptions = Object.freeze({
+  "pentad.activity": "See ongoing desktop activity",
+  "pentad.archive": "List and extract archives",
+  "pentad.audio-mixer": "Adjust sound per app",
+  "pentad.chat": "Ask and use desktop tools",
+  "pentad.checksum": "Verify file checksums",
+  "pentad.clock": "See the time and date",
+  "pentad.codec": "Convert Base64, URLs and hex",
+  "pentad.color": "Convert color values",
+  "pentad.focus": "Focus sessions and timers",
+  "pentad.image-text": "Read text and codes in images",
+  "pentad.images": "Convert image files",
+  "pentad.json": "Format and validate JSON",
+  "pentad.media": "Convert video and audio",
+  "pentad.pdf": "Merge, split and compress PDFs",
+  "pentad.player": "Control the current player",
+  "pentad.qr": "Create QR codes",
+  "pentad.shelf": "Keep files and links at hand",
+  "pentad.telemetry": "See CPU and memory usage",
+  "pentad.text-case": "Change text casing",
+  "pentad.text-cleaner": "Clean spaces and line endings",
+  "pentad.timestamp": "Convert timestamps and dates",
+  "pentad.tools": "Shortcuts to desktop tools",
+  "pentad.translate": "Translate text",
+  "pentad.units": "Convert measurement units",
+  "pentad.weather": "See the local forecast",
+  "pentad.work": "Track downloads and tasks",
+  "pentad.workspaces": "Switch workspaces",
+  "pentad.yaml": "Convert YAML and JSON"
+});
+
+export function widgetDescription(entry) {
+  const manifest = entry && entry.manifest;
+  if (!manifest) return '';
+  if (entry.builtin === true && Object.prototype.hasOwnProperty.call(builtInDescriptions, manifest.id))
+    return builtInDescriptions[manifest.id];
+  // External tools already declare this metadata. Do not invent capabilities from an id/name.
+  return manifest.tool && typeof manifest.tool.category === 'string' ? manifest.tool.category : '';
+}
+
 export function registryFromCatalog(catalog) {
   if (!catalog || typeof catalog !== 'object') return [];
   return Object.values(catalog).filter((entry) => entry && entry.manifest).map(({ manifest }) => ({

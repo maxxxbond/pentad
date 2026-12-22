@@ -395,11 +395,11 @@ export const pages = [
           toggle('show-' + tool.id, 'layout', 'barTools.show.' + tool.id, tool.label, tool.visible, { icon: 'material/' + tool.icon, tool: tool.id })) },
       // The sections below open under their tool's tile, from its ⋯ button (`tool`).
       { tab: 'tools', id: 'image-search', tool: 'imageSearch', label: 'Search by image',
-        help: 'The snippet goes to the clipboard; press Ctrl+V on the search page.',
+        help: 'Review where the selection goes before copying or sharing it.',
         items: [
           { key: 'searchMode', kind: 'select', control: 'segmented', document: 'layout', path: 'barTools.search.mode', default: 'ask',
             label: 'After selecting an area',
-            options: [opt('ask', 'Ask'), opt('direct', 'Search at once')] },
+            options: [opt('ask', 'Choose sites'), opt('direct', 'Use default site')] },
           { key: 'searchEngine', kind: 'select', control: 'dropdown', document: 'layout', path: 'barTools.search.engine', default: 'google',
             label: 'Default engine',
             options: searchEngines.map(engine => opt(engine.id, engine.name)),

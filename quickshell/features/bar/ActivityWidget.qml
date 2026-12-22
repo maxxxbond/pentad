@@ -80,6 +80,7 @@ Item {
         id: row
         anchors.fill: parent
         presentation: root.presentation
+        progressAccessibleName: root.text("In progress")
         maximumWidth: 200
     }
     MouseArea {

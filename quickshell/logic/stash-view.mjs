@@ -102,6 +102,16 @@ export function typeCounts(entries, metadata) {
     return counts;
 }
 
+// Do not treat the current row as the whole selection, or silently omit notes and web links.
+export function copyTarget(entries, currentId) {
+    if (!entries.length) return null;
+    const current = entries.find(entry => entry.id === currentId) || entries[0];
+    if (entries.length === 1) return { kind: 'entry', id: current.id };
+    const localIds = entries.filter(entry => !!shelfLocalUri(entry)).map(entry => entry.id);
+    if (localIds.length === entries.length) return { kind: 'files', ids: localIds };
+    return { kind: 'mixed', id: current.id, ids: localIds };
+}
+
 export function matchesQuery(entry, info, query) {
     const needle = typeof query === 'string' ? query.trim().toLocaleLowerCase() : '';
     if (!needle) return true;
@@ -264,6 +274,7 @@ export function typeBadge(entry, info) {
 }
 
 const FAILURE_TEXT = {
+    'delete-failed': 'Removed from Stash, but its saved copy could not be deleted.',
     'too-large': 'Stash is full. Remove something to add more.',
     'item-too-large': 'This is too large for Stash.',
     limit: '300 items reached. Pin what matters or remove some.',

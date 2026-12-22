@@ -274,35 +274,53 @@ Item {
         scale: zoom
         transformOrigin: Item.TopLeft
 
-        // ---- the header: the tabs on the left; the pad and the time on the right ----
+        readonly property bool compact: width < 1160 || height < 600
+        readonly property int sideInset: compact ? (width < 480 ? Metrics.space3 : Metrics.space5) : 2 * Metrics.space6
+
+        // Two rails only on the narrowest outputs. No tab, bumper or settings control can be
+        // pushed outside the screen by the controller status or the fixed couch-scale strip.
         Item {
             id: header
-            x: Metrics.space6 * 2
-            y: Metrics.space6
-            width: parent.width - 4 * Metrics.space6
-            height: Metrics.controlLarge + Metrics.space2
+            objectName: 'game-hub-header'
+            readonly property bool stacked: stage.compact && width < 520
+            readonly property int rowHeight: stage.compact ? Metrics.controlMedium : Metrics.controlLarge + Metrics.space2
+            readonly property real utilitiesY: stacked ? rowHeight + Metrics.space1 : 0
+            readonly property bool bumperHints: root.padConnected && (!stage.compact || width >= 380)
+            readonly property int couchTabWidth: 520
+            readonly property real couchTabScale: 1.2
+            x: stage.sideInset
+            y: stage.compact ? Metrics.space3 : Metrics.space6
+            width: Math.max(0, parent.width - 2 * stage.sideInset)
+            height: utilitiesY + rowHeight
+
             Row {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
+                id: nav
+                y: (header.rowHeight - height) / 2
                 spacing: Metrics.space2
                 HubButtonHint {
+                    id: previousTab
+                    objectName: 'game-hub-tab-previous'
                     family: root.padFamily
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: root.padConnected
+                    visible: header.bumperHints
+                    disc: stage.compact ? Metrics.controlSmall : Metrics.space6 + Metrics.space2
                     button: 'lb'
                     zoom: stage.zoom
                     onClicked: root.command('tab-previous')
                 }
-                // The tabs read from the couch: the shell's tab strip, a size up.
                 Item {
+                    id: tabsSlot
                     anchors.verticalCenter: parent.verticalCenter
-                    width: tabs.width * tabs.scale
+                    readonly property real bumperWidth: header.bumperHints ? previousTab.width + nextTab.width + 2 * nav.spacing : 0
+                    readonly property real utilitiesWidth: header.stacked ? 0 : header.width - status.x + nav.spacing
+                    width: stage.compact ? Math.max(0, header.width - bumperWidth - utilitiesWidth) : header.couchTabWidth * header.couchTabScale
                     height: tabs.height * tabs.scale
                     PentadSmoothTabs {
                         id: tabs
                         objectName: 'game-hub-tabs'
-                        width: 520
-                        scale: 1.2
+                        segmentObjectName: 'game-hub-tab-'
+                        width: stage.compact ? tabsSlot.width : header.couchTabWidth
+                        scale: stage.compact ? 1 : header.couchTabScale
                         rasterScale: stage.zoom * scale
                         transformOrigin: Item.TopLeft
                         pillFill: root.tokens.accent
@@ -322,50 +340,63 @@ Item {
                     }
                 }
                 HubButtonHint {
+                    id: nextTab
+                    objectName: 'game-hub-tab-next'
                     family: root.padFamily
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: root.padConnected
+                    visible: header.bumperHints
+                    disc: stage.compact ? Metrics.controlSmall : Metrics.space6 + Metrics.space2
                     button: 'rb'
                     zoom: stage.zoom
                     onClicked: root.command('tab-next')
                 }
-                // The settings of the tab in view: a round button beside the tabs.
-                PentadButton {
-                    id: settingsButton
-                    objectName: 'game-hub-settings'
-                    anchors.verticalCenter: parent.verticalCenter
-                    controlHeight: Metrics.controlLarge
-                    width: Metrics.controlLarge
-                    iconSource: Qt.resolvedUrl('../../assets/icons/material/controls/settings-symbolic.svg')
-                    iconRasterScale: stage.zoom
-                    accessibleName: root.t('{tab} settings', { tab: root.tabLabels[root.tab] || '' })
-                    checked: root.settingsOpen
-                    onClicked: root.settingsOpen = !root.settingsOpen
-                }
+            }
+
+            // At couch size settings stays beside the tabs; in the compact header it shares the
+            // status lane without taking any space from the nav rail on the narrowest screen.
+            PentadButton {
+                id: settingsButton
+                objectName: 'game-hub-settings'
+                x: stage.compact ? header.width - width : nav.width + Metrics.space2
+                y: header.utilitiesY + (header.rowHeight - height) / 2
+                controlHeight: stage.compact ? Metrics.controlMedium : Metrics.controlLarge
+                width: controlHeight
+                iconSource: Qt.resolvedUrl('../../assets/icons/material/controls/settings-symbolic.svg')
+                iconRasterScale: stage.zoom
+                accessibleName: root.t('{tab} settings', { tab: root.tabLabels[root.tab] || '' })
+                checked: root.settingsOpen
+                onClicked: root.settingsOpen = !root.settingsOpen
             }
             Row {
+                id: status
+                objectName: 'game-hub-status'
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Metrics.space5
-                // The pad in hand and its battery, red when it runs low (words only: a pad pictogram read as an emoji).
-                Row {
+                anchors.rightMargin: stage.compact ? settingsButton.width + Metrics.space2 : 0
+                y: header.utilitiesY + (header.rowHeight - height) / 2
+                spacing: stage.compact ? Metrics.space2 : Metrics.space5
+                PentadText {
                     id: padStatus
                     readonly property var pad: root.services.gamepad && (root.services.gamepad.pads || []).length > 0 ? root.services.gamepad.pads[0] : null
-                    readonly property bool low: !!pad && pad.battery !== null && pad.battery <= 20 && !pad.charging
+                    readonly property bool hasBattery: !!pad && Number.isFinite(pad.battery)
+                    readonly property bool low: hasBattery && pad.battery <= 20 && !pad.charging
+                    readonly property string name: pad ? Pad.shortPadName(pad.name) : ''
+                    readonly property string charge: hasBattery ? pad.battery + '%' : ''
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Metrics.space2
-                    visible: !!pad
-                    PentadText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        role: 'body'
-                        solid: true
-                        color: padStatus.low ? Theme.tokens.error : Theme.tokens.text
-                        text: !padStatus.pad ? '' : Pad.shortPadName(padStatus.pad.name) + (padStatus.pad.battery !== null ? '  ·  ' + padStatus.pad.battery + '%' : '')
-                    }
+                    visible: text !== ''
+                    width: Math.min(implicitWidth, stage.compact ? 96 : Math.max(0, header.width - settingsButton.x - settingsButton.width - clock.width - 2 * status.spacing))
+                    role: stage.compact ? 'caption' : 'body'
+                    solid: true
+                    color: low ? Theme.tokens.error : Theme.tokens.text
+                    text: stage.compact && !header.stacked ? charge : [name, charge].filter(Boolean).join('  ·  ')
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    wrapMode: Text.NoWrap
+                    Accessible.name: [name, charge].filter(Boolean).join(', ')
                 }
                 PentadText {
+                    id: clock
                     anchors.verticalCenter: parent.verticalCenter
-                    role: 'title'
+                    role: stage.compact ? 'body' : 'title'
                     solid: true
                     font.weight: Font.DemiBold
                     color: Qt.alpha(Theme.tokens.textStrong, 1)
@@ -378,9 +409,9 @@ Item {
         Item {
             id: page
             anchors.top: header.bottom
-            anchors.topMargin: Metrics.space6
-            anchors.bottom: footer.top
-            anchors.bottomMargin: Metrics.space5
+            anchors.topMargin: stage.compact ? Metrics.space3 : Metrics.space6
+            anchors.bottom: stage.compact && !root.padConnected ? parent.bottom : footer.top
+            anchors.bottomMargin: stage.compact ? Metrics.space2 : Metrics.space5
             x: header.x
             width: header.width
 
@@ -454,26 +485,37 @@ Item {
         // ---- what the buttons do here ----
         Row {
             id: footer
+            objectName: 'game-hub-pad-hints'
+            readonly property var shownHints: [acceptHint, secondaryHint, settingsHint, backHint].filter(hint => hint.visible)
+            readonly property real wordsWidth: shownHints.reduce((sum, hint) => sum + hint.labelledWidth, 0)
+                + Math.max(0, shownHints.length - 1) * spacing
+            readonly property bool showWords: wordsWidth <= header.width
             anchors.right: header.right
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Metrics.space6
-            spacing: Metrics.space3
+            anchors.bottomMargin: stage.compact ? Metrics.space2 : Metrics.space6
+            spacing: stage.compact ? Metrics.space2 : Metrics.space3
             visible: root.padConnected
-            height: Metrics.space6 + Metrics.space4
+            height: stage.compact ? Metrics.controlMedium + Metrics.space1 : Metrics.space6 + Metrics.space4
             HubButtonHint {
+                id: acceptHint
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'a'
                 zoom: stage.zoom
+                disc: stage.compact ? Metrics.controlSmall : Metrics.space6 + Metrics.space2
+                showLabel: footer.showWords
                 label: root.settingsOpen ? root.t('Select') : root.focusHint === 'none' ? '' : root.focusHint ? root.hintText(root.focusHint) : root.tab === 'games' && gamesTab.focusRow <= 1 ? root.t('Play game') : root.tab === 'stats' ? '' : root.t('Select')
                 onClicked: root.command('accept')
                 visible: label !== ''
             }
             HubButtonHint {
+                id: secondaryHint
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'x'
                 zoom: stage.zoom
+                disc: stage.compact ? Metrics.controlSmall : Metrics.space6 + Metrics.space2
+                showLabel: footer.showWords
                 onClicked: root.command('secondary')
                 label: root.settingsOpen ? '' : root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
                 visible: label !== ''
@@ -481,19 +523,25 @@ Item {
             // The pad's menu key opens the settings; told here with the other keys, not beside the
             // settings button, where it read as a second settings button.
             HubButtonHint {
+                id: settingsHint
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'menu'
                 zoom: stage.zoom
+                disc: stage.compact ? Metrics.controlSmall : Metrics.space6 + Metrics.space2
+                showLabel: footer.showWords
                 label: root.t('Settings')
                 visible: !root.settingsOpen && !root.capture.editing
                 onClicked: root.command('settings')
             }
             HubButtonHint {
+                id: backHint
                 family: root.padFamily
                 anchors.verticalCenter: parent.verticalCenter
                 button: 'b'
                 zoom: stage.zoom
+                disc: stage.compact ? Metrics.controlSmall : Metrics.space6 + Metrics.space2
+                showLabel: footer.showWords
                 label: root.capture.editing || root.settingsOpen ? root.t('Back') : root.t('Close')
                 onClicked: root.command('back')
             }

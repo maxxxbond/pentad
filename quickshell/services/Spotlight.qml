@@ -21,6 +21,10 @@ QtObject {
     property int actionIndex: 0
     property string error: ''
     property string status: ''
+    property var folderFallback: null
+    readonly property bool canOpenContainingFolder: visible && !pending && !!folderFallback
+        && selectedResult?.id === folderFallback.id && selectedResult?.preview?.path === folderFallback.path
+    readonly property string fileRevealLabel: canOpenContainingFolder ? tr('Open containing folder') : tr('Show in folder')
     property bool searchPending: false
     property bool actionPending: false
     readonly property bool pending: searchPending || actionPending
@@ -125,7 +129,7 @@ QtObject {
         ...(selectedResult.category === 'source' ? selectedResult.actions.slice(1).map((item, index) => ({
             id: 'source-' + (index + 1), label: tr(item.label), shortcut: '' })) : []),
         ...(selectedResult.category === 'file' ? [
-            { id: 'reveal', label: tr('Show in folder'), shortcut: 'Shift+Enter' },
+            { id: 'reveal', label: fileRevealLabel, shortcut: 'Shift+Enter' },
             { id: 'copy-path', label: tr('Copy path'), shortcut: 'Ctrl+C' }] : []),
         { id: 'details', label: Search.quickLookUri(selectedResult) ? tr('Preview') : tr('Show details'), shortcut: 'Ctrl+Space' },
         ...(selectedResult.category === 'web' && packageUrl
@@ -139,11 +143,11 @@ QtObject {
             : selectedResult.category === 'clipboard' && clipboardPastes ? [{ id: 'copy', label: tr('Copy'), keys: '⇧↵' }]
             : selectedResult.category === 'clipboard' && pasteTarget ? [{ id: 'paste', label: tr('Paste'), keys: '⇧↵' }]
             : Search.quickLookUri(selectedResult) ? [{ id: 'details', label: tr('Preview'), keys: 'Ctrl+Space' }]
-            : selectedResult.category === 'file' ? [{ id: 'reveal', label: tr('Show in folder'), keys: '⇧↵' }] : []),
+            : selectedResult.category === 'file' ? [{ id: 'reveal', label: fileRevealLabel, keys: '⇧↵' }] : []),
         { id: 'more', label: tr('More actions'), keys: 'Tab' }
     ]
     onQueryChanged: {
-        page = 'results'; previewImage = ''; error = ''; status = '';
+        page = 'results'; previewImage = ''; error = ''; status = ''; folderFallback = null;
         if (visible) { session.revision++; dispatcher.cancel(); searchPending = true; queryTimer.restart(); }
     }
     onCatalogChanged: if (visible) queryTimer.restart()
@@ -201,19 +205,16 @@ QtObject {
             if (root.visible && !Quickshell.screens.some(screen => screen.name === root.outputName)) root.close();
         }
     }
-    // Spotlight belongs to the monitor it opened on: leave when the cursor/focus moves
-    // to another monitor or a compositor hotkey changes the desktop under it.
+    // Spotlight belongs to its output, not to the mouse. Crossing the panel should not
+    // cancel a keyboard search. Only an observed focus move or desktop action closes it.
     // With follow_mouse, Hyprland may bounce focus back to the monitor under the cursor right after
     // the overlay maps. That is not the user leaving, so a monitor-focus change only counts once the
-    // cursor has been over the overlay; the cursor leaving the overlay later closes it as well.
+    // cursor has been over the overlay.
     property bool pointerSeen: false
-    readonly property var monitorEvents: ['focusedmon', 'focusedmonv2']
     function pointerHover(hovered) {
-        if (!visible) return;
-        if (hovered) pointerSeen = true;
-        else if (pointerSeen) close();
+        if (visible && hovered) pointerSeen = true;
     }
-    readonly property var dismissEvents: ['focusedmon', 'focusedmonv2', 'workspace', 'workspacev2',
+    readonly property var dismissEvents: ['workspace', 'workspacev2',
         'movewindow', 'movewindowv2', 'fullscreen', 'changefloatingmode', 'submap']
     property Connections hyprlandConnections: Connections {
         target: root.services.compositor
@@ -223,7 +224,6 @@ QtObject {
         }
         function onRawEvent(event) {
             if (!root.visible || !event || !root.dismissEvents.includes(event.name)) return;
-            if (root.monitorEvents.includes(event.name) && !root.pointerSeen) return;
             root.close();
         }
     }
@@ -291,7 +291,7 @@ QtObject {
         services.navigation.cancel(); services.popups.close();
         if (resetTimer.running) reset();
         query = initialQuery; page = 'results'; selectedIndex = 0; actionIndex = 0;
-        error = ''; status = ''; previewImage = '';
+        error = ''; status = ''; previewImage = ''; folderFallback = null;
         layoutsLoaded = false;
         outputName = screen.name;
         const active = typeof services.hyprland?.activeWindow === 'function' ? services.hyprland.activeWindow() : null;
@@ -394,6 +394,7 @@ QtObject {
         searchPending = false; actionPending = false; previewImage = ''; error = ''; status = '';
         files = []; filesQuery = ''; sourceAnswered = ({}); windows = []; openWindows = []; selectionImage = ''; imageCache.clear(); moveDirection = 1;
         selectionText = null; textCache.clear();
+        folderFallback = null;
     }
     function clipTextId(result) {
         return result?.category === 'clipboard' && result.preview?.type === 'text' ? result.preview.metadata.ID : '';
@@ -623,6 +624,15 @@ QtObject {
         else if (id.startsWith('source-')) runResult(selectedResult, Number(id.slice(7)));
         else activate(selectedIndex, id === 'delete');
     }
+    function launchCommand(argv, done) {
+        const component = Qt.createComponent('SpotlightCommand.qml');
+        if (component.status !== Component.Ready) { done({ ok: false }); return false; }
+        const worker = component.createObject(root, { argv: argv });
+        if (!worker) { done({ ok: false }); return false; }
+        worker.finished.connect(done);
+        worker.running = true;
+        return true;
+    }
     // paste: undefined follows the Enter setting, false only copies, true pastes into pasteTarget.
     // An app that already has a window switches to it (on any workspace); newWindow launches it again.
     function activate(index, remove, keepOpen, reveal, paste, newWindow) {
@@ -631,6 +641,12 @@ QtObject {
         const result = selectedResult;
         if (!result) return false;
         if (['window', 'command', 'source'].includes(result.category)) return runResult(result, 0);
+        const revealPlan = reveal && result.category === 'file' ? Search.fileRevealCommands(result) : null;
+        if (reveal && result.category === 'file' && !revealPlan) {
+            error = tr('Could not reveal this file.');
+            return false;
+        }
+        const openFolder = !!revealPlan && canOpenContainingFolder;
         const open = newWindow ? null : appWindowFor(result);
         if (open) {
             remember(result);
@@ -655,7 +671,7 @@ QtObject {
             if (!session.live(token)) return;
             actionPending = session.actionPending;
             if (!current) return;
-            if (!reply.ok) { error = tr('Could not complete this action.'); return; }
+            if (!reply.ok) { error = tr(openFolder ? 'Could not open the folder.' : 'Could not complete this action.'); return; }
             if (remove) { page = 'results'; search(); }
             else if (keepOpen) { page = 'results'; status = tr('Copied'); }
             else {
@@ -667,19 +683,28 @@ QtObject {
                 }
             }
         };
-        if (result.category === 'app' || result.category === 'web' || (result.category === 'file' && !keepOpen)) {
+        if (revealPlan) {
+            if (openFolder) return launchCommand(revealPlan.openFolder, done);
+            return launchCommand(revealPlan.showItems, reply => {
+                if (reply.ok) { done(reply); return; }
+                const current = session.endAction(token);
+                if (!session.live(token)) return;
+                actionPending = session.actionPending;
+                if (!current || selectedResult?.id !== result.id) return;
+                // A failed request did not select anything. Offer the distinct folder-only
+                // action rather than silently presenting it as a successful reveal.
+                folderFallback = { id: result.id, path: result.preview.path };
+                page = 'results';
+            });
+        } else if (result.category === 'app' || result.category === 'web' || (result.category === 'file' && !keepOpen)) {
             // The launched app inherits stdio; point it at /dev/null so it never writes
             // into a pipe Quickshell closes with the worker (Electron apps die with EPIPE).
             const path = result.preview?.path || '';
             const argv = result.category === 'app'
                 ? ['sh', '-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh', 'gtk-launch', '--', result.actions[0].data.desktopId]
                 : ['sh', '-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh', 'xdg-open',
-                    result.category === 'web' ? result.actions[0].data.url : reveal ? path.replace(/\/[^/]*$/, '') || '/' : path];
-            const component = Qt.createComponent('SpotlightCommand.qml');
-            if (component.status !== Component.Ready) { done({ ok: false }); return false; }
-            const worker = component.createObject(root, { argv: argv });
-            if (!worker) { done({ ok: false }); return false; }
-            worker.finished.connect(done); worker.running = true;
+                    result.category === 'web' ? result.actions[0].data.url : path];
+            return launchCommand(argv, done);
         } else if (result.category === 'clipboard') {
             request({ operation: remove ? 'delete-clip' : 'copy-clip', id: result.preview.metadata.ID }, done);
         } else request({ operation: 'copy-text', text: result.category === 'file' ? result.preview.path : result.actions[0].data.text }, done);

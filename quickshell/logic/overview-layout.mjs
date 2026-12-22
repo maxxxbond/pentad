@@ -53,18 +53,21 @@ export function overviewBoardLayout(width, height, options = {}) {
     const free = placeBoard(width, height, options, 0);
     if (!drop) return free;
     const bottom = Math.max(free.gridHeight, free.playHeight);
-    if (free.y + bottom + free.gap + strip <= h - free.inset) return withStrips(free, options, strip);
+    if (!free.scrolling && free.y + bottom + free.gap + strip <= h - free.inset) return withStrips(free, options, strip);
     // Same columns as before, only a little smaller, so the cards keep their places.
     return withStrips(placeBoard(width, height, options, strip + free.gap - free.footerHeight, free.columns), options, strip);
 }
 
 function withStrips(board, options, strip) {
+    // When the board scrolls, additional drag destinations stay in the fixed footer, not at
+    // the end of potentially hundreds of off-screen cards.
+    const bottom = board.y + board.viewportHeight + board.gap;
     // (No object rest here: Quickshell's QML engine does not parse it.)
     return Object.assign({}, board, {
         newCell: options.newSpace && board.gridWidth
-            ? { x: board.x, y: board.y + board.gridHeight + board.gap, width: board.gridWidth, height: strip } : null,
+            ? { x: board.x, y: board.scrolling ? bottom : board.y + board.gridHeight + board.gap, width: board.gridWidth, height: strip } : null,
         newGameCell: options.newPlay
-            ? { x: board.playX, y: board.y + board.playHeight + (board.playHeight ? board.gap : 0), width: board.gameWidth, height: strip } : null,
+            ? { x: board.playX, y: board.scrolling ? bottom : board.y + board.playHeight + (board.playHeight ? board.gap : 0), width: board.gameWidth, height: strip } : null,
     });
 }
 
@@ -101,25 +104,42 @@ function placeBoard(width, height, options, reserve, fixedColumns = 0) {
         const cardWidth = Math.max(0, Math.min(fromWidth, fromHeight));
         if (cardWidth > best.cardWidth + 0.5) best = { columns, rows, cardWidth };
     }
-    const cardWidth = count ? Math.floor(best.cardWidth) : 0;
-    const cardHeight = count ? Math.floor(Math.max(0, cardWidth - 2 * padding) * aspect) + headerHeight + 2 * padding : 0;
-    const columns = count ? Math.min(best.columns, count) : 0;
-    const rows = count ? best.rows : 0;
-    const gridWidth = columns ? columns * cardWidth + gap * (columns - 1) : 0;
-    const gridHeight = rows ? rows * cardHeight + gap * (rows - 1) : 0;
-
-    // Game cards share the column's width; when they would not fit its height they all shrink.
-    // The new Play field takes the screen's shape, as a game that fills it would.
     const gameAspects = Array.from({ length: games }, (_, index) => index >= gameCount ? aspect
         : Array.isArray(options.gameAspects) && valid(options.gameAspects[index]) ? options.gameAspects[index] : 9 / 16);
     const stacked = gameAspects.reduce((sum, value) => sum + playWidth * value, 0);
     const roomForGames = Math.max(0, availableHeight - gap * Math.max(0, games - 1));
     const gameScale = stacked > roomForGames && stacked > 0 ? roomForGames / stacked : 1;
-    const gameWidth = Math.floor(playWidth * gameScale);
-    const playHeight = games ? Math.floor(stacked * gameScale) + gap * (games - 1) : 0;
+    const minTile = 140; // workspace number, status and a useful window thumbnail
+    const packedGameWidth = Math.floor(playWidth * gameScale);
+    const crowded = (count > 0 && best.cardWidth < Math.min(minTile, areaWidth))
+        || (games > 1 && packedGameWidth < Math.min(minTile, playWidth));
+    if (crowded && count) {
+        // Fit columns to width, not to the total row count. Prefer a comfortably wide card on
+        // small screens; if Play shares the width, don't waste a column that's still readable.
+        const preferred = games ? minTile : 176;
+        const columns = Math.max(1, Math.min(most, Math.floor((areaWidth + gap) / (preferred + gap))));
+        best = { columns, rows: Math.ceil(count / columns), cardWidth: Math.max(0, (areaWidth - gap * (columns - 1)) / columns) };
+    }
+    const cardWidth = count ? Math.floor(best.cardWidth) : 0;
+    const naturalHeight = Math.floor(Math.max(0, cardWidth - 2 * padding) * aspect) + headerHeight + 2 * padding;
+    // A very tall monitor can letterbox within one viewport just as its child windows do.
+    const cardHeight = !count ? 0 : crowded ? Math.min(naturalHeight, Math.max(headerHeight, Math.floor(availableHeight))) : naturalHeight;
+    const columns = count ? Math.min(best.columns, count) : 0;
+    const rows = count ? best.rows : 0;
+    const gridWidth = columns ? columns * cardWidth + gap * (columns - 1) : 0;
+    const gridHeight = rows ? rows * cardHeight + gap * (rows - 1) : 0;
+    // Normal boards keep their old sizing. Under pressure, Play also scrolls; a long game
+    // inventory must not shrink every cover to a sliver. Keep covers at their true aspect.
+    const tallestGame = gameAspects.reduce((max, value) => Math.max(max, value), 0);
+    const gameWidth = crowded && tallestGame
+        ? Math.floor(Math.min(playWidth, availableHeight / tallestGame)) : packedGameWidth;
+    const playHeight = games ? Math.floor(gameAspects.reduce((sum, a) => sum + gameWidth * a, 0)) + gap * (games - 1) : 0;
+    const contentHeight = Math.max(gridHeight, playHeight);
+    const viewportHeight = Math.min(contentHeight, availableHeight);
+    const scrolling = contentHeight > viewportHeight + 1;
 
     const blockWidth = gridWidth + (gridWidth && gameWidth ? columnGap : 0) + gameWidth;
-    const blockHeight = barHeight + pinnedHeight + gap + Math.max(gridHeight, playHeight);
+    const blockHeight = barHeight + pinnedHeight + gap + viewportHeight;
     const x = inset + Math.max(0, Math.floor((innerWidth - blockWidth) / 2));
     const y = inset + Math.max(0, Math.floor((h - 2 * inset - footerHeight - reserve - blockHeight) / 2));
     const contentY = y + barHeight + pinnedHeight + gap;
@@ -149,8 +169,20 @@ function placeBoard(width, height, options, reserve, fixedColumns = 0) {
         // search row has that place and the heading is not drawn.
         play: games && gridWidth ? { x: playX, y, width: gameWidth, height: barHeight } : null,
         footer: { x, y: h - inset - footerHeight, width: blockWidth, height: footerHeight },
-        x, y: contentY, width: blockWidth, height: Math.max(gridHeight, playHeight),
+        x, y: contentY, width: blockWidth, height: contentHeight, viewportHeight, scrolling,
     };
+}
+
+// Minimal movement to bring a selected card fully into the fixed board viewport. Pointer
+// scrolling is left alone until selection or screen size really changes.
+export function overviewScrollToCell(board, cell, offset = 0) {
+    if (!board || !board.scrolling || !cell) return 0;
+    const top = cell.y - board.y;
+    const bottom = top + cell.height;
+    const visible = board.viewportHeight;
+    const next = top < offset || cell.height > visible ? top
+        : bottom > offset + visible ? bottom - visible : offset;
+    return Math.max(0, Math.min(next, board.height - visible));
 }
 
 // Inverse of projectWindow: a point in a card's canvas back to global layout coordinates.

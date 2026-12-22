@@ -7,7 +7,7 @@ import "../../logic/live-text.mjs" as LiveText
 // Live text over the chosen area: every recognised line is lit faintly, a drag selects words in
 // reading order like text in a document, and a small bar beside the selection copies the words or
 // covers them with redactions. Positions come in the frozen frame's pixels; `view` (the editor's canvas) maps them
-// to the screen. While the text is read, a chip in the area says so.
+// to the screen. While the text is read, a small card near the area says so.
 Item {
     id: root
     required property var services
@@ -20,6 +20,8 @@ Item {
             message: ''
         })
     property var range: null
+    property var avoidStatus: null
+    property bool retryAllowed: false
     required property var writeText
     readonly property var words: liveText && liveText.words ? liveText.words : []
     readonly property bool ready: liveText && liveText.state === 'ready'
@@ -29,6 +31,7 @@ Item {
     readonly property string selectedText: LiveText.selectionText(words, range)
     signal redactRequested(var boxes)
     signal closeRequested
+    signal retryRequested
 
     function selectAll() {
         range = LiveText.allRange(words);
@@ -179,36 +182,104 @@ Item {
         }
     }
 
-    // While reading, or when there is nothing to select: one chip at the top of the area.
+    // Keep progress, empty and diagnostic text inside the output at the same width, near the crop.
     ContinuousSurface {
         id: statusChip
         objectName: 'live-text-status'
         readonly property string phase: root.liveText ? root.liveText.state : 'idle'
         readonly property int padding: Metrics.space2
+        readonly property bool failed: phase === 'failed'
+        readonly property bool retryable: failed && root.liveText.retryable === true
+        readonly property string title: root.services.text(phase === 'reading' ? 'Reading text…' : phase === 'empty' ? 'No text found' : 'Text recognition failed.')
+        readonly property string reason: failed && root.liveText.message ? root.services.text(root.liveText.message) : ''
+        readonly property var place: LiveText.statusCardPosition({width: root.width, height: root.height}, root.areaView, {width: statusChip.width, height: statusChip.height}, root.avoidStatus, padding)
         visible: !!root.areaView && (phase === 'reading' || phase === 'empty' || phase === 'failed')
-        width: statusRow.implicitWidth + 2 * Metrics.space3
-        height: Metrics.controlSmall + padding
-        capsule: true
+        width: Math.max(0, Math.min(264, root.width - 2 * padding))
+        height: body.implicitHeight + 2 * padding
+        extent: Metrics.radiusCard
         fill: Theme.tokens.surface
         castsShadow: true
         clipContent: false
-        x: root.areaView ? Math.max(Metrics.space2, Math.min(root.width - width - Metrics.space2, root.areaView.x + (root.areaView.width - width) / 2)) : 0
-        y: root.areaView ? Math.max(Metrics.space2, root.areaView.y + Metrics.space3) : 0
-        Row {
-            id: statusRow
-            anchors.centerIn: parent
-            spacing: Metrics.space2
-            PentadProgressRing {
-                visible: statusChip.phase === 'reading'
-                anchors.verticalCenter: parent.verticalCenter
+        x: place.x
+        y: place.y
+        Column {
+            id: body
+            width: Math.max(0, parent.width - 2 * statusChip.padding)
+            x: statusChip.padding
+            y: statusChip.padding
+            spacing: Metrics.space1
+            Item {
+                width: parent.width
+                height: Math.max(Metrics.exposedIcon, statusTitle.implicitHeight)
+                Item {
+                    id: statusGlyph
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Metrics.exposedIcon
+                    height: width
+                    Accessible.ignored: true
+                    PentadProgressRing {
+                        visible: statusChip.phase === 'reading'
+                        anchors.centerIn: parent
+                        Accessible.ignored: true
+                    }
+                    PentadIcon {
+                        visible: statusChip.phase !== 'reading'
+                        anchors.centerIn: parent
+                        source: Qt.resolvedUrl('../../assets/icons/material/screenshot/' + (statusChip.failed ? 'error-symbolic.svg' : 'text-fields-symbolic.svg'))
+                        pixelSize: Metrics.exposedIcon
+                        color: statusChip.failed ? Theme.tokens.error : Theme.tokens.textMuted
+                    }
+                }
+                PentadText {
+                    id: statusTitle
+                    x: statusGlyph.width + Metrics.space2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - x)
+                    role: 'caption'
+                    text: statusChip.title
+                    color: statusChip.failed ? Theme.tokens.error : Theme.tokens.text
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.weight: Font.DemiBold
+                }
             }
             PentadText {
-                anchors.verticalCenter: parent.verticalCenter
+                objectName: 'live-text-reason'
+                visible: statusChip.reason !== '' && statusChip.reason !== statusChip.title
+                width: parent.width
                 role: 'caption'
+                text: statusChip.reason
+                color: Theme.tokens.textMuted
                 textFormat: Text.PlainText
-                wrapMode: Text.NoWrap
-                color: statusChip.phase === 'failed' ? Theme.tokens.error : Theme.tokens.text
-                text: statusChip.phase === 'reading' ? root.services.text('Reading text…') : statusChip.phase === 'empty' ? root.services.text('No text found') : root.services.text(root.liveText.message || 'Text recognition failed.')
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                Accessible.name: text
+            }
+            ScreenshotIconButton {
+                id: retry
+                objectName: 'live-text-retry'
+                visible: statusChip.retryable
+                requestedEnabled: root.retryAllowed
+                text: root.services.text('Try again')
+                accessibleName: text
+                helpText: ''
+                iconSource: Qt.resolvedUrl('../../assets/icons/material/controls/restart-alt-symbolic.svg')
+                emphasized: true
+                background: ContinuousSurface {
+                    extent: height / 2
+                    fill: retry.stateFill
+                }
+                // Return is normally the editor's Copy shortcut. A focused Retry consumes it.
+                Keys.onPressed: function (event) {
+                    const held = Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier;
+                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & held)) {
+                        event.accepted = true;
+                        if (!event.isAutoRepeat && retry.enabled && retry.visible)
+                            root.retryRequested();
+                    }
+                }
+                onClicked: root.retryRequested()
             }
         }
     }

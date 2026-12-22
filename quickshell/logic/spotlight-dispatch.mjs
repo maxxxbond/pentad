@@ -56,6 +56,13 @@ export function moveGridSelection(index, count, columns, direction) {
   return index;
 }
 
+// Return to the tile the keyboard left, even if its column moved during a refresh.
+export function restoreHomeTile(results, tileCount, bookmark) {
+  const tiles = results.slice(0, tileCount);
+  const byId = bookmark.id ? tiles.findIndex(item => item.id === bookmark.id) : -1;
+  return byId >= 0 ? byId : Math.max(0, Math.min(tiles.length - 1, bookmark.index));
+}
+
 export function parseHistory(text) {
   const empty = emptyHistory();
   if (typeof text !== 'string' || text.length > 262144) return empty;

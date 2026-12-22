@@ -9,8 +9,8 @@ import "../../logic/game-identification.mjs" as Games
 
 // Alt+Tab. The newest windows stand alone in the top row, each in its own proportions; every other
 // window is folded into one stack per app in the row below, so a dozen browser windows take one
-// place. ↓ opens the selected stack in place, ↑ folds it. Only the selected window spells out its
-// title, on one line under the rows.
+// place. ↓ opens the selected stack in place, ↑ folds it. When a frame cannot distinguish two
+// windows of the same app, their own titles identify them. The footer follows the selection.
 Item {
     id: root
     required property var services
@@ -24,6 +24,23 @@ Item {
     readonly property bool multipleOutputs: (navigation?.snapshot?.desktop?.outputs || []).length > 1
     readonly property bool canCapture: services?.compositor?.capabilities?.windowCapture !== false
         && !(services?.preview || services?.safeMode)
+    readonly property var appCounts: Logic.switcherAppCounts(candidates)
+    // Only collapse geometry for a known, session-wide lack of capture. An asynchronous frame
+    // arriving (or an individual source stopping) must never resize/recreate its card.
+    readonly property bool documentStrip: !canCapture && !applicationMode && candidates.length > 1
+        && candidates.length <= Logic.RECENT_WINDOWS && candidates.length === appCounts.get(Logic.applicationId(candidates[0]))
+    readonly property bool showHeading: applicationMode || documentStrip
+    readonly property int documentCellWidth: 13 * Metrics.textBody
+    readonly property int documentMarkSpace: Metrics.panelIcon + Metrics.space2
+    FontMetrics {
+        id: documentMetrics
+        font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody; font.weight: Font.Medium
+    }
+    // A long title still gets the full-width footer. Reserve that row for the whole run, not
+    // just while the long title is selected; switching between documents must not move the strip.
+    readonly property bool showFooter: !documentStrip || (documentMetrics.font.pixelSize === Metrics.textBody
+        && documentMetrics.font.family === Theme.tokens.fontFamily && candidates.some(c =>
+        documentMetrics.advanceWidth(String(c.title || c.appClass || c.appId || '')) > documentCellWidth - documentMarkSpace))
     // The screen this switcher is drawn on; the pictures scale with it.
     property real screenHeight: 1080
     // Concentric corners: picture, card (picture + padding), panel (card + panel inset).
@@ -34,13 +51,14 @@ Item {
     // A folded stack shows two sheets of its other windows above its front picture.
     readonly property int sheetStep: Metrics.space1
     readonly property int labelHeight: Metrics.panelIcon + padding
-    readonly property int headerHeight: applicationMode ? Metrics.controlSmall + Metrics.space2 : 0
+    readonly property int headerHeight: showHeading ? Metrics.controlSmall + Metrics.space2 : 0
     readonly property int footerHeight: Metrics.space5
     readonly property int stackLift: 2 * sheetStep
     readonly property int chromeHeight: 2 * inset + headerHeight + 2 * padding + labelHeight + Metrics.space2 + footerHeight
     readonly property var layout: Logic.switcherLayout(session, { screenHeight: screenHeight,
         availableWidth: width - 2 * inset - 2 * Metrics.space2, chrome: chromeHeight + 48 + stackRowHeightGuess,
-        gap: Metrics.space1, padding: padding, inset: groupInset })
+        gap: Metrics.space1, padding: padding, inset: groupInset, foldedLabelWidth: 9 * Metrics.textCaption,
+        documentWidth: documentStrip ? documentCellWidth : 0 })
     // Session refreshes and keyboard steps allocate new layout arrays. Preserve each window's
     // Card (and its frozen screencopy) while its title, selection or position changes.
     KeyedRows { id: recentRows; keyField: 'instanceId'; items: root.layout.recent.items }
@@ -48,14 +66,15 @@ Item {
     readonly property var emptySlot: ({ x: 0, width: 0, inner: 0, previewWidth: 1, previewHeight: 1 })
     // The stack row takes about half the recent row; the recent row leaves room for it.
     readonly property int stackRowHeightGuess: Math.round(Math.min(380, screenHeight * 0.26) * 0.55) + stackLift + 2 * padding + labelHeight
-    readonly property int recentCardHeight: layout.recent.height + 2 * padding + labelHeight
+    readonly property int recentCardHeight: documentStrip ? Metrics.controlLarge : layout.recent.height + 2 * padding + labelHeight
     readonly property bool hasStacks: layout.stacks.items.length > 0
     readonly property int stackCardHeight: hasStacks ? layout.stacks.height + stackLift + 2 * padding + labelHeight : 0
     readonly property int stackRowHeight: hasStacks ? stackCardHeight + 2 * groupInset : 0
     readonly property int dividerHeight: hasStacks ? 2 * Metrics.space2 + 1 : 0
     readonly property int contentWidth: Math.max(layout.recent.contentWidth, layout.stacks.contentWidth, 240)
     implicitWidth: 608
-    implicitHeight: 2 * inset + headerHeight + recentCardHeight + dividerHeight + stackRowHeight + Metrics.space2 + footerHeight
+    implicitHeight: 2 * inset + headerHeight + recentCardHeight + dividerHeight + stackRowHeight
+        + (showFooter ? Metrics.space2 + footerHeight : 0)
     width: parent ? parent.width : implicitWidth
     height: parent ? parent.height : implicitHeight
     Accessible.name: applicationMode ? tr('App windows') : tr('Windows')
@@ -117,8 +136,13 @@ Item {
         readonly property var app: root.appFor(client)
         readonly property bool game: root.isGame(client)
         readonly property bool folded: count > 1
+        // At narrow widths the preview and footer already identify the app and expand action.
+        // Keep the name and count; do not take caption space away when this row is selected.
+        readonly property bool narrowStack: folded && slot.inner < 12 * Metrics.textCaption
+        readonly property bool distinguishWindow: !folded && !preview.hasContent && !!client
+            && root.appCounts.get(Logic.applicationId(client)) > 1
         width: slot.width
-        height: pictureHeight + lift + 2 * root.padding + root.labelHeight
+        height: root.documentStrip ? root.recentCardHeight : pictureHeight + lift + 2 * root.padding + root.labelHeight
         extent: root.cardRadius
         fill: selected ? Theme.tokens.surfaceOverlay : hover.hovered ? Theme.tokens.surfaceRaised : 'transparent'
         Accessible.name: folded ? root.tr('{app}, {count} windows', { app: app.name, count: count })
@@ -141,6 +165,7 @@ Item {
         }
         Overview.WindowPreview {
             id: preview
+            visible: !root.documentStrip
             x: root.padding + (card.slot.inner - width) / 2
             y: root.padding + card.lift + (card.pictureHeight - height) / 2
             width: card.slot.previewWidth; height: card.slot.previewHeight
@@ -153,7 +178,7 @@ Item {
         }
         // A game says so on its picture, the same mark the overview uses.
         ContinuousSurface {
-            visible: card.game
+            visible: card.game && !root.documentStrip
             x: preview.x + Metrics.space1; y: preview.y + Metrics.space1
             width: Metrics.space5; height: Metrics.space5
             capsule: true
@@ -167,26 +192,34 @@ Item {
         }
         Row {
             x: root.padding
-            y: 2 * root.padding + card.lift + card.pictureHeight
+            y: root.documentStrip ? Math.round((card.height - height) / 2) : 2 * root.padding + card.lift + card.pictureHeight
             width: card.slot.inner; height: Metrics.panelIcon
             spacing: Metrics.space2
             PentadIcon {
                 id: appIcon
-                visible: !root.applicationMode && card.app.icon !== ''
+                visible: !root.applicationMode && !root.documentStrip && !card.narrowStack && card.app.icon !== ''
                 pixelSize: Metrics.panelIcon
                 source: card.app.icon
                 symbolic: false
             }
             PentadText {
-                solid: true; role: 'caption'
+                objectName: 'window-switcher-caption'
+                solid: !root.documentStrip; role: root.documentStrip ? 'body' : 'caption'
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - (appIcon.visible ? appIcon.width + parent.spacing : 0)
+                width: Math.max(0, parent.width - (appIcon.visible ? appIcon.width + parent.spacing : 0)
                     - (countChip.visible ? countChip.width + parent.spacing : 0)
-                    - (chevron.visible ? chevron.width + parent.spacing : 0)
-                text: card.titled ? String(card.client?.title || card.app.name) : card.app.name
+                    - (chevron.visible ? chevron.width + parent.spacing : 0) - (root.documentStrip ? root.documentMarkSpace : 0))
+                text: card.titled || card.distinguishWindow ? String(card.client?.title || card.app.name) : card.app.name
                 textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
                 color: card.selected ? Theme.tokens.text : Theme.tokens.textMuted
                 font.weight: card.selected ? Font.Medium : Font.Normal
+            }
+            PentadIcon {
+                visible: root.documentStrip && card.selected
+                anchors.verticalCenter: parent.verticalCenter
+                pixelSize: Metrics.panelIcon
+                source: Qt.resolvedUrl('../../assets/icons/material/controls/check-symbolic.svg')
+                color: Theme.tokens.accent
             }
             ContinuousSurface {
                 id: countChip
@@ -206,7 +239,7 @@ Item {
             }
             PentadChevron {
                 id: chevron
-                visible: card.folded && card.selected
+                visible: card.folded && card.selected && !card.narrowStack
                 anchors.verticalCenter: parent.verticalCenter
                 direction: 'down'
                 color: Theme.tokens.text
@@ -226,14 +259,14 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: {} }
         Item {
             anchors.fill: parent; anchors.margins: root.inset
-            // Alt+` stays inside one app, so the app is named once, above its windows.
+            // A single app is named once, above the windows you can choose.
             Row {
                 id: heading
                 objectName: 'window-switcher-app'
-                visible: root.applicationMode
+                visible: root.showHeading
                 readonly property var app: root.appFor(root.candidates[0])
                 x: Metrics.space2
-                width: parent.width - 2 * x; height: Metrics.controlSmall
+                width: Math.max(0, parent.width - 2 * x - (documentPlace.visible ? documentPlace.width + Metrics.space2 : 0)); height: Metrics.controlSmall
                 spacing: Metrics.space2
                 PentadIcon {
                     id: headingIcon
@@ -258,6 +291,15 @@ Item {
                     color: Theme.tokens.textMuted
                     wrapMode: Text.NoWrap
                 }
+            }
+            PentadText {
+                id: documentPlace
+                visible: root.documentStrip
+                anchors.right: parent.right; anchors.rightMargin: Metrics.space2
+                anchors.verticalCenter: heading.verticalCenter
+                width: Math.min(implicitWidth, parent.width / 3)
+                color: Theme.tokens.textMuted
+                role: 'caption'; text: footer.place; elide: Text.ElideRight; wrapMode: Text.NoWrap
             }
             Flickable {
                 id: recentFlick
@@ -334,6 +376,7 @@ Item {
             // the one key that does something new here.
             Row {
                 id: footer
+                visible: root.showFooter
                 objectName: 'window-switcher-title'
                 readonly property string place: !root.selectedClient ? ''
                     : (root.isGame(root.selectedClient) ? root.tr('Play')
@@ -347,14 +390,15 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 PentadText {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, panel.width - 4 * Metrics.space2 - placeText.implicitWidth
-                        - (keyHint.visible ? keyHint.width + footer.spacing : 0) - footer.spacing)
+                    width: Math.min(implicitWidth, Math.max(0, panel.width - 4 * Metrics.space2 - (placeText.visible ? placeText.implicitWidth + footer.spacing : 0)
+                        - (keyHint.visible ? keyHint.width + footer.spacing : 0)))
                     text: String(root.selectedClient?.title || root.selectedClient?.appClass || '')
                     textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
                     font.weight: Font.Medium
                 }
                 PentadText {
                     id: placeText
+                    visible: !root.documentStrip
                     anchors.verticalCenter: parent.verticalCenter
                     text: footer.place
                     color: Theme.tokens.textMuted

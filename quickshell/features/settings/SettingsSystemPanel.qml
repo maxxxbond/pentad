@@ -108,6 +108,7 @@ Item {
                     accessibleName: root.t("Automatic time")
                     checked: !!timeCard.time && timeCard.time.ntp === true
                     pending: root.pendingKey === "ntp"
+                    pendingDescription: root.t("In progress")
                     requestedEnabled: timeCard.canSet && !!timeCard.time && timeCard.time.canNtp === true && root.pendingRequest === ""
                     onToggled: {
                         root.run("ntp", root.system.setNtp(checked));

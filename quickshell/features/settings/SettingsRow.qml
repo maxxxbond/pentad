@@ -25,7 +25,7 @@ Item {
     property bool error: false
     property string errorText: ""
     property bool requestedEnabled: true
-    // True when the value differs from its default; shows the amber marker.
+    // True when the value differs from its default; exposes the reset action in the gutter.
     property bool modified: false
     // Bare rows draw no card, separator, marker or padding: the control is the whole row
     // (used by full-width editors such as the widget catalog). Such editors show their own
@@ -47,8 +47,7 @@ Item {
     readonly property real labelGap: Metrics.space2
     // The least air between the label and the control when they share a line.
     readonly property real rowGap: Metrics.space4
-    // A control this narrow (a switch, a short value) never leaves the label's line: a label too
-    // long for the room elides instead.
+    // Small controls, such as a switch, stay on the same row. The name can use two lines.
     readonly property real compactControl: 3 * Metrics.space6
     readonly property real innerWidth: Math.max(0, width - 2 * sidePadding)
     readonly property real contentWidth: {
@@ -68,6 +67,7 @@ Item {
     readonly property bool stacked: wideControl
         || (hasLabelRow && controlNatural > compactControl && controlNatural + rowGap + labelNatural > innerWidth)
     readonly property real labelRoom: stacked || !hasControl ? innerWidth : Math.max(0, innerWidth - controlNatural - rowGap)
+    readonly property bool wrapCompactLabel: hasControl && !stacked && controlNatural <= compactControl
     readonly property bool mirrored: LayoutMirroring.enabled
     // Rows inside a SettingsSection are flattened onto the section card.
     readonly property bool embedded: !!parent && parent.objectName === "settings-section-fields"
@@ -114,37 +114,30 @@ Item {
         edge: root.errorEdge
         extent: Math.max(Metrics.radiusTag, Metrics.radiusCard - Metrics.space1)
     }
-    Item {
+    PentadButton {
         id: marker
         objectName: "settings-row-modified"
         visible: root.modified && !root.bare
-        // Centred in the leading gutter and level with the label: a 16 px target around a 6 px dot,
-        // with the same air towards the card edge and towards the label.
-        x: Math.round((root.sidePadding - width) / 2) + (root.mirrored ? root.width - root.sidePadding : 0)
-        y: Math.round(body.y + (root.hasLabelRow ? labelRow.y + (labelRow.height - height) / 2 : (body.height - height) / 2))
-        width: Metrics.space4
-        height: Metrics.space4
-        Accessible.name: root.reviewAccessibleName
-        Accessible.role: Accessible.Button
-        Accessible.onPressAction: root.resetRequested()
-        Rectangle {
-            anchors.centerIn: parent
-            width: 6
-            height: 6
-            radius: width / 2
-            color: Theme.tokens.warning
-            Rectangle {
-                anchors.centerIn: parent
-                width: 12
-                height: 12
-                radius: width / 2
-                color: Qt.alpha(Theme.tokens.warning, 0.3)
-                visible: markerHover.hovered
-                z: -1
-            }
+        // The entire existing 24-pixel gutter is the reset target; controls keep their columns.
+        x: root.mirrored ? root.width - root.sidePadding : 0
+        y: Math.round(body.y + (root.hasLabelRow
+            ? labelRow.y + (labelRow.height - height) / 2 + labelRow.firstLineOffset
+            : (body.height - height) / 2))
+        controlHeight: Metrics.settingsRowInset
+        width: controlHeight
+        height: controlHeight
+        iconSource: Qt.resolvedUrl("../../assets/icons/material/screenshot/undo-symbolic.svg")
+        iconSize: Metrics.panelIcon
+        restFill: "transparent"
+        ink: Theme.tokens.warning
+        requestedEnabled: root.requestedEnabled && !root.pending
+        accessibleName: root.reviewAccessibleName
+        onClicked: root.resetRequested()
+
+        PentadHint {
+            shown: marker.enabled && (marker.hovered || marker.visualFocus)
+            text: marker.enabled ? root.reviewAccessibleName : ""
         }
-        HoverHandler { id: markerHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: root.resetRequested() }
     }
     Item {
         id: body
@@ -168,6 +161,9 @@ Item {
             width: Math.min(root.labelRoom, root.labelNatural)
             spacing: Metrics.space1
             layoutDirection: root.mirrored ? Qt.RightToLeft : Qt.LeftToRight
+            // Help, the leading icon and pending state stay on the first line of a wrapped label.
+            readonly property real firstLineOffset: labelText.lineCount > 1
+                ? -Math.round(labelText.height * (1 - 1 / labelText.lineCount) / 2) : 0
             PentadIcon {
                 id: leadingIcon
                 visible: root.iconSource !== ""
@@ -175,6 +171,7 @@ Item {
                 pixelSize: Metrics.panelIcon
                 color: root.iconColor
                 anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: labelRow.firstLineOffset
             }
             PentadText {
                 id: labelText
@@ -187,7 +184,8 @@ Item {
                 text: root.label
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                wrapMode: Text.NoWrap
+                wrapMode: root.wrapCompactLabel ? Text.Wrap : Text.NoWrap
+                maximumLineCount: root.wrapCompactLabel ? 2 : 1
                 anchors.verticalCenter: parent.verticalCenter
             }
             PentadInfoButton {
@@ -197,6 +195,7 @@ Item {
                 helpText: root.helpText
                 accessibleName: root.infoAccessibleName
                 anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: labelRow.firstLineOffset
             }
             Rectangle {
                 id: pendingDot
@@ -207,6 +206,7 @@ Item {
                 radius: Metrics.radiusTag
                 color: Theme.tokens.accent
                 anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: labelRow.firstLineOffset
                 SequentialAnimation on opacity {
                     running: root.pending && !Theme.tokens.reducedMotion
                     loops: Animation.Infinite

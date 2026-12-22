@@ -199,8 +199,7 @@ export function enabledEngines(config) {
   return searchEngines.filter(engine => flags[engine.id] === true);
 }
 
-// Direct mode searches at once, but only while the default engine is still enabled and there is
-// something to search with; otherwise it falls back to asking.
+// Direct mode preselects the enabled default; every crop still has a per-use review before transfer.
 export function searchPlan(config) {
   const search = isObject(config) && isObject(config.search) ? config.search : {};
   const engines = enabledEngines(config);
@@ -212,6 +211,33 @@ export function searchPlan(config) {
 
 export function searchEngine(id) {
   return searchEngines.find(engine => engine.id === id) || null;
+}
+
+// These rows are display data, not caller-supplied URLs. The service builds dispatch arguments from
+// its own registry after a reviewed selection returns; config/default changes can never add a target.
+export function imageSearchOffers(config, forcedId) {
+  const plan = searchPlan(config);
+  const preferred = forcedId ? plan.engines.find(engine => engine.id === forcedId)
+    : plan.kind === 'direct' ? plan.engine : null;
+  if (forcedId && !preferred) return [];
+  return (preferred ? [preferred] : plan.engines).map(engine => {
+    const target = engine.upload ? engine.upload.url : engine.url;
+    return { id: engine.id, name: engine.name, host: target.split('/')[2], sendsImage: !!engine.upload, preferred: !!preferred };
+  });
+}
+
+// Reject the entire choice if a target is missing, duplicated, stale, disabled or not offered.
+// Never downgrade a requested upload to another service or infer consent from a default/empty list.
+export function reviewedImageEngines(offers, ids, config) {
+  if (!Array.isArray(offers) || !Array.isArray(ids) || !ids.length) return [];
+  const enabled = enabledEngines(config);
+  const result = [];
+  for (const id of ids) {
+    const engine = enabled.find(item => item.id === id);
+    if (!engine || !offers.some(offer => offer.id === id) || result.includes(engine)) return [];
+    result.push(engine);
+  }
+  return result;
 }
 
 export function expandHome(path, home) {

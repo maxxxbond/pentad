@@ -17,6 +17,7 @@ import "../logic/progress-ring.mjs" as RingLogic
 Item {
     id: root
     property bool running: visible
+    property string accessibleName: "In progress"
     property color color: Theme.tokens.accent
     property real lineWidth: 2
     // How far the work is, 0..1, or a negative value while nobody can tell.
@@ -41,7 +42,7 @@ Item {
     implicitWidth: Metrics.panelIcon
     implicitHeight: Metrics.panelIcon
     Accessible.role: Accessible.ProgressBar
-    Accessible.name: "In progress"
+    Accessible.name: root.accessibleName
     Accessible.description: measured ? Math.round(progress * 100) + "%" : ""
 
     Timer {
@@ -174,19 +175,5 @@ Item {
         }
     }
 
-    SequentialAnimation on opacity {
-        running: root.running && !root.measured && Theme.tokens.reducedMotion
-        loops: Animation.Infinite
-        NumberAnimation {
-            from: 1
-            to: 0.45
-            duration: Motion.longDuration * 2
-        }
-        NumberAnimation {
-            from: 0.45
-            to: 1
-            duration: Motion.longDuration * 2
-        }
-        onStopped: root.opacity = 1
-    }
+    // In reduced motion the indeterminate arc stays still, without a repeating opacity pulse.
 }

@@ -16,6 +16,27 @@ export function connectivityName(value) { return connectivity.get(value) ?? 'unk
 export function failureReason(value) { return failures.get(value) ?? 'connection-failed'; }
 export function supportsPsk(value) { return value === 1 || value === 3 || value === 5; }
 
+// Only the confirmed WPA2-Personal path has this rule. Other security schemes
+// keep the native backend's validation, and intentional spaces are not stripped.
+export function validWifiPassword(securityLabel, password) {
+  if (securityLabel !== 'WPA2') return true;
+  if (typeof password !== 'string' || /[^ -~]/.test(password)) return false;
+  return password.length >= 8 && password.length <= 63
+    || password.length === 64 && !/[^0-9A-Fa-f]/.test(password);
+}
+
+export function wifiJoinRecovery(reason) {
+  switch (reason) {
+    case 'secrets-required': return { kind: 'password', message: '' };
+    case 'wifi-disconnected': return { kind: 'retry', message: 'Connection interrupted.' };
+    case 'authentication-timeout': return { kind: 'retry', message: 'The network did not answer in time.' };
+    case 'network-lost': return { kind: 'retry', message: 'The network is not in range.' };
+    case 'wifi-failed': case 'connection-failed':
+      return { kind: 'retry', message: 'Could not connect to this network.' };
+    default: return { kind: 'other', message: '' };
+  }
+}
+
 // 0 means no usable signal; 1..4 are the bars drawn in the network list.
 export function signalBars(percent) {
   if (!(percent > 0)) return 0;

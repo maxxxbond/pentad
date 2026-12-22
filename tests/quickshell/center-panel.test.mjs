@@ -405,3 +405,15 @@ test('the row shows on the bar only as wide as the island has made room', () => 
   assert.equal(Panel.barReveal(0.5, 20, 18, 575), 0);
   assert.equal(Panel.barReveal(0.9, 900, 18, 575), 575);
 });
+
+test('the Soon glance counts omitted rows and opens the first omitted occurrence day', () => {
+  const now=new Date(2026,11,21,8,0);
+  const rows=Array.from({length:7},(_,i)=>({title:'Entry '+i,allDay:false,
+    start:new Date(2026,11,21+i,9,0).toISOString(),end:new Date(2026,11,21+i,10,0).toISOString()}));
+  for (const n of [0,3,4,7]) {
+    const page=Panel.agendaPreview(rows.slice(0,n),now,'soon');
+    assert.deepEqual([page.rows.length,page.total,page.hidden],[Math.min(4,n),n,Math.max(0,n-4)]);
+    assert.equal(page.targetDay,n>4?'2026-12-25':'');
+  }
+  assert.equal(Panel.agendaPreview(rows,now,'today').total,1);
+});

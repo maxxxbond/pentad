@@ -118,6 +118,7 @@ Item {
     Component.onCompleted: probeLocalSend()
     // What the send card says once the files are on their way.
     property string sendDoneText: ""
+    property string sendFailureMessage: ""
 
     readonly property var organizer: stashServices ? stashServices.organizer || null : null
     readonly property date now: stashServices && stashServices.clock ? stashServices.clock.date : new Date()
@@ -474,10 +475,12 @@ Item {
             root.sendPhase = result && result.ok ? "done" : "idle";
             if (result && result.ok)
                 sendDoneShown.restart();
-            else
-                root.message = root.tr("Could not send to {name}.", {
+            else {
+                root.sendFailureMessage = root.tr("Could not send to {name}.", {
                     name: name
                 });
+                root.message = root.sendFailureMessage;
+            }
         });
         return true;
     }
@@ -734,6 +737,7 @@ Item {
             }
             now: root.now
             readOnly: root.readOnly
+            onCalendarOpened: root.closeRequested()
             onCountChanged: root.agendaCount = count
             Component.onCompleted: root.agendaCount = count
         }
@@ -751,6 +755,7 @@ Item {
             box: root.card("weather")
             weather: root.stashServices.weather || null
             settings: root.weatherSettings
+            now: root.now
             text: root.tr
             presented: root.presented && !!root.weatherSettings
         }
@@ -764,7 +769,7 @@ Item {
             text: root.tr
             readOnly: root.readOnly
             dragAwake: root.dragAwake
-            phase: root.sendPhase
+            phase: root.sendPhase === "idle" && root.message && root.message === root.sendFailureMessage ? "failed" : root.sendPhase
             doneText: root.sendDoneText
             allowing: root.firewallRequest !== ""
             onAction: name => root.phoneAction(name)

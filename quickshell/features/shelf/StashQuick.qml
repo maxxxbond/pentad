@@ -38,6 +38,8 @@ Item {
     readonly property var latest: StashLogic.newestFirst(entries)
     readonly property var photos: latest.filter(entry => root.isPhoto(entry)).slice(0, 6)
     readonly property var rows: latest.filter(entry => !root.isPhoto(entry)).slice(0, 3)
+    // Keep the photo shelf, but don't bury a newly dropped file, note or link under older photos.
+    readonly property bool leadWithRow: photos.length > 0 && rows.length > 0 && rows[0].id === latest[0].id
     signal closeRequested
     // The left panel presents the full view in place. Other hosts retain their normal window.
     property bool openInline: false
@@ -149,6 +151,24 @@ Item {
             root.receiveDrop(drop);
         }
     }
+    Component {
+        id: quickRow
+        StashRow {
+            id: row
+            required property var modelData
+            objectName: 'stash-quick-row-' + modelData.id
+            width: root.width
+            services: root.services
+            entry: modelData
+            info: root.infoFor(modelData)
+            sectionId: 'recent'
+            compact: true
+            // In the drawer's card (radius 22, inset 8) the rows are 14 px, like the tiles.
+            surfaceExtent: root.headed ? Metrics.radiusCard : Metrics.radiusPopover - 6
+            now: root.now
+            onOpened: root.openEntry(row.entry.id)
+        }
+    }
     Column {
         id: layout
         width: root.width
@@ -252,6 +272,10 @@ Item {
             maximumLineCount: 2
             elide: Text.ElideRight
         }
+        Repeater {
+            model: root.strip || !root.leadWithRow ? [] : root.rows.slice(0, 1)
+            delegate: quickRow
+        }
         // Inset like the rows' leads, so photos and row thumbnails share one edge.
         StashPhotoStrip {
             objectName: 'stash-quick-photos'
@@ -267,26 +291,11 @@ Item {
             onOpened: id => root.openEntry(id)
         }
         Column {
-            id: recent
             width: parent.width
-            visible: root.rows.length > 0
+            visible: root.rows.length > (root.leadWithRow ? 1 : 0)
             Repeater {
-                model: root.rows
-                delegate: StashRow {
-                    id: row
-                    required property var modelData
-                    objectName: 'stash-quick-row-' + modelData.id
-                    width: recent.width
-                    services: root.services
-                    entry: modelData
-                    info: root.infoFor(modelData)
-                    sectionId: 'recent'
-                    compact: true
-                    // In the drawer's card (radius 22, inset 8) the rows are 14 px, like the tiles.
-                    surfaceExtent: root.headed ? Metrics.radiusCard : Metrics.radiusPopover - 6
-                    now: root.now
-                    onOpened: root.openEntry(row.entry.id)
-                }
+                model: root.strip ? [] : root.leadWithRow ? root.rows.slice(1) : root.rows
+                delegate: quickRow
             }
         }
         PentadButton {

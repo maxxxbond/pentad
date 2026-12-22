@@ -15,6 +15,28 @@ Item {
     property var renderedGroups: groups
     property var expandedGroups: ({})
     property var expandedCards: ({})
+    property string readerKey: ""
+    property Item readerOrigin: null
+    readonly property bool privateContent: services && services.notifications && services.notifications.privacy === true
+    readonly property var readerRecord: readerKey !== "" && !privateContent
+        ? (history.find(function(record) { return record.key === readerKey; }) || null) : null
+    function openReader(key, origin) {
+        if (services.notifications.privacy) return;
+        readerOrigin = origin;
+        readerKey = key;
+    }
+    function closeReader(restore) {
+        const origin = readerOrigin;
+        readerKey = "";
+        readerOrigin = null;
+        if (restore && origin) Qt.callLater(function() {
+            if (root.presented && origin && origin.visible) origin.forceActiveFocus(Qt.BacktabFocusReason);
+        });
+    }
+    onPrivateContentChanged: if (privateContent && readerKey !== "") closeReader(false)
+    onHistoryChanged: if (readerKey !== "" && !history.some(function(record) {
+        return record.key === root.readerKey;
+    })) closeReader(false)
     property string scrollAnchorKey: ""
     property real scrollAnchorOffset: 0
     property int scrollAnchorIndex: 0
@@ -31,6 +53,8 @@ Item {
         ? Math.min(128, preferredHeight) : 28 + (statusLine.visible ? Metrics.space2 + statusLine.height : 0)
     readonly property bool healthyEmpty: history.length === 0 && notificationState.status === "available"
     clip: true
+
+    function showInboxStart() { list.positionViewAtBeginning(); }
 
     // A popup's reply lands here: unfold its group so the card can open the field.
     function revealReplyTarget() {
@@ -88,10 +112,13 @@ Item {
     }
     onGroupsChanged: updateRenderedGroups()
     onPresentedChanged: {
+        if (!presented) closeReader(false);
+        if (!services || !services.notifications) return;
         services.notifications.setCenterOpen(outputId, presented);
         services.notifications.setCenterPresented(outputId, presented);
     }
     onOutputIdChanged: {
+        if (!services || !services.notifications) return;
         services.notifications.setCenterOpen(outputId, presented);
         services.notifications.setCenterPresented(outputId, presented);
     }
@@ -150,7 +177,7 @@ Item {
 
     Column {
         anchors.fill: parent
-        visible: !root.healthyEmpty
+        visible: !root.healthyEmpty && !root.readerRecord
         spacing: Metrics.space2
         Item {
             width: parent.width
@@ -386,6 +413,9 @@ Item {
                             required property var modelData
                             services: root.services
                             record: modelData
+                            readerAvailable: true
+                            primaryLookupEnabled: root.presented && !root.readerRecord
+                            onFullTextRequested: function(origin) { root.openReader(modelData.key, origin); }
                             outputId: root.outputId
                             now: root.now
                             expanded: root.expandedCards[modelData.key] === true
@@ -424,4 +454,18 @@ Item {
             }
         }
     }
+
+    // Reading does not make the history row taller or lose the list's position. The reader and
+    // its text are destroyed immediately on Back, privacy mode, removal, or closing this panel.
+    Loader {
+        anchors.fill: parent
+        active: !!root.readerRecord
+        onLoaded: if (root.presented) item.forceActiveFocus(Qt.OtherFocusReason)
+        sourceComponent: NotificationReader {
+            services: root.services
+            record: root.readerRecord || ({})
+            onClosed: root.closeReader(true)
+        }
+    }
+
 }

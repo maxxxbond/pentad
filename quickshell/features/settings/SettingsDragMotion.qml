@@ -39,6 +39,7 @@ Item {
             errorText: root.line === "" ? "" : root.t(root.line)
             PentadProgressRing {
                 objectName: "settings-drag-motion-progress"
+                accessibleName: root.t("In progress")
                 visible: root.status.phase === "working"
                 running: visible
             }

@@ -13,7 +13,7 @@ it or its break runs. Weather and sending are not placed by default (sending mov
 panel's organizer (pinned to its bottom, where focus sessions also start), and the Stash stands at the top
 of the left drawer, with the tools sheet resting at the bottom under it. The island takes no drag: a file is
 dropped on the bar's left group, which opens the left drawer (`DragIngress`). The panel lays out `nowSheet()`; the agenda is still a widget a sheet
-can place.
+can place. Its Soon tab keeps four rows and uses the overflow count to open Calendar at the first day that has an omitted event.
 
 The panel is a notch: it shows one scene at a time, and the island grows into it. The island publishes
 every process it knows on `services.activity.processes` (`LiveIsland` `panelActivities`), and
@@ -90,11 +90,16 @@ the left drawer has no send row of its own.
 | Sound mix | under the player | `SoundMix`, while a game, voice chat or music plays and the song text is off. |
 | Focus | band, while a session runs | A knob on a road of dots, five minutes each: pull it right and a band stretches from its anchor, the value counts the minutes, letting go starts. A press starts the Settings length or ends the session that runs; the knob then stands where the time left reaches and the band runs down with it. |
 | Weather | band, not placed by default | The city as its name, the temperature as its value, the condition with today's high and low, for the first weather widget's city. |
-| Send | band, not placed by default | Files dropped on it leave the way Settings chooses (below). To the phone its value is the phone's charge with a line under it; Find my phone and Send clipboard stand in the line's place while the pointer is on the widget. |
+| Send | band, not placed by default | Files dropped on it leave the way Settings chooses (below). The headline is the current action or outcome; the phone's charge sits in a small battery chip. Find my phone and Send clipboard still occupy the bottom action rail. |
 | Stash | not here | The Stash stands at the top of the left drawer (`SidebarView`, `StashQuick`): the newest photos, the latest entries that drag out, and All of Stash. It takes drops, and gives way when the tools sheet opens or a tool is open. |
 
 Each widget holds its services (media, artwork, phone, mixer, weather) only while the panel is shown.
 Text uses the contract's roles only: values are `title` (20 px), names `body`, notes `caption`.
+
+Outside the sheet, the player's source strip keeps its carousel only where the actual names fit.
+A narrow strip gives the current source the whole middle slot; that button opens the other choices and
+the arrows still cycle. Browsers that report a distinct identity use it; otherwise same-family
+sources are numbered rather than guessing which profile is playing.
 
 ## Sending files
 

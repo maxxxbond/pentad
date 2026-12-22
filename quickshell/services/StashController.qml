@@ -23,6 +23,16 @@ QtObject {
     property var selectedIds: []
     property string selectionAnchor: ''
     property string draft: ''
+    property int draftRevision: 0
+    onDraftChanged: draftRevision++
+    property int submittedRevision: -1
+    property string draftRequest: ''
+    property var commandShelf: null
+    property var dropRequests: ({})
+    readonly property bool dropPending: Object.keys(dropRequests).length > 0
+    property var failedDrops: []
+    property int dropAdded: 0
+    property string dropNotice: ''
     property real contentY: 0
     // Section ids whose photo strip is expanded into a grid.
     property var expandedDays: []
@@ -34,6 +44,67 @@ QtObject {
 
     // show() was called while a toplevel window is already open: raise and focus it.
     signal focusRequested
+
+    // The draft and its receipt must survive moving between the sidebar, overlay and window.
+    function submitDraft(shelf) {
+        if (!draft.trim() || draftRequest) return false;
+        const revision = draftRevision;
+        commandShelf = shelf;
+        const id = shelf.addNote(draft);
+        if (!id) return false;
+        submittedRevision = revision;
+        draftRequest = id;
+        return true;
+    }
+
+    function queueDrop(shelf, request) {
+        if (!request) return false;
+        commandShelf = shelf;
+        const id = request.method === 'addUris' ? shelf.addUris(request.uris)
+            : request.method === 'addOffer' ? shelf.addOffer(request.offer) : '';
+        if (!id) return false;
+        if (!dropPending) dropAdded = 0;
+        dropNotice = '';
+        noticeTimer.stop();
+        dropRequests = Object.assign({}, dropRequests, { [id]: request });
+        return true;
+    }
+
+    function retryDrops(shelf) {
+        if (!failedDrops.length || dropPending) return false;
+        const retry = failedDrops;
+        failedDrops = [];
+        for (const request of retry)
+            if (!queueDrop(shelf, request)) failedDrops = failedDrops.concat([request]);
+        return dropPending;
+    }
+
+    property Connections shelfReceipts: Connections {
+        target: root.commandShelf
+        function onCommandFinished(id, result) {
+            if (id === root.draftRequest) {
+                if (result?.ok && root.draftRevision === root.submittedRevision) root.draft = '';
+                root.draftRequest = '';
+                root.submittedRevision = -1;
+            }
+            if (!Object.prototype.hasOwnProperty.call(root.dropRequests, id)) return;
+            const request = root.dropRequests[id];
+            const remaining = Object.assign({}, root.dropRequests);
+            delete remaining[id];
+            if (result?.ok) root.dropAdded += (result.added || []).length;
+            else root.failedDrops = root.failedDrops.concat([request]);
+            root.dropRequests = remaining;
+            if (!root.dropPending && !root.failedDrops.length) {
+                root.dropNotice = root.dropAdded ? 'added' : 'present';
+                root.noticeTimer.restart();
+            }
+        }
+    }
+
+    property Timer noticeTimer: Timer {
+        interval: 1400
+        onTriggered: root.dropNotice = ''
+    }
 
     function show() {
         if (root.visible) {

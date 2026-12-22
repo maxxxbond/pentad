@@ -75,6 +75,8 @@ Item {
     readonly property bool liveTextOn: choosingAction && screenshot.liveText.state !== 'idle'
     readonly property string cropKey: JSON.stringify(document.crop)
     onCropKeyChanged: {
+        if (searchChoosing)
+            searchPanel.resetChoice();
         if (screenshot.liveText.state !== 'idle')
             screenshot.clearLiveText();
     }
@@ -219,6 +221,14 @@ Item {
         rememberStyle();
         screenshot.close();
     }
+    // The area picker crops the frozen frame, not the editor's export. Never send original pixels
+    // underneath annotations (including live-text redactions); leave the edited document available.
+    function canSearchArea() {
+        if (!document.annotations.length)
+            return true;
+        localError = services.text('Save the edited image first. Image search uses the original selection.');
+        return false;
+    }
     function beginText(point, id) {
         editingTextId = id;
         textPoint = point;
@@ -329,6 +339,10 @@ Item {
             event.accepted = true;
             return;
         }
+        // Return/Ctrl+C must not invoke the editor's copy/export shortcut while choosing destinations.
+        // Focused rows and the explicit confirmation button handle their own activation first.
+        if (searchPanelWanted)
+            return;
         if (shortcutMatches(event, keys.undo)) {
             edit(Model.undo(document));
             event.accepted = true;
@@ -651,7 +665,15 @@ Item {
         services: root.services
         view: canvas
         liveText: root.screenshot.liveText
+        avoidStatus: actionBar.visible ? Qt.rect(actionBar.x, actionBar.y, actionBar.width, actionBar.height) : null
+        retryAllowed: !root.busy && root.screenshot.phase === 'editing'
         writeText: function (text, done) { return root.screenshot.copyText(text, done); }
+        onRetryRequested: {
+            if (liveTextLayer.retryAllowed && root.liveTextOn && root.screenshot.liveText.state === 'failed' && root.screenshot.liveText.retryable === true) {
+                root.screenshot.readText(root.document.crop);
+                root.forceActiveFocus();
+            }
+        }
         onRedactRequested: function (boxes) {
             let next = root.document;
             for (const box of boxes)
@@ -699,6 +721,8 @@ Item {
                     root.screenshot.readText(root.document.crop);
             } else if (id === 'copy' || id === 'save' || id === 'stash' || id === 'pin')
                 root.exportAction(id, true);
+            else if (id === 'image-search' && !root.canSearchArea())
+                return;
             else if (!root.screenshot.runAction(id, root.document.crop) && id !== 'record')
                 root.localError = root.services.text('Could not start this tool. Try again.');
             root.forceActiveFocus();
@@ -748,6 +772,7 @@ Item {
         visible: root.layersOpen && toolbar.visible
         services: root.services
         document: root.document
+        captureScope: root.capture.path || ''
         selectedId: canvas.selectedId
         busy: root.busy
         x: root.layersPos ? root.layersPos.x : root.layersAuto.x
@@ -780,7 +805,7 @@ Item {
     ScreenshotSearchPanel {
         id: searchPanel
         objectName: 'screenshot-search-panel'
-        visible: root.searchChoosing && !canvas.selecting && !root.busy
+        visible: root.searchPanelWanted && root.searchChoosing && !canvas.selecting && !root.busy
         services: root.services
         engines: root.screenshot.pickEngines
         x: root.searchPanelPos ? root.searchPanelPos.x : root.searchPanelAuto.x
@@ -791,9 +816,10 @@ Item {
                 y: Math.max(8, Math.min(root.height - height - 8, y))
             };
         }
+        onCancelRequested: root.requestClose()
         onSearchRequested: function (ids) {
-            root.searchChoosing = false;
-            root.screenshot.finishPick(root.document.crop, ids);
+            if (visible && root.canSearchArea() && root.screenshot.finishPick(root.document.crop, ids))
+                root.searchChoosing = false;
         }
     }
     ContinuousSurface {

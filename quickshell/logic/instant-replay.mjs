@@ -582,7 +582,10 @@ export function versionKey(path) {
 
 // The versions of one clip among `captures`: the original first, then the newest.
 export function versionsOf(captures, path) {
-  const key = versionKey(path);
+  return versionsForKey(captures, versionKey(path));
+}
+
+export function versionsForKey(captures, key) {
   return (Array.isArray(captures) ? captures : [])
     .filter(item => item && item.path && !Rules_isScreenshot(item) && versionKey(item.path) === key)
     .sort((a, b) => (madeAs(a.path) === '' ? 0 : 1) - (madeAs(b.path) === '' ? 0 : 1) || b.modified - a.modified);
@@ -617,6 +620,42 @@ export function groupVersions(captures) {
 }
 function Rules_isScreenshot(item) {
   return item.kind === 'screenshot';
+}
+
+// Extra visible clues for entries with the same label. The first clue that distinguishes an
+// entry wins; a stable ordinal within this group is the last fallback, never its filename.
+export function replayLabelNotes(items, labelOf, cluesOf, ordinalLabel) {
+  const groups = new Map();
+  const notes = Object.create(null);
+  for (const item of items) {
+    const label = labelOf(item);
+    const group = groups.get(label);
+    if (group) group.push(item);
+    else groups.set(label, [item]);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    let pending = group.map((item, index) => ({ path: item.path, index, clues: cluesOf(item) }));
+    const used = new Set();
+    const levels = Math.max(...pending.map(item => item.clues.length));
+    for (let level = 0; level < levels && pending.length; level++) {
+      const counts = new Map();
+      for (const item of pending) {
+        const clue = item.clues[level];
+        if (clue) counts.set(clue, (counts.get(clue) || 0) + 1);
+      }
+      pending = pending.filter(item => {
+        const clue = item.clues[level];
+        if (!clue || counts.get(clue) !== 1 || used.has(clue)) return true;
+        notes[item.path] = clue;
+        used.add(clue);
+        return false;
+      });
+    }
+    for (const item of pending)
+      notes[item.path] = [item.clues.find(Boolean), ordinalLabel(item.index + 1)].filter(Boolean).join('  ·  ');
+  }
+  return notes;
 }
 
 // Moves a capture to the desktop's trash (GIO, which Qt's GLib brings along), so a deletion can be

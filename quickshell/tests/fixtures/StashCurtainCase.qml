@@ -46,7 +46,12 @@ SidebarView {
             property var conversations: ({ demo: { id: 'demo', title: 'Desk setup', items: Array.from({ length: 35 },
                 (_, i) => ({ kind: i % 2 ? 'user' : 'assistant', id: 'msg-' + i, text: 'Message ' + i })) } })
             property var busy: ({})
+            property var replyDrafts: ({})
             function modelReady() { return true; }
+            function canForget() { return false; }
+            function rememberReply(id, text, outside) {
+                replyDrafts = Object.assign({}, replyDrafts, { [id]: { text, outside } });
+            }
         }
     }
 
