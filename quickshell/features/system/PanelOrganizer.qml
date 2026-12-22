@@ -7,6 +7,10 @@ Item {
     id: root
     required property var services
     required property var organizer
+    signal calendarOpened()
+    function openDate(day, occurrence, dayAgenda) {
+        if (organizer.openCalendarApp(day, occurrence, dayAgenda)) calendarOpened();
+    }
     property real expandedHeight: 340
     readonly property bool collapsed: organizer.document.collapsed
     readonly property string activeTab: organizer.document.tab
@@ -43,7 +47,8 @@ Item {
             height: 36
             spacing: Metrics.space2
             Item {
-                width: Math.max(0, parent.width - collapseButton.width - Metrics.space2)
+                width: Math.max(0, parent.width - collapseButton.width - Metrics.space2
+                    - (openApp.visible ? openApp.width + Metrics.space2 : 0))
                 height: parent.height
                 visible: !root.collapsed
                 PentadSegmented {
@@ -71,6 +76,20 @@ Item {
                 role: "caption"
                 elide: Text.ElideRight
                 anchors.verticalCenter: parent.verticalCenter
+            }
+            PentadButton {
+                id: openApp
+                objectName: "calendar-open-app"
+                visible: !root.collapsed && root.activeTab === "calendar"
+                width: 30
+                controlHeight: 30
+                anchors.verticalCenter: parent.verticalCenter
+                iconSize: Metrics.panelIcon
+                iconSource: Qt.resolvedUrl("../../assets/icons/material/stash/open-in-new-symbolic.svg")
+                accessibleName: root.services.text("Open calendar")
+                onClicked: root.openDate(root.organizer.selectedDayKey, null)
+                Keys.onReturnPressed: root.openDate(root.organizer.selectedDayKey, null)
+                Keys.onEnterPressed: root.openDate(root.organizer.selectedDayKey, null)
             }
             PentadButton {
                 id: collapseButton
@@ -116,6 +135,7 @@ Item {
             visible: !root.collapsed
             PanelCalendar {
                 id: calendar
+                onOpenRequested: function(day, occurrence, dayAgenda) { root.openDate(day, occurrence, dayAgenda); }
                 anchors.fill: parent
                 organizer: root.organizer
                 services: root.services

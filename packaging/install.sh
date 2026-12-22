@@ -38,6 +38,7 @@ case "$prefix" in
 esac
 launcher=$destdir$prefix/bin/pentad
 share=$destdir$prefix/share/pentad
+calendar_entry=$destdir$prefix/share/applications/org.pentad.Calendar.desktop
 fonts=$destdir$prefix/share/fonts/pentad
 legacy_helper=$destdir$prefix/lib/pentad/tools/recolor_wallpaper.py
 
@@ -89,6 +90,7 @@ if [ "$action" = uninstall ]; then
     grep -q 'pentad start' "$launcher" || fail "$launcher is not the Pentad launcher; leaving it in place."
     rm -f "$launcher"
   fi
+  rm -f "$calendar_entry"
   rm -rf "$share" "$fonts"
   remove_legacy_helper
   printf 'Removed Pentad from %s%s.\n' "$destdir" "$prefix"
@@ -143,6 +145,7 @@ fi
 mv -T "$staging" "$share/quickshell" || fail 'Could not put the new runtime in place.'
 rm -rf "$staging.old"
 install -Dm755 "$script_dir/scripts/pentad" "$launcher"
+install -Dm644 "$script_dir/packaging/org.pentad.Calendar.desktop" "$calendar_entry"
 remove_legacy_helper
 # Geist Mono as a system font, for terminals and editors. Links, so the font follows the runtime.
 mkdir -p "$fonts"

@@ -113,7 +113,10 @@ class InstallPackagingTests(unittest.TestCase):
         self.assertIn("pentad stop", refused.stderr)
         self.assertTrue(launcher.exists())
 
+        calendar = prefix / "share/applications/org.pentad.Calendar.desktop"
+        self.assertIn("Exec=pentad calendar", calendar.read_text(encoding="utf-8").splitlines())
         result = self.install("--uninstall")
+        self.assertFalse(calendar.exists())
         self.assertFalse(launcher.exists())
         self.assertFalse((prefix / "share/pentad").exists())
         self.assertIn("~/.config/pentad", result.stdout)

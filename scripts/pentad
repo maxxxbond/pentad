@@ -17,6 +17,7 @@ usage() {
     '  pentad adapter <check DIR|test DIR|run ID [--record FILE]>   (game adapters, see packages/game-adapters/v1)' \
     '  pentad timeline <mark KIND LABEL [--detail JSON] [--at MS]|read --from MS --to MS>   (marks on the replay timeline)' \
     '  pentad wallpaper <random|next|previous|set PATH> [--development | --path INSTALL_ROOT]' \
+    '  pentad calendar [YYYY-MM-DD] [--development | --path INSTALL_ROOT]' \
     '  pentad ping [--development | --path INSTALL_ROOT]' \
     '  pentad screenshot <capture|edit|copy|window|monitor|settings> [--development | --path INSTALL_ROOT]' \
     '  pentad panel <left|right|activity> <open|close|toggle> [--development | --path INSTALL_ROOT]' \
@@ -127,6 +128,14 @@ if [ "$command_name" = recolor-wallpaper ]; then
 fi
 ipc_payload='{}'
 case "$command_name" in
+  calendar)
+    case "${1-}" in
+      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+        ipc_payload=$(printf '{"date":"%s"}' "$1"); shift ;;
+      ''|--*) ;;
+      *) usage >&2; exit 2 ;;
+    esac
+    ;;
   screenshot)
     [ "$#" -ge 1 ] || { usage >&2; exit 2; }
     case "$1" in capture|edit|copy|window|monitor|settings) ;; *) usage >&2; exit 2 ;; esac
@@ -224,7 +233,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$command_name" in
-  start|stop|restart|status|logs|lock|doctor|setup|ping|panel|workspace-super|workspace-slot|overview|cheatsheet|window-switcher|hotkey|screenshot|wallpaper) ;;
+  start|stop|restart|status|logs|lock|doctor|setup|ping|calendar|panel|workspace-super|workspace-slot|overview|cheatsheet|window-switcher|hotkey|screenshot|wallpaper) ;;
   *) usage >&2; exit 2 ;;
 esac
 case "$command_name" in
@@ -415,7 +424,12 @@ $install_root" ;;
     sleep "${PENTAD_RESTART_DELAY:-1}"
   done
 else
-  reply=$("$qs_binary" ipc --path "$install_root" call pentad request "$command_name" "$ipc_payload")
+  rc=0
+  reply=$("$qs_binary" ipc --path "$install_root" call pentad request "$command_name" "$ipc_payload") || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    [ "$command_name" != calendar ] || echo 'Pentad Calendar needs the running Pentad shell. Start your Pentad session first.' >&2
+    exit "$rc"
+  fi
   printf '%s\n' "$reply"
   case "$reply" in '{"ok":false'*) exit 1 ;; esac
 fi

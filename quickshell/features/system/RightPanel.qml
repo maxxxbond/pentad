@@ -298,5 +298,6 @@ Item {
         height: root.organizerHeight
         services: root.services
         organizer: root.services.organizer
+        onCalendarOpened: root.services.popups.closeSurface("right", root.outputId)
     }
 }

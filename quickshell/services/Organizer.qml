@@ -12,7 +12,15 @@ QtObject {
     property string draftText: ""
     property string selectedDayKey: OrganizerLogic.dayKey(new Date())
     property string monthKey: selectedDayKey.slice(0, 7)
-    property var events: []
+    property var remoteEvents: []
+    readonly property var visibleRange: {
+        const month = OrganizerLogic.parseDayKey(monthKey + "-01");
+        if (!month) return null;
+        const dates = OrganizerLogic.monthDates(month, firstDayOfWeek);
+        const last = dates[41];
+        return { start: dates[0], end: new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1) };
+    }
+    readonly property var events: OrganizerLogic.localOccurrences(document.localEvents, visibleRange).concat(remoteEvents)
     property var sourceErrors: []
     property string error: ""
     property string notice: ""
@@ -31,9 +39,34 @@ QtObject {
     property var sourceUnsubscribers: []
     property string saveRequestId: ""
     property int saveRevision: 0
+    // Local editor drafts stay in the editor until the revision-checked file write succeeds.
+    property var eventWrite: null
+    readonly property bool localEventWritable: initialized && !config.preview && !persistenceDisabled
+        && !!config.documentStates.organizer && config.documentStates.organizer.kind === "ready"
     readonly property int incompleteCount: document.tasks.filter(function(task) { return !task.done; }).length
     readonly property var orderedTasks: OrganizerLogic.orderedTasks(document.tasks)
     signal commandFinished(string requestId, var result)
+
+    // A window route, not a second organizer: the shell, reminders and app share one service.
+    property bool calendarAppOpen: false
+    property string calendarAppDay: ""
+    property var calendarAppEvent: null
+    property bool calendarAppDayAgenda: false
+    signal calendarAppRouteRequested()
+    function openCalendarApp(day, occurrence, showDayAgenda) {
+        if (!OrganizerLogic.parseDayKey(day)) return false;
+        calendarAppDay = day;
+        calendarAppEvent = occurrence || null;
+        calendarAppDayAgenda = showDayAgenda === true;
+        calendarAppOpen = true;
+        calendarAppRouteRequested();
+        return true;
+    }
+    function closeCalendarApp() {
+        calendarAppOpen = false;
+        calendarAppEvent = null;
+        calendarAppDayAgenda = false;
+    }
 
     function nextRequestId() { return "organizer-" + (++serial); }
     function finish(requestId, result) { Qt.callLater(function() { commandFinished(requestId, result); }); }
@@ -86,17 +119,28 @@ QtObject {
         saving = true;
         saveQueued = false;
         saveRevision = localRevision;
-        saveRequestId = config.save("organizer", document);
+        saveRequestId = config.save("organizer", document, observedConfigRevision);
     }
     function handleConfigResult(requestId, result) {
         if (requestId !== saveRequestId) return;
-        saving = false;
+        const eventRequest = eventWrite;
+        eventWrite = null;
         saveRequestId = "";
+        if (eventRequest && result.ok) {
+            // A task/tab may have changed during the write. Keep it rather than replacing
+            // the entire organizer with the just-saved event snapshot.
+            document = Object.assign({}, document, { localEvents: eventRequest.entries });
+        }
+        saving = false;
         if (result.ok) {
             error = "";
             savedRevision = saveRevision;
-            observedConfigRevision = config.revisions.organizer || null;
+            observedConfigRevision = result.revision || config.revisions.organizer || null;
             if (localRevision === saveRevision) dirty = false;
+        } else if (eventRequest && !dirty) {
+            // No local change was published. Reload an external writer's version on conflict;
+            // other failures leave the last committed model usable and the editor can retry.
+            if (result.reason === "conflict") config.reload("organizer");
         } else if (result.reason === "conflict") {
             error = "organizer-conflict";
             persistenceDisabled = true;
@@ -107,11 +151,40 @@ QtObject {
         } else {
             error = "organizer-save-failed";
         }
+        if (eventRequest) finish(eventRequest.id, result.ok ? { ok: true, uid: eventRequest.uid }
+            : { ok: false, reason: result.reason || "io" });
         if (saveQueued || (dirty && !persistenceDisabled && result.ok && localRevision !== saveRevision)) {
             saveQueued = false;
             queueSave();
         }
     }
+    function changeEvent(input, remove) {
+        const id = nextRequestId();
+        if (!localEventWritable || dirty || saving) {
+            const reason = !initialized ? "loading" : !localEventWritable ? "read-only" : "busy";
+            finish(id, { ok: false, reason: reason });
+            return id;
+        }
+        let newId;
+        if (!remove && input && input.uid === undefined) {
+            const prefix = "event-" + Date.now().toString(36) + "-";
+            do { newId = prefix + (++taskSerial).toString(36); }
+            while (document.localEvents.some(entry => entry.uid === newId));
+        }
+        const change = OrganizerLogic.changeLocalEvents(document.localEvents, input, newId, remove);
+        if (!change.ok) {
+            finish(id, { ok: false, reason: change.reason });
+            return id;
+        }
+        eventWrite = { id: id, uid: change.uid, entries: change.entries };
+        saving = true;
+        saveRevision = localRevision;
+        saveRequestId = config.save("organizer", Object.assign({}, document, { localEvents: change.entries }),
+            observedConfigRevision);
+        return id;
+    }
+    function saveLocalEvent(input) { return changeEvent(input, false); }
+    function removeLocalEvent(uid) { return changeEvent({ uid: uid }, true); }
     function setTab(tab) {
         const requestId = nextRequestId();
         if (!initialized) { finish(requestId, { ok: false, reason: "loading" }); return requestId; }
@@ -180,6 +253,7 @@ QtObject {
         }
         persistenceDisabled = false;
         error = "";
+        observedConfigRevision = config.revisions.organizer || null;
         queueSave();
         finish(requestId, { ok: true, reason: "explicit-overwrite" });
         return requestId;
@@ -194,6 +268,7 @@ QtObject {
         error = "";
         dirty = true;
         localRevision++;
+        observedConfigRevision = config.revisions.organizer || null;
         queueSave();
         finish(requestId, { ok: true, reason: "explicit-recovery" });
         return requestId;
@@ -202,12 +277,10 @@ QtObject {
         if (!OrganizerLogic.parseDayKey(key)) return false;
         selectedDayKey = key;
         monthKey = key.slice(0, 7);
-        refreshEvents();
         return true;
     }
     function setMonth(date) {
         monthKey = OrganizerLogic.dayKey(new Date(date.getFullYear(), date.getMonth(), 1)).slice(0, 7);
-        refreshEvents();
     }
     function cancelSourceRead() {
         sourceGeneration++;
@@ -245,10 +318,8 @@ QtObject {
             },
         };
         sourceCancellation = cancellation;
-        const month = OrganizerLogic.parseDayKey(monthKey + "-01");
-        if (!month || !calendarSources || !calendarSources.length) { events = []; sourceErrors = []; return; }
-        const dates = OrganizerLogic.monthDates(month, firstDayOfWeek);
-        const range = { start: dates[0], end: new Date(dates[41].getFullYear(), dates[41].getMonth(), dates[41].getDate() + 1) };
+        const range = visibleRange;
+        if (!range || !calendarSources || !calendarSources.length) { remoteEvents = []; sourceErrors = []; return; }
         // The QML engine has no Promise.allSettled; each read settles into { source, items } or { source, failed }.
         Promise.all(calendarSources.map(function(source) {
             return Promise.resolve().then(function() { return source.read(range, cancellation); })
@@ -261,11 +332,11 @@ QtObject {
                 const source = result.source;
                 if (result.failed) { errors.push(String(source.label || source.id)); return; }
                 result.items.forEach(function(event) {
-                    nextEvents.push(Object.assign({}, event, { sourceId: source.id,
+                    nextEvents.push(Object.assign({}, event, { sourceId: source.id, editable: false, localUid: "",
                         color: OrganizerLogic.eventColor(event.color) || OrganizerLogic.eventColor(source.color) }));
                 });
             });
-            events = nextEvents;
+            remoteEvents = nextEvents;
             sourceErrors = errors;
         });
     }
@@ -276,8 +347,7 @@ QtObject {
         function onCommandFinished(requestId, result) { root.handleConfigResult(requestId, result); }
     }
     onCalendarSourcesChanged: connectSources()
-    onMonthKeyChanged: refreshEvents()
-    onFirstDayOfWeekChanged: refreshEvents()
+    onVisibleRangeChanged: refreshEvents()
     Component.onCompleted: { syncFromConfig(); connectSources(); }
     Component.onDestruction: { cancelSourceRead(); disconnectSources(); }
 }

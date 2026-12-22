@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Layouts
 import qs.components
 import qs.theme
 import "../../logic/organizer.mjs" as OrganizerLogic
@@ -11,261 +10,296 @@ Item {
     objectName: "panel-calendar"
     required property var organizer
     required property var services
-    readonly property int agendaRowHeight: 36
-    property int cellSize: Math.max(24, Math.min(36, Math.floor((height - 30 - 18 - 1 - 16 - agendaRowHeight
-        - (organizer.sourceErrors.length > 0 ? 16 + 4 : 0)) / 6)))
+    signal openRequested(string day, var occurrence, bool dayAgenda)
     readonly property date monthDate: OrganizerLogic.parseDayKey(organizer.monthKey + "-01") || new Date()
-    readonly property var dates: OrganizerLogic.monthDates(monthDate, organizer.firstDayOfWeek)
+    readonly property var dates: {
+        const grid = OrganizerLogic.monthDates(monthDate, organizer.firstDayOfWeek);
+        // Keep real complete weeks, not a gratuitous empty sixth row (or fifth in February).
+        while (grid.length > 28 && grid[grid.length - 7].getMonth() !== monthDate.getMonth()) grid.splice(-7);
+        return grid;
+    }
     readonly property var marks: OrganizerLogic.eventMarksByDay(organizer.events, dates)
     readonly property date selectedDate: OrganizerLogic.parseDayKey(organizer.selectedDayKey) || new Date()
     readonly property date today: services.clock.date
     readonly property string todayKey: OrganizerLogic.dayKey(today)
     readonly property var dayEvents: OrganizerLogic.eventsForDay(organizer.events, selectedDate)
-    function timeText(event) {
-        if (event.allDay) return services.text("All day");
-        const start = new Date(event.start), end = new Date(event.end);
-        const from = start.toLocaleTimeString(services.clock.locale, "HH:mm");
-        return OrganizerLogic.dayKey(start) === OrganizerLogic.dayKey(end)
-            ? from + " – " + end.toLocaleTimeString(services.clock.locale, "HH:mm") : from;
+    readonly property var peek: {
+        const timed = dayEvents.filter(function(e) { return !e.allDay; });
+        if (todayKey === organizer.selectedDayKey) {
+            const upcoming = timed.find(function(e) { return new Date(e.end).getTime() > root.today.getTime(); });
+            if (upcoming) return upcoming;
+            return dayEvents.find(function(e) { return e.allDay; }) || timed[timed.length - 1] || null;
+        }
+        return timed[0] || dayEvents[0] || null;
     }
-    implicitHeight: 330
+    readonly property bool sourceError: organizer.sourceErrors.length > 0
+    readonly property int cellsHigh: dates.length / 7
+    readonly property int cellSize: Math.max(20, Math.min(36, Math.floor((gridScroll.height - 44) / cellsHigh)))
+    readonly property bool selectedInGrid: dates.some(function(d) { return OrganizerLogic.dayKey(d) === root.organizer.selectedDayKey; })
+    implicitHeight: 276
+
+    function timeText(event) {
+        if (!event) return "";
+        if (event.allDay) return services.text("All day");
+        const start = new Date(event.start);
+        if (OrganizerLogic.dayKey(start) !== organizer.selectedDayKey) return services.text("Continues");
+        return start.toLocaleTimeString(services.clock.locale, Locale.ShortFormat);
+    }
+    function stepMonth(by) {
+        const year = monthDate.getFullYear(), target = monthDate.getMonth() + by;
+        const day = Math.min(selectedDate.getDate(), new Date(year, target + 1, 0).getDate());
+        organizer.setSelectedDay(OrganizerLogic.dayKey(new Date(year, target, day)));
+        gridScroll.contentY = 0;
+    }
     function focusSelectedDate() {
-        const key = organizer.selectedDayKey;
         for (let i = 0; i < dateRepeater.count; ++i) {
             const item = dateRepeater.itemAt(i);
-            if (item && item.key === key) { item.focusTarget.forceActiveFocus(Qt.TabFocusReason); return; }
+            if (!item || item.objectName !== "calendar-day-" + organizer.selectedDayKey) continue;
+            item.forceActiveFocus(Qt.TabFocusReason);
+            const y = item.mapToItem(calendarGrid, 0, 0).y;
+            if (y < gridScroll.contentY) gridScroll.contentY = Math.max(0, y);
+            else if (y + item.height > gridScroll.contentY + gridScroll.height)
+                gridScroll.contentY = Math.min(Math.max(0, gridScroll.contentHeight - gridScroll.height), y + item.height - gridScroll.height);
+            return;
         }
     }
 
-    Column {
-        anchors.fill: parent
-        spacing: Metrics.space1
-        Row {
+    Flickable {
+        id: gridScroll
+        anchors { top: parent.top; bottom: footer.top; left: parent.left; right: parent.right; bottomMargin: Metrics.space1 }
+        contentWidth: width
+        contentHeight: calendarGrid.height
+        clip: true
+        interactive: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        Column {
+            id: calendarGrid
             width: parent.width
-            height: 30
-            spacing: Metrics.space1
-            PentadText {
-                width: Math.max(0, parent.width - 3 * 28 - 3 * 4)
-                // Stand-alone form: a heading uses the nominative month name, not the genitive some languages use in "MMMM yyyy".
-                readonly property string monthName: root.services.clock.locale.standaloneMonthName(root.monthDate.getMonth(), Locale.LongFormat)
-                text: monthName.charAt(0).toLocaleUpperCase() + monthName.slice(1) + " " + root.monthDate.getFullYear()
-                role: "section"
-                font.weight: Font.DemiBold
-                wrapMode: Text.NoWrap
-                elide: Text.ElideRight
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            PentadButton {
-                objectName: "calendar-previous-month"; width: 28; controlHeight: 28; chevron: "left"; accessibleName: root.services.text("Previous month")
-                anchors.verticalCenter: parent.verticalCenter
-                onPressed: root.organizer.setMonth(new Date(root.monthDate.getFullYear(), root.monthDate.getMonth() - 1, 1))
-            }
-            PentadButton {
-                objectName: "calendar-today"; width: 28; controlHeight: 28; iconSize: Metrics.textSection; iconSource: Qt.resolvedUrl("../../assets/icons/material/radio-button-checked-symbolic.svg"); accessibleName: root.services.text("Today")
-                anchors.verticalCenter: parent.verticalCenter
-                onPressed: root.organizer.setSelectedDay(root.todayKey)
-            }
-            PentadButton {
-                objectName: "calendar-next-month"; width: 28; controlHeight: 28; chevron: "right"; accessibleName: root.services.text("Next month")
-                anchors.verticalCenter: parent.verticalCenter
-                onPressed: root.organizer.setMonth(new Date(root.monthDate.getFullYear(), root.monthDate.getMonth() + 1, 1))
-            }
-        }
-        Row {
-            width: parent.width
-            height: 18
-            Repeater {
-                model: root.dates.slice(0, 7)
-                delegate: PentadText {
-                    required property var modelData
-                    width: parent.width / 7
-                    text: modelData.toLocaleDateString(root.services.clock.locale, "ddd")
-                    role: "caption"
-                    color: Theme.tokens.textMuted
-                    horizontalAlignment: Text.AlignHCenter
+            Row {
+                height: 28
+                width: parent.width
+                spacing: Metrics.space1
+                PentadText {
+                    width: Math.max(0, parent.width - 3 * (28 + Metrics.space1))
+                    readonly property string monthName: root.services.clock.locale.standaloneMonthName(root.monthDate.getMonth(), Locale.LongFormat)
+                    text: monthName.charAt(0).toLocaleUpperCase() + monthName.slice(1) + " " + root.monthDate.getFullYear()
+                    role: "section"
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                PentadButton {
+                    objectName: "calendar-previous-month"; width: 28; controlHeight: 28; chevron: "left"
+                    accessibleName: root.services.text("Previous month")
+                    onClicked: root.stepMonth(-1)
+                }
+                PentadButton {
+                    objectName: "calendar-today"; width: 28; controlHeight: 28; iconSize: Metrics.panelIcon
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/radio-button-checked-symbolic.svg")
+                    accessibleName: root.services.text("Today")
+                    onClicked: root.organizer.setSelectedDay(root.todayKey)
+                }
+                PentadButton {
+                    objectName: "calendar-next-month"; width: 28; controlHeight: 28; chevron: "right"
+                    accessibleName: root.services.text("Next month")
+                    onClicked: root.stepMonth(1)
                 }
             }
-        }
-        GridLayout {
-            id: monthGrid
-            objectName: "panel-calendar-dates"
-            width: parent.width
-            height: root.cellSize * 6
-            columns: 7
-            rowSpacing: 0
-            columnSpacing: 0
-            Repeater {
-                id: dateRepeater
-                model: root.dates
-                delegate: Item {
-                    id: dateCell
-                    required property var modelData
-                    readonly property string key: OrganizerLogic.dayKey(modelData)
-                    readonly property bool selected: key === root.organizer.selectedDayKey
-                    readonly property bool isToday: key === root.todayKey
-                    readonly property bool currentMonth: modelData.getMonth() === root.monthDate.getMonth()
-                    readonly property var dayMarks: root.marks[key] || []
-                    readonly property var focusTarget: dayButton
-                    Layout.preferredWidth: monthGrid.width / 7
-                    Layout.preferredHeight: root.cellSize
-                    Button {
+            Row {
+                width: parent.width
+                height: 16
+                Repeater {
+                    model: root.dates.slice(0, 7)
+                    delegate: PentadText {
+                        required property var modelData
+                        width: calendarGrid.width / 7
+                        text: modelData.toLocaleDateString(root.services.clock.locale, "ddd")
+                        role: "caption"
+                        color: Theme.tokens.textMuted
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+                }
+            }
+            Grid {
+                id: monthGrid
+                objectName: "panel-calendar-dates"
+                width: parent.width
+                columns: 7
+                Repeater {
+                    id: dateRepeater
+                    model: root.dates
+                    delegate: Button {
                         id: dayButton
-                        anchors.centerIn: parent
-                        width: Math.min(root.cellSize - 2, monthGrid.width / 7 - 2)
-                        height: width
+                        required property var modelData
+                        readonly property string key: OrganizerLogic.dayKey(modelData)
+                        readonly property bool selected: key === root.organizer.selectedDayKey
+                        readonly property bool isToday: key === root.todayKey
+                        readonly property bool currentMonth: modelData.getMonth() === root.monthDate.getMonth()
+                        readonly property var dayMarks: root.marks[key] || []
+                        objectName: "calendar-day-" + key
+                        width: monthGrid.width / 7
+                        height: root.cellSize
                         padding: 0
-                        text: String(dateCell.modelData.getDate())
-                        focusPolicy: Qt.TabFocus
-                        Accessible.name: dateCell.modelData.toLocaleDateString(root.services.clock.locale, "dddd d MMMM yyyy")
-                        // Selection is a neutral tonal circle; the accent only colours today's number.
-                        background: Rectangle {
-                            radius: width / 2
-                            color: dateCell.selected ? Theme.tokens.surfaceOverlay
-                                : dayButton.hovered ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.5) : "transparent"
-                            border.width: dayButton.visualFocus ? Metrics.focusRing : 0
-                            border.color: Theme.tokens.accent
+                        text: String(modelData.getDate())
+                        focusPolicy: activeFocus || selected || (!root.selectedInGrid && currentMonth && modelData.getDate() === 1) ? Qt.StrongFocus : Qt.ClickFocus
+                        Accessible.name: modelData.toLocaleDateString(root.services.clock.locale, "dddd d MMMM yyyy")
+                        Accessible.selectable: true
+                        Accessible.selected: selected
+                        PentadButtonCursor {}
+                        background: Item {
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width, Math.max(height + Metrics.space2, 28))
+                                height: Math.max(18, parent.height - 2)
+                                radius: height / 2
+                                color: dayButton.selected || dayButton.visualFocus
+                                    ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, dayButton.visualFocus ? 0.32 : 0.18))
+                                    : dayButton.hovered ? Theme.tokens.surfaceOverlay : "transparent"
+                            }
                         }
                         contentItem: Item {
-                            Text {
-                                textFormat: Text.PlainText
-                                anchors.fill: parent
-                                anchors.bottomMargin: Metrics.space1
+                            PentadText {
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: dayButton.dayMarks.length ? -2 : 0
                                 text: dayButton.text
-                                color: dateCell.isToday ? Theme.tokens.accent
-                                    : dateCell.currentMonth ? Theme.tokens.text : Theme.tokens.textMuted
-                                font.family: Theme.tokens.fontFamily
-                                font.pixelSize: Metrics.textCaption
-                                font.weight: dateCell.isToday || dateCell.selected ? Font.DemiBold : Font.Normal
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
+                                role: "caption"
+                                color: dayButton.isToday ? Theme.tokens.accent : dayButton.currentMonth ? Theme.tokens.text : Theme.tokens.textMuted
+                                font.weight: dayButton.isToday || dayButton.selected ? Font.DemiBold : Font.Normal
                             }
                             Row {
                                 anchors.bottom: parent.bottom
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottomMargin: root.cellSize >= 28 ? 3 : 2
-                                spacing: 2
-                                opacity: dateCell.currentMonth ? 1 : 0.5
+                                anchors.bottomMargin: root.cellSize >= 28 ? 3 : 1
+                                spacing: Metrics.space1 / 2
                                 Repeater {
-                                    model: dateCell.dayMarks
+                                    model: dayButton.dayMarks
                                     delegate: Rectangle {
                                         required property var modelData
-                                        width: 4
-                                        height: 4
-                                        radius: 2
+                                        width: 3; height: 3; radius: width / 2
                                         color: modelData || Theme.tokens.accent
                                     }
                                 }
                             }
                         }
-                        onPressed: root.organizer.setSelectedDay(dateCell.key)
+                        onClicked: root.organizer.setSelectedDay(key)
                         Keys.onPressed: function(event) {
-                            const day = dateCell.modelData;
+                            const day = dayButton.modelData;
                             let date = new Date(day.getFullYear(), day.getMonth(), day.getDate());
                             if (event.key === Qt.Key_Left) date.setDate(date.getDate() - 1);
                             else if (event.key === Qt.Key_Right) date.setDate(date.getDate() + 1);
                             else if (event.key === Qt.Key_Up) date.setDate(date.getDate() - 7);
                             else if (event.key === Qt.Key_Down) date.setDate(date.getDate() + 7);
-                            else if (event.key === Qt.Key_Home) date = new Date(root.today.getFullYear(), root.today.getMonth(), root.today.getDate());
-                            else if (event.key === Qt.Key_PageUp) date = new Date(date.getFullYear(), date.getMonth() - 1, Math.min(date.getDate(), new Date(date.getFullYear(), date.getMonth(), 0).getDate()));
-                            else if (event.key === Qt.Key_PageDown) date = new Date(date.getFullYear(), date.getMonth() + 1, Math.min(date.getDate(), new Date(date.getFullYear(), date.getMonth() + 2, 0).getDate()));
-                            else return;
-                            event.accepted = true;
+                            else if (event.key === Qt.Key_Home) date = root.today;
+                            else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                                root.stepMonth(event.key === Qt.Key_PageUp ? -1 : 1);
+                                Qt.callLater(root.focusSelectedDate); event.accepted = true; return;
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                root.openRequested(dayButton.key, null, false); event.accepted = true; return;
+                            } else return;
                             root.organizer.setSelectedDay(OrganizerLogic.dayKey(date));
                             Qt.callLater(root.focusSelectedDate);
+                            event.accepted = true;
                         }
                     }
                 }
             }
         }
-        Rectangle { width: parent.width; height: 1; color: Theme.tokens.outline; opacity: 0.5 }
+    }
+
+    Column {
+        id: footer
+        objectName: "panel-calendar-agenda"
+        anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+        spacing: Metrics.space1 / 2
+        Rectangle { width: parent.width; height: 1; color: Theme.tokens.outline; opacity: 0.45 }
         PentadText {
             width: parent.width
-            visible: root.organizer.sourceErrors.length > 0
-            text: root.services.text("Some calendars could not be loaded")
             role: "caption"
             color: Theme.tokens.textMuted
-            wrapMode: Text.NoWrap
+            text: (root.organizer.selectedDayKey === root.todayKey ? root.services.text("Today") + " · " : "")
+                + root.selectedDate.toLocaleDateString(root.services.clock.locale, "ddd d MMM")
             elide: Text.ElideRight
+            wrapMode: Text.NoWrap
         }
-        Flickable {
-            objectName: "panel-calendar-agenda"
+        Row {
+            id: peekRow
             width: parent.width
-            height: Math.max(0, parent.height - y)
-            visible: height >= root.agendaRowHeight
-            clip: true
-            contentHeight: agenda.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: agenda
-                width: parent.width
-                spacing: Metrics.space1
-                Repeater {
-                    model: root.dayEvents
-                    delegate: ContinuousSurface {
-                        id: eventRow
-                        required property var modelData
-                        readonly property color markColor: modelData.color || Theme.tokens.accent
-                        width: agenda.width
-                        height: root.agendaRowHeight
-                        fill: Theme.tokens.surfaceOverlay
-                        extent: height / 2
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: modelData.title + ", " + root.timeText(modelData)
-                        Rectangle {
-                            id: markCircle
-                            x: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 28
-                            height: 28
-                            radius: width / 2
-                            color: Qt.alpha(eventRow.markColor, 0.18)
-                            PentadIcon {
-                                anchors.centerIn: parent
-                                source: Qt.resolvedUrl("../../assets/icons/material/tools/schedule-symbolic.svg")
-                                pixelSize: Metrics.textBody
-                                color: eventRow.markColor
-                                Accessible.ignored: true
-                            }
-                        }
-                        Column {
-                            anchors.left: markCircle.right
-                            anchors.leftMargin: Metrics.space2
-                            anchors.right: parent.right
-                            anchors.rightMargin: Metrics.space4
-                            anchors.verticalCenter: parent.verticalCenter
-                            PentadText {
-                                width: parent.width
-                                solid: true
-                                text: eventRow.modelData.title
-                                textFormat: Text.PlainText
-                                role: "caption"
-                                font.weight: Font.DemiBold
-                                wrapMode: Text.NoWrap
-                                elide: Text.ElideRight
-                            }
-                            PentadText {
-                                width: parent.width
-                                solid: true
-                                text: root.timeText(eventRow.modelData)
-                                role: "caption"
-                                color: Theme.tokens.textMuted
-                                wrapMode: Text.NoWrap
-                                elide: Text.ElideRight
-                            }
-                        }
+            height: 28
+            spacing: Metrics.space1
+            Button {
+                id: eventButton
+                objectName: "calendar-peek-event"
+                visible: !!root.peek
+                width: Math.max(0, parent.width - (overflow.visible ? overflow.width + parent.spacing : 0))
+                height: parent.height
+                padding: Metrics.space2
+                topPadding: 0; bottomPadding: 0
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: root.peek ? root.peek.title + ", " + root.timeText(root.peek) : ""
+                PentadButtonCursor {}
+                background: Rectangle {
+                    radius: height / 2
+                    color: eventButton.visualFocus || eventButton.hovered
+                        ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, 0.14)) : Theme.tokens.surfaceOverlay
+                }
+                contentItem: Row {
+                    id: peekContents
+                    spacing: Metrics.space1
+                    PentadText {
+                        id: timeLabel
+                        width: Math.min(implicitWidth, peekContents.width * 0.35)
+                        anchors.verticalCenter: parent.verticalCenter
+                        role: "caption"; color: Theme.tokens.textMuted
+                        text: root.timeText(root.peek)
+                        wrapMode: Text.NoWrap; elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 5; height: 5; radius: width / 2
+                        color: (root.peek && root.peek.color) || Theme.tokens.accent
+                    }
+                    PentadText {
+                        width: Math.max(0, parent.width - timeLabel.width - 5 - 2 * parent.spacing)
+                        anchors.verticalCenter: parent.verticalCenter
+                        role: "caption"; font.weight: Font.DemiBold
+                        text: root.peek ? root.peek.title : ""
+                        wrapMode: Text.NoWrap; elide: Text.ElideRight
                     }
                 }
-                PentadText {
-                    visible: root.dayEvents.length === 0
-                    width: parent.width
-                    height: root.agendaRowHeight
-                    text: root.services.text("No events")
-                    role: "caption"
-                    color: Theme.tokens.textMuted
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                onClicked: if (root.peek) root.openRequested(root.organizer.selectedDayKey, root.peek, false)
+                Keys.onReturnPressed: if (root.peek) root.openRequested(root.organizer.selectedDayKey, root.peek, false)
+                Keys.onEnterPressed: if (root.peek) root.openRequested(root.organizer.selectedDayKey, root.peek, false)
             }
+            PentadButton {
+                id: overflow
+                objectName: "calendar-peek-more"
+                visible: root.dayEvents.length > 1
+                width: Math.min(parent.width * 0.3, Math.max(32, implicitWidth))
+                controlHeight: 28
+                text: root.services.text("+{count}", { count: Math.max(0, root.dayEvents.length - 1) })
+                accessibleName: root.services.text("Show all events for this day")
+                onClicked: root.openRequested(root.organizer.selectedDayKey, null, true)
+                Keys.onReturnPressed: root.openRequested(root.organizer.selectedDayKey, null, true)
+                Keys.onEnterPressed: root.openRequested(root.organizer.selectedDayKey, null, true)
+            }
+            PentadText {
+                visible: !root.peek
+                width: parent.width; height: parent.height
+                role: "caption"; color: Theme.tokens.textMuted
+                text: root.sourceError ? root.services.text("Calendar unavailable") : root.services.text("No events")
+                verticalAlignment: Text.AlignVCenter
+                wrapMode: Text.NoWrap; elide: Text.ElideRight
+            }
+        }
+        PentadText {
+            visible: root.sourceError && !!root.peek
+            width: parent.width
+            text: root.services.text("Some calendars could not be loaded")
+            role: "caption"; color: Theme.tokens.textMuted
+            wrapMode: Text.NoWrap; elide: Text.ElideRight
         }
     }
 }

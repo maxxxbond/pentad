@@ -216,7 +216,7 @@ test('the default chat placement validates against the chat manifest', async () 
 test('organizer state is strict and preserves its bounded document shape', () => {
   const value = { schemaVersion: 1, tab: 'tasks', collapsed: true,
     tasks: [{ id: 'one', text: 'Task', done: false, createdAt: 10 }] };
-  assert.deepEqual(parseDocument('organizer', JSON.stringify(value)), { ok: true, value });
+  assert.deepEqual(parseDocument('organizer', JSON.stringify(value)), { ok: true, value: { ...value, localEvents: [] } });
   assert.equal(parseDocument('organizer', JSON.stringify({ ...value, tasks: [
     value.tasks[0], value.tasks[0],
   ] })).ok, false);

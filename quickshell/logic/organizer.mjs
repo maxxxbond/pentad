@@ -1,8 +1,16 @@
+// Local calendar entries are series, never pre-expanded copies. Nothing here writes a subscribed calendar.
+export const maxLocalEvents = 256;
+export const maxLocalReminderMinutes = 28 * 24 * 60;
+const dayMs = 86400000;
+const dateTimePattern = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+const civilDays = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / dayMs;
+
 export const DEFAULT_ORGANIZER = Object.freeze({
   schemaVersion: 1,
   tab: 'calendar',
   collapsed: false,
   tasks: [],
+  localEvents: [],
 });
 
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -84,12 +92,21 @@ export function parseOrganizer(value) {
   if (!object(value) || value.schemaVersion !== 1 || !organizerTabs.includes(value.tab)
     || typeof value.collapsed !== 'boolean' || !Array.isArray(value.tasks) || value.tasks.length > 500)
     throw new TypeError('Invalid organizer document');
-  const ids = new Set();
+  // Existing v1 organizer files have no local calendar. Never treat a malformed collection as empty.
+  const entries = value.localEvents === undefined ? [] : value.localEvents;
+  if (!Array.isArray(entries) || entries.length > maxLocalEvents) throw new TypeError('Invalid local calendar');
+  const ids = new Set(), eventIds = new Set();
   return {
     schemaVersion: 1,
     tab: value.tab,
     collapsed: value.collapsed,
     tasks: value.tasks.map((task) => validateTask(task, ids)),
+    localEvents: entries.map(entry => {
+      const row = localEvent(entry, entry && entry.uid);
+      if (eventIds.has(row.uid)) throw new TypeError('Duplicate local event');
+      eventIds.add(row.uid);
+      return row;
+    }),
   };
 }
 
@@ -118,4 +135,89 @@ export function removeTask(tasks, id) {
 
 export function orderedTasks(tasks) {
   return tasks.slice().sort((a, b) => Number(a.done) - Number(b.done) || a.createdAt - b.createdAt);
+}
+
+function instant(value) {
+  const match = typeof value === 'string' && dateTimePattern.exec(value);
+  // Date.parse normalizes some nonexistent dates (e.g. February 30). Reject instead.
+  if (!match || !parseDayKey(match[1])) return null;
+  const time = new Date(value);
+  return Number.isFinite(time.getTime()) ? time : null;
+}
+
+function localEvent(input, uid) {
+  if (!object(input) || typeof uid !== 'string' || !/^event-[a-z0-9-]{1,60}$/.test(uid)
+    || typeof input.title !== 'string' || !input.title.trim() || input.title.length > 200
+    || typeof input.allDay !== 'boolean') throw new TypeError('Invalid local event');
+  const { allDay } = input;
+  const note = input.note === undefined ? '' : input.note;
+  const repeat = input.repeat === undefined ? 'none' : input.repeat;
+  const reminderMinutes = input.reminderMinutes === undefined ? null : input.reminderMinutes;
+  const from = allDay ? parseDayKey(input.start) : instant(input.start);
+  const to = allDay ? parseDayKey(input.end) : instant(input.end);
+  if (!from || !to || to <= from || typeof note !== 'string' || note.length > 2048
+    || !['none', 'daily', 'weekly', 'monthly'].includes(repeat)
+    || (repeat !== 'none' && civilDays(to) - civilDays(from) > 31)
+    || (reminderMinutes !== null && (!Number.isInteger(reminderMinutes) || reminderMinutes < 0
+      || reminderMinutes > maxLocalReminderMinutes))) throw new TypeError('Invalid local event');
+  return { uid, title: input.title.trim(), allDay, start: allDay ? input.start : from.toISOString(),
+    end: allDay ? input.end : to.toISOString(), note, repeat, reminderMinutes };
+}
+
+// Omitting uid creates; specifying uid edits only an existing local series. The service supplies
+// newId on create. Absence, including a stale edit from another window, is never an implicit create.
+export function changeLocalEvents(entries, input, newId, remove = false) {
+  if (!object(input)) return { ok: false, reason: 'invalid' };
+  const existing = input.uid !== undefined;
+  const uid = existing ? input.uid : newId;
+  const index = entries.findIndex(entry => entry.uid === uid);
+  if ((existing || remove) && index < 0) return { ok: false, reason: 'missing' };
+  if (!existing && (entries.length >= maxLocalEvents || index >= 0)) return { ok: false, reason: 'full' };
+  if (remove) return { ok: true, uid, entries: entries.filter(entry => entry.uid !== uid) };
+  let row;
+  try { row = localEvent(input, uid); } catch (_) { return { ok: false, reason: 'invalid' }; }
+  const next = entries.slice();
+  if (existing) next[index] = row; else next.push(row);
+  return { ok: true, uid, entries: next };
+}
+
+function shiftOccurrence(base, repeat, index) {
+  if (!index) return base; // Preserve the exact first instant, including the second hour of a fall-back.
+  const result = new Date(base.getTime());
+  if (repeat === 'monthly') {
+    result.setMonth(result.getMonth() + index);
+    if (result.getDate() !== base.getDate()) return null; // No February 31st; never drift into March.
+  } else result.setDate(result.getDate() + index * (repeat === 'weekly' ? 7 : 1));
+  // Skip a wall-clock time that does not exist when the clock jumps forward.
+  return result.getHours() === base.getHours() && result.getMinutes() === base.getMinutes() ? result : null;
+}
+
+export function localOccurrences(entries, range) {
+  if (!range || !(range.start instanceof Date) || !(range.end instanceof Date)) return [];
+  const low = range.start.getTime(), high = range.end.getTime();
+  // Consumers request at most a six-week grid or a rolling reminder window. Never iterate
+  // from the original start year or expand an unbounded interval from a malformed caller.
+  if (!Number.isFinite(low) || !Number.isFinite(high) || high <= low || high - low > 93 * dayMs) return [];
+  const rows = [];
+  for (const series of entries || []) {
+    const first = eventDate(series.start, series.allDay), last = eventDate(series.end, series.allDay);
+    const duration = last.getTime() - first.getTime(), days = civilDays(last) - civilDays(first);
+    const floor = new Date(low - (series.allDay ? (days + 1) * dayMs : duration) - dayMs);
+    const indexAt = date => series.repeat === 'monthly'
+      ? (date.getFullYear() - first.getFullYear()) * 12 + date.getMonth() - first.getMonth()
+      : Math.floor((civilDays(date) - civilDays(first)) / (series.repeat === 'weekly' ? 7 : 1));
+    const begin = series.repeat === 'none' ? 0 : Math.max(0, indexAt(floor));
+    const end = series.repeat === 'none' ? 0 : indexAt(range.end) + 1;
+    for (let index = begin; index <= end; index++) {
+      const from = shiftOccurrence(first, series.repeat, index);
+      if (!from || from.getTime() >= high) continue;
+      const to = new Date(from.getTime() + duration);
+      if (series.allDay) { to.setTime(from.getTime()); to.setDate(to.getDate() + days); }
+      if (to.getTime() <= low) continue;
+      const start = series.allDay ? dayKey(from) : from.toISOString();
+      rows.push(Object.assign({}, series, { id: series.uid + '@' + start, sourceId: 'pentad-local',
+        localUid: series.uid, editable: true, start, end: series.allDay ? dayKey(to) : to.toISOString() }));
+    }
+  }
+  return rows;
 }

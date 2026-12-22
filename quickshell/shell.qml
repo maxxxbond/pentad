@@ -58,6 +58,27 @@ ShellRoot {
         }
     }
     Loader {
+        id: calendarLoader
+        active: false
+        property bool requested: root.services.organizer.calendarAppOpen
+        // A URL loader with initial properties keeps calendar UI and its imports out of the
+        // shell startup path; re-opening an existing window only sends the organizer route signal.
+        function syncWindow() {
+            if (requested && !active) {
+                setSource(Qt.resolvedUrl("shell/CalendarWindow.qml"), { services: root.services });
+                active = true;
+            } else if (!requested && active) {
+                active = false;
+                source = "";
+            }
+        }
+        onRequestedChanged: syncWindow()
+        Component.onCompleted: syncWindow()
+        onStatusChanged: if (status === Loader.Error) Qt.callLater(function() {
+            if (calendarLoader.status === Loader.Error) root.services.organizer.closeCalendarApp();
+        })
+    }
+    Loader {
         active: root.services.settings.open
         sourceComponent: Component {
             SettingsWindow { services: root.services }

@@ -9,6 +9,11 @@ ShellRoot {
     property int phase: 0
     property var checks: []
     property var stableDocument: null
+    property string pendingEvent: ""
+    property string eventUid: ""
+    property var eventReplies: ({})
+    property var eventDraft: ({ title: "Lunch", start: "2026-12-21", end: "2026-12-22",
+        allDay: true, repeat: "weekly", reminderMinutes: null })
     property QtObject fakeConfig: QtObject {
         property bool preview: false
         property bool failWrites: true
@@ -36,7 +41,12 @@ ShellRoot {
         }
         function reload(name) { return 'fixture-read'; }
     }
-    property Organizer organizer: Organizer { config: root.fakeConfig }
+    property Organizer organizer: Organizer {
+        config: root.fakeConfig
+        onCommandFinished: function (id, reply) {
+            root.eventReplies = Object.assign({}, root.eventReplies, { [id]: reply });
+        }
+    }
     function check(name, passed) { checks = checks.concat([{ name: name, passed: passed }]); }
     function finish() {
         console.log('PENTAD_TEST ' + JSON.stringify({
@@ -115,7 +125,44 @@ ShellRoot {
                 root.check('failing-calendar-source-keeps-other-events',
                     root.organizer.events.length === 1 && root.organizer.events[0].color === '#4FA3F7'
                     && root.organizer.events[0].sourceId === 'fixture-ok'
+                    && root.organizer.events[0].editable === false && !root.organizer.events[0].localUid
                     && JSON.stringify(root.organizer.sourceErrors) === JSON.stringify(['Broken']));
+                root.organizer.setSelectedDay("2026-12-21");
+                root.pendingEvent = root.organizer.saveLocalEvent(root.eventDraft);
+                root.check("event-not-confirmed-or-published-before-storage", !root.eventReplies[root.pendingEvent]
+                    && root.organizer.document.localEvents.length === 0);
+                root.organizer.addTask("While the event is saving");
+                root.phase = 8;
+                return;
+            }
+            if (root.phase === 8) {
+                if (root.organizer.saving || !root.eventReplies[root.pendingEvent]) return;
+                const reply = root.eventReplies[root.pendingEvent];
+                root.eventUid = reply.uid || "";
+                root.check("event-and-concurrent-task-both-persist", reply.ok && !!root.eventUid
+                    && root.fakeConfig.documents.organizer.tasks.length === 2
+                    && root.fakeConfig.documents.organizer.localEvents[0].uid === root.eventUid);
+                root.check("one-editable-series-with-distinct-occurrences", root.organizer.events.filter(e => e.editable).length > 1
+                    && root.organizer.events.filter(e => e.editable).every(e => e.localUid === root.eventUid));
+                root.fakeConfig.failWrites = true;
+                root.pendingEvent = root.organizer.saveLocalEvent(Object.assign({}, root.eventDraft, { uid: root.eventUid, title: "Unsaved" }));
+                root.phase = 9;
+                return;
+            }
+            if (root.phase === 9) {
+                if (!root.eventReplies[root.pendingEvent]) return;
+                root.check("event-write-error-preserves-committed-series", root.eventReplies[root.pendingEvent].reason === "io"
+                    && root.organizer.document.localEvents[0].title === "Lunch");
+                root.fakeConfig.failWrites = false;
+                root.pendingEvent = root.organizer.removeLocalEvent(root.eventUid);
+                root.phase = 10;
+                return;
+            }
+            if (root.phase === 10) {
+                if (!root.eventReplies[root.pendingEvent]) return;
+                root.check("removing-series-keeps-subscriptions-and-tasks", root.eventReplies[root.pendingEvent].ok
+                    && root.fakeConfig.documents.organizer.localEvents.length === 0
+                    && root.organizer.events.every(e => !e.editable) && root.organizer.document.tasks.length === 2);
                 root.finish();
                 return;
             }
@@ -130,6 +177,25 @@ ShellRoot {
                     && edited[0].text === 'Buy bread' && edited[0].done
                     && edited[0].id === 'fixture-task' && edited[0].createdAt === 123 },
             ];
+            let activations = 0;
+            const countRoute = function() { ++activations; };
+            root.organizer.calendarAppRouteRequested.connect(countRoute);
+            const occurrence = { id: 'fixture-event', title: 'Review' };
+            const day = '2026-12-21';
+            root.check('calendar-window-is-lazy', !root.organizer.calendarAppOpen);
+            root.check('calendar-route-opens-an-occurrence', root.organizer.openCalendarApp(day, occurrence)
+                && root.organizer.calendarAppOpen && root.organizer.calendarAppDay === day
+                && root.organizer.calendarAppEvent.id === occurrence.id && !root.organizer.calendarAppDayAgenda);
+            root.organizer.openCalendarApp(day, null, true);
+            root.check('calendar-overflow-reuses-window-in-day-agenda', activations === 2
+                && root.organizer.calendarAppOpen && root.organizer.calendarAppDayAgenda && !root.organizer.calendarAppEvent);
+            root.organizer.openCalendarApp(day, null);
+            root.check('repeat-launch-refocuses-and-resets-view-intent', activations === 3 && !root.organizer.calendarAppDayAgenda);
+            root.check('calendar-invalid-date-preserves-route', !root.organizer.openCalendarApp('2026-02-31', null)
+                && root.organizer.calendarAppDay === day && activations === 3);
+            root.organizer.closeCalendarApp();
+            root.check('calendar-close-releases-window-without-replacing-service', !root.organizer.calendarAppOpen);
+            root.organizer.calendarAppRouteRequested.disconnect(countRoute);
             root.check('organizer-is-ready-before-edit', root.organizer.initialized);
             root.organizer.setDraftText('New task');
             root.organizer.addTask(root.organizer.draftText);

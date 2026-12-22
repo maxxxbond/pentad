@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Pentad Calendar
+Name[uk]=Календар Pentad
+Comment=View your calendar in the running Pentad desktop
+Comment[uk]=Переглянути календар у запущеній оболонці Pentad
+Exec=pentad calendar
+TryExec=pentad
+Icon=x-office-calendar
+Terminal=false
+StartupNotify=false
+Categories=Office;Calendar;
+Keywords=calendar;agenda;events;

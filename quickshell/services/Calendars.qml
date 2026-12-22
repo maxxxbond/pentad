@@ -3,6 +3,7 @@ import QtQuick
 import QtQml
 import Quickshell
 import "../logic/calendars.mjs" as Rules
+import "../logic/organizer.mjs" as OrganizerLogic
 import "../logic/meetings.mjs" as Meetings
 
 // Calendar subscriptions from calendars.json: ICS links and CalDAV accounts.
@@ -234,7 +235,12 @@ QtObject {
 
     // ---- reminders ----
 
-    readonly property var moments: {
+    // Only committed local events can notify, even if a failed editor still has a draft open.
+    readonly property var localEntries: config && config.documents && config.documents.organizer
+        ? config.documents.organizer.localEvents || [] : []
+    readonly property string reminderDay: OrganizerLogic.dayKey(new Date(root.lastCheck))
+    readonly property var localAlarms: Rules.localReminderPlan(root.localEntries, root.reminderDay)
+    readonly property var feedMoments: {
         const events = [];
         for (const id in root.results)
             if (Array.isArray(root.results[id].events))
@@ -242,8 +248,10 @@ QtObject {
                     events.push(Object.assign({
                         source: id
                     }, event));
-        return Rules.reminderMoments(events, root.document.defaultReminder);
+        return Rules.reminderMoments(events, root.document.defaultReminder).map(
+            moment => Object.assign({}, moment, { key: "feed:" + moment.key }));
     }
+    readonly property var moments: root.feedMoments.concat(root.localAlarms.moments)
     // ---- the next meeting (the bar's chip and the island) ----
 
     // Every fetched event of the enabled sources, with its calendar's colour.
@@ -281,14 +289,21 @@ QtObject {
     property real lastCheck: Date.now()
     property var fired: ({})
     property Timer reminderTimer: Timer {
-        interval: 30000
+        // With only distant local alarms, roll the two-day window once a day rather than polling.
+        interval: {
+            if (root.moments.length) return 30000;
+            const checked = new Date(root.lastCheck);
+            return Math.max(1000, new Date(checked.getFullYear(), checked.getMonth(), checked.getDate() + 1).getTime() - root.lastCheck);
+        }
         repeat: true
-        running: root.ready && !root.preview && root.document.reminders === true && root.moments.length > 0
+        running: root.ready && !root.preview && !root.safeMode && root.document.reminders === true
+            && (root.moments.length > 0 || root.localAlarms.pending)
         onRunningChanged: if (running)
             root.lastCheck = Date.now()
         onTriggered: root.remind()
     }
     function remind() {
+        if (!root.ready || root.preview || root.safeMode || root.document.reminders !== true) return;
         const now = Date.now();
         const due = Rules.dueReminders(root.moments, root.lastCheck, now, new Set(Object.keys(root.fired)));
         root.lastCheck = now;

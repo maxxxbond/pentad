@@ -3075,7 +3075,7 @@
     "Add a layout": "Додати розкладку",
     "Switch layouts with": "Перемикати розкладки",
     "Calendars": "Календарі",
-    "Events from these calendars appear in the calendar in the control center. Pentad only reads them.": "Події з цих календарів з’являються в календарі центру керування. Pentad їх лише читає.",
+    "Subscribed events appear in the panel and in Pentad Calendar. Subscribed calendars are read-only.": "Події з підписок видно в панелі й у Календарі Pentad. Підписки доступні лише для читання.",
     "Reminders": "Нагадування",
     "Remind me of events": "Нагадувати про події",
     "A notification appears when an event is about to start.": "Перед початком події з’являється сповіщення.",

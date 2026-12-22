@@ -3,6 +3,7 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 import "../services"
+import '../logic/organizer.mjs' as OrganizerLogic
 import '../logic/workspace-super.mjs' as WorkspaceSuper
 import '../logic/workspaces.mjs' as Workspaces
 
@@ -45,6 +46,11 @@ QtObject {
             else return JSON.stringify({ ok: false, reason: 'invalid-payload' });
             return JSON.stringify(requestId ? { ok: true, reason: 'accepted' }
                 : { ok: false, reason: 'unavailable', message: services.wallpaper.error });
+        }
+        if (command === 'calendar') {
+            const day = data.date === undefined ? OrganizerLogic.dayKey(new Date()) : data.date;
+            if (!OrganizerLogic.parseDayKey(day)) return JSON.stringify({ ok: false, reason: 'invalid-payload' });
+            return JSON.stringify({ ok: services.organizer.openCalendarApp(day, null) });
         }
         if (command === 'settings') {
             if (data.page !== undefined && typeof data.page !== 'string')

@@ -5,6 +5,8 @@
 // events; this module validates the document, keeps the fetched events per source, answers the
 // organizer's range reads and works out which reminders are due.
 
+import { localOccurrences, parseDayKey } from './organizer.mjs';
+
 export const maxSources = 16;
 export const refreshMinutes = 15;
 export const maxDefaultReminder = 120; // minutes; 0 turns the default reminder off
@@ -147,6 +149,31 @@ export function reminderMoments(events, defaultReminder) {
         start, minutes, title: event.title, location: event.location || '', allDay: event.allDay });
   }
   return moments.sort((a, b) => a.at - b.at);
+}
+
+// A short alarm window follows the clock, not the month being browsed. Shift the window by
+// each event's own reminder lead so alarms weeks before the start still work. Cached for a
+// civil day; one extra day covers the tick across midnight and local DST transitions.
+export function localReminderPlan(series, todayKey) {
+  const day = parseDayKey(todayKey), moments = [];
+  if (!day) return { moments, pending: false };
+  const lower = day.getTime() - 600000;
+  const upper = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 2).getTime();
+  let pending = false;
+  for (const entry of series || []) {
+    if (!Number.isInteger(entry.reminderMinutes)) continue; // null means off, never "use default".
+    const lead = entry.reminderMinutes * 60000;
+    if (entry.repeat === 'none' && eventTime(entry.start, entry.allDay) - lead < lower) continue;
+    pending = true;
+    const rows = localOccurrences([entry], { start: new Date(lower + lead), end: new Date(upper + lead) });
+    for (const row of rows) {
+      const start = eventTime(row.start, row.allDay), at = start - lead;
+      if (at >= lower && at < upper)
+        moments.push({ key: 'local:' + row.id + '-' + entry.reminderMinutes, at, start,
+          minutes: entry.reminderMinutes, title: entry.title, location: '', allDay: entry.allDay });
+    }
+  }
+  return { moments: moments.sort((a, b) => a.at - b.at), pending };
 }
 
 // Reminders that fall in (since, now]. Ones more than ten minutes late (after a suspend) are dropped,

@@ -889,7 +889,7 @@ export const pages = [
           visibleWhen: { key: 'calendarReminders', equals: true } },
       ] },
       { id: 'calendars', label: 'Calendars',
-        help: 'Events from these calendars appear in the calendar in the control center. Pentad only reads them.', items: [
+        help: 'Subscribed events appear in the panel and in Pentad Calendar. Subscribed calendars are read-only.', items: [
         { key: 'calendarsPanel', kind: 'text', control: 'panel', panel: 'calendars', label: 'Calendars' },
       ] },
     ],
