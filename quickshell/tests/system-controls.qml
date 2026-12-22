@@ -28,9 +28,23 @@ ShellRoot {
             return requestId;
         }
     }
+    function named(item, name) {
+        if (item.objectName === name) return item;
+        for (const child of item.children || []) {
+            const found = named(child, name);
+            if (found) return found;
+        }
+        return null;
+    }
+    function fullyInside(item, viewport) {
+        if (!item || !item.visible || !viewport || item.height <= 0) return false;
+        const top = item.mapToItem(viewport, 0, 0).y;
+        return top >= -0.5 && top + item.height <= viewport.height + 0.5;
+    }
     Component.onCompleted: {
         services.popups.open('right', 'fixture-output');
         Qt.callLater(function() {
+            services.notifications.controller.setStatus("available");
             wheelControl.brightnessSlider.handleWheel({ pixelDelta: { y: 40 }, angleDelta: { y: 0 }, accepted: false });
             root.brightnessWheelPassed = root.fakeRequests.length === 1 && root.fakeRequests[0].steps === 1;
             root.fakeBrightness.commandFinished(root.fakeLatestId, { ok: true, value: 0.55 });
@@ -49,9 +63,9 @@ ShellRoot {
     }
     FloatingWindow {
         visible: true
-        implicitWidth: 480
-        implicitHeight: 700
-        RightPanel { id: panel; x: 20; y: 20; width: 420; services: root.services; outputId: "fixture-output" }
+        implicitWidth: 390
+        implicitHeight: 728
+        RightPanel { id: panel; width: 390; height: 728; services: root.services; outputId: "fixture-output" }
     }
     BrightnessControls { width: 400; brightness: root.fakeBrightness; services: root.services; visible: false }
     BrightnessControls { id: wheelControl; width: 400; brightness: root.fakeBrightness; services: root.services; visible: false }
@@ -70,6 +84,17 @@ ShellRoot {
             root.checks.push({ name: 'preview-network-is-unavailable-without-operations', passed: root.services.network.state.kind === 'unavailable' && root.services.network.operation === null });
             root.checks.push({ name: 'control-center-keeps-quick-settings-and-compact-ranges', passed:
                 panel.quickSettingsGrid.visible && panel.brightnessControl.visible && panel.audioControls.visible });
+            const controls = root.named(panel, "control-center-controls-scroll");
+            const inbox = root.named(panel, "control-center-notifications");
+            const organizer = root.named(panel, "panel-organizer");
+            const emptyBell = inbox ? root.named(inbox, "notification-center-empty-bell") : null;
+            root.checks.push({ name: "short-empty-drawer-shows-all-three-default-levels-without-scrolling",
+                passed: controls && controls.contentY === 0 && [panel.brightnessControl, panel.audioControls,
+                    panel.microphoneControls].every(item => root.fullyInside(item, controls) && root.fullyInside(item, panel)) });
+            root.checks.push({ name: "short-empty-drawer-keeps-inbox-and-expanded-calendar-visible",
+                passed: !!emptyBell && emptyBell.visible && inbox.healthyEmpty && inbox.height >= 28 && organizer && !organizer.collapsed
+                    && root.fullyInside(organizer, panel) && inbox.mapToItem(panel, 0, inbox.height).y
+                        <= organizer.mapToItem(panel, 0, 0).y });
             const requestId = brightness.adjust(1);
             Qt.callLater(function() {
                 root.checks.push({ name: "preview-adjust-denied-without-worker", passed: requestId.startsWith("brightness-") && root.denial === "preview" && brightness.activeWorker === null });

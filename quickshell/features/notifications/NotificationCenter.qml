@@ -25,6 +25,11 @@ Item {
     // Header, optional service line and the list's own content; the panel uses it to avoid empty space.
     readonly property real preferredHeight: 28 + 8 + (statusLine.visible ? statusLine.height + 8 : 0)
         + Math.max(Metrics.controlLarge * 2, list.contentHeight)
+    // A healthy empty inbox only needs its bell. A service problem keeps its explanation,
+    // and a populated inbox always keeps room for its list when the drawer is short.
+    readonly property real minimumViewportHeight: history.length
+        ? Math.min(128, preferredHeight) : 28 + (statusLine.visible ? Metrics.space2 + statusLine.height : 0)
+    readonly property bool healthyEmpty: history.length === 0 && notificationState.status === "available"
     clip: true
 
     // A popup's reply lands here: unfold its group so the card can open the field.
@@ -123,8 +128,29 @@ Item {
         }
     }
 
+    Item {
+        id: idleState
+        objectName: "notification-center-empty-bell"
+        anchors.centerIn: parent
+        width: Math.min(root.width, 28)
+        height: Math.min(root.height, 28)
+        visible: root.healthyEmpty && height > 0
+        Accessible.role: Accessible.StaticText
+        Accessible.name: root.services.text("No notifications")
+        PentadIcon {
+            anchors.centerIn: parent
+            source: Qt.resolvedUrl("../../assets/icons/material/notifications/notifications-symbolic.svg")
+            pixelSize: Metrics.statusIcon
+            color: Theme.tokens.textMuted
+            Accessible.ignored: true
+        }
+        HoverHandler { id: emptyHover }
+        PentadHint { text: idleState.Accessible.name; shown: idleState.visible && emptyHover.hovered }
+    }
+
     Column {
         anchors.fill: parent
+        visible: !root.healthyEmpty
         spacing: Metrics.space2
         Item {
             width: parent.width
@@ -227,6 +253,7 @@ Item {
             // Kept by group: a new notification inserts one group instead of rebuilding the list.
             model: groupRows.model
             boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
             KeyedRows { id: groupRows; items: root.renderedGroups; keyField: "key" }
             delegate: Item {
                 id: group
@@ -374,12 +401,12 @@ Item {
                 }
             }
             Column {
-                // Centred in the reserved empty-state band, which the organizer never covers.
+                // Optional saved-history placeholder. In a tight panel the service warning is enough.
                 x: (parent.width - width) / 2
                 y: (Metrics.controlLarge * 2 - height) / 2
                 width: Math.max(0, parent.width - 20)
                 spacing: Metrics.space2
-                visible: root.groups.length === 0
+                visible: root.groups.length === 0 && root.height >= root.preferredHeight
                 PentadIcon {
                     anchors.horizontalCenter: parent.horizontalCenter
                     source: Qt.resolvedUrl("../../assets/icons/material/notifications/notifications-symbolic.svg")
@@ -389,9 +416,7 @@ Item {
                 }
                 PentadText {
                     width: parent.width
-                    text: root.notificationState.status === "available"
-                        ? root.services.text("No notifications")
-                        : root.services.text("No saved notifications")
+                    text: root.services.text("No saved notifications")
                     role: "caption"
                     color: Theme.tokens.textMuted
                     horizontalAlignment: Text.AlignHCenter

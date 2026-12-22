@@ -26,7 +26,8 @@ Item {
     readonly property var microphoneControls: quickGrid.levelControls["audio-input"] || null
     property alias sessionHeader: heading
     readonly property bool organizerCollapsed: services.organizer.document.collapsed
-    readonly property real organizerHeight: organizerCollapsed ? 40 : Math.min(328, Math.max(280, height * 0.40))
+    readonly property real minimumOrganizerHeight: organizerCollapsed ? 40 : 280
+    readonly property real preferredOrganizerHeight: organizerCollapsed ? 40 : Math.min(328, Math.max(280, height * 0.40))
     readonly property var rightPlacements: services.plugins
         ? Placement.placementsForSlot(services.config.documents.layout.widgets, services.plugins.catalog, "sidebar-right") : []
     readonly property int headerGap: 12
@@ -34,11 +35,26 @@ Item {
     readonly property real detailsMinHeight: 384
     readonly property real topPreferredHeight: controls.implicitHeight
         + Math.max(0, detailsMinHeight - controls.implicitHeight) * detailProgress
-    readonly property real topAllocation: Math.max(0, height - 24 - heading.height - headerGap - organizerHeight - 8)
-    // Editing the grid borrows the room kept for notifications, so the add tray stays in reach.
-    readonly property real topHeight: Math.min(topPreferredHeight, Math.max(0, topAllocation
-        - (quickGrid.editing ? 0 : Math.min(128, topAllocation * 0.32))))
-    readonly property real centerHeight: Math.max(0, height - 24 - heading.height - headerGap - topHeight - 8 - organizerHeight - 8)
+    readonly property real sectionGap: Metrics.space2
+    // Keep the default six rows together. Longer custom grids and widgets still scroll within
+    // their viewport; a short display scrolls the sections instead of cutting through a slider.
+    readonly property real sixRows: 6 * quickGrid.menuGrid.cellHeight + 5 * quickGrid.menuGrid.spacing
+    readonly property real minimumControlsHeight: Math.min(topPreferredHeight, detailsSection !== ""
+        ? detailsMinHeight : Math.min(quickGrid.implicitHeight, sixRows))
+    readonly property real notificationReserve: quickGrid.editing ? 0 : notificationCenter.minimumViewportHeight
+    readonly property real minimumBodyHeight: minimumControlsHeight + notificationReserve + minimumOrganizerHeight + 2 * sectionGap
+    readonly property real organizerHeight: Math.min(preferredOrganizerHeight,
+        sections.contentHeight - minimumControlsHeight - notificationReserve - 2 * sectionGap)
+    readonly property real sectionSpace: Math.max(0, sections.contentHeight - organizerHeight - 2 * sectionGap)
+    readonly property real topHeight: {
+        const limit = Math.min(topPreferredHeight, Math.max(0, sectionSpace - notificationReserve));
+        if (quickGrid.editing || detailProgress > 0 || limit >= quickGrid.implicitHeight) return limit;
+        // A taller custom grid gets its own scroll, but at rest don't advertise it with a sliver of a row.
+        const grid = quickGrid.menuGrid;
+        const row = grid.cellHeight + grid.spacing;
+        return Math.max(0, Math.floor((limit + grid.spacing) / row) * row - grid.spacing);
+    }
+    readonly property real centerHeight: Math.max(0, sectionSpace - topHeight)
     objectName: "right-control-center"
 
     function syncBrightness() { brightness = outputId ? services.brightnessFor(outputId) : null; }
@@ -63,6 +79,7 @@ Item {
         quickGrid.finishEdit();
         renderedSection = section;
         detailsSection = section;
+        sections.contentY = 0;
         topScroll.contentY = 0;
         detailProgress = 1;
     }
@@ -75,7 +92,9 @@ Item {
     }
     onOutputIdChanged: Qt.callLater(syncBrightness)
     Component.onCompleted: syncBrightness()
-    onPresentedChanged: if (!presented) {
+    onPresentedChanged: if (presented) {
+        sections.contentY = 0;
+    } else {
         quickGrid.finishEdit();
         if (services.session) services.session.cancel();
     }
@@ -106,23 +125,42 @@ Item {
         onEditRequested: {
             if (quickGrid.editing) { quickGrid.finishEdit(); return; }
             if (root.detailsSection !== "") root.closeDetails();
+            sections.contentY = 0;
             topScroll.contentY = 0;
             quickGrid.beginEdit();
         }
     }
 
     Flickable {
+        id: sections
+        objectName: "control-center-sections-scroll"
+        y: heading.y + heading.height + root.headerGap
+        width: root.width
+        height: Math.max(0, root.height - y - root.sectionGap)
+        clip: true
+        contentWidth: width
+        contentHeight: Math.max(height, root.minimumBodyHeight)
+        interactive: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar {
+            implicitWidth: 4
+            policy: sections.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+        }
+    }
+
+    Flickable {
         id: topScroll
+        parent: sections.contentItem
         objectName: "control-center-controls-scroll"
         x: 12
-        y: heading.y + heading.height + root.headerGap
+        y: 0
         width: Math.max(0, root.width - 24)
         height: root.topHeight
         clip: true
         contentWidth: width
         contentHeight: stage.height
         boundsBehavior: Flickable.StopAtBounds
-        interactive: root.detailsSection === ""
+        interactive: root.detailsSection === "" && contentHeight > height
         // In the panel's right margin, beside the controls rather than over them: over them it took
         // the press meant for the resize handle on a control's right corner while editing.
         ScrollBar.vertical: ScrollBar {
@@ -240,9 +278,10 @@ Item {
 
     NotificationCenter {
         id: notificationCenter
+        parent: sections.contentItem
         objectName: "control-center-notifications"
         x: 12
-        y: topScroll.y + topScroll.height + 8
+        y: topScroll.y + topScroll.height + root.sectionGap
         width: Math.max(0, root.width - 24)
         height: root.centerHeight
         services: root.services
@@ -252,8 +291,9 @@ Item {
 
     PanelOrganizer {
         id: organizer
+        parent: sections.contentItem
         x: 12
-        y: root.height - height - 8
+        y: sections.contentHeight - height
         width: Math.max(0, root.width - 24)
         height: root.organizerHeight
         services: root.services
