@@ -68,6 +68,8 @@ ShellRoot {
             const docs = JSON.parse(JSON.stringify(ConfigLogic.defaults));
             return docs;
         }
+        property var revisions: ({})
+        property var documentStates: ({ theme: { kind: "loading" }, wallpaper: { kind: "loading" } })
         signal documentChanged(string name)
         signal commandFinished(string requestId, var result)
         // Saves land at once, like a store that accepted the write.
@@ -231,7 +233,27 @@ ShellRoot {
     property int step: 0
     property real stepStarted: Date.now()
     property var plan: [
-        { name: "folder-scanned", until: function() { return wallpaper.folderImages.length === 3 && wallpaper.builtinImages.length > 0; }, then: function() {
+        // The shipped picture can finish sampling before Config's startup read returns.
+        // Receiving persisted choices is not the same as the user changing the wallpaper.
+        { name: "cold-start-before-read", until: function() {
+            return wallpaper.sampledPath.endsWith("/emerald.jpg") && wallpaper.candidates.length > 0;
+        }, then: function() {
+            const docs = fakeConfig.documents;
+            fakeConfig.documents = Object.assign({}, docs, {
+                theme: Object.assign({}, docs.theme, { palette: "wallpaper", accent: "#C87793", ownAccent: "#869677" }),
+                wallpaper: Object.assign({}, docs.wallpaper, { path: root.folder + "/blue.png" }),
+            });
+            fakeConfig.revisions = { theme: "saved-theme", wallpaper: "saved-wallpaper" };
+            fakeConfig.documentStates = { theme: { kind: "ready" }, wallpaper: { kind: "ready" } };
+        } },
+        { name: "cold-start-saved-swatch", until: function() {
+            return wallpaper.sampledPath.endsWith("/blue.png") && wallpaper.candidates.length > 0;
+        }, then: function() {
+            root.check("startup-restores-swatch-without-writing", fakeConfig.documents.theme.accent === "#C87793"
+                && root.lastSave("theme") === null && wallpaper.candidates[0].hex !== "#C87793");
+            fakeConfig.documents = Object.assign({}, ConfigLogic.defaults);
+        } },
+        { name: "folder-scanned", until: function() { return wallpaper.folderImages.length === 3 && root.frontReady("/emerald.jpg"); }, then: function() {
             root.check("folder-sorted", wallpaper.images.map(function(path) { return path.split("/").pop(); }).join(",") === "blue.png,gray.png,orange.png",
                 JSON.stringify(wallpaper.images));
             // Nothing chosen yet: the shipped wallpaper for the theme is drawn, and accents come from it.

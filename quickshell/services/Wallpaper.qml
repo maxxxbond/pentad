@@ -154,17 +154,19 @@ QtObject {
     }
     function reportSample(path, pixels) {
         if (path !== samplePath) return;
-        const first = sampledPath === '';
-        const changedImage = sampledPath !== path;
         sampledPath = path;
         sampling = false;
         lastPixels = pixels;
         candidates = Palette.accentCandidates(pixels, { appearance: look.appearance });
         // Deferred: the theme write must not run inside the binding update that got us here.
-        if (changedImage && !first) Qt.callLater(applyAutoAccent);
+        Qt.callLater(syncAccent);
     }
     onSamplePathChanged: {
-        if (samplePath === '') { sampledPath = ''; candidates = []; }
+        if (samplePath !== sampledPath) {
+            candidates = [];
+            lastPixels = null;
+        }
+        if (samplePath === '') sampledPath = '';
         // A new image after the first: its colours are on their way (or never come, for a broken file).
         sampling = sampledPath !== '' && samplePath !== '' && sampledPath !== samplePath;
         if (sampling) samplingTimer.restart();
@@ -183,15 +185,34 @@ QtObject {
     // Shell colors from the wallpaper grow the whole palette from the accent, so the accent follows the
     // image then too, whatever the separate switch says.
     readonly property bool accentFromWallpaper: document.accentFromWallpaper === true || (theme && theme.palette === 'wallpaper')
-    // When the accent stops following the image, the one the user had before comes back.
-    onAccentFromWallpaperChanged: Qt.callLater(accentFromWallpaper ? applyAutoAccent : restoreOwnAccent)
-    function applyAutoAccent() {
-        if (!accentFromWallpaper || !candidates.length) return '';
-        return useAccent(candidates[0].hex);
-    }
-    function restoreOwnAccent() {
-        if (accentFromWallpaper || !theme || !ThemeRules.isHexColor(theme.ownAccent)) return '';
-        return useAccent(theme.ownAccent);
+    // Config starts with defaults while its disk read is in flight. Restoring those two
+    // documents is not a request to replace the saved swatch with the first sampled colour.
+    readonly property bool accentInputsReady: config?.documentStates?.theme?.kind === 'ready'
+        && config.documentStates.wallpaper?.kind === 'ready'
+    // Track the chosen image, not the moment FolderListModel discovers a shipped fallback.
+    readonly property string accentImageChoice: document.path ? Rules.expandHome(document.path, home)
+        : 'builtin:' + (theme && theme.appearance === 'light' ? 'light' : 'dark')
+    property var lastAccentChoice: null
+    property bool wantsSampleAccent: false
+    onAccentInputsReadyChanged: Qt.callLater(syncAccent)
+    onAccentImageChoiceChanged: Qt.callLater(syncAccent)
+    onAccentFromWallpaperChanged: Qt.callLater(syncAccent)
+    Component.onCompleted: Qt.callLater(syncAccent)
+
+    function syncAccent() {
+        if (preview || safeMode || !accentInputsReady) return;
+        const before = lastAccentChoice;
+        const follow = accentFromWallpaper;
+        if (!before || before.follow !== follow || before.image !== accentImageChoice) {
+            lastAccentChoice = { follow: follow, image: accentImageChoice };
+            // A preconfigured wallpaper with no theme document has no saved swatch to protect.
+            wantsSampleAccent = follow && (!!before || !config.revisions?.theme);
+            if (before && before.follow && !follow && ThemeRules.isHexColor(theme.ownAccent))
+                useAccent(theme.ownAccent);
+        }
+        if (!wantsSampleAccent || !samplePath || sampledPath !== samplePath) return;
+        wantsSampleAccent = false;
+        if (candidates.length) useAccent(candidates[0].hex);
     }
     // A wallpaper colour in place of the accent; the theme keeps the user's own one to come back to.
     function useAccent(hex) {
