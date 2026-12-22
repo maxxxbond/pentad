@@ -228,6 +228,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: Metrics.space3
                     services: root.services
+                    presented: root.presented && root.detailsSection !== ""
                     section: root.renderedSection
                     onBackRequested: root.backFromDetails()
                     onPageRequested: function(section) { root.openSubDetails(section); }

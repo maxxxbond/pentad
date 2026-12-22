@@ -23,7 +23,7 @@ Button {
     property string tooltipText: text
     property string accessibleName: text + (selected ? " · selected" : "")
     readonly property bool hasDisc: iconSource.toString() !== "" || discSignal >= 0
-    readonly property int discSize: 32
+    readonly property int discSize: Metrics.selectorDisc
     // Rows with a disc share one height whether or not they have a status line, so a list keeps one rhythm.
     implicitHeight: hasDisc ? 56 : subtitle ? 64 : 52
     leftPadding: Metrics.space4
@@ -50,6 +50,7 @@ Button {
         opacity: root.enabled ? 1 : Metrics.stateDisabled
         Rectangle {
             id: disc
+            objectName: "selector-leading-disc"
             visible: root.hasDisc
             width: root.discSize
             height: root.discSize
@@ -84,6 +85,7 @@ Button {
             anchors.verticalCenter: parent.verticalCenter
             PentadText {
                 id: truncatedLabel
+                objectName: "selector-choice-label"
                 width: parent.width
                 text: root.text
                 role: "body"
@@ -109,6 +111,7 @@ Button {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Metrics.space2
             PentadIcon {
+                objectName: "selector-lock-glyph"
                 visible: root.secured
                 anchors.verticalCenter: parent.verticalCenter
                 source: Qt.resolvedUrl("../../assets/icons/material/lock-symbolic.svg")

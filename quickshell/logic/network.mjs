@@ -49,19 +49,60 @@ export function sortAccessPoints(accessPoints) {
     || String(a.name).localeCompare(String(b.name)));
 }
 
-const accessPointKey = item => `${item.device}\n${item.name}`;
+// A same-name network can have a different security policy or belong to another radio.
+// Never use a display label alone as the identity of a credential or a destructive action.
+export const accessPointKey = item => JSON.stringify([item.device, item.name, item.security || '']);
 
-// The backend only lists networks while it scans, so a stopped scan would empty the list.
-// While scanning the live list wins; once stopped, networks seen earlier stay (marked stale).
+export function findWifiNetwork(networks, name, securityLabel) {
+  const matches = Array.prototype.filter.call(networks || [], network => network && network.name === name
+    && (securityLabel == null || securityName(network.security) === securityLabel));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+// The profile set may be replaced while the user is typing. Capture UUIDs only, never secrets.
+export function wifiProfileToken(profiles) {
+  return JSON.stringify(Array.prototype.map.call(profiles || [], p => p && p.uuid || '').sort());
+}
+
+// Quickshell's native connectWithPsk writes its *reference* profile before activation.
+// On one radio NM groups profiles by SSID even when their security differs. A changed or
+// ambiguous target must not receive the password. NMSettings.read() is a non-secret map.
+export function wifiProfileProblem(network, expectedToken, withPassword) {
+  const profiles = network.nmSettings || [];
+  if (expectedToken != null && wifiProfileToken(profiles) !== expectedToken) return 'profile-changed';
+  if (profiles.length > 1) return 'ambiguous-profile';
+  if (!withPassword) return '';
+  if (!profiles.length) return network.known ? 'profile-changed' : '';
+  const only = profiles[0];
+  const info = only && only.uuid && typeof only.read === 'function' ? only.read() : null;
+  const security = info && info['802-11-wireless-security'];
+  const key = security && security['key-mgmt'];
+  if (network.security === 1 ? key !== 'sae' : key !== 'wpa-psk') return 'profile-security-mismatch';
+  return '';
+}
+
+// A network.forget() removes *all* its matching profiles. Resolve one exact profile UUID, or none.
+// The profile id/name is user-editable and is not necessarily the SSID.
+export function wifiProfileUuid(item, status) {
+  if (!item || item.stale || !item.profiles) return '';
+  const ids = Array.prototype.map.call(item.profiles, profile => profile.uuid).filter(Boolean);
+  if (!ids.length) return '';
+  if (item.connected && status && status.ok && status.available !== false) {
+    const device = Array.prototype.find.call(status.devices || [], entry => entry.kind === 'wifi'
+      && entry.id === item.device && entry.state === 'connected');
+    if (device && device.uuid) return ids.includes(device.uuid) ? device.uuid : '';
+  }
+  return ids.length === 1 ? ids[0] : '';
+}
+
+// Scanner off: retain a display snapshot but never use a stale native handle. With an active
+// scanner its live model (including an empty model, e.g. after a radio disappears) is authoritative.
 export function mergeAccessPoints(previous, live, scanning) {
-  if (scanning && live.length === 0) return previous;
   const next = live.slice();
   if (!scanning) {
-    // Quickshell's QML JS engine has no object spread, so copy with Object.assign.
-    const seen = {};
-    live.forEach(item => { seen[accessPointKey(item)] = true; });
+    const seen = new Set(live.map(accessPointKey));
     for (const item of previous) {
-      if (seen[accessPointKey(item)]) continue;
+      if (seen.has(accessPointKey(item))) continue;
       next.push(Object.assign({}, item, { connected: false, stale: true, network: null }));
     }
   }
@@ -80,10 +121,11 @@ export function networkIndicator(state) {
       problem: true, reason: 'disconnected' };
   }
   const reason = value.connectivity === 'portal' ? 'portal'
-    : value.connectivity === 'none' || value.connectivity === 'limited' ? 'no-internet' : 'online';
-  const problem = reason !== 'online';
-  if (value.primary === 'wired' || devices.some((device) => device.type === 'wired' && device.connected))
-    return { icon: 'material/status/lan-symbolic.svg', problem, reason };
+    : value.connectivity === 'none' || value.connectivity === 'limited' ? 'no-internet'
+      : value.connectivity === 'full' ? 'online' : 'unknown';
+  const problem = reason === 'portal' || reason === 'no-internet';
+  if (value.primary === 'wired') return { icon: 'material/status/lan-symbolic.svg', problem, reason };
+  if (value.primary !== 'wifi') return { icon: 'material/network/public-symbolic.svg', problem, reason };
   return { icon: problem ? 'material/status/signal-wifi-bad-symbolic.svg' : 'material/wifi-symbolic.svg', problem, reason };
 }
 

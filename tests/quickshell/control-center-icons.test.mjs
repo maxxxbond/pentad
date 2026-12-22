@@ -71,7 +71,7 @@ test('bar status icons are bundled filled Material glyphs, never theme icons', a
   for (const kind of ['output', 'input'])
     for (const device of [null, { muted: false }, { muted: true }]) icons.add(audioIndicator(kind, device).icon);
   for (const connectivity of ['full', 'limited', 'portal'])
-    for (const [primary, type] of [['wifi', 'wifi'], ['wired', 'wired']])
+    for (const [primary, type] of [['wifi', 'wifi'], ['wired', 'wired'], ['unknown', 'unknown']])
       icons.add(networkIndicator({ kind: 'ready', value: { primary, connected: true, connectivity,
         devices: [{ type, connected: true }] } }).icon);
   icons.add(networkIndicator({ kind: 'ready', value: { connected: false, devices: [{ type: 'wifi' }] } }).icon);

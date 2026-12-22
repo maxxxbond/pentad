@@ -171,7 +171,7 @@ export const builtinDefinitions = {
     choice: "select",
     details: true,
   }, ["icon", "compact", "tile", "row", "vertical"]),
-  network: definition("network", "Network", "network-wireless-symbolic", {
+  network: definition("network", "Wi-Fi", "network-wireless-symbolic", {
     toggle: "toggle",
     details: true,
   }, ["icon", "compact", "tile", "row", "vertical"]),

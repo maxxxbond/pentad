@@ -15,12 +15,15 @@ ShellRoot {
     property bool missingCredentials: false
     property bool rejectPsk: false
     property bool deferConnect: false
+    property var rescanCallback: null
+    property bool immediateSecrets: false
 
     QtObject {
         id: fakeNetwork
         property var device: fakeDevice
         property string name: "Test Wi-Fi"
         property bool known: false
+        property var nmSettings: []
         property bool connected: false
         property bool stateChanging: false
         property int state: 4
@@ -30,6 +33,7 @@ ShellRoot {
         function connect() {
             root.connectCalls++;
             if (root.deferConnect) return;
+            if (root.immediateSecrets) { fakeNetwork.connectionFailed(1); return; }
             if (root.missingCredentials) {
                 Qt.callLater(function() { fakeNetwork.connectionFailed(1); });
                 return;
@@ -94,13 +98,35 @@ ShellRoot {
         property var wifiEnabled: true
         property bool wifiHardwareEnabled: true
         property var devices: fakeDevices
+        function requestRescan(callback) { root.rescanCallback = callback; }
     }
 
     Network {
         id: network
         backendOverride: fakeBackend
     }
-    NetworkControls { id: controls; visible: true; autoScanOnOpen: false; services: ({ network: network }) }
+    NetworkControls {
+        id: controls
+        visible: true
+        autoScanOnOpen: false
+        services: ({
+            network: network, networkSettings: null, privateNetworks: null, quickSettings: null,
+            text: function(source, args) {
+                return String(source).replace(/\{(\w+)\}/g, function(all, key) {
+                    return args && args[key] !== undefined ? args[key] : all;
+                });
+            }
+        })
+    }
+    Timer {
+        id: settle
+        // Some updates arrive inside the service publication window, then the view defers
+        // refreshing its rows by one Qt turn. Exercise the real path rather than forcing it.
+        interval: network.settledState.interval * 2 + 20
+        property var next: null
+        onTriggered: { const callback = next; next = null; callback(); }
+    }
+    function afterSettled(callback) { settle.next = callback; settle.restart(); }
     Network { id: previewNetwork; preview: true }
     Connections {
         target: network
@@ -129,7 +155,7 @@ ShellRoot {
     function record(requestId, result) {
         const next = Object.assign({}, results, { [requestId]: result });
         results = next;
-        consumeResult();
+        Qt.callLater(consumeResult);
     }
     function expect(requestId, callback) {
         if (!requestId) { check("request-id-returned", false); finish(); return; }
@@ -149,16 +175,22 @@ ShellRoot {
         callback(result);
     }
     function startMatrix() {
-        const state = network.state;
         const wifiToggle = findNamed(controls, "networkWifiToggle");
-        const emptyAccessPoints = findNamed(controls, "networkEmptyAccessPoints");
         check("wifi-ui-preserves-confirmed-boolean-state", wifiToggle && wifiToggle.checked && wifiToggle.enabled);
         fakeBackend.wifiEnabled = null;
         fakeNetworks.values = [];
-        check("unknown-wifi-state-is-labeled-and-toggle-disabled", wifiToggle && !wifiToggle.enabled
-            && emptyAccessPoints && emptyAccessPoints.visible && emptyAccessPoints.text === "Wi-Fi state unavailable");
-        fakeBackend.wifiEnabled = true;
-        fakeNetworks.values = [fakeNetwork];
+        afterSettled(function() {
+            const empty = findNamed(controls, "networkEmptyAccessPoints");
+            check("unknown-wifi-state-is-labeled-and-toggle-disabled", wifiToggle && !wifiToggle.enabled
+                && empty && empty.visible && empty.text === "Wi-Fi state unavailable");
+            fakeBackend.wifiEnabled = true;
+            fakeNetworks.values = [fakeNetwork];
+            afterSettled(testRecoveredControls);
+        });
+    }
+    function testRecoveredControls() {
+        const state = network.state;
+        const wifiToggle = findNamed(controls, "networkWifiToggle");
         check("wifi-ui-recovers-when-confirmed-state-returns", wifiToggle && wifiToggle.checked && wifiToggle.enabled);
         controls.run("network-fixture-wifi-pending", "wifi-toggle");
         check("wifi-toggle-exposes-pending-state-by-operation-kind",
@@ -276,7 +308,7 @@ ShellRoot {
                 && network.operation === null && network.state.kind === "unavailable");
             fakeBackend.ready = true;
             deferConnect = false;
-            Qt.callLater(function() {
+            afterSettled(function() {
                 check("backend-reconnect-restores-observed-state", network.state.kind === "ready"
                     && network.state.value.devices.length === 1);
                 expect(network.connectNetwork(fakeNetwork.name, fakeDevice.name), function(reconnected) {
@@ -288,13 +320,56 @@ ShellRoot {
             });
         });
     }
+    function testScanOwners() {
+        network.setScanOwner(root, true);
+        network.setScanOwner(controls, true);
+        network.setScanOwner(root, false);
+        check("one-selector-cannot-stop-the-others-scan", fakeDevice.scannerEnabled);
+        const first = network.rescan(controls);
+        const old = rescanCallback;
+        check("duplicate-refresh-is-coalesced", network.rescan(controls) === first && network.operation === null);
+        network.setScanOwner(controls, false);
+        check("last-selector-releases-native-scanner", !fakeDevice.scannerEnabled && !network.rescanning);
+        network.setScanOwner(controls, true);
+        const second = network.rescan(controls);
+        old(true);
+        check("late-old-refresh-cannot-finish-new-refresh", first !== second && network.rescanning);
+        rescanCallback(true);
+        network.setScanOwner(controls, false);
+        expect(second, function(result) {
+            check("new-refresh-success-is-correlated", result.ok);
+            testProfileChanges();
+        });
+    }
+    function testProfileChanges() {
+        fakeNetwork.security = 3;
+        fakeNetwork.nmSettings = [{uuid:"fixture-a",id:"same"}, {uuid:"fixture-b",id:"same"}];
+        const before = pskCalls;
+        expect(network.connectNetwork(fakeNetwork.name, fakeDevice.name, "test-only", "WPA2"),
+            function(result) {
+                check("ambiguous-saved-profile-never-receives-password", result.reason === "ambiguous-profile" && pskCalls === before);
+                fakeNetwork.nmSettings = [];
+                fakeNetwork.known = false;
+                fakeNetwork.connected = false;
+                immediateSecrets = true;
+                deferConnect = false;
+                const id = network.connectNetwork(fakeNetwork.name, fakeDevice.name, undefined, "WPA2", "[]");
+                check("immediate-auth-error-is-not-delivered-before-request-id", !results[id]);
+                expect(id, function(refused) {
+                    check("immediate-missing-secret-is-caught", refused.reason === "secrets-required");
+                    immediateSecrets = false;
+                    finish();
+                });
+            });
+    }
     function testWifiDeviceRemoval() {
         fakeDevices.values = [fakeDevice];
         const requestId = network.begin("wifi", false);
         expect(requestId, function(result) {
             check("wifi-device-removal-cancels-pending-global-toggle",
                 result.reason === "device-removed" && network.operation === null);
-            finish();
+            fakeDevices.values = [fakeDevice];
+            testScanOwners();
         });
         fakeDevices.values = [];
     }

@@ -111,4 +111,10 @@ Column {
             }
         }
     }
+
+    // Live throughput and graphs belong in diagnostics, not above the wireless picker.
+    NetworkInstrument {
+        width: root.width
+        services: root.services
+    }
 }

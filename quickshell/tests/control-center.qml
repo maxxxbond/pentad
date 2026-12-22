@@ -118,17 +118,30 @@ ShellRoot {
             readonly property bool safeMode: false
             readonly property var operation: null
             property int serial: 0
+            property var scanOwners: []
+            property bool rescanning: false
+            function setScanOwner(owner, enable) {
+                if (enable === (scanOwners.indexOf(owner) >= 0)) return;
+                scanOwners = enable ? scanOwners.concat([owner]) : scanOwners.filter(o => o !== owner);
+                setScanner("fixture-wifi", scanOwners.length > 0);
+            }
+            function rescan(owner) {
+                return scanOwners.indexOf(owner) < 0 ? "" : setScanner("fixture-wifi", true);
+            }
             // Like the native backend, the adapter lists nearby networks only while its scanner runs.
             readonly property var nearby: [
                 { name: "Pentad Studio Wi-Fi", connected: true, known: true, state: "connected", security: "WPA2",
                     canUsePsk: true, signal: 82, bars: 4, device: "fixture-wifi" },
                 { name: "Pentad Guest", connected: false, known: false, state: "disconnected", security: "WPA2",
-                    canUsePsk: true, signal: 46, bars: 2, device: "fixture-wifi" }
+                    canUsePsk: true, signal: 46, bars: 2, device: "fixture-wifi" },
+                { name: "Pentad Spare", connected: false, known: false, state: "disconnected", security: "Open",
+                    canUsePsk: false, signal: 35, bars: 1, device: "fixture-wifi" }
             ]
             property var state: ({ kind: "ready", value: {
                 label: "Pentad Studio Wi-Fi", connected: true, connectivity: "Internet",
                 wifiEnabled: true, wifiHardwareEnabled: true, wifiScanEnabled: false,
-                devices: [{ name: "fixture-wifi", type: "wifi", connected: false, scannerEnabled: false }], accessPoints: []
+                devices: [{ name: "fixture-wifi", type: "wifi", connected: false, scannerEnabled: false },
+                    { name: "fixture-wire", type: "wired", connected: false, carrier: false }], accessPoints: []
             } })
             signal commandFinished(string requestId, var result)
             function setScanner(deviceName, on) {
@@ -866,6 +879,8 @@ ShellRoot {
             const network = root.findNamed(panel.quickSettingsDetails, "network-controls-selector");
             const networkCard = root.findNamed(network, "network-selector-card");
             const networkContent = root.findNamed(network, "network-selector-content");
+            root.check("presented-wifi-owns-live-scan", root.fakeUiServices.network.scanOwners.length === 1
+                && !!root.findNamed(network, "wifi-choice"));
             root.check("wifi-selector-content-has-height", !!network && network.visible && network.height > 50,
                 network ? JSON.stringify({ height: network.height, implicitHeight: network.implicitHeight,
                     cardHeight: networkCard ? networkCard.height : null,
@@ -873,6 +888,81 @@ ShellRoot {
                     contentHeight: networkContent ? networkContent.height : null,
                     contentImplicit: networkContent ? networkContent.implicitHeight : null,
                     visible: network.visible }) : "missing");
+            const title = root.findNamed(panel.quickSettingsDetails, "control-center-details-title");
+            const wired = root.findNamed(network, "wifi-page-ethernet");
+            const vpn = root.findNamed(network, "network-open-vpn");
+            const details = root.findNamed(network, "network-open-details");
+            const spare = root.findButton(network, "Pentad Spare");
+            root.check("wifi-title-and-bottom-network-utilities",
+                !!title && title.text === "Wi-Fi" && !!spare && !!wired && !!vpn && !!details
+                && spare.mapToItem(network, 0, spare.height).y < wired.mapToItem(network, 0, 0).y
+                && wired.mapToItem(network, 0, 0).y < vpn.mapToItem(network, 0, 0).y
+                && vpn.mapToItem(network, 0, 0).y < details.mapToItem(network, 0, 0).y);
+            const connected = root.findButton(network, "Pentad Studio Wi-Fi");
+            const guest = root.findButton(network, "Pentad Guest");
+            const labels = [root.findNamed(connected, "selector-choice-label"), root.findNamed(guest, "selector-choice-label"),
+                root.findNamed(spare, "selector-choice-label"), root.findNamed(wired, "network-wired-label"),
+                root.findNamed(vpn, "network-more-label"), root.findNamed(details, "network-more-label"),
+                root.findNamed(network, "wifi-other-networks-caption"), title];
+            const glyphs = [root.findNamed(connected, "selector-leading-disc"), root.findNamed(guest, "selector-leading-disc"),
+                root.findNamed(spare, "selector-leading-disc"), root.findNamed(wired, "network-wired-glyph"),
+                root.findNamed(vpn, "network-more-glyph"), root.findNamed(details, "network-more-glyph"),
+                root.findNamed(panel.quickSettingsDetails, "control-center-details-back")];
+            function matchesColumn(items, center) {
+                if (!items.every(Boolean)) return false;
+                const x = item => item.mapToItem(network, center ? item.width / 2 : 0, 0).x;
+                return items.every(item => Math.abs(x(item) - x(items[0])) < 0.5);
+            }
+            root.check("wifi-and-bottom-utilities-share-label-and-icon-columns",
+                matchesColumn(labels, false) && matchesColumn(glyphs, true));
+            const opened = root.clickButton(network, "Pentad Guest");
+            const field = root.findNamed(network, "wifi-password");
+            root.check("secured-row-opens-one-panel-password", opened && !!field && field.visible);
+            if (field) field.text = "fixture-only";
+            // An updated snapshot must not replace the field or transfer this draft to another row.
+            const fake = root.fakeUiServices.network;
+            fake.state = { kind: "ready", value: Object.assign({}, fake.state.value, {
+                accessPoints: fake.nearby.concat([{ name: "Later fixture", device: "fixture-wifi", connected: false,
+                    known: false, state: "disconnected", security: "Open", bars: 2, signal: 45, canUsePsk: false }])
+            }) };
+            wifiDraftProbe.start();
+        }
+    }
+    Timer {
+        id: wifiDraftProbe
+        interval: 160
+        onTriggered: {
+            const panel = root.findNamed(bar.popup.focusItem, "right-control-center");
+            const network = root.findNamed(panel.quickSettingsDetails, "network-controls-selector");
+            const field = root.findNamed(network, "wifi-password");
+            root.check("scan-refresh-preserves-draft-and-shows-new-row",
+                !!field && field.visible && field.text === "fixture-only" && !!root.findButton(network, "Later fixture"));
+            const form = root.findNamed(network, "wifi-action-form");
+            const guest = root.findButton(network, "Pentad Guest");
+            const spare = root.findButton(network, "Pentad Spare");
+            const scroll = root.findNamed(panel.quickSettingsDetails, "control-center-details-scroll");
+            root.check("password-stays-below-exact-ssid-and-in-scroll-viewport",
+                !!form && !!guest && !!spare && !!scroll
+                && guest.mapToItem(network, 0, guest.height).y <= form.mapToItem(network, 0, 0).y
+                && form.mapToItem(network, 0, form.height).y <= spare.mapToItem(network, 0, 0).y
+                && form.mapToItem(scroll, 0, 0).y >= -0.5
+                && form.mapToItem(scroll, 0, form.height).y <= scroll.height + 0.5);
+            const label = root.findNamed(guest, "selector-choice-label");
+            const submit = root.findNamed(network, "wifi-submit");
+            const cancel = root.findNamed(network, "wifi-cancel");
+            const chevron = root.findNamed(root.findNamed(network, "network-open-details"), "network-more-chevron");
+            root.check("wifi-password-aligns-to-ssid-and-network-gutter", !!field && !!label && !!submit && !!chevron
+                && Math.abs(field.mapToItem(network, 0, 0).x - label.mapToItem(network, 0, 0).x) < 0.5
+                && Math.abs(field.mapToItem(network, field.width, 0).x
+                    - chevron.mapToItem(network, chevron.width, 0).x) < 0.5
+                && Math.abs(submit.mapToItem(network, submit.width, 0).x
+                    - chevron.mapToItem(network, chevron.width, 0).x) < 0.5);
+            root.check("wifi-password-uses-a-separate-desktop-action-row", !!field && !!cancel && !!submit
+                && field.mapToItem(network, 0, field.height).y < cancel.mapToItem(network, 0, 0).y
+                && cancel.mapToItem(network, 0, 0).y === submit.mapToItem(network, 0, 0).y
+                && field.displayText.length > 0 && field.displayText !== field.text);
+            root.clickButton(network, "wifi-cancel");
+            root.check("cancel-wifi-clears-draft", !!field && !field.visible && field.text === "");
             root.clickButton(panel.quickSettingsDetails, "control-center-details-back");
             profilePickerProbe.start();
         }
@@ -884,6 +974,7 @@ ShellRoot {
             const panel = root.findNamed(bar.popup.focusItem, "right-control-center");
             const tile = root.findNamed(panel.quickSettingsGrid, "control-center-tile-energy");
             if (tile) root.pointer.mouseClick(tile, tile.width / 2, tile.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            root.check("leaving-wifi-releases-its-scan", root.fakeUiServices.network.scanOwners.length === 0);
             root.check("energy-card-opens-picker-without-changing-profile",
                 panel.detailsSection === "energy" && root.fakeUiServices.power.serial === 0);
             profilePickerCapture.start();

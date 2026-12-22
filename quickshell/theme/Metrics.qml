@@ -48,6 +48,12 @@ QtObject {
     readonly property int radiusCard: 14
     readonly property int radiusMicro: 6
     readonly property int radiusTag: 4
+    // Control center: use the selector disc as the leading column also for network
+    // utilities without a disc, their section heading and the one Wi-Fi editor.
+    readonly property int selectorDisc: 32
+    readonly property int networkListInset: space2
+    readonly property int networkListGlyphX: networkListInset + selectorDisc / 2
+    readonly property int networkListLabelX: networkListInset + selectorDisc + space3
     readonly property int settingsInset: 8
     readonly property int settingsNavItem: 32
     readonly property int settingsRailItem: 40

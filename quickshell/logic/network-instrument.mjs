@@ -50,9 +50,13 @@ export function historyPeak(history) {
 export function measuredInterface(state) {
   if (!state || state.kind !== 'ready') return '';
   const devices = (state.value && state.value.devices) || [];
-  const connected = devices.filter((device) => device.connected);
-  const wifi = connected.find((device) => device.type === 'wifi');
-  return (state.value.primary === 'wifi' && wifi ? wifi : connected[0] || {}).name || '';
+  const primary = state.value.primary;
+  const connected = devices.filter(device => device.connected && (device.type === 'wifi' || device.type === 'wired'));
+  const candidates = primary === 'wifi' || primary === 'wired'
+    ? connected.filter(device => device.type === primary) : connected;
+  // No route identity is exposed by Quickshell. Don't measure whichever adapter happened to
+  // enumerate first when Wi-Fi and Ethernet are both active.
+  return candidates.length === 1 ? candidates[0].name || '' : '';
 }
 
 // The line under the network's name. Signal strength is not repeated here: the Wi-Fi glyph shows it.
@@ -69,7 +73,10 @@ export function connectionCaption(value, t) {
 // The connected network's name and its signal (0..4) from the access point list, for the instrument.
 export function currentNetwork(value) {
   if (!value || !value.connected) return null;
-  const point = (value.accessPoints || []).find((item) => item.connected);
+  if (value.primary !== 'wifi' && value.primary !== 'wired') {
+    return { name: '', wifi: false, bars: -1, ambiguous: true };
+  }
+  const point = value.primary === 'wifi' ? (value.accessPoints || []).find(item => item.connected) : null;
   return { name: (point && point.name) || value.label || '', bars: point ? point.bars : -1,
     wifi: value.primary === 'wifi' };
 }
@@ -223,8 +230,8 @@ export function checkRows(steps, t) {
 // The addresses of the connection that carries the internet, from NetworkSettings' status reply.
 export function addressRows(networkStatus, deviceName, t) {
   const devices = networkStatus && Array.isArray(networkStatus.devices) ? networkStatus.devices : [];
-  const device = devices.find((item) => item.id === deviceName)
-    || devices.find((item) => item.state === 'connected' && (item.kind === 'wifi' || item.kind === 'ethernet'));
+  const links = devices.filter(item => item.state === 'connected' && (item.kind === 'wifi' || item.kind === 'ethernet'));
+  const device = deviceName ? devices.find(item => item.id === deviceName) : links.length === 1 ? links[0] : null;
   if (!device) return [];
   const strip = (value) => String(value || '').split('/')[0];
   const rows = [];

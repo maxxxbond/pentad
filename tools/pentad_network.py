@@ -69,6 +69,10 @@ def show_fields(text):
         if not sep:
             continue
         value = '' if value == '--' else value
+        # Some terse nmcli versions escape colons in IPv6 fields; leave arbitrary
+        # profile strings (including literal backslashes in a name) untouched.
+        if key.startswith(('IP4.', 'IP6.')):
+            value = value.replace(r'\:', ':')
         base, bracket, _ = key.partition('[')
         if bracket:
             fields.setdefault(base, []).append(value)
@@ -191,6 +195,20 @@ def bluetooth_name(address):
     return match.group(1).strip() if match else ''
 
 
+def has_default_route(info):
+    """Reported NM routes (both families), not a claim about policy routing or reachability."""
+    unknown = False
+    for family in ('IP4.ROUTE', 'IP6.ROUTE'):
+        for row in info.get(family, []):
+            match = re.search(r'(?:^|,)\s*dst\s*=\s*([^,\s]+)', row)
+            if not match:
+                unknown = True
+                continue
+            if match[1] in ('0.0.0.0/0', '::/0'):
+                return True
+    return None if unknown else False
+
+
 def devices(root):
     result = []
     for row in device_rows():
@@ -214,7 +232,7 @@ def devices(root):
             id=name, kind=kind, type=row['type'], state=state, external=external, label=label or name,
             hwaddr=info.get('GENERAL.HWADDR', ''), mtu=as_int(info.get('GENERAL.MTU')),
             speed=speed if speed and speed > 0 else None,
-            carrier=None if carrier in (None, '') else carrier == 'on', driver=drv,
+            carrier={'on': True, 'off': False}.get(carrier), driver=drv, defaultRoute=has_default_route(info),
             connection=row['connection'], uuid=row['uuid'],
             ipv4=info.get('IP4.ADDRESS', []), gateway4=info.get('IP4.GATEWAY', ''),
             ipv6=ipv6, gateway6=info.get('IP6.GATEWAY', ''), dns=info.get('IP4.DNS', []) + info.get('IP6.DNS', []),

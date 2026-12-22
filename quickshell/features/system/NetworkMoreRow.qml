@@ -26,7 +26,8 @@ AbstractButton {
     contentItem: Item {
         opacity: root.enabled ? 1 : Metrics.stateDisabled
         PentadIcon {
-            x: Metrics.space4 + 16 - width / 2
+            objectName: "network-more-glyph"
+            x: Metrics.networkListGlyphX - width / 2
             anchors.verticalCenter: parent.verticalCenter
             source: root.iconSource
             pixelSize: Metrics.statusIcon
@@ -34,7 +35,8 @@ AbstractButton {
             Accessible.ignored: true
         }
         PentadText {
-            x: Metrics.space4 + 32 + Metrics.space3
+            objectName: "network-more-label"
+            x: Metrics.networkListLabelX
             width: Math.max(0, factText.x - x - Metrics.space2)
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
@@ -52,7 +54,8 @@ AbstractButton {
         }
         PentadChevron {
             id: chevron
-            x: parent.width - Metrics.space4 - width + 2
+            objectName: "network-more-chevron"
+            x: parent.width - Metrics.networkListInset - width
             anchors.verticalCenter: parent.verticalCenter
             engaged: root.hovered
         }

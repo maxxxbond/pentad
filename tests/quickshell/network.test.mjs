@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   connectionState, connectivityName, failureReason, mergeAccessPoints, ownerProbeInterval, requestIsCurrent,
-  accessPointStatus, isSecured, securityName, signalBars, sortAccessPoints, supportsPsk, wifiReadbackInterval, networkIndicator
+  accessPointKey, findWifiNetwork, wifiProfileProblem, wifiProfileToken, wifiProfileUuid, accessPointStatus, isSecured, securityName, signalBars, sortAccessPoints, supportsPsk, wifiReadbackInterval, networkIndicator
 } from '../../quickshell/logic/network.mjs';
 
 test('maps native network enums to stable UI labels', () => {
@@ -67,7 +67,7 @@ test('keeps networks seen earlier once scanning stops, and drops them while scan
   assert.equal(stopped[1].stale, true);
   assert.equal(stopped[1].network, null);
   assert.deepEqual(mergeAccessPoints([a, b], [liveA], true).map(item => item.name), ['a']);
-  assert.deepEqual(mergeAccessPoints([a, b], [], true), [a, b]);
+  assert.deepEqual(mergeAccessPoints([a, b], [], true), []);
   assert.deepEqual(mergeAccessPoints([a, b], [], false).map(item => item.connected), [false, false]);
 });
 
@@ -101,7 +101,7 @@ test('wifi readback polls during a toggle and otherwise only while unknown or di
   assert.equal(wifiReadbackInterval({ pending: false, confirmed: null, native: true, fallbackMs: 0 }), 100);
 });
 
-test('bar indicator flags only known bad network states and prefers the wired link', () => {
+test('bar indicator flags only known bad network states and does not invent a transport', () => {
   const ready = (value) => ({ kind: 'ready', value: { devices: [{ type: 'wifi', connected: false }], ...value } });
   const wifi = (connectivity) => ready({ primary: 'wifi', connected: true, connectivity,
     devices: [{ type: 'wifi', connected: true }] });
@@ -120,8 +120,57 @@ test('bar indicator flags only known bad network states and prefers the wired li
   assert.equal(networkIndicator(wifi('portal')).reason, 'portal');
   assert.deepEqual(networkIndicator(ready({ primary: 'wired', connected: true, connectivity: 'limited' })),
     { icon: 'material/status/lan-symbolic.svg', problem: true, reason: 'no-internet' });
-  // Wi-Fi and Ethernet at once used to show a slashed Wi-Fi glyph while online.
+  // No default device is exposed at this layer when Wi-Fi and Ethernet coexist.
   assert.deepEqual(networkIndicator(ready({ primary: 'unknown', connected: true, connectivity: 'full',
     devices: [{ type: 'wifi', connected: true }, { type: 'wired', connected: true }] })),
-  { icon: 'material/status/lan-symbolic.svg', problem: false, reason: 'online' });
+  { icon: 'material/network/public-symbolic.svg', problem: false, reason: 'online' });
+});
+
+test('same SSID with distinct security cannot reuse a prompt or a stale row', () => {
+  const personal = { name: 'Cafe|:0', device: 'wl0', security: 'WPA2' };
+  const open = { ...personal, security: 'Open' };
+  assert.notEqual(accessPointKey(personal), accessPointKey(open));
+  assert.equal(mergeAccessPoints([personal], [open], false).length, 2);
+  assert.deepEqual(mergeAccessPoints([personal], [], true), []);
+});
+
+test('Forget resolves just the selected Wi-Fi profile, never by its name', () => {
+  const a = { name: 'radio profile', uuid: 'first' }, b = { name: 'radio profile', uuid: 'second' };
+  const ap = { name: 'Cafe', device: 'wl0', security: 'WPA2', profiles: [a, b], connected: true };
+  const status = { ok: true, available: true, devices: [
+    { id: 'wl1', kind: 'wifi', state: 'connected', uuid: 'second' },
+    { id: 'wl0', kind: 'wifi', state: 'connected', uuid: 'first' }
+  ] };
+  assert.equal(wifiProfileUuid(ap, status), 'first');
+  assert.equal(wifiProfileUuid(ap, null), '');
+  assert.equal(wifiProfileUuid({ ...ap, connected: false }, status), '');
+  assert.equal(wifiProfileUuid({ ...ap, connected: false, profiles: [a] }, status), 'first');
+  assert.equal(wifiProfileUuid({ ...ap, profiles: [b] }, status), '');
+  assert.equal(wifiProfileUuid({ ...ap, profiles: [], stale: true }, status), '');
+});
+
+test('credentials cannot migrate between same-name networks or security scopes', () => {
+  const psk = {name: 'Cafe', security: 3}, open = {name: 'Cafe', security: 10};
+  assert.equal(findWifiNetwork([psk, open], 'Cafe'), null);
+  assert.equal(findWifiNetwork([psk, open], 'Cafe', 'WPA2'), psk);
+  assert.equal(findWifiNetwork([open], 'Cafe', 'WPA2'), null);
+  assert.equal(findWifiNetwork([psk, { ...psk }], 'Cafe', 'WPA2'), null);
+  assert.equal(findWifiNetwork([open], 'Cafe', 'Open'), open);
+});
+
+test('a saved SSID with multiple or changed profiles must never receive a password', () => {
+  const profile = (uuid, key) => ({uuid, read: () => ({'802-11-wireless-security': {'key-mgmt': key}})});
+  const a = profile('standard', 'wpa-psk'), b = profile('another', 'sae');
+  const wifi = (profiles, security = 3) => ({security, known: profiles.length > 0, nmSettings: profiles});
+  assert.equal(wifiProfileToken([a,b]), wifiProfileToken([b,a]));
+  assert.equal(wifiProfileProblem(wifi([]), wifiProfileToken([]), true), '');
+  assert.equal(wifiProfileProblem(wifi([a,b]), null, true), 'ambiguous-profile');
+  assert.equal(wifiProfileProblem(wifi([a,b]), null, false), 'ambiguous-profile');
+  assert.equal(wifiProfileProblem(wifi([a]), wifiProfileToken([]), true), 'profile-changed');
+  assert.equal(wifiProfileProblem(wifi([a]), wifiProfileToken([b]), true), 'profile-changed');
+  assert.equal(wifiProfileProblem(wifi([a]), wifiProfileToken([a]), true), '');
+  assert.equal(wifiProfileProblem(wifi([b], 1), wifiProfileToken([b]), true), '');
+  assert.equal(wifiProfileProblem(wifi([b]), wifiProfileToken([b]), true), 'profile-security-mismatch');
+  assert.equal(wifiProfileProblem(wifi([profile('open','none')]), null, true), 'profile-security-mismatch');
+  assert.equal(wifiProfileProblem({known:true, security:3}, null, true), 'profile-changed');
 });

@@ -8,6 +8,8 @@ Item {
     id: root
     required property var services
     property string section: "network"
+    // A prebuilt drawer is not presented; never scan or retain a credential editor behind it.
+    property bool presented: true
     property string headerRequestId: ""
     property string headerError: ""
     property string profileRequestId: ""
@@ -38,6 +40,10 @@ Item {
         : !!audioDevice && services.audio.active && !services.audio.safeMode
     readonly property var headerOperation: section === "network" ? services.network.operation
         : section === "bluetooth" || section === "vpn" ? services.quickSettings.operation : null
+    readonly property NetworkControls wifiControls: networkLoader.item as NetworkControls
+    readonly property bool wifiPasswordPage: section === "network" && !!wifiControls && wifiControls.passwordPage
+    property real wifiListScroll: 0
+    property bool restoreWifiScrollPending: false
     readonly property string headerKind: section === "network" ? "wifi" : section
     readonly property bool actionPending: !!headerRequestId || (!!headerOperation && headerOperation.kind === headerKind)
     readonly property bool actionBlocked: !!headerOperation && headerOperation.kind !== headerKind
@@ -47,6 +53,35 @@ Item {
     signal pageRequested(string section)
 
     implicitHeight: 360
+
+    onWifiPasswordPageChanged: {
+        if (wifiPasswordPage) {
+            restoreWifiScrollPending = false;
+            wifiListScroll = Math.max(0, Math.min(scroller.contentY, scroller.contentHeight - scroller.height));
+            scroller.cancelFlick();
+            scroller.contentY = 0;
+        } else if (section === "network" && presented && wifiListScroll > 0) {
+            restoreWifiScrollPending = true;
+            Qt.callLater(restoreWifiListScroll);
+        }
+    }
+    function restoreWifiListScroll() {
+        if (!restoreWifiScrollPending || wifiPasswordPage || section !== "network" || !presented) return;
+        // The list relayout can arrive a frame after the password view collapses.
+        if (scroller.contentHeight <= scroller.height) return;
+        restoreWifiScrollPending = false;
+        scroller.contentY = Math.min(wifiListScroll, scroller.contentHeight - scroller.height);
+    }
+    function goBack() {
+        if (wifiPasswordPage) wifiControls.cancelForm();
+        else backRequested();
+    }
+    Keys.onEscapePressed: event => {
+        if (root.wifiPasswordPage) {
+            root.goBack();
+            event.accepted = true;
+        }
+    }
 
     function toggleCurrent() {
         if (!actionAvailable || actionPending || actionBlocked) return;
@@ -110,6 +145,7 @@ Item {
     onBluetoothOnChanged: Qt.callLater(syncBluetoothScan)
     onSectionChanged: {
         headerRequestId = ""; headerError = "";
+        restoreWifiScrollPending = false;
         scroller.contentY = 0;
         if (section !== "bluetooth") { stopBluetoothScan(); bluetoothAutoTried = false; }
         else Qt.callLater(syncBluetoothScan);
@@ -155,20 +191,31 @@ Item {
             width: parent.width
             height: 40
             spacing: Metrics.space2
-            PentadButton {
-                objectName: "control-center-details-back"
-                chevron: "left"
-                iconSize: Metrics.menuActionIcon
-                width: 36
-                controlHeight: 36
-                accessibleName: root.services.text("Back to quick settings")
-                requestedEnabled: root.section !== "session" || !root.services.session.pending
-                onPressed: root.backRequested()
+            Item {
+                id: backSlot
+                width: root.section === "network" ? Metrics.networkListLabelX - header.spacing : backAction.width
+                height: backAction.height
+                PentadButton {
+                    id: backAction
+                    objectName: "control-center-details-back"
+                    x: root.section === "network" ? Metrics.networkListGlyphX - width / 2 : 0
+                    chevron: "left"
+                    iconSize: Metrics.menuActionIcon
+                    width: 36
+                    controlHeight: 36
+                    accessibleName: root.wifiPasswordPage ? root.services.text("Back to networks")
+                        : root.services.text("Back to quick settings")
+                    requestedEnabled: root.wifiPasswordPage ? root.wifiControls.canLeaveForm
+                        : root.section !== "session" || !root.services.session.pending
+                    onPressed: root.goBack()
+                }
             }
             PentadText {
-                width: Math.max(0, header.width - 36 - headerAction.width - 16
-                    - (scanAction.visible ? scanAction.width + 8 : 0))
-                text: root.section === "network" ? root.services.text("Network")
+                objectName: "control-center-details-title"
+                width: Math.max(0, header.width - backSlot.width - headerAction.width - header.spacing * 2
+                    - (scanAction.visible ? scanAction.width + header.spacing : 0)
+                    - (root.section === "network" ? Metrics.networkListInset : 0))
+                text: root.section === "network" ? (root.wifiPasswordPage ? root.services.text("Join Wi-Fi") : root.services.text("Wi-Fi"))
                     : root.section === "network-details" ? root.services.text("Network details")
                     : root.section === "bluetooth" ? "Bluetooth"
                     : root.section === "vpn" ? "VPN"
@@ -183,7 +230,7 @@ Item {
             PentadButton {
                 id: scanAction
                 objectName: "control-center-details-scan"
-                visible: root.section === "network" || root.section === "bluetooth"
+                visible: (root.section === "network" && !root.wifiPasswordPage) || root.section === "bluetooth"
                 iconSource: Qt.resolvedUrl("../../assets/icons/fluent/fluent-arrow-clockwise-symbolic.svg")
                 iconSize: Metrics.menuActionIcon
                 width: 36
@@ -194,7 +241,8 @@ Item {
                 ink: scanning ? Theme.tokens.accent : Theme.tokens.text
                 accessibleName: bluetooth
                     ? (scanning ? root.services.text("Stop search") : root.services.text("Search for devices"))
-                    : (scanning ? root.services.text("Stop scan") : root.services.text("Scan networks"))
+                    : root.services.text("Scan networks")
+                pending: !bluetooth && scanning
                 requestedEnabled: bluetooth ? root.bluetoothOn && !root.services.quickSettings.safeMode
                     : !!controls && controls.scanAvailable
                 PentadHint {
@@ -211,7 +259,7 @@ Item {
                 objectName: "control-center-details-toggle"
                 // The VPN page switches each connection on its own row.
                 visible: root.section !== "energy" && root.section !== "session" && root.section !== "vpn"
-                    && root.section !== "network-details"
+                    && root.section !== "network-details" && !root.wifiPasswordPage
                 width: visible ? implicitWidth : 0
                 height: 36
                 text: ""
@@ -236,11 +284,14 @@ Item {
         }
         Flickable {
             id: scroller
+            objectName: "control-center-details-scroll"
             width: parent.width
             height: Math.max(0, root.height - header.height - 8)
             clip: true
             contentWidth: width
             contentHeight: details.implicitHeight
+            onContentHeightChanged: if (root.restoreWifiScrollPending) Qt.callLater(root.restoreWifiListScroll)
+            onMovementStarted: root.restoreWifiScrollPending = false
             boundsBehavior: Flickable.StopAtBounds
             Column {
                 id: details
@@ -250,13 +301,30 @@ Item {
                 Loader {
                     id: networkLoader
                     width: details.width
-                    active: root.section === "network"
+                    active: root.presented && root.section === "network"
                     visible: active
                     sourceComponent: Component {
                         NetworkControls {
                             services: root.services
                             selectorMode: true
                             instrument: true
+                            onRevealRequested: function(item, anchorRow) {
+                                if (!item || scroller.height <= 0) return;
+                                const top = item.mapToItem(details, 0, 0).y;
+                                const bottom = top + item.height;
+                                const anchorTop = anchorRow ? anchorRow.mapToItem(details, 0, 0).y : top;
+                                const showTop = bottom - anchorTop <= scroller.height ? anchorTop : top;
+                                if (showTop >= scroller.contentY && bottom <= scroller.contentY + scroller.height) return;
+                                scroller.cancelFlick();
+                                // Keep the SSID and the action together when they fit; otherwise show
+                                // the whole editor, rather than scrolling the selected row to the top.
+                                const requested = Math.min(showTop, Math.max(scroller.contentY, bottom - scroller.height));
+                                scroller.contentY = Math.max(0, Math.min(requested, scroller.contentHeight - scroller.height));
+                            }
+                            onFocusHeaderRequested: {
+                                if (scanAction.enabled) scanAction.forceActiveFocus(Qt.TabFocusReason);
+                                else backAction.forceActiveFocus(Qt.TabFocusReason);
+                            }
                             onPageRequested: function(page) { root.pageRequested(page); }
                         }
                     }
@@ -425,7 +493,7 @@ Item {
                 }
                 Loader {
                     width: details.width
-                    active: root.section === "network-details"
+                    active: root.presented && root.section === "network-details"
                     visible: active
                     sourceComponent: Component {
                         NetworkDetailsPage {

@@ -10,6 +10,7 @@ const icons = {
   mobile: 'material/network/signal-cellular-alt-symbolic.svg',
   vpn: 'material/network/vpn-lock-symbolic.svg',
   offline: 'material/wifi-off-symbolic.svg',
+  network: 'material/network/public-symbolic.svg',
 };
 export function kindIcon(kind) { return icons[kind] || icons.ethernet; }
 
@@ -46,7 +47,7 @@ export function stateLabel(state, t) {
     case 'connected': case 'activated': return t('Connected');
     case 'connecting': case 'activating': return t('Connecting…');
     case 'disconnecting': case 'deactivating': return t('Disconnecting…');
-    case 'unavailable': return t('Cable unplugged');
+    case 'unavailable': return t('Unavailable');
     case 'unmanaged': return t('Not managed');
     case 'failed': return t('Failed');
     default: return t('Disconnected');
@@ -66,10 +67,34 @@ export function formatSpeed(mbps, t) {
 
 export const bareAddress = cidr => String(cidr || '').split('/')[0];
 
+// Report this interface only. NetworkManager's connectivity check is for the host, so a
+// functioning VPN or Wi-Fi must not turn a wired link with no route into "Online".
+export function ethernetLinkLabel(device, t) {
+  if (!device) return t('Unavailable');
+  if (device.state === 'unmanaged') return t('Not managed');
+  if (device.carrier === false) return t('Cable unplugged');
+  if (device.state === 'connecting' || device.state === 'disconnecting' || device.state === 'failed')
+    return stateLabel(device.state, t);
+  const addresses = listOf(device.ipv4).concat(listOf(device.ipv6)).filter(Boolean);
+  if (addresses.length) {
+    if (addresses.every(addr => /^(?:169\.254\.|fe[89ab][0-9a-f]:)/i.test(addr)))
+      return t('Link-local address only');
+    if (device.defaultRoute === true) return t('IP assigned · default route configured');
+    if (device.defaultRoute === false) return t('IP assigned · no default route reported');
+    return t('IP assigned');
+  }
+  if (device.carrier === true) return device.ipv4 != null && device.ipv6 != null
+    ? t('Cable connected · no IP address') : t('Cable connected');
+  if (device.state === 'unknown') return t('Unavailable');
+  if (device.state === 'unavailable') return t('Unavailable');
+  return stateLabel(device.state, t);
+}
+
 export function deviceSubtitle(device, t) {
   if (!device) return '';
   const parts = [];
   if (device.external) parts.push(t('Managed by another app'));
+  else if (device.kind === 'ethernet') parts.push(ethernetLinkLabel(device, t));
   else if (device.kind === 'usb' && device.state === 'unavailable') parts.push(t('Not connected'));
   else parts.push(stateLabel(device.state, t));
   if (device.state === 'connected') {
@@ -92,9 +117,10 @@ const primaryOrder = ['ethernet', 'usb', 'wifi', 'bluetooth', 'mobile'];
 
 export function primaryDevice(status) {
   const connected = devicesOf(status).filter(device => device.state === 'connected' && device.kind !== 'vpn');
-  // The device that holds the default route has a gateway; prefer it over a bare link.
+  // This selects a representative link for the overview, not the policy route used by every flow.
+  // A local gateway alone doesn't prove a configured default, including on an IPv6-only link.
   const ranked = connected.slice().sort((a, b) =>
-    (b.gateway4 || b.gateway6 ? 1 : 0) - (a.gateway4 || a.gateway6 ? 1 : 0)
+    Number(b.defaultRoute === true) - Number(a.defaultRoute === true)
     || primaryOrder.indexOf(a.kind) - primaryOrder.indexOf(b.kind));
   return ranked[0] || null;
 }
@@ -117,13 +143,18 @@ export function overview(status, t) {
   if (!status.available) return { tone: 'unavailable', icon: icons.offline, title: t('NetworkManager is not running'), subtitle: '', vpns: [] };
   const device = primaryDevice(status);
   const vpns = activeVpns(status);
-  if (!device) return { tone: 'offline', icon: icons.offline, title: t('Not connected'),
+  if (!device && !vpns.length) return { tone: 'offline', icon: icons.offline, title: t('Not connected'),
     subtitle: status.networking === false ? t('Networking is off') : '', vpns };
   const reach = status.connectivity === 'full' ? t('Connected to the internet')
     : status.connectivity === 'portal' ? t('Sign-in required')
       : status.connectivity === 'limited' || status.connectivity === 'none' ? t('No internet')
         : t('Connected');
-  const tone = status.connectivity === 'full' || status.connectivity === 'unknown' ? 'online' : 'limited';
+  const tone = status.connectivity === 'full' ? 'online' : status.connectivity === 'unknown' ? 'unknown' : 'limited';
+  // This is a host-wide connectivity check, not a probe tied to an interface. With multiple
+  // transports, a VPN, or an active link lacking a default route, keep its result host-wide.
+  if (!device || vpns.length || device.defaultRoute === false
+    || devicesOf(status).filter(item => item.state === 'connected' && item.kind !== 'vpn').length !== 1)
+    return { tone, icon: icons.network, title: t('Network'), subtitle: reach, vpns };
   const name = device.kind === 'wifi' || device.kind === 'bluetooth' || device.kind === 'mobile'
     ? (device.connection || device.label) : kindLabel(device.kind, t);
   const parts = [reach];

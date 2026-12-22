@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Io
 import Quickshell.Networking
@@ -75,14 +76,21 @@ QtObject {
                     signal: Math.round(Math.max(0, Math.min(1, network.signalStrength)) * 100),
                     bars: NetworkLogic.signalBars(Math.round(Math.max(0, Math.min(1, network.signalStrength)) * 100)),
                     device: device.name,
+                    profiles: Array.prototype.map.call(network.nmSettings || [], function(profile) {
+                        return { uuid: profile.uuid, name: profile.id };
+                    }),
                     network: network
                 });
             }
         }
         let primary = "none", label = null;
-        if (connectedDevice) {
-            primary = connectedCount > 1 ? "unknown"
-                : connectedDevice.type === DeviceType.Wifi ? "wifi" : "wired";
+        if (connectedCount > 1) {
+            // The native model does not expose a primary route. Never combine one adapter's
+            // profile name with another adapter's type. The Wi-Fi list has its own connected AP.
+            primary = "unknown";
+        } else if (connectedDevice) {
+            primary = connectedDevice.type === DeviceType.Wifi ? "wifi"
+                : connectedDevice.type === DeviceType.Wired ? "wired" : "unknown";
             label = connectedDevice.name;
             const current = connectedDevice.networks.values.find(function(item) { return item.connected; });
             if (current) label = current.name;
@@ -97,7 +105,9 @@ QtObject {
                 return device.type === DeviceType.Wifi && device.scannerEnabled;
             }),
             devices: devices.map(function(device) {
-                return { name: device.name, type: device.type === DeviceType.Wifi ? "wifi" : "wired",
+                return { name: device.name, type: device.type === DeviceType.Wifi ? "wifi"
+                    : device.type === DeviceType.Wired ? "wired" : "unknown",
+                    carrier: device.type === DeviceType.Wired && typeof device.hasLink === "boolean" ? device.hasLink : null,
                     connected: device.connected,
                     scannerEnabled: device.type === DeviceType.Wifi && device.scannerEnabled };
             }),
@@ -305,13 +315,103 @@ QtObject {
         onTriggered: root.finishOperation(false, "timeout")
     }
 
+    // Hold Quickshell's native AP subscription for exactly as long as a visible selector needs
+    // it. Each selector has its own lease. A hidden panel cannot stop a second panel's scan.
+    property var scanOwners: []
+    property var ownedScanners: []
+    readonly property var scanRadios: backendReady && !safeMode && actualWifiEnabled === true
+        && nativeBackend.wifiHardwareEnabled ? nativeBackend.devices.values.filter(function(radio) {
+            return radio.type === DeviceType.Wifi;
+        }) : []
+    onScanRadiosChanged: Qt.callLater(updateScanners)
+    function setScanOwner(owner, enabled) {
+        if (!owner) return;
+        if (scanOwners.includes(owner) === !!enabled) return;
+        const owners = scanOwners.filter(function(item) { return item && item !== owner; });
+        if (enabled) owners.push(owner);
+        scanOwners = owners;
+        updateScanners();
+    }
+    function updateScanners() {
+        const wanted = scanOwners.length ? scanRadios : [];
+        const claimed = [];
+        for (const radio of ownedScanners) {
+            if (!radio) continue;
+            if (wanted.indexOf(radio) >= 0) claimed.push(radio);
+            else if (radio.scannerEnabled) radio.scannerEnabled = false;
+        }
+        for (const radio of wanted) {
+            if (!radio.scannerEnabled) {
+                radio.scannerEnabled = true;
+                if (claimed.indexOf(radio) < 0) claimed.push(radio);
+            }
+        }
+        ownedScanners = claimed;
+        if (!wanted.length && scanRequestId) finishRescan(scanRequestId, false, "scan-unavailable");
+    }
+
+    // A user-triggered refresh requests a *new* scan without dropping the native AP model or
+    // taking the operation slot needed by an authentication prompt. No SSID or secret in argv.
+    property string scanRequestId: ""
+    readonly property bool rescanning: scanRequestId !== ""
+    property var rescanProcess: null
+    property Timer rescanDeadline: Timer {
+        interval: 12000
+        onTriggered: root.finishRescan(root.scanRequestId, false, "timeout")
+    }
+    property Component rescanWorker: Component {
+        Process {
+            id: scanWorker
+            required property string requestId
+            command: ["nmcli", "--terse", "--wait", "10", "--fields", "IN-USE", "device", "wifi", "list", "--rescan", "yes"]
+            stdout: SplitParser {}
+            stderr: SplitParser {}
+            onExited: function(code, status) {
+                root.finishRescan(scanWorker.requestId, code === 0 && status === 0, code === 3 ? "timeout" : "scan-unavailable");
+            }
+        }
+    }
+    function rescan(owner) {
+        if (!owner || scanOwners.indexOf(owner) < 0 || !scanRadios.length) return unavailable("scan-unavailable");
+        if (scanRequestId) return scanRequestId;
+        const id = "network-" + nextRequestId++;
+        scanRequestId = id;
+        rescanDeadline.start();
+        if (backendOverride) {
+            // A fixture never invokes nmcli. Its completion may arrive after a release or a retry.
+            if (typeof backendOverride.requestRescan === "function")
+                backendOverride.requestRescan(function(ok) { root.finishRescan(id, ok === true, "scan-unavailable"); });
+            else finishRescan(id, false, "scan-unavailable");
+        } else {
+            rescanProcess = rescanWorker.createObject(root, { requestId: id });
+            if (rescanProcess) rescanProcess.running = true;
+            else finishRescan(id, false, "scan-unavailable");
+        }
+        return id;
+    }
+    function finishRescan(id, ok, reason) {
+        if (!id || id !== scanRequestId) return;
+        const worker = rescanProcess;
+        rescanProcess = null;
+        rescanDeadline.stop();
+        scanRequestId = "";
+        if (worker) {
+            if (worker.running) worker.signal(9);
+            worker.destroy();
+        }
+        Qt.callLater(function() { root.commandFinished(id, ok ? {ok: true} : {ok: false, reason: reason}); });
+    }
+
     function findDevice(name) {
         if (!backendReady || !nativeBackend.devices) return null;
         return nativeBackend.devices.values.find(function(device) { return device.name === name; }) || null;
     }
-    function findNetwork(name, deviceName) {
+    function findNetwork(name, deviceName, securityLabel) {
         const device = findDevice(deviceName);
         if (!device) return null;
+        if (device.type === DeviceType.Wifi)
+            return NetworkLogic.findWifiNetwork(device.networks.values, name, securityLabel);
+        if (securityLabel != null || device.type !== DeviceType.Wired) return null;
         return device.networks.values.find(function(network) { return network.name === name; }) || null;
     }
     function begin(kind, target) {
@@ -334,7 +434,10 @@ QtObject {
         operation = null;
         deadline.stop();
         deadline.interval = 20000;
-        commandFinished(current.requestId, ok ? { ok: true } : { ok: false, reason: reason });
+        // Native state/failure signals can be synchronous. The UI must have received the ID
+        // before it is asked to match the result (in particular, a missing-secret prompt).
+        const requestId = current.requestId;
+        Qt.callLater(function() { root.commandFinished(requestId, ok ? { ok: true } : { ok: false, reason: reason }); });
     }
     function checkOperation() {
         if (!operation) return;
@@ -414,13 +517,18 @@ QtObject {
         });
         return requestId;
     }
-    function connectNetwork(name, deviceName, password) {
+    function connectNetwork(name, deviceName, password, securityLabel, expectedProfileToken) {
         if (!backendReady || safeMode) return unavailable("network-unavailable");
-        const network = findNetwork(name, deviceName);
+        const network = findNetwork(name, deviceName, securityLabel);
         if (!network) return unavailable("network-unavailable");
-        if (password !== undefined && password !== "") {
-            if (network.device.type !== DeviceType.Wifi || !NetworkLogic.supportsPsk(network.security))
-                return unavailable("credentials-unsupported");
+        const withPassword = password !== undefined && password !== "";
+        if (withPassword && (network.device.type !== DeviceType.Wifi || !NetworkLogic.supportsPsk(network.security)))
+            return unavailable("credentials-unsupported");
+        if (network.device.type === DeviceType.Wifi) {
+            const problem = NetworkLogic.wifiProfileProblem(network, expectedProfileToken, withPassword);
+            if (problem) return unavailable(problem);
+        }
+        if (withPassword) {
             const requestId = begin("connect", network);
             if (isCurrentOperation(requestId)) network.connectWithPsk(password);
             return requestId;
@@ -429,9 +537,9 @@ QtObject {
         if (isCurrentOperation(requestId)) network.connect();
         return requestId;
     }
-    function disconnectNetwork(name, deviceName) {
+    function disconnectNetwork(name, deviceName, securityLabel) {
         if (!backendReady || safeMode) return unavailable("network-unavailable");
-        const network = findNetwork(name, deviceName);
+        const network = findNetwork(name, deviceName, securityLabel);
         if (!network || !network.connected) return unavailable("network-unavailable");
         const requestId = begin("disconnect", network);
         if (isCurrentOperation(requestId)) network.disconnect();
@@ -487,6 +595,8 @@ QtObject {
         function onDevicesChanged() { root.checkOperation(); }
     }
     Component.onDestruction: {
+        scanOwners = [];
+        updateScanners();
         finishOperation(false, "service-stopped");
         ownerProbeGeneration++;
         const worker = ownerProbeProcess;

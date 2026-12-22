@@ -157,3 +157,16 @@ test('lists the addresses of the connection that carries the internet', () => {
   assert.equal(addressRows(status, '', t)[0].value, '192.168.1.24');
   assert.deepEqual(addressRows(null, 'wlan0', t), []);
 });
+
+test('simultaneous Wi-Fi and Ethernet never borrow one another’s name, rates or addresses', () => {
+  const links = [{ id: 'en0', name: 'en0', kind: 'ethernet', type: 'wired', state: 'connected', connected: true,
+    ipv4: ['192.0.2.1/24'] }, { id: 'wl0', name: 'wl0', kind: 'wifi', type: 'wifi', state: 'connected', connected: true,
+    ipv4: ['198.51.100.1/24'] }];
+  const mixed = { connected: true, primary: 'unknown', devices: links, accessPoints: [{ name: 'Cafe', connected: true, bars: 3 }] };
+  assert.equal(measuredInterface({ kind: 'ready', value: mixed }), '');
+  assert.equal(currentNetwork(mixed).ambiguous, true);
+  assert.deepEqual(currentNetwork({ ...mixed, primary: 'wired', label: 'Cable' }), { name: 'Cable', bars: -1, wifi: false });
+  assert.deepEqual(addressRows({ devices: links }, '', t), []);
+  assert.deepEqual(addressRows({ devices: links }, 'gone', t), []);
+  assert.equal(addressRows({ devices: links }, 'wl0', t)[0].value, '198.51.100.1');
+});

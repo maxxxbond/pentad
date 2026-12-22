@@ -149,6 +149,26 @@ def base_answers():
     return answers
 
 
+class DeviceLinkFactsTests(unittest.TestCase):
+    def test_derives_per_device_default_route_not_from_gateway_or_global_internet(self):
+        ipv6 = r"IP6.ROUTE[1]:dst = \:\:/0, nh = fe80\:\:1, mt = 600"
+        for text, expected in [
+            ("IP4.GATEWAY:192.0.2.1", False),
+            ("IP4.ROUTE[1]:dst = 192.0.2.0/24, nh = 0.0.0.0, mt = 100", False),
+            ("IP4.ROUTE[1]:dst = 0.0.0.0/0, nh = 192.0.2.1, mt = 600", True),
+            (ipv6, True),
+            ("IP4.ROUTE[1]:dst = 192.0.2.0/24, nh = 0.0.0.0, mt = 100\n" + ipv6, True),
+            ("IP4.ROUTE[1]:dst = 192.0.2.0/24, nh = 0.0.0.0, mt = 100, src = 0.0.0.0/0", False),
+            ("IP4.ROUTE[1]:unsupported format", None),
+        ]:
+            with self.subTest(text=text):
+                self.assertIs(network.has_default_route(network.show_fields(text)), expected)
+
+    def test_ip_escaping_does_not_change_profile_names(self):
+        field = r'802-11-wireless.ssid:literal\:backslash'
+        self.assertEqual(network.show_fields(field)['802-11-wireless.ssid'], r'literal\:backslash')
+
+
 class FakeRun:
     """Answers argv tuples (exact first, then the longest matching prefix) and records argv and stdin."""
 

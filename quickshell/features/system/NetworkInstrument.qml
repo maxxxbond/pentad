@@ -14,7 +14,7 @@ Rectangle {
     readonly property var value: networkState.kind === "ready" ? networkState.value : null
     readonly property var current: Instrument.currentNetwork(value)
     readonly property var rate: services.networkRate || null
-    readonly property bool measuring: !!rate && !!current
+    readonly property bool measuring: !!rate && !!rate.interfaceName && !!current && !current.ambiguous
     width: parent ? parent.width : 342
     implicitHeight: content.implicitHeight + 2 * Metrics.space4
     radius: Metrics.radiusMedium
@@ -109,7 +109,8 @@ Rectangle {
                 PentadIcon {
                     anchors.centerIn: parent
                     visible: !!root.current && !root.current.wifi
-                    source: Qt.resolvedUrl("../../assets/icons/material/network/lan-symbolic.svg")
+                    source: root.current && root.current.ambiguous ? Qt.resolvedUrl("../../assets/icons/material/network/public-symbolic.svg")
+                        : Qt.resolvedUrl("../../assets/icons/material/network/lan-symbolic.svg")
                     pixelSize: Metrics.menuActionIcon
                     color: Theme.tokens.onAccent
                 }
@@ -120,7 +121,8 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 PentadText {
                     width: parent.width
-                    text: root.current ? root.current.name : root.services.text("Not connected")
+                    text: !root.current ? root.services.text("Not connected")
+                        : root.current.ambiguous ? root.services.text("Connected") : root.current.name
                     role: "title"
                     solid: true
                     font.weight: Font.Medium
