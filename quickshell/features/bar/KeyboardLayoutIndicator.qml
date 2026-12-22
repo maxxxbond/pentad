@@ -33,7 +33,7 @@ Item {
 
     // Sized for the widest layout so switching never shifts the label or its neighbours.
     readonly property real labelSlot: Math.ceil(layouts.reduce(function(widest, layout) {
-        return Math.max(widest, metrics.advanceWidth(String(layout.label || '').toLowerCase()));
+        return Math.max(widest, metrics.advanceWidth(String(layout.barLabel || layout.label || '').toLowerCase()));
     }, label.implicitWidth))
 
     visible: !!value && !!value.keyboardLayout
@@ -80,7 +80,7 @@ Item {
         readonly property real xHeight: metrics.tightBoundingRect('x').height
         x: Math.round((parent.width - implicitWidth) / 2)
         y: Math.ceil((parent.height + xHeight) / 2 - baselineOffset)
-        text: (root.shownLayout ? root.shownLayout.label : root.value ? root.value.keyboardLayout || '' : '').toLowerCase()
+        text: (root.shownLayout ? (root.shownLayout.barLabel || root.shownLayout.label) : root.value ? root.value.keyboardLayout || '' : '').toLowerCase()
         color: pointer.containsMouse || root.activeFocus || layoutMenu.opened ? Theme.tokens.text : root.ink
         font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.exposedFont
         renderType: Text.NativeRendering

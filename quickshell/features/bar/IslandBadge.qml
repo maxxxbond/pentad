@@ -15,6 +15,7 @@ Item {
     property bool actionShown: false
     property real size: Metrics.space5
     property string accessibleName: ''
+    property string progressAccessibleName: "In progress"
     readonly property bool busy: !!presentation && presentation.busy === true && !actionShown
     readonly property bool pulsing: !!presentation && presentation.pulse === true && !actionShown
     readonly property string iconPath: !presentation ? '' : (actionShown ? presentation.hoverIcon : presentation.icon) || ''
@@ -45,6 +46,7 @@ Item {
     }
     PentadProgressRing {
         objectName: 'island-activity-progress'
+        accessibleName: root.progressAccessibleName
         anchors.fill: parent
         visible: root.busy
         running: visible && root.visible

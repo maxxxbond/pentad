@@ -47,6 +47,10 @@ Item {
     property string pendingKind: ""
     property string pendingKey: ""
     property string error: ""
+    property string passwordError: ""
+    property bool recoveryOpen: false
+    property string detailsKey: ""
+    readonly property var detailsPoint: detailsKey ? shownByKey[detailsKey] || null : null
     property bool credentialPromptOpen: false
     readonly property bool passwordPage: instrument && credentialPromptOpen
     property bool passwordRevealed: false
@@ -61,7 +65,7 @@ Item {
     property int returnIndex: 0
     property bool returnWasConnected: false
     readonly property string formKey: forgetPoint ? keyOf(forgetPoint)
-        : credentialPromptOpen ? keyOf(joinPoint) : ""
+        : credentialPromptOpen || recoveryOpen ? keyOf(joinPoint) : detailsKey
     readonly property string joinDisambiguation: joinPoint && shownAccessPoints.some(p =>
         p.name === joinPoint.name && keyOf(p) !== formKey) ? [joinPoint.device, joinPoint.security].filter(Boolean).join(" · ") : ""
     property var shownAccessPoints: []
@@ -149,6 +153,8 @@ Item {
         passwordRevealed = false;
         passwordField.clear();
         submittedSecret = false;
+        passwordError = "";
+        recoveryOpen = false;
         credentialPromptOpen = false;
         joinPoint = null;
     }
@@ -183,10 +189,11 @@ Item {
     }
     function cancelForm() {
         if (!canLeaveForm) return;
-        resetJoin(); resetForget(); error = "";
+        resetJoin(); resetForget(); error = ""; detailsKey = "";
         focusChoice(returnKey);
     }
     function openPassword() {
+        recoveryOpen = false;
         credentialPromptOpen = true;
         Qt.callLater(function() {
             if (!root.visible || !root.credentialPromptOpen) return;
@@ -195,16 +202,36 @@ Item {
             root.revealForm();
         });
     }
+    function openRecovery(message) {
+        credentialPromptOpen = false;
+        passwordRevealed = false;
+        passwordError = "";
+        recoveryOpen = true;
+        error = services.text(message);
+        Qt.callLater(function() {
+            if (!root.visible || !root.recoveryOpen || root.busy) return;
+            retryButton.forceActiveFocus(Qt.OtherFocusReason);
+            root.revealForm();
+        });
+    }
     function choose(point) {
-        if (!writable || busy || !point) return;
+        if (busy || !point) return;
         if (point.connected) {
             if (instrument) pageRequested("network-details");
-            else disconnectPoint(point);
+            else {
+                const key = keyOf(point);
+                const open = detailsKey !== key;
+                resetJoin(); resetForget(); error = ""; scanError = "";
+                rememberChoice(point, key);
+                detailsKey = open ? key : "";
+            }
             return;
         }
+        if (!writable) return;
         const key = keyOf(point);
         if (credentialPromptOpen && key === formKey) { openPassword(); return; }
-        resetJoin(); resetForget(); error = ""; scanError = "";
+        if (recoveryOpen && key === formKey) { startJoin(); return; }
+        resetJoin(); resetForget(); error = ""; scanError = ""; detailsKey = "";
         rememberChoice(point, key);
         // Keep only the identity and authentication capability, never a native handle.
         joinPoint = { name: point.name, device: point.device, security: point.security, canUsePsk: point.canUsePsk,
@@ -220,12 +247,19 @@ Item {
             return;
         }
         queuedConnect = false; queueTimeout.stop();
-        const withSecret = submittedSecret && credentialPromptOpen;
+        const withSecret = submittedSecret && passwordField.text !== "";
         const id = networkService.connectNetwork(p.name, p.device, withSecret ? passwordField.text : undefined, p.security, p.profileToken);
         if (!run(id, "connect", keyOf(p))) error = services.text("Another network action is in progress.");
     }
     function submitPassword() {
         if (busy || !credentialPromptOpen || !joinPoint || !joinPoint.canUsePsk || !passwordField.text) return;
+        if (!NetworkLogic.validWifiPassword(joinPoint.security, passwordField.text)) {
+            passwordError = services.text("Use 8–63 ASCII characters or exactly 64 hexadecimal digits.");
+            error = "";
+            passwordField.forceActiveFocus(Qt.OtherFocusReason);
+            return;
+        }
+        passwordError = "";
         passwordRevealed = false;
         submittedSecret = true;
         startJoin();
@@ -234,14 +268,14 @@ Item {
         if (!p || busy || !radioReady || !writable) return;
         const live = shownByKey[keyOf(p)];
         if (!live || !live.connected) return;
-        resetJoin(); resetForget();
+        resetJoin(); resetForget(); detailsKey = "";
         run(networkService.disconnectNetwork(live.name, live.device, live.security), "disconnect", keyOf(live));
     }
     function profileUuid(p) { return p ? NetworkLogic.wifiProfileUuid(p, status) : ""; }
     function askForget(p) {
         const uuid = profileUuid(p);
         if (!writable || busy || !uuid || !settings || settings.safeMode || settings.preview) return;
-        resetJoin(); error = ""; scanError = "";
+        resetJoin(); error = ""; scanError = ""; detailsKey = "";
         rememberChoice(p, keyOf(p));
         forgetPoint = { name: p.name, device: p.device, security: p.security };
         forgetUuid = uuid;
@@ -265,17 +299,18 @@ Item {
         if (id !== pendingRequestId) return;
         const kind = pendingKind;
         const key = pendingKey;
+        const recovery = NetworkLogic.wifiJoinRecovery(result.reason);
         pendingRequestId = ""; pendingWifiToggleId = ""; pendingKind = ""; pendingKey = "";
         if (!visible || !writable || (kind !== "wifi-toggle" && !radioReady)) { resetJoin(); return; }
         if (result.ok) {
             error = "";
             if (kind === "connect") { resetJoin(); focusChoice(key); }
-        } else if (kind === "connect" && joinPoint && keyOf(joinPoint) === key && joinPoint.canUsePsk
-            && ["secrets-required", "authentication-timeout", "wifi-disconnected", "wifi-failed"].includes(result.reason)) {
-            error = result.reason === "secrets-required"
-                ? (submittedSecret ? services.text("That password did not work. Try again.") : "")
-                : services.text("Could not authenticate. Check the password and try again.");
-            openPassword();
+        } else if (kind === "connect" && joinPoint && keyOf(joinPoint) === key
+            && (recovery.kind === "retry" || recovery.kind === "password" && joinPoint.canUsePsk)) {
+            if (recovery.kind === "password") {
+                error = submittedSecret ? services.text("That password did not work. Try again.") : "";
+                openPassword();
+            } else openRecovery(recovery.message);
         } else {
             const wasPasswordPage = passwordPage;
             resetJoin();
@@ -293,10 +328,11 @@ Item {
     function syncView() {
         if (!complete) return;
         refreshShown();
+        if (detailsKey && !detailsPoint?.connected) detailsKey = "";
         syncOwnership();
         if (shownAccessPoints.length) firstScan.stop();
         if (queuedConnect && !pendingRequestId) startJoin();
-        if (!radioReady) { resetJoin(); resetForget(); }
+        if (!radioReady) { resetJoin(); resetForget(); detailsKey = ""; }
     }
     onAdapterStateChanged: if (complete) Qt.callLater(syncView)
     onRadioReadyChanged: if (complete) Qt.callLater(syncView)
@@ -306,7 +342,7 @@ Item {
     onServicesChanged: syncOwnership()
     onVisibleChanged: {
         syncOwnership();
-        if (complete && !visible) { resetJoin(); resetForget(); error = ""; scanError = ""; }
+        if (complete && !visible) { resetJoin(); resetForget(); error = ""; scanError = ""; detailsKey = ""; }
     }
     Component.onCompleted: { complete = true; syncView(); Qt.callLater(syncView); }
     Component.onDestruction: {
@@ -321,8 +357,7 @@ Item {
         interval: 12000
         onTriggered: {
             root.queuedConnect = false;
-            root.error = root.services.text("The network is not in range.");
-            if (!root.credentialPromptOpen) root.resetJoin();
+            if (root.joinPoint) root.openRecovery(NetworkLogic.wifiJoinRecovery("network-lost").message);
         }
     }
     Connections {
@@ -348,6 +383,7 @@ Item {
         services: root.services
         actionOpen: apKey === root.formKey
         writable: root.writable && root.radioReady && !root.busy
+        readDetails: root.radioReady && !root.busy
         distinguish: !!point && root.shownAccessPoints.some(function(p) {
             return p.name === point.name && root.keyOf(p) !== apKey;
         })
@@ -409,6 +445,7 @@ Item {
                     accessibleName: root.services.text("Wi-Fi")
                     checkable: false
                     pending: !!root.pendingWifiToggleId
+                    pendingDescription: root.services.text("In progress")
                     Binding on checked {
                         value: !!root.value && root.value.wifiEnabled === true
                         when: !wifiToggle.down && !root.pendingWifiToggleId
@@ -494,7 +531,7 @@ Item {
                         spacing: root.passwordPage ? Metrics.space3 : Metrics.space1
 
                         Item {
-                            visible: root.passwordPage || !!root.forgetPoint || rows.targetRow < 0
+                            visible: root.detailsKey === "" && (root.passwordPage || !!root.forgetPoint || rows.targetRow < 0)
                             width: editor.width
                             height: Math.max(targetCopy.implicitHeight, wifiBadge.visible ? wifiBadge.height : 0)
                             Rectangle {
@@ -537,6 +574,16 @@ Item {
                                 }
                             }
                         }
+                        PentadText {
+                            objectName: "wifi-connected-details"
+                            visible: !!root.detailsPoint
+                            width: editor.width
+                            text: root.detailsPoint ? [
+                                typeof root.detailsPoint.signal === "number" ? root.services.text("Signal {percent}%", { percent: root.detailsPoint.signal }) : "",
+                                root.detailsPoint.security !== "Unknown" ? root.detailsPoint.security : ""
+                            ].filter(Boolean).join(" · ") : ""
+                            role: "caption"; color: Theme.tokens.textMuted
+                        }
                         PentadTextField {
                             id: passwordField
                             objectName: "wifi-password"
@@ -547,6 +594,9 @@ Item {
                             echoMode: root.passwordRevealed ? TextInput.Normal : TextInput.Password
                             passwordCharacter: "•"
                             passwordMaskDelay: 0
+                            error: root.passwordError !== ""
+                            Accessible.description: root.passwordError
+                            onTextEdited: root.passwordError = ""
                             readOnly: !!root.pendingRequestId || root.queuedConnect
                             inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                             placeholderText: root.services.text("Password")
@@ -584,12 +634,52 @@ Item {
                         }
                         PentadText {
                             objectName: "wifi-action-error"
-                            visible: root.error !== ""
-                            width: editor.width; text: root.error; role: "caption"; color: Theme.tokens.error
+                            visible: root.passwordError !== "" || root.error !== ""
+                            width: editor.width; text: root.passwordError || root.error; role: "caption"; color: Theme.tokens.error
+                        }
+                        Flow {
+                            visible: root.recoveryOpen
+                            width: editor.width
+                            spacing: Metrics.space1
+                            InlineAction {
+                                id: retryButton
+                                objectName: "wifi-retry"
+                                text: root.services.text("Retry")
+                                variant: "primary"
+                                pending: root.pendingKind === "connect" || root.queuedConnect
+                                requestedEnabled: root.writable && !root.busy
+                                onClicked: root.startJoin()
+                            }
+                            InlineAction {
+                                objectName: "wifi-recovery-scan"
+                                text: root.services.text("Rescan")
+                                requestedEnabled: root.scanAvailable && !root.busy
+                                onClicked: root.toggleScan()
+                            }
+                            InlineAction {
+                                objectName: "wifi-retry-password"
+                                visible: !!root.joinPoint?.canUsePsk
+                                variant: "quiet"
+                                text: root.services.text("Enter password")
+                                requestedEnabled: root.writable && !root.busy
+                                onClicked: { root.error = ""; root.openPassword(); }
+                            }
+                            InlineAction {
+                                id: recoveryCancel
+                                objectName: "wifi-recovery-cancel"
+                                variant: "quiet"
+                                width: controlHeight
+                                iconSource: Qt.resolvedUrl("../../assets/icons/material/media/close-symbolic.svg")
+                                accessibleName: root.services.text("Cancel")
+                                requestedEnabled: root.canLeaveForm
+                                onClicked: root.cancelForm()
+                                PentadHint { text: recoveryCancel.accessibleName; shown: recoveryCancel.hovered || recoveryCancel.visualFocus }
+                            }
                         }
                         Row {
                             id: actions
                             objectName: "wifi-action-buttons"
+                            visible: !root.recoveryOpen && root.detailsKey === ""
                             x: editor.width - width
                             spacing: Metrics.space2
                             InlineAction {

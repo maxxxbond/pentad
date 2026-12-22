@@ -79,6 +79,8 @@ QtObject {
     }
     property var keyboardLayoutValue: null
     property var keyboardLayoutNames: ({})
+    readonly property var keyboardMenuRows: keyboardLayoutValue
+        ? KeyboardLayout.keyboardLayoutMenuRows(keyboardLayoutValue.layouts, keyboardLayoutNames) : []
     property bool keyboardLayoutStale: false
     property int serial: 0
     readonly property var tailscaleEntry: DesktopEntries.applications.values.find(function(entry) {
@@ -123,9 +125,7 @@ QtObject {
             keyboardLayoutName: keyboardLayoutValue ? keyboardLayoutValue.name : "",
             keyboardLayoutIndex: keyboardLayoutValue ? keyboardLayoutValue.index : -1,
             keyboardLayoutCount: keyboardLayoutValue ? keyboardLayoutValue.count : 0,
-            keyboardLayouts: keyboardLayoutValue ? keyboardLayoutValue.layouts.map(function(layout) {
-                return { index: layout.index, label: layout.label, name: KeyboardLayout.keyboardLayoutName(layout, keyboardLayoutNames) };
-            }) : [],
+            keyboardLayouts: keyboardMenuRows,
             inhibited: inhibitProcess.running,
             inhibitPending: inhibitPending,
             inhibitSeconds: inhibitSeconds,
@@ -816,15 +816,13 @@ QtObject {
             Qt.callLater(function() { root.commandFinished(requestId, { ok: false, reason: reason, message: message }); });
         };
         if (!controller || typeof controller.pick !== "function") { fail("unavailable", "The area picker is unavailable"); return; }
-        if (kind === "image-search" && !forcedEngine && Tools.searchPlan(config).kind === "none") {
+        const engines = kind === "image-search" ? Tools.imageSearchOffers(config, forcedEngine) : [];
+        if (kind === "image-search" && !engines.length) {
             fail("no-engines", "Enable a search engine in settings");
             return;
         }
-        pendingPicks[requestId] = { kind: kind, engine: forcedEngine || "" };
+        pendingPicks[requestId] = { kind: kind, offers: engines };
         const zoom = kind === "magnifier" && config.magnifier && Tools.magnifierZooms.indexOf(config.magnifier.zoom) >= 0 ? config.magnifier.zoom : 1;
-        // Asking which engine to use happens in the overlay, beside the chosen area.
-        const engines = kind === "image-search" && !forcedEngine && Tools.searchPlan(config).kind === "ask"
-            ? Tools.searchPlan(config).engines.map(function(engine) { return { id: engine.id, name: engine.name }; }) : [];
         if (!controller.pick(requestId, { label: Tools.pickLabel(kind, function(source) { return source; }), scale: zoom, engines: engines })) {
             delete pendingPicks[requestId];
             fail("busy", "The screenshot overlay is busy");
@@ -875,18 +873,17 @@ QtObject {
             withFile(Tools.translateScript({ target: translate.target, provider: translate.provider, languages: languages }),
                 [Tools.expandHome(translate.keyFile || "", Quickshell.env("HOME") || "")], "script:translate");
         } else if (kind === "image-search") {
-            const forced = entry.engine ? Tools.searchEngine(entry.engine) : null;
-            const chosen = [];
-            for (let i = 0; result.engines && i < result.engines.length; i++)
-                if (Tools.searchEngine(String(result.engines[i]))) chosen.push(String(result.engines[i]));
-            const plan = forced ? { kind: "direct", engine: forced } : Tools.searchPlan(config);
-            const targets = chosen.length ? chosen.join(",") : plan.kind === "direct" ? plan.engine.id : "";
-            // "landing url|upload url|upload field" per engine; the script turns each into a page to open.
-            const specs = targets ? targets.split(",").map(function(id) {
-                const engine = Tools.searchEngine(id);
-                return engine.url + "|" + (engine.upload ? engine.upload.url + "|" + engine.upload.field : "|");
-            }) : [];
-            withFile(Tools.imageCaptureScript, specs, targets ? "script:capture:" + targets : "script:capture");
+            const engines = !preview && !safeMode ? Tools.reviewedImageEngines(entry.offers, result.engines, config) : [];
+            if (!engines.length) {
+                // Older pickers without confirmed ids, revoked settings, and malformed receipts fail closed.
+                pickFiles[requestId] = result.path;
+                discardPick(requestId);
+                scriptRequest = "";
+                commandFinished(requestId, { ok: false, reason: "cancelled", message: "" });
+                return;
+            }
+            const specs = engines.map(engine => engine.url + "|" + (engine.upload ? engine.upload.url + "|" + engine.upload.field : "|"));
+            withFile(Tools.imageCaptureScript, specs, "script:capture:" + engines.map(engine => engine.id).join(","));
         }
     }
 

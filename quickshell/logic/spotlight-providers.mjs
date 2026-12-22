@@ -288,17 +288,34 @@ export function fileKind(name, directory = false) {
 // Dragging, Quick Look and Stash use the same local URI. Keep the existing fileUrl export.
 export const fileUrl = fileUri;
 
-// Never accept clipboard or plugin data as files. The absolute path, not its abbreviated
-// display name or row index, identifies a result across search revisions.
-export function selectionUri(result) {
+// Never accept clipboard or plugin data as files. Keep the original absolute path.
+function indexedFileUri(result) {
   const file = result?.preview, path = file?.path;
-  if (result?.category !== 'file' || file?.type !== 'file' || file.kind === 'folder'
+  if (result?.category !== 'file' || file?.type !== 'file'
       || typeof path !== 'string' || path.length > 8192 || !/^\/[^/]/.test(path)
       || /[\u0000-\u001f\u007f]/.test(path) || /\/\.{1,2}(\/|$)/.test(path)) return '';
   try {
     const uri = fileUrl(path);
     return uri.length <= 8192 ? uri : '';
   } catch (error) { return ''; }
+}
+
+// Selection, drag and preview are for files. FileManager1 can also reveal a subfolder.
+export function selectionUri(result) {
+  return result?.preview?.kind === 'folder' ? '' : indexedFileUri(result);
+}
+
+export function fileRevealCommands(result) {
+  const uri = indexedFileUri(result);
+  if (!uri) return null;
+  const path = result.preview.path.replace(/\/+$/, '');
+  const folder = path.replace(/\/[^/]*$/, '') || '/';
+  return {
+    showItems: ['dbus-send', '--session', '--print-reply', '--reply-timeout=1500',
+      '--dest=org.freedesktop.FileManager1', '/org/freedesktop/FileManager1',
+      'org.freedesktop.FileManager1.ShowItems', 'array:string:' + uri, 'string:'],
+    openFolder: ['sh', '-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh', 'xdg-open', folder],
+  };
 }
 
 export function quickLookUri(result) {

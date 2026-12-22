@@ -8,6 +8,7 @@ import qs.components
 import qs.features.sidebar as Sidebar
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/spotlight-apps.mjs' as Apps
+import '../logic/spotlight-dispatch.mjs' as Dispatch
 import '../logic/spotlight-sources.mjs' as Sources
 import '../logic/spotlight-presentation.mjs' as Presentation
 
@@ -29,6 +30,7 @@ PanelWindow {
         && !spotlight.query.trim() && spotlight.results.length > 0
     readonly property int sheetHeight: 8 * 44 + 32
     readonly property int homeTileCount: Math.min(6, spotlight.results.length)
+    property var homeTileBookmark: ({ id: '', index: 0 })
     // A heading over the tiles describes them only if they all belong to that group.
     readonly property string homeTileGroup: {
         const firstGroup = spotlight.group(spotlight.results[0]);
@@ -57,6 +59,7 @@ PanelWindow {
         if (shown) {
             reveal = 1;
             browseAll = false;
+            homeTileBookmark = { id: '', index: 0 };
             // A fast reopen reuses the loaded field, possibly with focus still on a row.
             search?.forceActiveFocus();
         } else {
@@ -100,7 +103,10 @@ PanelWindow {
     Connections {
         target: window.spotlight
         function onQueryChanged() {
-            if (window.spotlight.query.trim()) window.browseAll = false;
+            if (window.spotlight.query.trim()) {
+                window.browseAll = false;
+                window.homeTileBookmark = { id: '', index: 0 };
+            }
         }
         function onPageChanged() {
             const result = window.spotlight.selectedResult;
@@ -197,10 +203,11 @@ PanelWindow {
             const delta = event.key === Qt.Key_Down || event.key === Qt.Key_N ? 1 : -1;
             if (spotlight.page !== 'results') spotlight.move(delta);
             else if (!spotlight.pending) {
-                if (home && spotlight.selectedIndex < homeTileCount && delta > 0 && homeTileCount < spotlight.results.length)
+                if (home && spotlight.selectedIndex < homeTileCount && delta > 0 && homeTileCount < spotlight.results.length) {
+                    homeTileBookmark = { id: spotlight.selectedResult?.id || '', index: spotlight.selectedIndex };
                     spotlight.selectedIndex = homeTileCount;
-                else if (home && spotlight.selectedIndex === homeTileCount && delta < 0 && homeTileCount > 0)
-                    spotlight.selectedIndex = 0;
+                } else if (home && spotlight.selectedIndex === homeTileCount && delta < 0 && homeTileCount > 0)
+                    spotlight.selectedIndex = Dispatch.restoreHomeTile(spotlight.results, homeTileCount, homeTileBookmark);
                 else if (!(home && spotlight.selectedIndex < homeTileCount && spotlight.results.length > homeTileCount)
                     && spotlight.selectedIndex + delta >= 0 && spotlight.selectedIndex + delta < spotlight.results.length)
                     spotlight.move(delta);
@@ -1217,10 +1224,13 @@ PanelWindow {
                         ContinuousSurface {
                             id: message
                             objectName: 'spotlight-notice'
+                            readonly property bool folderOnly: !!window.spotlight.canOpenContainingFolder
                             readonly property string text: window.spotlight.error || window.spotlight.status
+                                || (folderOnly ? window.services.text('Could not select the item.') : '')
                             readonly property bool failed: !!window.spotlight.error
+                            readonly property real maxWidth: Math.max(0, (list.visible ? list.width : body.width) - 32)
                             visible: text.length > 0
-                            width: Math.min((list.visible ? list.width : body.width) - 32, noticeRow.implicitWidth + 2 * Metrics.space4)
+                            width: Math.min(maxWidth, noticeRow.implicitWidth + 2 * Metrics.space4)
                             height: 36
                             // Under the list, clear of the preview's key hints.
                             x: body.x + ((list.visible ? list.width : body.width) - width) / 2; y: body.y + body.height - height - Metrics.space2 - body.footerHeight
@@ -1240,10 +1250,24 @@ PanelWindow {
                                 }
                                 PentadText {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.min(implicitWidth, body.width - 48 - 2 * Metrics.space4 - Metrics.panelIcon - Metrics.space2)
+                                    width: Math.min(implicitWidth, Math.max(0, message.maxWidth - 2 * Metrics.space4
+                                        - (message.failed ? Metrics.panelIcon + noticeRow.spacing : 0)
+                                        - (folderAction.visible ? folderAction.width + noticeRow.spacing : 0)))
                                     text: message.text
                                     role: 'caption'; color: Theme.tokens.text
                                     textFormat: Text.PlainText; wrapMode: Text.NoWrap; elide: Text.ElideRight
+                                }
+                                PentadButton {
+                                    id: folderAction
+                                    objectName: 'spotlight-open-containing-folder'
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: message.folderOnly
+                                    controlHeight: Metrics.controlSmall
+                                    focusPolicy: Qt.NoFocus
+                                    variant: 'quiet'
+                                    text: window.services.text('Open folder')
+                                    accessibleName: window.services.text('Open containing folder')
+                                    onClicked: window.spotlight.runAction('reveal')
                                 }
                             }
                         }

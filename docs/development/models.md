@@ -20,7 +20,7 @@ Everything on the page reads live data only while the page is shown, and stops w
 
 Every change goes through `services.config.save('models', …)` with the document's revision; a save that meets a file changed elsewhere is read again and retried once. Nothing is written while the last read of `models.json` failed, so a file you are fixing by hand is never replaced by defaults. In safe mode the page lists no models and touches no keyring; in preview nothing runs.
 
-The graphics memory is read from `/sys/class/drm/card*/device/mem_info_vram_{total,used}` (AMD) or `nvidia-smi` when it is installed; without either the meter is hidden. The numbers describe the whole card.
+The graphics memory is read from `/sys/class/drm/card*/device/mem_info_vram_{total,used}` (AMD) or `nvidia-smi` when it is installed; without either the meter is hidden. The numbers describe the whole card. When loaded models report allocations, use the list button on the overview card to see each model and its size in the same space. The back button or Escape returns to the overview.
 
 ## The document
 

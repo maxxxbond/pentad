@@ -92,8 +92,8 @@ Item {
     function detailText() {
         if (error) return error;
         if (!brightness) return "Brightness unavailable";
-        if (!brightness.active) return "Preview · read only";
-        if (brightness.safeMode) return "Read only in safe mode";
+        if (!brightness.active) return text("Preview · read only");
+        if (brightness.safeMode) return text("Read only in safe mode");
         if (adapterState.kind !== "ready") {
             if (brightness.operation && brightness.operation.steps === null) return "Reading brightness…";
             return adapterState.reason && adapterState.reason !== "output-unavailable"
@@ -164,6 +164,7 @@ Item {
                         valueKnown: root.adapterState.kind === "ready"
                         confirmedValue: root.confirmedValue
                         accessibleName: root.text("Display brightness")
+                        unknownDescription: root.text("Unknown")
                         enabled: root.canAdjust
                         onMoved: root.requestBrightness(value)
                         Binding {
@@ -188,6 +189,7 @@ Item {
                         valueKnown: root.adapterState.kind === "ready"
                         confirmedValue: root.confirmedValue
                         accessibleName: root.text("Display brightness")
+                        unknownDescription: root.text("Unknown")
                         enabled: root.canAdjust
                         onMoved: function(next) { root.requestBrightness(next) }
                         Binding {

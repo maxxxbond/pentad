@@ -202,3 +202,37 @@ test('the stack row lays an open stack out on one concentric field', async () =>
     assert.equal(layout.stacks.items[0].client.instanceId, '4');
     assert.equal(layout.stacks.height, Math.round(layout.recent.height * 0.55));
 });
+
+test('fallback window identity uses the same app keys as navigation and never groups anonymous clients', async () => {
+    const { switcherAppCounts } = await import('../../quickshell/logic/windowswitcher.mjs');
+    assert.deepEqual([...switcherAppCounts([{ appClass: ' Firefox ' }, { appClass: 'firefox' }, {},
+        { appId: 'org.kde.kate', appClass: 'kate' }, { appId: 'org.kde.kate' }, {}])],
+        [['firefox', 2], ['org.kde.kate', 2]]);
+});
+
+test('folded portrait stacks reserve a caption independently of the picture; selection cannot resize it', async () => {
+    const { switcherLayout } = await import('../../quickshell/logic/windowswitcher.mjs');
+    const recent = Array.from({ length: 4 }, (_, i) => ({ instanceId: String(i), appId: String(i), width: 1440, height: 900 }));
+    const chat = { appId: 'NeoChat', width: 300, height: 900 };
+    const candidates = [...recent, { ...chat, instanceId: 'c1' }, { ...chat, instanceId: 'c2' }];
+    const base = { mode: 'all', candidates, openApp: '' };
+    const opts = { screenHeight: 720, availableWidth: 1248, gap: 4, padding: 8, inset: 4 };
+    const old = switcherLayout(base, opts).stacks.items[0];
+    const current = id => switcherLayout({ ...base, selectedInstanceId: id }, { ...opts, foldedLabelWidth: 108 }).stacks.items[0];
+    const row = current('c1');
+    assert.ok(old.inner < 108);
+    assert.deepEqual([row.instanceId, row.count, row.inner, row.previewWidth, row.previewHeight],
+        ['c1', 2, 108, old.previewWidth, old.previewHeight]);
+    assert.deepEqual(row, current('0'));
+});
+
+test('windowless document strip keeps window keys in order and scrolls rather than collapsing titles', async () => {
+    const { switcherLayout } = await import('../../quickshell/logic/windowswitcher.mjs');
+    const candidates = Array.from({ length: 4 }, (_, i) => ({ instanceId: String(i), appId: 'Firefox', width: 1440, height: 900 }));
+    const session = { mode: 'all', candidates, openApp: '' };
+    const narrow = switcherLayout(session, { screenHeight: 720, availableWidth: 395, documentWidth: 168, padding: 8, gap: 4 });
+    assert.deepEqual(narrow.recent.items.map(({ instanceId, inner, width }) => [instanceId, inner, width]),
+        candidates.map(({ instanceId }) => [instanceId, 168, 184]));
+    assert.ok(narrow.recent.contentWidth > 395);
+    assert.ok(switcherLayout(session, { screenHeight: 720 }).recent.height > narrow.recent.height);
+});

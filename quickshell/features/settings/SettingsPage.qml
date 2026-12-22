@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
+import QtQuick.Window
 import qs.components
 import qs.theme
 import "../../logic/settings-catalog.mjs" as Catalog
@@ -32,6 +33,9 @@ Item {
     property int modifiedCount: root.page ? State.modifiedItems(root.documents, root.page).length : 0
     // "" | "saving" | "saved" | "undo"
     property string status: services.settings.status
+    readonly property bool saving: typeof services.settings.pendingId === "string" ? services.settings.pendingId !== "" : status === "saving"
+    readonly property string saveError: saving ? "" : String(services.settings.error || "")
+    readonly property bool canUndoSave: !saving && status === "undo"
     property bool confirmingReset: false
     signal resetRequested()
     signal undoRequested()
@@ -228,6 +232,9 @@ Item {
             + (root.hasTabs ? Metrics.space3 + tabs.height + Metrics.space1 : Metrics.space3)
         Item {
             id: top
+            readonly property bool mirrored: LayoutMirroring.enabled
+            readonly property real titleLimit: Math.max(0, width - actions.width - Metrics.space4)
+            readonly property real titleStart: backButton.visible ? backButton.width + crumbLabel.width + 2 * Metrics.space2 : 0
             x: root.gutter
             y: Metrics.space5
             width: header.width - 2 * root.gutter
@@ -236,6 +243,7 @@ Item {
                 id: backButton
                 objectName: "settings-page-back"
                 visible: root.backLabel !== ""
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 chevron: "left"
                 controlHeight: Metrics.controlSmall
@@ -249,17 +257,20 @@ Item {
                 anchors.left: backButton.right
                 anchors.leftMargin: Metrics.space2
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, Math.max(0, top.titleLimit - backButton.width - 2 * Metrics.space2 - 3 * Metrics.space5))
                 text: root.backLabel + " ›"
                 textFormat: Text.PlainText
                 role: "caption"
                 color: Theme.tokens.textMuted
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
             }
             PentadText {
                 id: titleLabel
                 objectName: "settings-page-title"
                 anchors.verticalCenter: parent.verticalCenter
-                x: root.backLabel !== "" ? crumbLabel.x + crumbLabel.width + Metrics.space2 : 0
-                width: Math.max(0, top.width - x - actions.width - Metrics.space4)
+                x: top.mirrored ? top.width - top.titleStart - width : top.titleStart
+                width: Math.max(0, top.titleLimit - top.titleStart)
                 text: root.page ? root.t(root.page.label) : ""
                 textFormat: Text.PlainText
                 role: "display"
@@ -267,35 +278,88 @@ Item {
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
                 Accessible.role: Accessible.Heading
+                Accessible.name: text
+                HoverHandler { id: titleHover }
+                PentadHint { shown: titleHover.hovered && titleLabel.truncated; text: titleLabel.text }
             }
-            Row {
+            FocusScope {
                 id: actions
                 objectName: "settings-page-actions"
+                property bool undoHadFocus: false
+                readonly property string phase: root.saving ? "pending" : root.saveError !== "" ? "error"
+                    : root.status === "saved" || root.canUndoSave ? "success" : "idle"
+                // Reserve the largest translated state and the Undo target, even while idle.
+                readonly property real labelRoom: Math.ceil(Math.max(saveMetrics.advanceWidth(root.t("Saving…")),
+                    saveMetrics.advanceWidth(root.t("Saved")), saveMetrics.advanceWidth(root.t("Not saved"))))
+                readonly property real preferred: Metrics.panelIcon + 2 * Metrics.space2 + labelRoom + Metrics.controlSmall
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-                spacing: Metrics.space3
-                layoutDirection: Qt.LeftToRight
+                x: top.mirrored ? 0 : top.width - width
+                width: Math.min(preferred, top.width / 2)
+                height: Metrics.controlSmall
+                LayoutMirroring.enabled: false
+                LayoutMirroring.childrenInherit: true
+                FontMetrics {
+                    id: saveMetrics
+                    font: statusLabel.font
+                }
+                PentadActionFeedback {
+                    id: saveGlyph
+                    objectName: "settings-page-receipt-icon"
+                    width: Math.min(Metrics.panelIcon, actions.width)
+                    height: width
+                    anchors.verticalCenter: parent.verticalCenter
+                    phase: actions.phase
+                }
                 PentadText {
                     id: statusLabel
                     objectName: "settings-page-status"
-                    visible: root.status === "saving" || root.status === "saved"
+                    visible: actions.phase !== "idle"
+                    x: saveGlyph.width + Metrics.space2
+                    width: Math.max(0, undoButton.x - x - Metrics.space2)
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.status === "saving" ? root.t("Saving…") : root.t("Saved")
+                    text: actions.phase === "pending" ? root.t("Saving…") : actions.phase === "error" ? root.t("Not saved") : root.t("Saved")
                     textFormat: Text.PlainText
                     role: "caption"
-                    color: root.status === "saved" ? Theme.tokens.success : Theme.tokens.textMuted
+                    color: saveGlyph.tone
+                    elide: Text.ElideRight
+                    wrapMode: Text.NoWrap
                     Accessible.role: Accessible.StaticText
                     Accessible.name: text
+                    Accessible.description: actions.phase === "error" ? root.saveError : ""
+                    HoverHandler { id: saveStatusHover }
+                    PentadHint {
+                        shown: saveStatusHover.hovered && (actions.phase === "error" || statusLabel.truncated)
+                        text: actions.phase === "error" ? root.saveError : statusLabel.text
+                    }
                 }
                 PentadButton {
                     id: undoButton
                     objectName: "settings-page-undo"
                     variant: "quiet"
-                    visible: root.status === "undo"
+                    visible: root.canUndoSave && actions.width >= Metrics.controlSmall
+                    requestedEnabled: visible
+                    anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
+                    width: Metrics.controlSmall
                     controlHeight: Metrics.controlSmall
-                    text: root.t("Undo")
-                    accessibleName: text
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/screenshot/undo-symbolic.svg")
+                    iconSize: Metrics.panelIcon
+                    accessibleName: root.t("Undo the last saved change")
+                    PentadHint { shown: undoButton.hovered || undoButton.visualFocus; text: undoButton.accessibleName }
+                    onActiveFocusChanged: {
+                        if (activeFocus) actions.undoHadFocus = true;
+                        else if (root.canUndoSave) actions.undoHadFocus = false;
+                    }
+                    onVisibleChanged: {
+                        if (visible || !actions.undoHadFocus) return;
+                        actions.undoHadFocus = false;
+                        const window = root.Window.window;
+                        const focus = window ? window.activeFocusItem : null;
+                        // The receipt can expire while on its Undo button. Return to this heading
+                        // without stealing focus if the user already moved to another control.
+                        if (root.visible && (!focus || focus === actions || focus === undoButton || !focus.visible))
+                            titleLabel.forceActiveFocus(Qt.OtherFocusReason);
+                    }
                     onClicked: root.undoRequested()
                 }
             }

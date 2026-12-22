@@ -296,6 +296,7 @@ Item {
             label: root.loading ? root.t("Looking for games") : root.t("No games found")
             helpText: root.loading ? "" : root.t("Games installed through Steam, Heroic or Lutris appear here.")
             PentadProgressRing {
+                accessibleName: root.t("Looking for games")
                 visible: root.loading
                 running: visible
             }

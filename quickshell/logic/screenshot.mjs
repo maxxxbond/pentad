@@ -334,6 +334,39 @@ export function layerList(doc) {
   return doc.annotations.map((annotation, index) => ({ annotation, index })).reverse();
 }
 
+// Presentation only: a repeated ordinary mark gets a small handle in the drawer. Remember
+// handles by ID for this editor session so moving, deleting, renaming or undoing an annotation
+// cannot renumber another. Text, numbered steps and privacy tools keep their existing labels.
+const badgeKinds = new Set(['brush', 'highlight', 'line', 'arrow', 'rectangle', 'ellipse']);
+export function layerBadgeState(doc, previous) {
+  const base = previous || { ids: new Map(), next: new Map(), shown: new Set() };
+  let { ids, next, shown } = base;
+  const unnamed = new Map();
+  for (const layer of doc.annotations) {
+    if (layer.name || !badgeKinds.has(layer.type)) continue;
+    if (!ids.has(layer.id)) {
+      if (ids === base.ids) {
+        ids = new Map(ids);
+        next = new Map(next);
+      }
+      const number = (next.get(layer.type) || 0) + 1;
+      next.set(layer.type, number);
+      ids.set(layer.id, number);
+    }
+    const count = (unnamed.get(layer.type) || 0) + 1;
+    unnamed.set(layer.type, count);
+    if (count > 1 && !shown.has(layer.type)) {
+      if (shown === base.shown) shown = new Set(shown);
+      shown.add(layer.type);
+    }
+  }
+  return ids === base.ids && shown === base.shown ? base : { ids, next, shown };
+}
+
+export function layerBadgeNumber(annotation, state) {
+  return annotation.name || !state || !state.shown.has(annotation.type) ? 0 : (state.ids.get(annotation.id) || 0);
+}
+
 export function undo(doc) {
   if (!doc.history.length) return doc;
   return restore(doc, doc.history[doc.history.length - 1], doc.history.slice(0, -1), [snapshot(doc)].concat(doc.future).slice(0, MAX_HISTORY));

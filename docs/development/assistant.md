@@ -10,10 +10,17 @@ The assistant is optional. Settings → Widgets → Left panel → **Chat with P
 
 The assistant searches the installed sidebar catalog rather than inventing tools. The **Tools** button opens favorites and the catalog independently of Chat. The **+** in a first message or reply only attaches files or web links; both are removable before sending.
 
-- **Files:** use the native picker or drop local files onto a thread. The provider receives only the count, not the names, paths, or bytes. The local files are read only if you later confirm a supported built-in tool action. Results appear in Activity.
+- **Files:** use the native picker or drop local files onto a thread. Open the attachment chip to remove one file or clear the set. The provider receives only the count, not the names, paths, or bytes. The local files are read only if you later confirm a supported built-in tool action. Results appear in Activity.
 - **Links:** attach up to four public HTTP(S) links using site names. Nothing is downloaded or uploaded when you attach them. When you send, Pentad includes the links as text in the message to your selected model; it does not fetch the page or pass it as a file. Links are treated as outside text, so any resulting changes require confirmation.
 
 A confirmation card can open any catalog tool. Network tools, plugins' own actions, password prompts and dynamic options stay in their own views.
+
+The globe marks tools that use the network, not whether they can connect now. On narrow panels the
+Threads label becomes an icon without losing its counters. The model picker shows a chip and disclosure arrow; it adds the exact name only when it fits.
+Hover or focus the compact control for its name, or open the picker to read the full wrapping model IDs. Send stays in the field.
+
+Activity keeps the fact and time visible next to row actions; on narrow rows a long fact and its time
+can move to the second line.
 
 ## Change journal
 
@@ -44,6 +51,12 @@ The model never touches the system. It answers with a JSON envelope that names a
 - The model call goes through `services.capabilities` (`llm.chat`) like every other model call.
 
 Conversations are threads in the `threads` state document (30 threads, 640 KB). After a restart a held change counts as applied, and an unanswered stop or restart question expires. Troubleshooting attempts and the person's verdicts are kept in the `cases` document (50 cases): an attempt that did not help is rolled back, and a solved case is offered again for a similar problem. Everything stays on this computer.
+
+Unsent replies stay with their own thread while Pentad is running. New replies follow the bottom of
+the view only if you were already there; while reading earlier messages, **New messages** jumps
+to the latest reply. **Stop** interrupts a response without removing the thread. After deleting an
+idle thread, **Undo** restores the latest deleted thread and its drafts for 12 seconds. It does not
+replay its actions or change anything recorded in the journal.
 
 ## The Activity feed
 

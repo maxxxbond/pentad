@@ -83,7 +83,7 @@ ShellRoot {
         root.searchEngineListed = root.searchEngineListed || !!row;
         if (!row) return;
         if (panel.chosen.length === 0) { root.pointer.mouseClick(row, row.width / 2, row.height / 2, Qt.LeftButton, Qt.NoModifier, 0); return; }
-        const search = root.findText(panel, root.services.text('Search'));
+        const search = root.findNamed(panel, 'image-search-confirm');
         if (search) root.pointer.mouseClick(search, search.width / 2, search.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
     }
     function near(rect, x, y, width, height, slack) {

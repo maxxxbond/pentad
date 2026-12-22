@@ -11,6 +11,17 @@ ContinuousSurface {
     id: root
     required property var services
     required property var document
+    // Names and captions remain document data; ordinal handles only live during this capture.
+    property string captureScope: ''
+    property string badgeScope: ''
+    property var badges: null
+    function updateBadges() {
+        badges = Model.layerBadgeState(document, badgeScope === captureScope ? badges : null);
+        badgeScope = captureScope;
+    }
+    onDocumentChanged: Qt.callLater(updateBadges)
+    onCaptureScopeChanged: Qt.callLater(updateBadges)
+    Component.onCompleted: updateBadges()
     property string selectedId: ''
     property bool busy: false
     readonly property int padding: Metrics.space2
@@ -210,11 +221,12 @@ ContinuousSurface {
                         readonly property var annotation: modelData.annotation
                         readonly property bool current: annotation.id === root.selectedId
                         readonly property bool renaming: annotation.id === root.renamingId
+                        readonly property int identityNumber: Model.layerBadgeNumber(annotation, root.badges)
                         readonly property bool hovered: rowArea.containsMouse || lockButton.hovered || eyeButton.hovered
                         width: rows.width
                         height: root.rowHeight
                         Accessible.role: Accessible.ListItem
-                        Accessible.name: root.label(annotation)
+                        Accessible.name: root.label(annotation) + (identityNumber > 0 ? ' ' + identityNumber : '')
                         Accessible.selected: current
                         Rectangle {
                             y: 1
@@ -236,11 +248,43 @@ ContinuousSurface {
                             visible: !row.renaming
                             anchors.verticalCenter: parent.verticalCenter
                             x: kindIcon.x + kindIcon.width + Metrics.space2
-                            width: buttons.x - x - 4
+                            width: Math.max(0, (badge.visible ? badge.x : buttons.x) - x - Metrics.space1)
                             text: root.label(row.annotation)
                             elide: Text.ElideRight
                             wrapMode: Text.NoWrap
                             opacity: row.annotation.hidden ? 0.4 : 1
+                        }
+                        Rectangle {
+                            id: badge
+                            visible: row.identityNumber > 0 && !row.renaming
+                            x: buttons.x - width - Metrics.space1
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: badgeInk.implicitWidth + 2 * Metrics.space1
+                            height: Metrics.exposedIcon
+                            radius: Metrics.radiusSmall
+                            color: Theme.tokens.layerWell
+                            opacity: row.annotation.hidden ? 0.4 : 1
+                            Accessible.ignored: true
+                            Row {
+                                id: badgeInk
+                                anchors.centerIn: parent
+                                spacing: Metrics.space1
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Metrics.space2 - 2
+                                    height: width
+                                    radius: width / 2
+                                    color: row.annotation.color
+                                }
+                                PentadText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    role: 'caption'
+                                    color: Theme.tokens.textMuted
+                                    font.features: ({'tnum': 1})
+                                    text: String(row.identityNumber)
+                                    Accessible.ignored: true
+                                }
+                            }
                         }
                         MouseArea {
                             id: rowArea

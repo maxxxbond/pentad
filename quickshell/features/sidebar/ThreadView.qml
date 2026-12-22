@@ -48,7 +48,10 @@ Item {
         attachmentRow.close();
         responsePanel.open(page);
     }
-    onVisibleChanged: if (!visible && responsePanel.opened) responsePanel.close()
+    onVisibleChanged: {
+        if (visible) Qt.callLater(root.syncMessages);
+        else if (responsePanel.opened) responsePanel.close();
+    }
     function applyResponse(key, value) {
         if (busy) {
             responsePanel.notice = t('Wait for the current response to finish.');
@@ -73,12 +76,23 @@ Item {
     readonly property var assistant: services.assistant || null
     readonly property var conversation: assistant && threadId ? assistant.conversations[threadId] || null : null
     readonly property var items: conversation ? conversation.items : []
+    readonly property var messagesById: {
+        const index = {};
+        for (const item of items) index[item.id] = item;
+        return index;
+    }
+    property string messagesThread: ''
+    property bool jumpAfterSend: false
+    property bool hasNewMessages: false
+    property bool syncingMessages: false
     readonly property bool busy: !!(assistant && threadId && assistant.busy[threadId])
     readonly property bool undoPending: !!(assistant && assistant.journal && assistant.journal.undoPending)
     readonly property int undoable: items.filter(item => item.kind === 'change' && item.entries.length > 0 && (item.state === 'applied' || item.state === 'held')).length
     readonly property bool counting: items.some(item => item.kind === 'change' && item.state === 'held')
     // Words dropped in from outside; sent with the next message, which then taints the thread.
     property bool outsideDraft: false
+    property string draftOwner: ''
+    property bool loadingDraft: false
     readonly property alias field: replyField
     readonly property alias responseMenuOpen: responsePanel.opened
     signal back
@@ -104,22 +118,103 @@ Item {
             attachmentRow.notice = t('Choose an available chat model to send the link.');
             return;
         }
+        jumpAfterSend = true;
         if (assistant.send(threadId, words, outsideDraft || links)) {
             attachmentRow.sent();
             replyField.text = '';
             outsideDraft = false;
-        }
+            Qt.callLater(root.syncMessages);
+        } else jumpAfterSend = false;
     }
     function secondsLeft(until) {
         return Math.max(0, Math.ceil((until - root.now) / 1000));
     }
-    onItemsChanged: Qt.callLater(function () {
-        messages.positionViewAtEnd();
-    })
+    onItemsChanged: if (visible) Qt.callLater(root.syncMessages)
     onThreadIdChanged: {
         if (responsePanel.opened) responsePanel.close();
-        replyField.text = '';
-        outsideDraft = false;
+        restoreReplyDraft();
+        Qt.callLater(root.syncMessages);
+    }
+    Component.onCompleted: {
+        restoreReplyDraft();
+        syncMessages();
+    }
+    onOutsideDraftChanged: rememberReplyDraft()
+    function restoreReplyDraft() {
+        if (!replyField) return;
+        const saved = assistant?.replyDrafts?.[threadId];
+        loadingDraft = true;
+        draftOwner = threadId;
+        replyField.text = saved?.text || '';
+        outsideDraft = saved?.outside === true;
+        loadingDraft = false;
+    }
+    function rememberReplyDraft() {
+        if (loadingDraft || !draftOwner || draftOwner !== threadId || !assistant) return;
+        const words = replyField.text;
+        if (!words && outsideDraft) outsideDraft = false;
+        assistant.rememberReply(draftOwner, words, outsideDraft);
+    }
+
+    // Keep delegates by message id, so new replies do not reset Qt's virtual list and scroll.
+    ListModel { id: messageModel }
+    function latestInView() {
+        return messages.atYEnd || messages.contentY + 2 >=
+            messages.originY + Math.max(0, messages.contentHeight - messages.height);
+    }
+    function showLatest() {
+        messages.forceLayout();
+        messages.positionViewAtEnd();
+        hasNewMessages = false;
+    }
+    function syncMessages() {
+        if (!visible) return;
+        const changedThread = messagesThread !== threadId;
+        const follow = changedThread || jumpAfterSend || latestInView() && !messages.moving;
+        let anchorId = '', anchorOffset = 0;
+        if (!follow && !messages.moving) {
+            for (let d = 0; d <= Metrics.space3; ++d) {
+                const index = messages.indexAt(1, messages.contentY + d);
+                const anchor = index >= 0 ? messages.itemAtIndex(index) : null;
+                if (!anchor) continue;
+                anchorId = messageModel.get(index).itemId;
+                anchorOffset = messages.contentY - anchor.y;
+                break;
+            }
+        }
+        syncingMessages = true;
+        const keys = Array.from(new Set(items.map(item => item.id)));
+        const wanted = new Set(keys);
+        const prior = new Set();
+        if (changedThread) messageModel.clear();
+        for (let i = messageModel.count - 1; i >= 0; --i) {
+            const id = messageModel.get(i).itemId;
+            prior.add(id);
+            if (!wanted.has(id)) messageModel.remove(i);
+        }
+        for (let at = 0; at < keys.length; ++at) {
+            if (at < messageModel.count && messageModel.get(at).itemId === keys[at]) continue;
+            let from = at + 1;
+            while (from < messageModel.count && messageModel.get(from).itemId !== keys[at]) ++from;
+            if (from < messageModel.count) messageModel.move(from, at, 1);
+            else messageModel.insert(at, { itemId: keys[at] });
+        }
+        if (follow) {
+            showLatest();
+        } else {
+            if (keys.some(id => !prior.has(id))) hasNewMessages = true;
+            const at = anchorId ? keys.indexOf(anchorId) : -1;
+            if (at >= 0) {
+                messages.forceLayout();
+                if (!messages.itemAtIndex(at)) messages.positionViewAtIndex(at, ListView.Beginning);
+                const item = messages.itemAtIndex(at);
+                if (item) messages.contentY = Math.max(messages.originY,
+                    Math.min(item.y + anchorOffset, messages.originY + Math.max(0, messages.contentHeight - messages.height)));
+            }
+        }
+        jumpAfterSend = false;
+        messagesThread = threadId;
+        syncingMessages = false;
     }
 
     Timer {
@@ -207,12 +302,11 @@ Item {
             }
             RoundButton {
                 objectName: 'thread-remove'
-                visible: !!root.conversation
+                visible: !!root.conversation && root.assistant.canForget(root.threadId)
                 symbol: 'tools/delete'
                 accessibleName: root.t('Delete this chat')
                 onClicked: {
-                    root.assistant.forget(root.threadId);
-                    root.removed();
+                    if (root.assistant.removeThread(root.threadId)) root.removed();
                 }
             }
         }
@@ -232,7 +326,8 @@ Item {
         clip: true
         spacing: Metrics.space3
         boundsBehavior: Flickable.StopAtBounds
-        model: root.items
+        model: messageModel
+        onContentYChanged: if (!root.syncingMessages && root.latestInView()) root.hasNewMessages = false
         header: Item {
             width: messages.width
             height: root.conversation && root.conversation.tainted ? taint.height + Metrics.space3 : 0
@@ -309,7 +404,8 @@ Item {
         }
         delegate: Loader {
             id: slot
-            required property var modelData
+            required property string itemId
+            readonly property var modelData: root.messagesById[itemId] || ({ kind: 'note', text: '' })
             width: messages.width
             sourceComponent: modelData.kind === 'user' ? userItem : modelData.kind === 'assistant' || modelData.kind === 'note' ? textItem : modelData.kind === 'change' ? changeItem : modelData.kind === 'confirm' ? confirmItem : verdictItem
             Component {
@@ -445,6 +541,18 @@ Item {
         }
     }
 
+    SmallButton {
+        objectName: 'thread-new-messages'
+        anchors { right: messages.right; bottom: messages.bottom; rightMargin: Metrics.space2 }
+        visible: root.hasNewMessages
+        text: root.t('New messages')
+        chevron: 'down'
+        onClicked: {
+            root.showLatest();
+            messages.forceActiveFocus(Qt.TabFocusReason);
+        }
+    }
+
     AssistantComposerField {
         id: replyField
         objectName: 'thread-reply'
@@ -465,6 +573,7 @@ Item {
         actionEnabled: (text.trim().length > 0 || attachmentRow.links.length > 0)
             && !root.busy && !responsePanel.opened && !attachmentRow.menuOpened
         onPrimaryAction: root.send()
+        onTextChanged: root.rememberReplyDraft()
         enabled: !!root.assistant
         Keys.onReturnPressed: function (event) {
             if (event.modifiers & Qt.ShiftModifier) {

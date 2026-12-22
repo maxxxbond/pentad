@@ -11,6 +11,7 @@ import qs.theme
 Slider {
     id: control
     property string accessibleName: ""
+    property string unknownDescription: "Unknown"
     property bool error: false
     // Deprecated inputs kept for existing callers: `referenceStyle` selects the large size, `thick`
     // alone the regular one. Setting `size` directly overrides both.
@@ -161,7 +162,7 @@ Slider {
     implicitHeight: upright ? 160 : large ? 48 : thin ? Metrics.controlSmall : Metrics.controlLarge
     padding: plain ? 6 : 0
     Accessible.name: accessibleName
-    Accessible.description: valueKnown ? (muted ? label + " · " + valueText : valueText) : "Unknown"
+    Accessible.description: valueKnown ? (muted ? label + " · " + valueText : valueText) : unknownDescription
     Accessible.role: Accessible.Slider
     function setPosition(target) {
         const step = Math.max(stepSize > 0 ? stepSize : (to - from) / 100, 0.000001)

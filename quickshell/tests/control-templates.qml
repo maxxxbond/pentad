@@ -627,6 +627,10 @@ ShellRoot {
                 root.check("reference-range-stops-before-chevron-in-same-capsule", !!outputPicker
                     && outputPicker.x >= range.x + range.span + 4 && outputPicker.x + outputPicker.width <= range.x + range.width,
                     JSON.stringify({ span: range.span, width: range.width, picker: outputPicker ? outputPicker.x : null }));
+                root.check("device-picker-exposes-confirmed-source-without-taking-range-width", outputPicker
+                    && outputPicker.feedbackDescription === integrationAudio.deviceFor("output").label
+                    && outputPicker.width === range.height && range.trailingSlot === range.height
+                    && range.label === "" && outputPicker.chevron === "right");
                 const grabStart = root.audioRequests.length;
                 const grabValue = range.value;
                 const grabX = range.width * 0.7;

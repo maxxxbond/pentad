@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyChoice, clampStep, sectionChips, sectionChoices, sectionIcons, sections, setWidget, shortcuts, shouldWelcome, stepItems, steps } from '../../quickshell/logic/welcome.mjs';
+import { applyChoice, clampStep, sectionChips, sectionChoices, sectionIcons, sections, setWidget, shortcuts, shouldWelcome, stackShortcutRow, stepItems, steps, widgetGridColumns } from '../../quickshell/logic/welcome.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pages } from '../../quickshell/logic/settings-catalog.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
@@ -103,4 +103,19 @@ test('every change of the card is a valid layout document', () => {
   assert.ok(sectionIcons('right-menu', catalog, doc).length >= 2, 'the control center and the mixer');
   const parsed = parseDocument('layout', JSON.stringify(doc));
   assert.equal(parsed.ok, true, parsed.message || parsed.reason);
+});
+
+test('widget chooser gives each column a complete text area independent of gaps', () => {
+  for (const [width, count] of [[0, 1], [300, 1], [390, 1], [423, 1], [424, 2], [639, 2], [640, 3], [1100, 3]])
+    assert.equal(widgetGridColumns(width, 8), count);
+  assert.equal(widgetGridColumns(635, 0), 3);
+  assert.equal(widgetGridColumns(640, 24), 2);
+  assert.equal(widgetGridColumns(NaN), 1);
+});
+
+test('shortcut details retain a distinct line on narrow views or with unusually wide chords', () => {
+  assert.equal(stackShortcutRow(320, 80, 16), true);
+  assert.equal(stackShortcutRow(400, 80, 16), false);
+  assert.equal(stackShortcutRow(680, 115, 16), false);
+  assert.equal(stackShortcutRow(680, 300, 16), true);
 });

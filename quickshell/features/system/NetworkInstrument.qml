@@ -15,6 +15,10 @@ Rectangle {
     readonly property var current: Instrument.currentNetwork(value)
     readonly property var rate: services.networkRate || null
     readonly property bool measuring: !!rate && !!rate.interfaceName && !!current && !current.ambiguous
+    readonly property var downloadHistory: visible && measuring ? rate.downloadHistory : []
+    readonly property var uploadHistory: visible && measuring ? rate.uploadHistory : []
+    readonly property var sharedTrendPeak: Instrument.throughputScale(downloadHistory, uploadHistory)
+    readonly property var scaleReading: Instrument.speedReading(sharedTrendPeak)
     width: parent ? parent.width : 342
     implicitHeight: content.implicitHeight + 2 * Metrics.space4
     radius: Metrics.radiusMedium
@@ -78,7 +82,7 @@ Rectangle {
             width: readout.width
             height: 32
             values: readout.history
-            peak: Instrument.historyPeak(readout.history)
+            peak: root.sharedTrendPeak ?? 1000
             ink: readout.receiving ? Theme.tokens.accent : Theme.tokens.textMuted
         }
     }
@@ -140,21 +144,35 @@ Rectangle {
                 }
             }
         }
-        Row {
+        Column {
             visible: root.measuring
             width: parent.width
-            spacing: Metrics.space4
-            Readout {
-                width: (parent.width - Metrics.space4) / 2
-                receiving: true
-                bytes: root.rate ? root.rate.download : null
-                history: root.rate ? root.rate.downloadHistory : []
+            spacing: Metrics.space1
+            Row {
+                width: parent.width
+                spacing: Metrics.space4
+                Readout {
+                    width: (parent.width - Metrics.space4) / 2
+                    receiving: true
+                    bytes: root.rate ? root.rate.download : null
+                    history: root.downloadHistory
+                }
+                Readout {
+                    width: (parent.width - Metrics.space4) / 2
+                    receiving: false
+                    bytes: root.rate ? root.rate.upload : null
+                    history: root.uploadHistory
+                }
             }
-            Readout {
-                width: (parent.width - Metrics.space4) / 2
-                receiving: false
-                bytes: root.rate ? root.rate.upload : null
-                history: root.rate ? root.rate.uploadHistory : []
+            PentadText {
+                objectName: "network-trend-scale"
+                visible: root.sharedTrendPeak !== null
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: visible ? "0–" + Number(root.scaleReading.number) + " " + root.scaleReading.unit : ""
+                role: "caption"
+                color: Theme.tokens.textMuted
+                Accessible.name: root.services.text("Shared graph scale: {scale}", { scale: text })
             }
         }
     }

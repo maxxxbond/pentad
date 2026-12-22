@@ -111,6 +111,17 @@ FocusScope {
             accessibleName: root.services.text("Search settings")
             text: root.services.settings.query
             onTextEdited: root.services.settings.setQuery(text)
+            // Escape edits the current search first; an empty editor still lets the
+            // window handle Escape normally. Do not steal it from a composing IME.
+            Keys.onEscapePressed: function(event) {
+                if (search.text === "" || search.inputMethodComposing) {
+                    event.accepted = false;
+                    return;
+                }
+                root.services.settings.setQuery("");
+                search.forceActiveFocus();
+                event.accepted = true;
+            }
             onActiveFocusChanged: if (!activeFocus && text === "") root.searchExpanded = false
             PentadIcon {
                 x: Metrics.space3

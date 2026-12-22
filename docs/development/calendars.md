@@ -25,11 +25,19 @@ The page is `features/settings/SettingsCalendars.qml`, the service `services/Cal
 - A link with a user name becomes a CalDAV account, unless it is a `webcal://` link or ends in `.ics`. The CalDAV address may be the calendar itself or the server's root; the helper finds the calendars from the current user principal and its calendar home.
 - Fetched events are kept in memory only.
 
+## Compact and desktop views
+
+The control center keeps the compact month with the day's events below it. Select an event to open the desktop planner, or the count next to it to open that day's agenda.
+
+In the desktop Month view, a dot beside a date means that events are present even when their names cannot fit. Select the date or the overflow count to open the day agenda. In Week view, tightly packed overlapping events share a count at their time range; select it to open the day's agenda at the first event in that group. A short appointment's time marker stays at its real start; its click target can be larger. A fall-back week shows the repeated hour twice with UTC offsets. Other days in that week skip the extra row. On smaller windows, search and calendar sources are behind the search button rather than squeezing the planner beside open event details. Use Tab to enter the dates and arrows to move between dates; Home and End reach the week edges. Activate a focused date to open its agenda from the main grid or jump to it from the calendar list.
+
 ## Local calendar
 
 Local entries use the existing revision-checked `$XDG_STATE_HOME/pentad/organizer.json` (by default `~/.local/state/pentad/organizer.json`), alongside tasks and the selected tab. Existing version 1 files without `localEvents` open with an empty local calendar. Up to 256 series are stored. No account, external application or network access is required.
 
 A local series has `uid`, `title`, `allDay`, `start`, `end`, `note`, `repeat` and `reminderMinutes`. For all-day events both dates are civil `YYYY-MM-DD` dates; the end is **exclusive** (March 21 through March 22 is stored as March 21–23). Timed dates require an explicit offset and are saved as UTC instants. Daily, weekly and monthly repeats follow the device's local civil clock; shorter months skip missing dates and spring-forward skips nonexistent times. A timed repeat keeps its elapsed duration; an all-day repeat keeps its number of calendar days. There are no per-instance overrides, named event time zones, recurrence end dates or arbitrary recurrence rules for local events. Edit/delete always applies to the **whole series**. Recurring entries may span at most 31 calendar days; browsing expands only the visible interval, not the entire history.
+
+Closing a changed form or requesting a normal window close first offers to keep editing or discard it. Forced termination cannot be intercepted. Calendar dates and local times that cannot be read identify the affected field. If an event changes while you edit it, compare the latest values before reapplying your edits. Fields you did not touch keep the latest values; applying that decision does not save until you press Save again. A refreshed subscription updates open details for a matching event; if that occurrence is removed, the details close rather than leaving a stale record on screen.
 
 `Organizer.saveLocalEvent(input)` (omit the UID for create; provide an existing local UID for edit) and `removeLocalEvent(uid)` return a request ID. Wait for its matching `commandFinished(id, result)`: a successful file write returns `{ ok: true, uid }`; a stale revision, read-only store, busy save or invalid input returns a failure instead of confirming the edit. The organizer's combined grid has one row per overlapping occurrence. Only local rows carry `editable: true` and a non-empty `localUid`; fetch the original entry by that UID before editing a repeating event.
 

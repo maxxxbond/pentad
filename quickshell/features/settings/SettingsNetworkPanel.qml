@@ -562,6 +562,7 @@ Item {
                         accessibleName: phoneEntry.rec.label
                         checked: phoneEntry.rec.active
                         pending: root.pendingKey === phoneEntry.entryKey || phoneEntry.rec.busy
+                        pendingDescription: root.t("In progress")
                         requestedEnabled: root.canWrite && !phoneEntry.rec.busy
                         onToggled: {
                             root.run(phoneEntry.entryKey, root.net.setBluetoothTether(phoneEntry.rec.id, checked));
@@ -591,6 +592,7 @@ Item {
                     accessibleName: root.t("Mobile data")
                     checked: root.ready && root.status.radios && root.status.radios.wwan === true
                     pending: root.pendingKey === "wwan"
+                    pendingDescription: root.t("In progress")
                     requestedEnabled: root.canWrite && tetherCard.wwanAvailable
                     onToggled: {
                         root.run("wwan", root.net.setRadio("wwan", checked));
@@ -755,6 +757,7 @@ Item {
                     accessibleName: root.t("Hotspot")
                     checked: hotspotCard.active
                     pending: root.pendingKey === "hotspot"
+                    pendingDescription: root.t("In progress")
                     requestedEnabled: root.canWrite
                     onToggled: {
                         // The first start needs a name and a password; ask for them instead of guessing.
@@ -889,6 +892,7 @@ Item {
                         accessibleName: vpnEntry.rec.name
                         checked: vpnEntry.rec.active || vpnEntry.rec.state === "activating"
                         pending: root.pendingKey === vpnEntry.entryKey || vpnEntry.busy
+                        pendingDescription: root.t("In progress")
                         requestedEnabled: root.canWrite
                         onToggled: {
                             root.run(vpnEntry.entryKey, checked ? root.net.activate(vpnEntry.rec.uuid) : root.net.deactivate(vpnEntry.rec.uuid));

@@ -143,6 +143,7 @@ Item {
                     accessibleName: root.t("Firewall")
                     checked: root.running
                     pending: root.pendingKey === "running"
+                    pendingDescription: root.t("In progress")
                     requestedEnabled: root.canWrite
                     onToggled: {
                         root.run("running", root.firewall.setRunning(checked));
@@ -251,6 +252,7 @@ Item {
                             accessibleName: appLine.modelData.label
                             checked: appLine.on
                             pending: root.pendingKey === "app:" + appLine.modelData.id
+                            pendingDescription: root.t("In progress")
                             requestedEnabled: root.canWrite
                             onToggled: {
                                 root.run("app:" + appLine.modelData.id, root.firewall.setApp(appLine.modelData.id, checked));

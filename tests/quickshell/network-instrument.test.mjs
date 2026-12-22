@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  interfaceBytes, speedReading, pushHistory, historyPeak, measuredInterface, connectionCaption, currentNetwork,
+  interfaceBytes, speedReading, pushHistory, historyPeak, throughputScale, measuredInterface, connectionCaption, currentNetwork,
   vpnSummary, tailscaleCaption, sinceText, peerDetail, peerIcon, exitNodeOptions, exitNodeName, otherProviders,
   actionError, checkRows, addressRows, historyLength,
 } from '../../quickshell/logic/network-instrument.mjs';
@@ -43,6 +43,17 @@ test('keeps a bounded history with gaps for missing readings', () => {
   assert.deepEqual(pushHistory(null, -4), [0]);
   assert.equal(historyPeak([null, 20, 5_000]), 5_000);
   assert.equal(historyPeak([]), 1000);
+});
+
+test('download and upload use the same zero-based scale, regardless of which bursts', () => {
+  const slow = [0, 100, null, 10_000];
+  const fast = [0, 10_000, null, 1_000_000];
+  assert.equal(throughputScale(fast, slow), 1_000_000);
+  assert.equal(throughputScale(slow, fast), 1_000_000);
+  assert.equal(throughputScale([1_001], [1_000]), 2_000);
+  assert.equal(throughputScale([2_001, Infinity], [1]), 5_000);
+  assert.equal(throughputScale([0], []), 1_000);
+  assert.equal(throughputScale([null, '1800', -1], [undefined, NaN]), null);
 });
 
 test('measures the connected Wi-Fi or wired device', () => {

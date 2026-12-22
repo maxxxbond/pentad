@@ -12,6 +12,8 @@ import "../logic/spring.mjs" as SpringLogic
 Switch {
     id: control
     property string accessibleName: text
+    property string pendingDescription: "In progress"
+    property string errorDescription: "Error"
     property bool pending: false
     property bool error: false
     property bool requestedEnabled: true
@@ -24,7 +26,7 @@ Switch {
     Accessible.name: accessibleName
     Accessible.role: Accessible.CheckBox
     Accessible.checked: checked
-    Accessible.description: pending ? "In progress" : error ? "Error" : ""
+    Accessible.description: pending ? pendingDescription : error ? errorDescription : ""
 
     // 0 = off, 1 = on, overshooting on landing. While a finger drags the knob it follows
     // visualPosition and the spring takes over from there on release.

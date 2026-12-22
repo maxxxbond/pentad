@@ -21,8 +21,15 @@ Item {
     readonly property bool overflows: textWidth > width
     readonly property real lineWidth: Math.max(width, textWidth)
     readonly property real textStart: Math.max(0, (lineWidth - textWidth) / 2)
-    readonly property real scrollOffset: Math.max(0, Math.min(lineWidth - width,
-        textStart + textWidth * progress - width * 0.65))
+    // Lyrics follow the paragraph's own reading direction, not the shell locale.
+    // Qt resolves the first strong character, including after punctuation and digits.
+    readonly property bool rtl: base.horizontalAlignment === Text.AlignRight
+    readonly property real fraction: Math.max(0, Math.min(1, progress))
+    readonly property real scrollOffset: {
+        const overflow = Math.max(0, lineWidth - width);
+        const logicalOffset = Math.max(0, Math.min(overflow, textStart + textWidth * fraction - width * 0.65));
+        return rtl ? overflow - logicalOffset : logicalOffset;
+    }
     readonly property bool hiddenLeft: overflows && scrollOffset > 0.5
     readonly property bool hiddenRight: overflows && scrollOffset < lineWidth - width - 0.5
     TextMetrics {
@@ -41,28 +48,31 @@ Item {
             textFormat: Text.PlainText
             id: base
             renderType: Text.NativeRendering
-            anchors.fill: parent
+            x: root.textStart
+            width: root.textWidth
+            height: parent.height
             text: root.text
             color: Theme.tokens.textFaint
             font.family: Theme.tokens.fontFamily
             font.pixelSize: root.pixelSize
             font.weight: Font.Bold
-            horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
         Item {
-            width: root.textStart + root.textWidth * Math.max(0, Math.min(1, root.progress))
+            x: root.rtl ? root.lineWidth - width : 0
+            width: root.textStart + root.textWidth * root.fraction
             height: parent.height
             clip: true
             Text {
                 textFormat: Text.PlainText
                 renderType: Text.NativeRendering
-                width: root.lineWidth
+                // Moving the mask must not move the glyphs underneath it.
+                x: root.textStart - parent.x
+                width: root.textWidth
                 height: parent.height
                 text: root.text
                 font: base.font
                 color: root.accent
-                horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
         }

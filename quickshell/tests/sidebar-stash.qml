@@ -118,6 +118,18 @@ ShellRoot {
                 if (back) root.pointer.mouseClick(back, back.width / 2, back.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
                 root.check('tool-back-restores-the-untouched-draft', !sidebar.services.toolWorkspace.selectedTool
                     && catalog.searchField.text === 'Keep this draft');
+                const assistant = sidebar.services.assistant;
+                assistant.active = true;
+                assistant.conversations = Object.assign({}, assistant.conversations, {
+                    second: { id: 'second', items: [{ id: 'second-1', kind: 'user', text: 'Second chat' }] }
+                });
+                catalog.openThread('second');
+            } else if (root.step === 7) {
+                root.check('second-thread-starts-with-its-own-empty-draft', field.text === '');
+                field.text = 'Another unsent reply';
+                sidebar.openConversation();
+            } else if (root.step === 8) {
+                root.check('returning-to-the-first-thread-restores-its-draft', field.text === root.draft);
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(c => c.passed) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();

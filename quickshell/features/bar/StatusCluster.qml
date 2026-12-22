@@ -194,6 +194,7 @@ Row {
                                 : Qt.resolvedUrl("../../assets/icons/material/" + (muted ? "volume-off-symbolic.svg" : "volume-up-symbolic.svg"))
                             label: isInput ? root.text("Microphone") : root.text("Volume")
                             valueKnown: !!audioIndicator.device
+                            unknownDescription: root.text("Unknown")
                             valueText: audioIndicator.device ? Math.round(level * 100) + "%" : "—"
                             confirmedValue: audioIndicator.device ? audioIndicator.device.volume : NaN
                             accessibleName: isInput ? root.text("Microphone level")

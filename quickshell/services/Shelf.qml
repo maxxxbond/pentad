@@ -100,6 +100,8 @@ QtObject {
     function pin(id, pinned) { return enqueue('pin', { id: id, pinned: pinned === true }); }
     function pasteClipboard() { return enqueue('paste', {}); }
     function copy(id) { return enqueue('copy', { id: id }); }
+    function copyFiles(ids) { return enqueue('copy', { ids: ids }); }
+    function copyPath(id) { return enqueue('copy', { id: id, path: true }); }
     function download(id, cache) {
         if (!writable || !ready || downloads[id]?.pending) return '';
         const entry = entries.find(item => item.id === id && item.kind === 'image' && !item.localUri);
@@ -197,7 +199,7 @@ QtObject {
     function startClipboard(request) {
         if (!clipboardHelperPath) { finishRequest(request, { ok: false, reason: 'helper-unavailable' }); return; }
         if (request.action === 'copy') {
-            const payload = copyPayload(entries.find(item => item.id === request.payload.id));
+            const payload = copyPayloadFor(request.payload);
             if (!payload) { finishRequest(request, { ok: false, reason: 'not-found' }); return; }
             clipboardPayload = payload;
         } else {
@@ -206,6 +208,19 @@ QtObject {
             clipboardPayload = { operation: 'paste' };
         }
         runClipboard(request);
+    }
+    function copyPayloadFor(request) {
+        if (Array.isArray(request.ids)) {
+            const uris = request.ids.map(id => entries.find(item => item.id === id))
+                .map(item => item ? ShelfLogic.shelfLocalUri(item) : '');
+            if (!uris.length || uris.some(uri => !uri)) return null;
+            return { operation: 'copy', mode: 'uris', value: uris.join('\r\n') };
+        }
+        const entry = entries.find(item => item.id === request.id);
+        if (!request.path) return copyPayload(entry);
+        const uri = entry ? ShelfLogic.shelfLocalUri(entry) : '';
+        const paths = ShelfLogic.localFilePaths([uri]);
+        return paths.ok ? { operation: 'copy', mode: 'text', value: paths.paths[0] } : null;
     }
     // Local paths of the files a paste saved into the stash directory.
     function ownedPaths(items) {

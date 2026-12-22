@@ -389,6 +389,10 @@ The fill of an open trigger and of the surface is shared. The outline uses conti
 
 ## Verification
 
+Copyable network addresses keep a fixed Copy target at the trailing edge. If the label and the
+address do not fit on one line, the full address wraps underneath its label at group boundaries.
+The displayed breaks do not change the copied or spoken value.
+
 Telemetry uses the shared `AttachedPopover`. The content in `TelemetryDetails` is made of circular indicators with no square backing and no repeated popups. The name and percentage of CPU/GPU/RAM sit inside the circle; compact RAM/VRAM data is under it. GPUs are labeled briefly (`GPU 0`, `GPU 1`), and the full details stay in the accessible name. Network has just two lines with arrows and compact speeds (`↓16K/s`, `↑15K/s`), with the name under the circle; full units are available through accessibility. Four metrics use two columns, five or more use three. An incomplete last row is centered, and circles do not stretch. The base circle diameter is 76 px, the cell is 80 × 96 px and the gap is 8 px. Labels go through the catalogs like any other text. Missing values are shown as "—" with an empty indicator, not as zero. Polling is once a second, and indicators persist between measurements.
 
 Away from the bar there is one hint type: `PentadHint`, the same `PentadBubble` speech bubble that `PentadInfoButton` opens, with its tail on the item it is declared in. Declare it inside the control with `text` and `shown` (usually `hovered || visualFocus`); never use the attached `ToolTip.*` of QtQuick.Controls, which draws the Basic style's white outlined box. `axis: "horizontal"` puts it beside the item, for menu entries, dropdown rows, a collapsed rail or a vertical toolbar; `gap` clears a padded surface. A hint never takes focus, and since a popup cannot let the pointer through, it steps aside when the pointer enters it and stays away until `shown` drops and rises again. The bar's drop-down tooltips stay `PentadToolTip`.
@@ -400,6 +404,16 @@ Passive tooltips appear after the cursor rests for `Metrics.tooltipDelay` (700 m
 One application can have several audio streams; each has its own level 0–100% and mute. Frequencies are not adjustable, and a link to a specific window or tab is not guaranteed. Native sliders persist across value updates by stream lifetime ID, so a state update does not interrupt a drag. The list is limited in height and scrolls. `retainMixer` / `releaseMixer` keep tracking only while at least one widget form is shown. The [service and placement contract](../../packages/widget-api/v1/README.md) describes the API in more detail.
 
 Node tests check contracts, config migration and geometry. `control-templates` checks the native QML templates and adapters with fake services; `control-center` checks the integration of the current menu. `bar-visual` captures the QML content of a tooltip and checks the junction coordinates and both screen edges. The private KWin in that scenario provides no `grim` screencopy, so a capture of the shared bar-and-popup composition is unavailable; it is not replaced by a painted copy of the popup. Other graphical scenarios run in a private compositor and D-Bus. QtTest does not create a real Wayland input serial: checking a click outside a native popup needs a separate check with real input in a session.
+
+## Wi-Fi picker and Network details
+
+The Wi-Fi picker keeps the distinguishing end of a long name when it needs a one-line label.
+When the name is identical, the subtitle gives the security and adapter rather than repeating
+the connection state. The full name, state, and identity remain in the row's accessible name and hint.
+
+Network details shows one shared, zero-based range for its two one-minute throughput charts.
+It expands to the next decimal ceiling as needed; a missing reading breaks the trace rather than
+drawing a zero. The dashboard's current download and upload readings are not rescaled.
 
 ## Optical alignment
 
@@ -414,3 +428,8 @@ stacks. Do not derive offsets from individual translated strings. Additional ico
 or text corrections require rendered comparison in the isolated UI harness at
 scales 1, 1.25, 1.5 and 2, in both languages and themes; geometry alone does not
 establish perceived visual weight.
+
+Overlay and Settings controls bind their shared progress and unknown-value descriptions
+to the language service they already use for their names. Standalone indicators keep
+their English fallback. The clip export ring uses the same translated job status and
+percentage as the visible export row, including when a job is still queued.

@@ -7,12 +7,13 @@ import '../../logic/lock-screen.mjs' as LockLogic
 
 // The password field: typed characters show as dots, never as text, unless PAM asks a question
 // whose answer it marks visible. The text lives in one TextInput per screen and in auth.draft.
-Item {
+FocusScope {
     id: root
 
     required property var context
     required property var auth
     readonly property int length: input.text.length
+    readonly property bool acceptingInput: !auth.busy && !auth.banned
     readonly property bool failed: !auth.busy && auth.state.notice !== "" && (auth.state.notice !== "pam" || auth.state.pamError)
     readonly property bool visibleAnswer: auth.asking && auth.state.promptVisible
     // The eye button: the typed password as text, until it is sent or cleared.
@@ -33,10 +34,27 @@ Item {
     readonly property int disc: Metrics.controlLarge - Metrics.capsulePadding
     readonly property int inset: Math.round((implicitHeight - disc) / 2)
 
-    function submit(): void {
-        if (input.text.length > 0 && !root.auth.busy)
-            root.auth.submit(input.text);
+    function focusEditor(reason: int): void {
+        root.focus = true;
+        if (root.activeFocus)
+            input.forceActiveFocus(reason);
+        else
+            input.focus = true;
     }
+
+    function submit(): void {
+        if (input.text.length > 0 && root.acceptingInput) {
+            root.reveal = false;
+            root.focusEditor(Qt.OtherFocusReason);
+            root.auth.submit(input.text);
+        }
+    }
+
+    // A password revealed on purpose stays visible only while its own field group has focus.
+    onActiveFocusChanged: if (!activeFocus) reveal = false
+    onVisibleChanged: if (!visible) reveal = false
+    onVisibleAnswerChanged: reveal = false
+    onAcceptingInputChanged: if (!acceptingInput) reveal = false
 
     Connections {
         target: root.auth
@@ -104,16 +122,18 @@ Item {
 
         TextInput {
             id: input
+            objectName: "lock-password-input"
             // Kept on screen but invisible: an invisible item would lose keyboard focus.
             width: 1
             height: 1
             opacity: 0
             focus: true
+            activeFocusOnTab: true
             echoMode: root.showsText ? TextInput.Normal : TextInput.Password
             maximumLength: LockLogic.maxInputLength
             inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhHiddenText
             // During a faillock ban nothing typed could unlock, so nothing is taken.
-            readOnly: root.auth.busy || root.auth.banned
+            readOnly: !root.acceptingInput
             selectByMouse: false
             Accessible.role: Accessible.EditableText
             Accessible.passwordEdit: !root.showsText
@@ -134,12 +154,11 @@ Item {
                 else
                     root.auth.draft = "";
             }
-            onActiveFocusChanged: if (!activeFocus) forceActiveFocus()
-            Component.onCompleted: forceActiveFocus()
+            onActiveFocusChanged: if (activeFocus) root.context.refreshLayout()
         }
 
         TapHandler {
-            onTapped: input.forceActiveFocus()
+            onTapped: root.focusEditor(Qt.MouseFocusReason)
         }
 
         // Who is locked: the Pentad mark, or ~/.face, at the start of the capsule.
@@ -160,7 +179,7 @@ Item {
                 PentadLogo {
                     anchors.centerIn: parent
                     pixelSize: Metrics.logo - Metrics.capsulePadding
-                    color: Theme.tokens.textStrong
+                    color: input.activeFocus ? Theme.tokens.accent : Theme.tokens.textStrong
                     Accessible.ignored: true
                 }
             }
@@ -276,6 +295,7 @@ Item {
         // Show or hide the typed password; quiet, beside the unlock circle it belongs with.
         PentadButton {
             id: eye
+            objectName: "lock-password-reveal"
             anchors.right: send.left
             anchors.verticalCenter: parent.verticalCenter
             visible: root.length > 0 && !root.visibleAnswer
@@ -283,26 +303,29 @@ Item {
             iconSource: Qt.resolvedUrl(root.reveal
                 ? "../../assets/icons/material/network/visibility-off-symbolic.svg"
                 : "../../assets/icons/material/network/visibility-symbolic.svg")
-            focusPolicy: Qt.NoFocus
+            focusPolicy: Qt.TabFocus
+            requestedEnabled: root.acceptingInput
             restFill: "transparent"
             ink: Theme.tokens.textMuted
             accessibleName: root.reveal ? root.context.text("Hide password") : root.context.text("Show password")
             onClicked: {
                 root.reveal = !root.reveal;
-                input.forceActiveFocus();
+                if (!activeFocus)
+                    root.focusEditor(Qt.MouseFocusReason);
             }
         }
 
         PentadButton {
             id: send
+            objectName: "lock-password-submit"
             anchors.right: parent.right
             anchors.rightMargin: root.inset
             anchors.verticalCenter: parent.verticalCenter
             controlHeight: root.disc
             chevron: "right"
-            focusPolicy: Qt.NoFocus
+            focusPolicy: Qt.TabFocus
             restFill: Theme.tokens.surfaceRaised
-            requestedEnabled: root.length > 0 && !root.auth.busy
+            requestedEnabled: root.length > 0 && root.acceptingInput
             accessibleName: root.context.text("Unlock")
             onClicked: root.submit()
         }

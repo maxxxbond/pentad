@@ -112,6 +112,7 @@ Item {
                         accessibleName: root.t("Allow the cloud for ") + row.modelData.name
                         checked: row.modelData.remote
                         pending: row.busy
+                        pendingDescription: root.t("In progress")
                         requestedEnabled: root.writable && !root.localOnly
                         onToggled: {
                             root.ms.setGrant(row.modelData.moduleId, checked);

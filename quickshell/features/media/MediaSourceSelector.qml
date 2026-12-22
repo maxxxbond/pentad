@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Effects
+import qs.components
 import "../../theme"
-import "../../logic/artwork.mjs" as Artwork
+import "../../logic/media-source-labels.mjs" as Labels
 
 // A carousel of audio sources: the current one sits in a tonal capsule, its
 // neighbours stay sharp in a muted colour and only blur once they slide out. Switching slides the whole
@@ -26,13 +27,20 @@ Item {
     readonly property real labelWidth: trackWidth * 0.4
     readonly property real sideWidth: trackWidth * 0.3
     readonly property real lensWidth: Math.min(labelWidth, currentMetrics.advanceWidth + 28)
+    // The device service refreshes position and track data while the menu is open. Do not remake
+    // its rows (and lose focus) on a refresh that has not changed the source list.
+    readonly property string sourceFingerprint: JSON.stringify((players || []).map(item => [item.id, item.name, item.identity]))
+    readonly property var sources: Labels.sourceLabels(JSON.parse(sourceFingerprint).map(item => ({id:item[0],name:item[1],identity:item[2]})))
+    readonly property bool compact: switchable && labelMeasure.font.pixelSize > 0 && sources.some(source => Math.ceil(labelMeasure.advanceWidth(source.label))
+        + 2 * Metrics.space4 > labelWidth)
+    readonly property bool canChooseSource: !!services && !!services.media && typeof services.media.selectPlayer === "function"
     readonly property bool reducedMotion: Theme.tokens.reducedMotion
     readonly property int hoverDuration: reducedMotion ? 0 : 180
     readonly property int slideDuration: reducedMotion ? 0 : 320
-    readonly property bool previousEngaged: switchable && (previousSide.hovered || previousArrow.hovered
-        || previousSide.visualFocus || previousArrow.visualFocus)
-    readonly property bool nextEngaged: switchable && (nextSide.hovered || nextArrow.hovered
-        || nextSide.visualFocus || nextArrow.visualFocus)
+    readonly property bool previousEngaged: switchable && (previousArrow.hovered || previousArrow.visualFocus
+        || !compact && (previousSide.hovered || previousSide.visualFocus))
+    readonly property bool nextEngaged: switchable && (nextArrow.hovered || nextArrow.visualFocus
+        || !compact && (nextSide.hovered || nextSide.visualFocus))
     // Where the strip is drawn relative to its resting place, in slots.
     property real shift: 0
     property string previousId: currentId
@@ -55,8 +63,7 @@ Item {
     }
 
     function currentIndex() {
-        if (!players) return -1;
-        return players.findIndex(function(item) { return item.id === currentId; });
+        return sources.findIndex(function(item) { return item.id === currentId; });
     }
 
     // Names come from one list so the capsule and its neighbours never disagree
@@ -64,11 +71,10 @@ Item {
     function nameAt(offset) {
         var index = currentIndex();
         if (offset === 0)
-            return index >= 0 ? Artwork.formatPlayerName(players[index].name) : currentName;
-        if (!players || players.length < 2) return "";
+            return index >= 0 && sources[index] ? sources[index].label : currentName;
+        if (sources.length < 2) return "";
         if (index < 0) index = 0;
-        var item = players[(index + offset % players.length + players.length) % players.length];
-        return item ? Artwork.formatPlayerName(item.name) : "";
+        return sources[(index + offset % sources.length + sources.length) % sources.length].label;
     }
 
     // Theme tokens are colour strings; Qt.lighter(…, 1) turns them into colours with channels.
@@ -101,7 +107,7 @@ Item {
         }
         previousId = currentId;
         slide.stop();
-        if (reducedMotion || !direction) {
+        if (reducedMotion || compact || !direction) {
             shift = 0;
             return;
         }
@@ -113,6 +119,11 @@ Item {
     function requestCycle(offset) {
         requestedDirection = offset < 0 ? -1 : 1;
         cycleRequested(requestedDirection);
+    }
+
+    function chooseSource(id) {
+        if (canChooseSource && id !== currentId && sources.some(source => source.id === id))
+            services.media.selectPlayer(id);
     }
 
     onCurrentIdChanged: handleCurrentChanged()
@@ -128,6 +139,14 @@ Item {
         slide.stop();
         shift = 0;
     }
+    onCompactChanged: if (initialized) {
+        slide.stop();
+        shift = 0;
+        if (!compact)
+            sourceMenu.close();
+    }
+    onVisibleChanged: if (!visible && initialized)
+        sourceMenu.close()
 
     NumberAnimation {
         id: slide
@@ -144,6 +163,10 @@ Item {
         font.family: Theme.tokens.fontFamily
         font.pixelSize: Metrics.textCaption
         font.weight: Font.DemiBold
+    }
+    FontMetrics {
+        id: labelMeasure
+        font: currentMetrics.font
     }
 
     component SourceArrow: MediaButton {
@@ -172,7 +195,8 @@ Item {
         id: side
         required property var host
         required property int offset
-        enabled: host.switchable
+        enabled: host.switchable && !host.compact
+        visible: !host.compact
         width: host.sideWidth
         height: host.height
         x: host.trackX + host.trackWidth / 2 + offset * host.slotSpacing - width / 2
@@ -222,10 +246,11 @@ Item {
             id: labelSource
             anchors.fill: parent
             visible: false
-            layer.enabled: true
+            layer.enabled: !label.host.compact
             Text {
                 textFormat: Text.PlainText
                 id: labelText
+                objectName: label.offset === 0 ? "media-source-strip-label" : ""
                 anchors.fill: parent
                 leftPadding: Metrics.space4
                 rightPadding: Metrics.space4
@@ -252,6 +277,7 @@ Item {
 
     SourceArrow {
         id: previousArrow
+        objectName: "media-source-previous"
         host: root
         x: 0
         engaged: root.previousEngaged
@@ -264,6 +290,7 @@ Item {
         id: lens
         objectName: "media-source-current"
         width: root.lensWidth
+        visible: !root.compact
         height: 24
         anchors.verticalCenter: parent.verticalCenter
         // The capsule leans a little towards the side the pointer is about to pick.
@@ -272,7 +299,7 @@ Item {
         color: Theme.tokens.layerWell
         Behavior on x { NumberAnimation { duration: root.hoverDuration; easing.type: Motion.easeStandard } }
         Behavior on width { NumberAnimation { duration: root.slideDuration; easing.type: Motion.easeStandard } }
-        Accessible.name: root.currentName
+        Accessible.name: root.nameAt(0)
         Accessible.role: Accessible.StaticText
     }
 
@@ -282,7 +309,7 @@ Item {
         width: root.trackWidth
         height: root.height
         visible: false
-        layer.enabled: true
+        layer.enabled: !root.compact
         SlideLabel { host: root; offset: -2 }
         SlideLabel { host: root; offset: -1 }
         SlideLabel { host: root; offset: 0 }
@@ -294,7 +321,7 @@ Item {
         id: stripFade
         anchors.fill: strip
         visible: false
-        layer.enabled: true
+        layer.enabled: !root.compact
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "transparent" }
@@ -305,9 +332,10 @@ Item {
     }
     MultiEffect {
         anchors.fill: strip
-        source: strip
-        maskEnabled: true
-        maskSource: stripFade
+        visible: !root.compact
+        source: root.compact ? null : strip
+        maskEnabled: !root.compact
+        maskSource: root.compact ? null : stripFade
         maskThresholdMin: 0.5
         maskSpreadAtMin: 1
     }
@@ -326,6 +354,7 @@ Item {
 
     SourceArrow {
         id: nextArrow
+        objectName: "media-source-next"
         host: root
         x: root.width - width
         engaged: root.nextEngaged
@@ -334,10 +363,85 @@ Item {
         onPressed: root.requestCycle(1)
     }
 
+    PentadButton {
+        id: chooser
+        objectName: "media-source-choose"
+        visible: root.compact
+        requestedEnabled: root.canChooseSource
+        x: root.trackX
+        width: root.trackWidth
+        controlHeight: Metrics.space5
+        anchors.verticalCenter: parent.verticalCenter
+        padding: 0
+        text: root.nameAt(0)
+        Accessible.description: root.tr("Choose audio source")
+        PentadHint {
+            shown: chooser.hovered && chooserLabel.truncated && !sourceMenu.visible
+            text: chooser.text
+        }
+        onClicked: {
+            if (sourceMenu.visible)
+                sourceMenu.close();
+            else
+                sourceMenu.openFor(root);
+        }
+        background: Rectangle {
+            radius: Metrics.radiusPill
+            color: chooser.down ? Theme.tokens.layerPressed
+                : chooser.hovered || chooser.visualFocus || sourceMenu.visible ? Theme.tokens.surfaceOverlay
+                : Theme.tokens.layerWell
+        }
+        contentItem: Item {
+            PentadText {
+                id: chooserLabel
+                objectName: "media-source-compact-label"
+                anchors.fill: parent
+                anchors.leftMargin: Metrics.space3
+                anchors.rightMargin: indicator.visible ? indicator.width + 2 * Metrics.space2 : Metrics.space3
+                text: chooser.text
+                role: "caption"
+                font.weight: Font.DemiBold
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideMiddle
+                wrapMode: Text.NoWrap
+                Accessible.ignored: true
+            }
+            PentadChevron {
+                id: indicator
+                anchors.right: parent.right
+                anchors.rightMargin: Metrics.space2
+                anchors.verticalCenter: parent.verticalCenter
+                visible: chooser.enabled
+                pixelSize: Metrics.panelIcon
+                direction: sourceMenu.visible ? "up" : "down"
+                color: Theme.tokens.textMuted
+            }
+        }
+    }
+
+    PentadMenu {
+        id: sourceMenu
+        objectName: "media-source-menu"
+        popupType: Popup.Item
+        width: root.width
+        height: Math.min(implicitHeight, 5 * Metrics.controlMedium)
+        pointerDismiss: false
+        // The current source is already shown in the chip above. The list is other choices.
+        entries: root.sources.filter(source => source.id !== root.currentId).map(source => ({ id: source.id, text: source.label,
+            description: labelMeasure.advanceWidth(source.label) > sourceMenu.width - 2 * Metrics.space4 ? source.label : "" }))
+        onActivated: entry => root.chooseSource(entry.id)
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.short; easing.type: Motion.easeEnter }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.state; easing.type: Motion.easeExit }
+        }
+    }
+
     WheelHandler {
         target: null
         property real pending: 0
-        enabled: root.switchable
+        enabled: root.switchable && !sourceMenu.visible
         onWheel: function(event) {
             var pixels = event.pixelDelta.y || event.pixelDelta.x;
             var delta = pixels || event.angleDelta.y || event.angleDelta.x;

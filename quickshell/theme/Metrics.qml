@@ -58,6 +58,8 @@ QtObject {
     readonly property int settingsNavItem: 32
     readonly property int settingsRailItem: 40
     readonly property int settingsNavWidth: 240
+    // Expanding the navigation must leave this much space for the settings page itself.
+    readonly property int settingsPageMinWithNavigation: 640
     readonly property int settingsRailWidth: 56
     // The settings grid. A single-line row is `settingsRowMinHeight` tall and holds a `controlSmall`
     // control. The label starts and the control ends `settingsRowInset` from the card edge; the
@@ -96,6 +98,7 @@ QtObject {
     readonly property int trayIcon: 20
     readonly property int logo: 28
     readonly property int tooltipDelay: 700
+    readonly property int tooltipLeaveGrace: 160
     readonly property int barTooltipCompactWidth: 96
     readonly property int barTooltipCompactHeight: 28
     readonly property int barTooltipLabelWidth: 160

@@ -3,43 +3,63 @@ import QtQuick.Controls.Basic
 import qs.theme
 import "../logic/hint-warmth.mjs" as HintWarmth
 
-// The one passive hint: a PentadBubble on the item it is declared in, shown while `shown` holds. It waits
-// Metrics.tooltipDelay, or nothing when another hint was on screen a moment ago, and never takes focus.
-// A popup cannot let the pointer through, so the hint steps aside instead: the pointer entering it hides it
-// until `shown` drops and rises again.
+// A passive hint never takes keyboard focus. A short grace lets the pointer cross the gap
+// from the trigger to its text; Escape dismisses it until the trigger is entered anew.
 PentadBubble {
     id: hint
     property bool shown: false
     property int delay: Metrics.tooltipDelay
-    property bool dodged: false
+    property bool dismissed: false
     focus: false
     closePolicy: Popup.NoAutoClose
     onShownChanged: {
-        if (!shown) dodged = false;
+        if (shown) dismissed = false;
         sync();
     }
     onTextChanged: sync()
-    onHoveredChanged: if (hovered) {
-        dodged = true;
-        sync();
-    }
+    onHoveredChanged: sync()
     onVisibleChanged: visible ? HintWarmth.hintShown() : HintWarmth.hintHidden()
     Component.onCompleted: sync()
     Component.onDestruction: if (visible) HintWarmth.hintHidden()
 
+    function dismiss() {
+        dismissed = true;
+        wait.stop();
+        leaveGrace.stop();
+        close();
+    }
     function sync() {
-        if (!shown || dodged || text === "") {
+        if (dismissed || text === "") {
             wait.stop();
+            leaveGrace.stop();
             close();
-        } else if (!visible && !wait.running) {
-            if (delay <= 0 || HintWarmth.hintsWarm()) open();
-            else wait.restart();
+        } else if (shown || (visible && hovered)) {
+            leaveGrace.stop();
+            if (shown && !visible && !wait.running) {
+                if (delay <= 0 || HintWarmth.hintsWarm()) open();
+                else wait.restart();
+            }
+        } else {
+            wait.stop();
+            if (visible && !leaveGrace.running) leaveGrace.start();
         }
     }
 
     Timer {
         id: wait
         interval: hint.delay
-        onTriggered: if (hint.shown && !hint.dodged && hint.text !== "") hint.open()
+        onTriggered: if (hint.shown && !hint.dismissed && hint.text !== "") hint.open()
+    }
+    Timer {
+        id: leaveGrace
+        interval: Metrics.tooltipLeaveGrace
+        onTriggered: if (!hint.shown && !hint.hovered) hint.close()
+    }
+    Shortcut {
+        sequence: "Escape"
+        context: Qt.WindowShortcut
+        enabled: hint.visible
+        onActivated: hint.dismiss()
+        onActivatedAmbiguously: hint.dismiss()
     }
 }

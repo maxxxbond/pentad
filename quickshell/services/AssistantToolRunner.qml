@@ -51,6 +51,17 @@ QtObject {
         if (draftPickerRequest && draftPickerRequest.id === draftKey(id))
             draftPickerRequest = null;
     }
+    function snapshotDraft(id) {
+        const key = draftKey(id);
+        return { files: (attachments[key] || []).slice(), links: (draftLinks[key] || []).slice() };
+    }
+    function restoreDraft(id, snapshot) {
+        const key = draftKey(id);
+        if (snapshot.files.length)
+            attachments = Object.assign({}, attachments, { [key]: snapshot.files.slice() });
+        if (snapshot.links.length)
+            draftLinks = Object.assign({}, draftLinks, { [key]: snapshot.links.slice() });
+    }
     function pickDraftFiles(id, outputId, done) {
         if (!available || !filePicker || filePicker.busy || !outputId) return false;
         const request = { id: draftKey(id) };
@@ -88,6 +99,15 @@ QtObject {
         const next = Object.assign({}, attachments);
         delete next[id];
         attachments = next;
+    }
+    function removeDraftFile(id, uri) {
+        const key = draftKey(id);
+        const before = attachments[key] || [];
+        const next = before.filter(value => value !== uri);
+        if (next.length === before.length) return false;
+        if (next.length) attachments = Object.assign({}, attachments, { [key]: next });
+        else clear(key);
+        return true;
     }
     function find(query, id) { return Tools.searchAvailableTools(catalog, query, id); }
     function entry(id) { return Tools.findTool(catalog, id); }

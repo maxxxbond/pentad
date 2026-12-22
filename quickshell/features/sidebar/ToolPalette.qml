@@ -179,6 +179,8 @@ PentadPopup {
                 required property var modelData
                 required property int index
                 readonly property var manifest: modelData.manifest
+                readonly property bool networkDependent: manifest.tool.execution === 'network'
+                readonly property string description: root.describeTool(manifest)
                 readonly property bool highlighted: root.dragRow ? root.dragRow === row : ListView.isCurrentItem && find.activeFocus
                 objectName: 'sidebar-tool-palette-row-' + manifest.id
                 width: ListView.view.width - Metrics.space1
@@ -188,7 +190,8 @@ PentadPopup {
                 // The search field owns Up/Down + Enter; don't add 15 stops to Tab.
                 focusPolicy: Qt.NoFocus
                 Accessible.name: root.t(manifest.name)
-                Accessible.description: root.describeTool(manifest)
+                Accessible.description: networkDependent
+                    ? [description, root.t('Uses network')].filter(Boolean).join(' · ') : description
                 onClicked: root.launch(index)
                 onPressed: resultList.currentIndex = index
                 MouseArea {
@@ -236,7 +239,7 @@ PentadPopup {
                         id: lines
                         anchors {
                             left: glyph.right; leftMargin: Metrics.space2
-                            right: online.visible ? online.left : parent.right; rightMargin: Metrics.space2
+                            right: networkMark.visible ? networkMark.left : parent.right; rightMargin: Metrics.space2
                             verticalCenter: parent.verticalCenter
                         }
                         PentadText {
@@ -250,7 +253,7 @@ PentadPopup {
                         }
                         PentadText {
                             width: parent.width
-                            text: row.Accessible.description
+                            text: row.description
                             role: 'caption'
                             color: Theme.tokens.textMuted
                             wrapMode: Text.NoWrap
@@ -258,13 +261,20 @@ PentadPopup {
                             Accessible.ignored: true
                         }
                     }
-                    PentadText {
-                        id: online
+                    PentadIcon {
+                        id: networkMark
+                        objectName: 'sidebar-tool-network'
                         anchors { right: parent.right; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
-                        visible: row.manifest.tool.execution === 'network'
-                        text: visible ? root.t('Online') : ''
-                        role: 'caption'
+                        visible: row.networkDependent
+                        source: Qt.resolvedUrl('../../assets/icons/material/network/public-symbolic.svg')
+                        pixelSize: Metrics.panelIcon
                         color: Theme.tokens.textMuted
+                        Accessible.ignored: true
+                        HoverHandler { id: networkHover }
+                        PentadToolTip {
+                            visible: networkHover.hovered
+                            text: root.t('Uses network')
+                        }
                     }
                 }
             }

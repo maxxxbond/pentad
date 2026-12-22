@@ -41,8 +41,20 @@ export function pushHistory(history, value, limit = historyLength) {
 // The top of a sparkline: the largest reading, never below 1 kB/s so an idle line lies flat on the floor.
 export function historyPeak(history) {
   let peak = 1000;
-  for (const value of Array.isArray(history) ? history : []) if (value !== null && value > peak) peak = value;
+  for (const value of Array.isArray(history) ? history : []) if (Number.isFinite(value) && value > peak) peak = value;
   return peak;
+}
+
+// Both directions share a zero-based axis. A decimal 1/2/5 ceiling keeps the
+// printed scale exact while avoiding a different range for every tiny fluctuation.
+export function throughputScale(download, upload) {
+  const histories = [download, upload];
+  if (!histories.some(history => Array.isArray(history)
+      && history.some(value => Number.isFinite(value) && value >= 0))) return null;
+  const peak = Math.max(historyPeak(download), historyPeak(upload));
+  const step = 10 ** Math.floor(Math.log10(peak));
+  const upper = ([1, 2, 5, 10].find(multiplier => multiplier * step >= peak) || 10) * step;
+  return Number.isFinite(upper) ? upper : peak;
 }
 
 // The interface whose traffic the instrument measures: the connected Wi-Fi or wired device the

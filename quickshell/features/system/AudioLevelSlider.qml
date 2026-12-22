@@ -19,9 +19,11 @@ Row {
     readonly property var device: owner.deviceFor(kind)
     readonly property bool muted: !!device && device.muted
     readonly property bool joined: menu.opened && menu.anchorItem === sliderHost
-    readonly property url iconPath: isOutput
-        ? Qt.resolvedUrl("../../assets/icons/material/" + (muted ? "volume-off-symbolic.svg" : "volume-up-symbolic.svg"))
-        : Qt.resolvedUrl("../../assets/icons/material/media/" + (muted ? "mic-off-symbolic.svg" : "mic-symbolic.svg"))
+    readonly property string roleIcon: isOutput ? "material/volume-up-symbolic.svg" : "material/media/mic-symbolic.svg"
+    readonly property string muteIcon: isOutput ? "material/volume-off-symbolic.svg" : "material/media/mic-off-symbolic.svg"
+    // The device is shown once. A muted route always uses the explicit off symbol.
+    readonly property url iconPath: Qt.resolvedUrl("../../assets/icons/" +
+        (muted ? muteIcon : (device && device.icon ? device.icon : roleIcon)))
     readonly property string levelLabel: owner.layoutManaged && owner.error ? owner.error
         : isOutput
             ? (muted ? owner.services.text("Muted") : owner.services.text("Volume"))
@@ -31,9 +33,7 @@ Row {
     readonly property string levelName: isOutput ? owner.services.text("Output volume")
         : owner.services.text("Microphone level")
     readonly property bool levelEnabled: owner.services.audio.active && !owner.services.audio.safeMode && !!device
-    // The device chevron sits in the capsule's own end slot, past a separator; the range stops before it.
-    // Horizontal: a square as wide as the row is tall, mirroring the icon's, so the chevron's disc sits
-    // as far from the end as the mute disc does from the start.
+    // Mute, level and route selection keep their independent, fixed hit areas.
     readonly property real trailingSlot: !owner.vertical ? sliderHost.height : owner.verticalPicker ? 44 : 0
     spacing: isOutput ? 8 : 0
 
@@ -66,6 +66,7 @@ Row {
             wheelStepSize: 0.02
             label: row.levelLabel
             valueKnown: !!row.device
+            unknownDescription: row.owner.services.text("Unknown")
             confirmedValue: row.device ? row.device.volume : NaN
             valueText: row.levelText
             accessibleName: row.levelName
@@ -93,8 +94,10 @@ Row {
             to: 1
             stepSize: 0.01
             wheelStepSize: 0.02
-            label: row.levelLabel
+            // The icon and the percentage identify the control. Words are reserved for an actionable state.
+            label: row.muted || (row.owner.layoutManaged && row.owner.error) ? row.levelLabel : ""
             valueKnown: !!row.device
+            unknownDescription: row.owner.services.text("Unknown")
             confirmedValue: row.device ? row.device.volume : NaN
             valueText: row.levelText
             accessibleName: row.levelName
@@ -125,6 +128,11 @@ Row {
                     : row.owner.services.text("Mute output"))
                 : (row.muted ? row.owner.services.text("Unmute microphone")
                     : row.owner.services.text("Mute microphone"))
+            PentadHint {
+                text: muteButton.Accessible.name
+                shown: muteButton.enabled && muteButton.visible && (muteButton.hovered || muteButton.visualFocus)
+                    && !row.owner.detailsExpanded
+            }
             onPressed: row.owner.requestMute(row.kind)
             // A round halo around the icon says it is a button of its own, on the fill and the track alike.
             background: Item {
@@ -133,11 +141,12 @@ Row {
                     width: 40
                     height: 40
                     radius: width / 2
-                    color: muteButton.pressed ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
-                    opacity: muteButton.enabled && (muteButton.hovered || muteButton.pressed) ? 1 : 0
-                    border.width: muteButton.activeFocus ? Metrics.focusRing : 0
-                    border.color: Theme.tokens.accent
-                    Behavior on opacity { NumberAnimation { duration: Motion.state } }
+                    color: muteButton.pressed || muteButton.visualFocus ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
+                    opacity: muteButton.enabled && (muteButton.hovered || muteButton.pressed || muteButton.visualFocus) ? 1 : 0
+                    Behavior on opacity {
+                        enabled: !Theme.tokens.reducedMotion
+                        NumberAnimation { duration: Motion.state }
+                    }
                 }
             }
             contentItem: Item { }
@@ -151,27 +160,24 @@ Row {
             width: row.owner.vertical ? sliderHost.width : sliderHost.height
             controlHeight: row.owner.vertical ? 44 : 48
             text: ""
+            variant: "quiet"
             chevron: "right"
             iconSize: Metrics.chevronIcon
             ink: row.endOnFill ? Theme.tokens.onAccent : Theme.tokens.text
             accessibleName: row.isOutput ? row.owner.services.text("Choose audio output")
                 : row.owner.services.text("Choose microphone")
+            feedbackDescription: row.device ? String(row.device.label || row.device.shortLabel || "") : ""
             requestedEnabled: row.owner.services.audio.active
-            // The same round halo as the mute button: part of the capsule, not a tile of its own.
-            background: Item {
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 40
-                    height: 40
-                    radius: width / 2
-                    color: picker.down ? Theme.tokens.layerHandle : Theme.tokens.layerTrack
-                    opacity: picker.enabled && (picker.down || picker.hovered) ? 1 : 0
-                    border.width: picker.visualFocus ? Metrics.focusRing : 0
-                    border.color: Theme.tokens.accent
-                    Behavior on opacity { NumberAnimation { duration: Motion.state } }
-                }
+            background: Rectangle {
+                radius: height / 2
+                color: Qt.alpha(picker.ink, picker.visualFocus ? Metrics.trackRest
+                    : picker.down ? Metrics.statePressed : picker.hovered ? Metrics.stateHover : 0)
             }
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            PentadHint {
+                text: picker.feedbackDescription !== "" ? picker.accessibleName + "\n" + picker.feedbackDescription : picker.accessibleName
+                shown: picker.enabled && picker.visible && (picker.hovered || picker.visualFocus)
+                    && !row.owner.detailsExpanded
+            }
             onPressed: row.owner.detailsRequested("audio-" + row.kind)
         }
     }

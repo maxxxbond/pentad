@@ -12,6 +12,9 @@ Button {
     id: root
     property bool selected: false
     property string subtitle: ""
+    // Keep the distinguishing end of a wireless name on a single line above its subtitle.
+    property bool preserveLabelEnd: false
+    property bool preserveSubtitleEnd: false
     property url iconSource: ""
     // 1..4 draws signal bars at the trailing edge; -1 hides them.
     property int signalLevel: -1
@@ -90,8 +93,8 @@ Button {
                 text: root.text
                 role: "body"
                 solid: true
-                elide: Text.ElideRight
-                wrapMode: Text.Wrap
+                elide: root.preserveLabelEnd && root.subtitle !== "" ? Text.ElideMiddle : Text.ElideRight
+                wrapMode: root.preserveLabelEnd && root.subtitle !== "" ? Text.NoWrap : Text.Wrap
                 maximumLineCount: root.subtitle !== "" ? 1 : 2
             }
             PentadText {
@@ -101,7 +104,7 @@ Button {
                 role: "caption"
                 solid: true
                 color: Theme.tokens.textMuted
-                elide: Text.ElideRight
+                elide: root.preserveSubtitleEnd ? Text.ElideMiddle : Text.ElideRight
                 wrapMode: Text.NoWrap
             }
         }

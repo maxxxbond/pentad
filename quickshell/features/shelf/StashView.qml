@@ -45,6 +45,11 @@ FocusScope {
         : StashLogic.stashFailureText(messageReason, root.services.i18n)
     // Ids of the paste and copy requests this view sent and has not heard back from.
     property var clipboardRequests: []
+    property var copyChoice: null
+    property var removalRequests: ({})
+    property var failedRemovalIds: []
+    property string openFailureId: ''
+    property bool openFailureLocal: false
     // Ids in visual order for ↑/↓: the photos a strip shows, then the rows of each section.
     // One slot count for the strips and for ↑/↓, so the keyboard never lands on a photo behind "+N".
     readonly property real stripWidth: list.width - 12
@@ -63,6 +68,7 @@ FocusScope {
     // The selection survives a filter or a search, but only the selected entries that are rendered
     // now take part in an action: delete, pin, open, copy, the menu and a drag-out.
     readonly property var visibleSelection: stash.selectedIds.filter(id => navigationOrder.indexOf(id) >= 0)
+    onVisibleSelectionChanged: copyChoice = null
     readonly property alias itemMenu: contextMenu
     signal closeRequested
     signal detachRequested
@@ -129,15 +135,20 @@ FocusScope {
     function openEntry(id) {
         const entry = entryById(id);
         if (!entry) return false;
+        openFailureId = '';
         if (entry.kind === 'text') { notePopup.text = entry.text; notePopup.open(); return true; }
         const local = ShelfLogic.shelfLocalUri(entry);
-        if (!local) return handedOver(Qt.openUrlExternally(entry.uri));
         const info = infoFor(entry);
-        return handedOver(info && info.available === false ? false : Qt.openUrlExternally(local));
+        if (handedOver(!(info && info.available === false) && Qt.openUrlExternally(local || entry.uri))) return true;
+        openFailureLocal = !!local;
+        openFailureId = id;
+        return false;
     }
     function showFolder(id) {
         const uri = ShelfLogic.shelfLocalUri(entryById(id) || {});
-        return handedOver(!!uri && Qt.openUrlExternally(uri.slice(0, uri.replace(/\/+$/, '').lastIndexOf('/') + 1)));
+        const ok = handedOver(!!uri && Qt.openUrlExternally(uri.slice(0, uri.replace(/\/+$/, '').lastIndexOf('/') + 1)));
+        if (ok) openFailureId = '';
+        return ok;
     }
     // Something opened in another app: the overlay would stay on top of it and keep the keyboard,
     // so it hides. A normal window stays where it is.
@@ -150,12 +161,32 @@ FocusScope {
         const pinned = !selected.every(entry => entry.pinned);
         selected.forEach(entry => shelf.pin(entry.id, pinned));
     }
-    function copyEntry(id) { if (id) clipboardRequests = clipboardRequests.concat([shelf.copy(id)]); }
-    function pasteClipboard() { clipboardRequests = clipboardRequests.concat([shelf.pasteClipboard()]); }
-    function removeSelected() {
-        selectedEntries().forEach(entry => shelf.remove(entry.id));
-        stash.clearSelection();
+    function trackClipboard(request) { if (request) clipboardRequests = clipboardRequests.concat([request]); }
+    function copyEntry(id) { if (id) trackClipboard(shelf.copy(id)); }
+    function copySelection(id) {
+        copyChoice = null;
+        const target = StashLogic.copyTarget(selectedEntries(), id);
+        if (!target) return;
+        if (target.kind === 'entry') copyEntry(target.id);
+        else if (target.kind === 'files') trackClipboard(shelf.copyFiles(target.ids));
+        else copyChoice = target;
     }
+    function pasteClipboard() { clipboardRequests = clipboardRequests.concat([shelf.pasteClipboard()]); }
+    function queueRemoval(ids) {
+        if (!writable) return;
+        const pending = Object.assign({}, removalRequests);
+        const busy = Object.keys(pending).map(key => pending[key]);
+        for (const id of ids) {
+            if (!entryById(id) || busy.indexOf(id) >= 0) continue;
+            const request = shelf.remove(id);
+            if (request) {
+                pending[request] = id;
+                failedRemovalIds = failedRemovalIds.filter(failed => failed !== id);
+            }
+        }
+        removalRequests = pending;
+    }
+    function removeSelected() { queueRemoval(selectedEntries().map(entry => entry.id)); }
     function toggleDay(id) {
         const days = stash.expandedDays;
         stash.expandedDays = days.indexOf(id) >= 0 ? days.filter(day => day !== id) : days.concat([id]);
@@ -178,19 +209,9 @@ FocusScope {
         if (!writable || stash.exporting) { drop.accepted = false; return false; }
         const offer = DropLogic.readShelfOffer(drop);
         const request = offer.ok ? DropLogic.shelfDropRequest(offer.offer) : null;
-        const requestId = request ? shelf[request.method](request.uris || request.offer) : '';
-        if (!requestId) { drop.accepted = false; return false; }
+        if (!stash.queueDrop(shelf, request)) { drop.accepted = false; return false; }
         drop.accept(Qt.CopyAction);
-        justAdded = true;
-        addedShown.restart();
         return true;
-    }
-    // True for a moment after a drop was taken: the zone stays up with its check before it fades.
-    property bool justAdded: false
-    Timer {
-        id: addedShown
-        interval: 1400
-        onTriggered: root.justAdded = false
     }
     // Letters match by key, by the physical key (evdev code + 8) or by the Cyrillic character on
     // the same key, so the shortcuts work on any layout.
@@ -210,7 +231,7 @@ FocusScope {
             return;
         } else if (!ctrl && physicalKey(event, 61, ['/', '.'])) search.forceActiveFocus();
         else if (ctrl && physicalKey(event, 55, ['v', 'м'])) pasteClipboard();
-        else if (ctrl && physicalKey(event, 54, ['c', 'с'])) copyEntry(cursorId && visibleSelection.indexOf(cursorId) >= 0 ? cursorId : visibleSelection[0]);
+        else if (ctrl && physicalKey(event, 54, ['c', 'с'])) copySelection(cursorId);
         else if (!ctrl && physicalKey(event, 33, ['p', 'з']) && visibleSelection.length) pinSelected();
         else if (event.key === Qt.Key_Delete && visibleSelection.length) removeSelected();
         else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && visibleSelection.length === 1) openEntry(visibleSelection[0]);
@@ -231,6 +252,23 @@ FocusScope {
     Connections {
         target: root.shelf
         function onCommandFinished(requestId, result) {
+            if (Object.prototype.hasOwnProperty.call(root.removalRequests, requestId)) {
+                const pending = Object.assign({}, root.removalRequests);
+                const removed = pending[requestId];
+                delete pending[requestId];
+                root.removalRequests = pending;
+                if (result?.ok) {
+                    if (root.openFailureId === removed) root.openFailureId = '';
+                    root.stash.selectedIds = root.stash.selectedIds.filter(id => id !== removed);
+                    if (result.deleted === false && result.reason) {
+                        root.messageReason = result.reason;
+                        root.messageClipboard = false;
+                    }
+                } else if (root.entryById(removed) && root.failedRemovalIds.indexOf(removed) < 0) {
+                    root.failedRemovalIds = root.failedRemovalIds.concat([removed]);
+                }
+                return;
+            }
             const clipboard = root.clipboardRequests.indexOf(requestId) >= 0;
             if (clipboard) root.clipboardRequests = root.clipboardRequests.filter(id => id !== requestId);
             if (!result) return;
@@ -243,6 +281,8 @@ FocusScope {
         function onEntriesChanged() {
             const ids = root.stash.selectedIds.filter(id => !!root.entryById(id));
             if (ids.length !== root.stash.selectedIds.length) root.stash.selectedIds = ids;
+            root.failedRemovalIds = root.failedRemovalIds.filter(id => !!root.entryById(id));
+            if (root.openFailureId && !root.entryById(root.openFailureId)) root.openFailureId = '';
         }
     }
     DropArea {
@@ -434,16 +474,20 @@ FocusScope {
     PentadFileDrop {
         objectName: 'stash-drop-zone'
         x: 12; y: scroller.y; width: root.width - 24; height: scroller.height
-        readonly property bool shown: root.shelf.ready && root.shelf.entries.length === 0 || root.dropInvited || root.justAdded
+        readonly property bool shown: root.shelf.ready && root.shelf.entries.length === 0
+            || root.dropInvited || root.stash.dropPending || root.stash.dropNotice !== ''
         opacity: shown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Motion.state } }
         active: root.dropInvited
-        phase: root.justAdded && !root.dropInvited ? 'done' : 'idle'
+        phase: root.dropInvited ? 'idle' : root.stash.dropPending ? 'working'
+            : root.stash.dropNotice !== '' ? 'done' : 'idle'
         fill: root.shelf.entries.length ? Qt.alpha(Theme.tokens.surfaceRaised, 0.94) : Theme.tokens.surfaceRaised
         activeFill: root.shelf.entries.length ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.94) : Theme.tokens.surfaceOverlay
-        title: root.justAdded && !root.dropInvited ? root.services.text('Added to Stash')
-            : root.dropInvited ? root.services.text('Release here') : root.services.text('Drop here')
+        title: root.dropInvited ? root.services.text('Release here')
+            : root.stash.dropPending ? root.services.text('Adding…')
+            : root.stash.dropNotice === 'added' ? root.services.text('Added to Stash')
+            : root.stash.dropNotice === 'present' ? root.services.text('Already in Stash') : root.services.text('Drop here')
         hint: root.services.text('Files, links, images or text')
     }
     Column {
@@ -451,6 +495,91 @@ FocusScope {
         x: 12; width: root.width - 24
         y: root.height - height - 12
         spacing: Metrics.space2
+        Row {
+            width: parent.width
+            visible: root.stash.failedDrops.length > 0
+            spacing: Metrics.space2
+            PentadText {
+                width: Math.max(0, parent.width - dropRetry.width - parent.spacing)
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.services.text('Could not add these items to Stash.')
+                role: 'caption'; color: Theme.tokens.error; maximumLineCount: 2; elide: Text.ElideRight
+                Accessible.role: Accessible.StaticText
+            }
+            PentadButton {
+                id: dropRetry
+                objectName: 'stash-drop-retry'
+                controlHeight: Metrics.controlSmall
+                text: root.services.text('Retry')
+                requestedEnabled: root.writable && !root.stash.dropPending
+                onClicked: if (root.stash.retryDrops(root.shelf)) root.focusList()
+            }
+        }
+        Flow {
+            width: parent.width
+            visible: root.copyChoice !== null
+            spacing: Metrics.space1
+            PentadButton {
+                objectName: 'stash-copy-current'
+                controlHeight: Metrics.controlSmall
+                text: root.services.text('Copy this item')
+                onClicked: {
+                    root.copyEntry(root.copyChoice.id);
+                    root.copyChoice = null;
+                    root.focusList();
+                }
+            }
+            PentadButton {
+                objectName: 'stash-copy-selected-files'
+                visible: root.copyChoice !== null && root.copyChoice.ids.length > 0
+                controlHeight: Metrics.controlSmall
+                text: root.services.text('Copy selected files')
+                onClicked: {
+                    root.trackClipboard(root.shelf.copyFiles(root.copyChoice.ids));
+                    root.copyChoice = null;
+                    root.focusList();
+                }
+            }
+        }
+        Flow {
+            width: parent.width
+            visible: root.failedRemovalIds.length > 0 || root.openFailureId !== ''
+            spacing: Metrics.space1
+            PentadText {
+                width: parent.width
+                text: root.openFailureId !== '' ? root.services.text(root.openFailureLocal ? 'Could not open this file.' : 'Could not open this link.')
+                    : root.services.text('Could not remove {count} from Stash.', { count: root.failedRemovalIds.length })
+                objectName: 'stash-recovery-message'
+                role: 'caption'; color: Theme.tokens.error; maximumLineCount: 2; elide: Text.ElideRight
+            }
+            PentadButton {
+                objectName: 'stash-removal-retry'
+                visible: root.openFailureId === '' && root.failedRemovalIds.length > 0
+                controlHeight: Metrics.controlSmall
+                text: root.services.text('Retry')
+                requestedEnabled: root.writable
+                onClicked: { root.queueRemoval(root.failedRemovalIds); root.focusList(); }
+            }
+            PentadButton {
+                objectName: 'stash-open-failure-folder'
+                visible: root.openFailureId !== '' && root.openFailureLocal
+                controlHeight: Metrics.controlSmall
+                text: root.services.text('Show folder')
+                onClicked: root.showFolder(root.openFailureId)
+            }
+            PentadButton {
+                objectName: 'stash-open-failure-copy'
+                visible: root.openFailureId !== ''
+                controlHeight: Metrics.controlSmall
+                text: root.services.text(root.openFailureLocal ? 'Copy path' : 'Copy link')
+                onClicked: {
+                    if (root.openFailureLocal) root.trackClipboard(root.shelf.copyPath(root.openFailureId));
+                    else root.copyEntry(root.openFailureId);
+                    root.openFailureId = '';
+                    root.focusList();
+                }
+            }
+        }
         PentadText {
             objectName: 'stash-message'
             width: parent.width
@@ -480,7 +609,7 @@ FocusScope {
             if (!entry) return [];
             const local = ShelfLogic.shelfLocalUri(entry), info = root.infoFor(entry);
             const result = [{ text: root.services.text('Open'), action: 'open', enabled: !(info && info.available === false) },
-                { text: root.services.text('Copy'), action: 'copy' },
+                { text: root.services.text(root.visibleSelection.length > 1 ? 'Copy selection' : 'Copy'), action: 'copy' },
                 { text: entry.pinned ? root.services.text('Unpin') : root.services.text('Pin'), action: 'pin', enabled: root.writable }];
             if (local) result.push({ text: root.services.text('Show folder'), action: 'folder' });
             if (entry.kind === 'image' && !entry.localUri)
@@ -495,7 +624,7 @@ FocusScope {
         }
         onActivated: entry => {
             if (entry.action === 'open') root.openEntry(contextMenu.entryId);
-            else if (entry.action === 'copy') root.copyEntry(contextMenu.entryId);
+            else if (entry.action === 'copy') root.copySelection(contextMenu.entryId);
             else if (entry.action === 'pin') root.pinSelected();
             else if (entry.action === 'folder') root.showFolder(contextMenu.entryId);
             else if (entry.action === 'download') root.shelf.download(contextMenu.entryId);

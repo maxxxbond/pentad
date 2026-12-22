@@ -9,7 +9,7 @@ import "../../logic/stash-view.mjs" as StashLogic
 // One Stash entry as a 44 px row: a 32 px lead (a thumbnail of the photo, video or page, or a type
 // badge until one exists), the title over a muted
 // subtitle, and the time on the right. Hovered or selected, the time gives way to pin, copy and
-// more; `compact` (the quick tab) keeps the time. Files, web images and links drag out natively.
+// more without re-eliding the title; `compact` keeps the time. Files, web images and links drag out.
 Item {
     id: row
     required property var services
@@ -176,11 +176,12 @@ Item {
     }
     Item {
         id: trailing
+        readonly property real actionWidth: 3 * Metrics.controlSmall + 2 * Metrics.space1
         anchors.right: parent.right
         anchors.rightMargin: Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
-        width: row.chip ? 0 : row.showActions ? actions.width : time.implicitWidth
-        height: 28
+        width: row.chip ? 0 : Math.max(time.implicitWidth, row.compact ? 0 : actionWidth)
+        height: Metrics.controlSmall
         visible: !row.chip
         PentadText {
             id: time
@@ -199,8 +200,8 @@ Item {
             spacing: Metrics.space1
             PentadButton {
                 objectName: 'stash-row-pin'
-                width: 28
-                controlHeight: 28
+                width: Metrics.controlSmall
+                controlHeight: Metrics.controlSmall
                 iconSize: Metrics.panelIcon
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/stash/push-pin-symbolic.svg')
                 checked: row.entry.pinned === true
@@ -209,8 +210,8 @@ Item {
                 onClicked: row.pinToggled()
             }
             PentadButton {
-                width: 28
-                controlHeight: 28
+                width: Metrics.controlSmall
+                controlHeight: Metrics.controlSmall
                 iconSize: Metrics.panelIcon
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/screenshot/content-copy-symbolic.svg')
                 accessibleName: row.services.text('Copy')
@@ -219,8 +220,8 @@ Item {
             }
             PentadButton {
                 id: more
-                width: 28
-                controlHeight: 28
+                width: Metrics.controlSmall
+                controlHeight: Metrics.controlSmall
                 iconSize: Metrics.panelIcon
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/stash/more-horiz-symbolic.svg')
                 accessibleName: row.services.text('More actions')

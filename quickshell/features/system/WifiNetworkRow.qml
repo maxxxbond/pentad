@@ -11,6 +11,7 @@ Item {
     required property var point
     required property var services
     required property bool writable
+    property bool readDetails: false
     property bool actionOpen: false
     required property bool allowForget
     required property bool showForget
@@ -22,6 +23,10 @@ Item {
     signal forgetRequested()
     implicitHeight: 46
     readonly property bool choiceFocused: choice.activeFocus
+    readonly property string connectionStatus: {
+        const state = NetworkLogic.accessPointStatus(point, joining);
+        return state ? services.text(state) : "";
+    }
     function focusChoice() { choice.forceActiveFocus(Qt.TabFocusReason); }
 
     SelectorOption {
@@ -34,17 +39,18 @@ Item {
         rightPadding: Metrics.networkListInset
         text: root.point ? root.point.name : ""
         selected: !!root.point && root.point.connected
-        subtitle: {
-            if (!root.point) return "";
-            const state = NetworkLogic.accessPointStatus(root.point, root.joining);
-            const parts = state ? [root.services.text(state)] : [];
-            if (root.distinguish) parts.push(root.point.device, root.point.security);
-            return parts.filter(Boolean).join(" · ");
-        }
+        preserveLabelEnd: true
+        preserveSubtitleEnd: root.distinguish
+        // For an identical SSID, use the limited subtitle width for the two identity
+        // edges: security at the start and the device (including its suffix) at the end.
+        // The status stays in the full accessible name and hint.
+        subtitle: root.distinguish && root.point ? [root.point.security, root.point.device].filter(Boolean).join(" · ")
+            : root.connectionStatus
         secured: !!root.point && !selected && NetworkLogic.isSecured(root.point.security)
         discSignal: root.point ? root.point.bars : 0
-        accessibleName: subtitle ? text + ", " + subtitle : text
-        enabled: !!root.point && root.writable
+        accessibleName: [text, root.connectionStatus, root.distinguish ? subtitle : ""].filter(Boolean).join(", ")
+        tooltipText: root.distinguish ? accessibleName : text
+        enabled: !!root.point && (root.writable || selected && root.readDetails)
         PentadButtonCursor {}
         background: Rectangle {
             radius: Metrics.radiusSmall

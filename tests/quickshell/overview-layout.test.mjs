@@ -157,3 +157,43 @@ test('the drop ghost shows the half of the window a drop splits, or the whole sc
   assert.deepEqual(dropGhost(clients, '0xm', '3', { x: 500, y: 60 }, area), area);
   assert.equal(dropGhost(clients, '0xm', '3', { x: 500, y: 60 }, null), null);
 });
+
+test('crowded short board preserves readable cards and search, and can reveal every workspace', async () => {
+    const { overviewBoardLayout, overviewScrollToCell } = await import('../../quickshell/logic/overview-layout.mjs');
+    for (const count of [8, 12, 16, 20]) {
+        const board = overviewBoardLayout(640, 360, { aspect: 9 / 16, count });
+        assert.ok(board.scrolling);
+        assert.equal(board.cells.length, count);
+        assert.ok(board.search.width >= 150 && board.add.width >= 28);
+        assert.ok(board.y + board.viewportHeight <= board.footer.y + 1);
+        let y = 0;
+        for (const cell of board.cells) {
+            assert.ok(cell.width >= 140 && cell.height <= board.viewportHeight);
+            y = overviewScrollToCell(board, cell, y);
+            const top = cell.y - board.y - y;
+            assert.ok(top >= -1 && top + cell.height <= board.viewportHeight + 1, JSON.stringify({ cell, y }));
+        }
+        assert.ok(y > 0);
+        assert.equal(overviewScrollToCell(board, board.cells[0], y), 0);
+    }
+});
+
+test('pinned items, Play and new-workspace drop strips stay usable on a scrollable board', async () => {
+    const { overviewBoardLayout, overviewScrollToCell } = await import('../../quickshell/logic/overview-layout.mjs');
+    const data = { aspect: 9 / 16, count: 20, games: 5, gameAspects: [9/16, 3/4, 9/16, 3/4, 9/16], pinned: true };
+    const board = overviewBoardLayout(640, 360, data);
+    assert.ok(board.scrolling && board.pinned.height > 0);
+    assert.ok(board.pinned.y + board.pinned.height <= board.y && board.play.y === board.search.y);
+    for (const cell of board.gameCells) {
+        const y = overviewScrollToCell(board, cell, 0);
+        assert.ok(cell.width >= 140 && cell.y - board.y - y + cell.height <= board.viewportHeight + 1);
+    }
+    const drag = overviewBoardLayout(640, 360, { ...data, newSpace: true, newPlay: true });
+    assert.equal(drag.columns, board.columns);
+    for (const strip of [drag.newCell, drag.newGameCell]) {
+        assert.ok(strip.y >= drag.y + drag.viewportHeight);
+        assert.ok(strip.y + strip.height <= 360 - drag.inset + 1 && strip.width > 0);
+    }
+    const playOnly = overviewBoardLayout(640, 360, { aspect: 9 / 16, count: 0, games: 20 });
+    assert.ok(playOnly.scrolling && playOnly.search.width > 0 && playOnly.gameCells.every(c => c.width > 0));
+});

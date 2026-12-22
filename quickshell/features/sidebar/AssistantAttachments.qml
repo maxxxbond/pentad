@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import qs.components
 import qs.theme
 import "../../logic/assistant-attachments.mjs" as Draft
+import "../../logic/file-tools.mjs" as Files
 
 // One draft attachment surface for the first message and replies. The service owns the
 // unsent references so parking the panel for the desktop picker doesn't lose either draft.
@@ -22,7 +23,7 @@ Item {
     readonly property string draftKey: runner ? runner.draftKey(threadId) : ""
     readonly property var files: runner && runner.attachments[draftKey] || []
     readonly property var links: runner && runner.draftLinks[draftKey] || []
-    readonly property bool menuOpened: attachMenu.opened || linkForm.opened
+    readonly property bool menuOpened: attachMenu.opened || linkForm.opened || localFilesMenu.opened
     property string notice: ""
     signal opening()
 
@@ -43,6 +44,7 @@ Item {
     function close() {
         attachMenu?.close();
         linkForm?.close();
+        localFilesMenu?.close();
     }
     onAllowedChanged: if (!allowed) close()
     onEditableChanged: if (!editable) close()
@@ -80,6 +82,15 @@ Item {
             notice = t("Could not open the file chooser.");
             focusComposer();
         }
+    }
+    function showFiles() {
+        if (!editable || !files.length) return;
+        if (localFilesMenu.opened) { localFilesMenu.close(); return; }
+        close();
+        opening();
+        localFilesMenu.parent = composer;
+        localFilesMenu.currentIndex = -1;
+        localFilesMenu.open();
     }
     function openLinkForm() {
         notice = "";
@@ -141,11 +152,13 @@ Item {
                 visible: root.files.length > 0
                 controlHeight: Metrics.controlSmall
                 restFill: Theme.tokens.surfaceOverlay
-                leadingIcon: root.icon("media/close")
+                leadingIcon: root.icon("tools/folder-open")
                 text: root.t("Files attached locally: {count}", { count: root.files.length })
-                accessibleName: root.t("Remove file attachments")
+                accessibleName: root.t("Manage attached files")
+                Accessible.expandable: true
+                Accessible.expanded: localFilesMenu.opened
                 requestedEnabled: root.editable
-                onClicked: root.runner.clear(root.draftKey)
+                onClicked: root.showFiles()
                 onActiveFocusChanged: if (activeFocus) chips.reveal(localFiles)
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
                 Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
@@ -193,6 +206,27 @@ Item {
         role: "caption"
         wrapMode: Text.Wrap
         color: Theme.tokens.error
+    }
+    PentadMenu {
+        id: localFilesMenu
+        objectName: root.objectName + "-local-files-menu"
+        pointerDismiss: false
+        popupType: Popup.Item
+        x: 0
+        y: -height - Metrics.space1
+        width: Math.min(root.composer.width, 7 * Metrics.controlLarge)
+        height: Math.min(implicitHeight, 6 * Metrics.controlMedium)
+        entries: root.files.map(uri => ({
+            file: uri, text: root.t("Remove {file}", { file: Files.fileName(uri) })
+        })).concat(root.files.length > 1 ? [
+            { separator: true }, { all: true, text: root.t("Remove all files") }
+        ] : [])
+        onActivated: entry => {
+            if (entry.all) root.runner.clear(root.draftKey);
+            else root.runner.removeDraftFile(root.threadId, entry.file);
+            if (root.files.length) localFiles.forceActiveFocus(Qt.TabFocusReason);
+            else root.focusComposer();
+        }
     }
     PentadMenu {
         id: attachMenu

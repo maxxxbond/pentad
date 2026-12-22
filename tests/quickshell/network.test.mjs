@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   connectionState, connectivityName, failureReason, mergeAccessPoints, ownerProbeInterval, requestIsCurrent,
-  accessPointKey, findWifiNetwork, wifiProfileProblem, wifiProfileToken, wifiProfileUuid, accessPointStatus, isSecured, securityName, signalBars, sortAccessPoints, supportsPsk, wifiReadbackInterval, networkIndicator
+  accessPointKey, findWifiNetwork, wifiProfileProblem, wifiProfileToken, wifiProfileUuid, accessPointStatus, isSecured, securityName, signalBars, sortAccessPoints, supportsPsk, validWifiPassword, wifiJoinRecovery, wifiReadbackInterval, networkIndicator
 } from '../../quickshell/logic/network.mjs';
 
 test('maps native network enums to stable UI labels', () => {
@@ -17,6 +17,24 @@ test('maps native network enums to stable UI labels', () => {
   assert.equal(supportsPsk(3), true);
   assert.equal(supportsPsk(5), true);
   assert.equal(supportsPsk(2), false);
+});
+
+test('only confirmed WPA2-Personal enforces the local key form', () => {
+  for (const password of ['x', 'abc☃defgh', 'abcdefgh\n', 'x'.repeat(64), 'A'.repeat(65)])
+    assert.equal(validWifiPassword('WPA2', password), false);
+  for (const password of ['abcde123', ' xYz!  @ ', 'z'.repeat(63), '01aB'.repeat(16)])
+    assert.equal(validWifiPassword('WPA2', password), true);
+  for (const mode of ['WPA3', 'WPA2 Enterprise', 'Unknown', 'WPA', 'WEP'])
+    assert.equal(validWifiPassword(mode, 'x'), true);
+});
+
+test('a disconnect, failed association or timeout never requires a password by itself', () => {
+  const causes = ['wifi-disconnected', 'wifi-failed', 'authentication-timeout'];
+  const outcomes = causes.map(wifiJoinRecovery);
+  assert.equal(outcomes.filter(item => item.kind === 'retry').length, 3);
+  assert.equal(new Set(outcomes.map(item => item.message)).size, 3);
+  assert.equal(wifiJoinRecovery('secrets-required').kind, 'password');
+  assert.equal(wifiJoinRecovery('profile-security-mismatch').kind, 'other');
 });
 
 test('turns signal strength into zero to four bars', () => {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNotificationController, parseNotificationArchive, groupNotifications, routeNotifications,
   notificationButtons, hasDefaultAction, findNotificationWindow, formatNotificationTime, popupPolicy,
-  notificationText, isNotice, offersOpen, heldSummary } from '../../quickshell/logic/notifications.mjs';
+  notificationPopupFrame, notificationText, isNotice, offersOpen, heldSummary } from '../../quickshell/logic/notifications.mjs';
 
 function harness() {
   let wall = 1000, mono = 0, next = 1;
@@ -31,6 +31,30 @@ function harness() {
   }
   return { controller, advance, notify, closed, actions, changes, summaries };
 }
+
+test('expanded notification stacks stay within the work area yet keep shadow room at desktop sizes', () => {
+  const crowded = notificationPopupFrame(640, 360, 40, 3 * 140 + 2 * 8, 32);
+  assert.equal(crowded.body, 296);
+  assert.equal(crowded.y + crowded.top, 52);
+  assert.equal(crowded.y + crowded.height, 360);
+  assert.deepEqual(notificationPopupFrame(1280, 800, 40, 208, 32),
+    { x: 856, y: 20, width: 424, height: 272, side: 32, top: 32, bottom: 32, body: 208,
+      privacy: { x: 856, y: 0, width: 424, height: 292 } });
+});
+
+test('toast and outward-rounded privacy mask fit the same output, including fractional and 2x scaling', () => {
+  for (const w of [0, 12, 144, 319.5, 320, 390, 424, 640, 1280]) {
+    for (const h of [0, 32, 96, 360, 800]) for (const scale of [1, 1.25, 2]) {
+      const f = notificationPopupFrame(w, h, 40, 436, 32, scale), p = f.privacy;
+      assert.ok(f.width >= 0 && f.x >= 0 && f.x + f.width <= w);
+      assert.ok(f.height >= 0 && f.y >= 0 && f.y + f.height <= h);
+      assert.ok(p.x <= f.x * scale && p.x >= 0);
+      assert.equal(p.x + p.width, Math.ceil(w * scale));
+      assert.ok(p.height >= (f.y + f.height) * scale && p.height <= Math.ceil(h * scale));
+    }
+  }
+  assert.equal(notificationPopupFrame(320, 360, 40, 112, 32, 2).width, 320);
+});
 
 test('replacement preserves archive key and swaps live actions without a duplicate record', () => {
   const { controller, notify } = harness();
@@ -483,6 +507,20 @@ test('the summary card is one ephemeral popup that never enters the center', () 
   controller.dismiss(third);
   assert.equal(controller.read().popups.length, 0);
   assert.equal(notify({ title: 'after' }) > 0, true);
+});
+
+test('only the ephemeral summary carries the bounded unread count for its inbox action', () => {
+  const { controller, notify } = harness();
+  notify({ title: 'Regular popup', summaryCount: 99 });
+  const regular = controller.read().popups.find(record => !record.summary);
+  assert.equal(regular.summaryCount, undefined);
+  const key = controller.showSummary({ title: 'While you played', summaryCount: 5 });
+  assert.equal(controller.read().popups.find(record => record.key === key).summaryCount, 5);
+  assert.equal(controller.archive().records.some(record => record.key === key), false);
+  const excessive = controller.showSummary({ title: 'While you played', summaryCount: 110 });
+  assert.equal(controller.read().popups.find(record => record.key === excessive).summaryCount, 100);
+  const missing = controller.showSummary({ title: 'While you played', summaryCount: '7' });
+  assert.equal(controller.read().popups.find(record => record.key === missing).summaryCount, 0);
 });
 
 test('held marks never reach the saved archive', () => {

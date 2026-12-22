@@ -34,6 +34,7 @@ Control {
     // Replaces the number on the right, for example "42%".
     property string valueText: ""
     property string accessibleName: ""
+    property string unknownDescription: "Unknown"
     property string iconSource: ""
     // False for a coloured icon, such as an application's, which must not be tinted to the ink.
     property bool iconSymbolic: true
@@ -141,7 +142,7 @@ Control {
     opacity: enabled ? 1 : Metrics.stateDisabled
     Accessible.role: Accessible.Slider
     Accessible.name: accessibleName !== "" ? accessibleName : label
-    Accessible.description: valueKnown ? (muted ? label + " · " + shownValue : shownValue) : "Unknown"
+    Accessible.description: valueKnown ? (muted ? label + " · " + shownValue : shownValue) : unknownDescription
 
     // A position along the whole range, 0..1.
     function setPosition(target) {

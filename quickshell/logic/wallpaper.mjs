@@ -199,6 +199,24 @@ export function availableImages(folderImages, builtinImages) {
   return own.length ? own : (Array.isArray(builtinImages) ? builtinImages.filter(isImagePath) : []);
 }
 
+// Keep the connector identity separate from the model label. A vanished target remains visible
+// until a new target is chosen; never display "All screens" for an unavailable single screen.
+export function galleryTargets(outputs, target, allLabel, unavailableLabel) {
+  const screens = Array.isArray(outputs) ? outputs.filter(screen => screen && typeof screen.value === 'string' && screen.value) : [];
+  const names = new Map();
+  for (const screen of screens) {
+    const label = screen.label || screen.value;
+    names.set(label, (names.get(label) || 0) + 1);
+  }
+  const available = !target || screens.some(screen => screen.value === target);
+  const options = [{ value: '', label: allLabel }].concat(screens.map(screen => {
+    const label = screen.label || screen.value;
+    return { value: screen.value, label: names.get(label) > 1 ? label + ' · ' + screen.value : label };
+  }));
+  if (!available) options.push({ value: target, label: unavailableLabel + ' · ' + target });
+  return { options, available };
+}
+
 export function displayName(path) {
   const base = String(path || '').split('/').pop() || '';
   return base.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || base;

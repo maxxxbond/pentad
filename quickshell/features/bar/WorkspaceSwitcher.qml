@@ -52,6 +52,10 @@ Item {
     implicitHeight: height
     PentadEasedValue { id: widthEase; to: root.contentWidth }
 
+    function occupancyDescription(occupied) {
+        const description = occupied ? "Contains windows" : "Empty workspace";
+        return typeof services.text === "function" ? services.text(description) : description;
+    }
     function activate(id) {
         if (!hyprland || !id) return;
         if (root.active && String(root.active.id) === String(id)) return;
@@ -177,6 +181,9 @@ Item {
                         // A Play space carries the game glyph where a number would be (logic/workspaces.mjs).
                         readonly property bool play: !!modelData.play
                         readonly property bool hasPicture: workspaceIcon.visible || showsLogo
+                        // An occupied slot without artwork is still an app workspace, not a vacant dot.
+                        readonly property bool genericApps: !play && !!modelData.occupied && !hasPicture
+                        readonly property bool keyedFace: hasPicture || genericApps
                         Rectangle {
                             objectName: "workspace-slot-background-" + modelData.id
                             anchors.fill: parent
@@ -235,13 +242,13 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             fontSizeMode: Text.HorizontalFit
                             minimumPixelSize: 10
-                            text: slot.hasPicture || root.held ? Workspaces.workspaceNumberLabel(modelData) : '•'
-                            opacity: slot.hasPicture ? root.heldProgress : 1
-                            scale: slot.hasPicture ? 0.8 + 0.2 * root.heldProgress : 1
+                            text: slot.keyedFace || root.held ? Workspaces.workspaceNumberLabel(modelData) : '•'
+                            opacity: slot.keyedFace ? root.heldProgress : 1
+                            scale: slot.keyedFace ? 0.8 + 0.2 * root.heldProgress : 1
                             color: slot.keyboardFocused || workspaceMouse.activeFocus || root.held
                                 ? Theme.tokens.text : Theme.tokens.textMuted
                             font.family: Qt.fontFamilies().indexOf('Google Sans Flex') >= 0 ? 'Google Sans Flex' : Theme.tokens.fontFamily
-                            font.pixelSize: slot.hasPicture || root.held ? 17 : 14
+                            font.pixelSize: slot.keyedFace || root.held ? 17 : 14
                             font.weight: slot.keyboardFocused || workspaceMouse.activeFocus || root.held ? 700 : Font.Normal
                             renderType: Text.NativeRendering
                             Behavior on color {
@@ -250,19 +257,20 @@ Item {
                             }
                         }
                         PentadIcon {
-                            objectName: "expanded-workspace-play-" + modelData.id
-                            visible: slot.play
+                            objectName: (slot.play ? "expanded-workspace-play-" : "workspace-apps-mark-") + slot.modelData.id
+                            visible: slot.play || slot.genericApps
                             anchors.centerIn: parent
-                            source: Qt.resolvedUrl('../../assets/icons/spotlight/game.svg')
-                            pixelSize: Metrics.statusIcon
+                            source: Qt.resolvedUrl(slot.play ? "../../assets/icons/spotlight/game.svg"
+                                : "../../assets/icons/material/window/grid-view-symbolic.svg")
+                            pixelSize: slot.play ? Metrics.statusIcon : Metrics.panelIcon
                             color: slot.keyboardFocused || workspaceMouse.activeFocus || root.held
                                 ? Theme.tokens.text : Theme.tokens.textMuted
-                            opacity: slot.hasPicture ? root.heldProgress : 1
+                            opacity: slot.genericApps ? workspaceIcon.opacity : slot.hasPicture ? root.heldProgress : 1
                             scale: slot.hasPicture ? 0.8 + 0.2 * root.heldProgress : 1
                         }
                         MouseArea {
                             id: workspaceMouse
-                            objectName: "workspace-focus-target-" + modelData.id
+                            objectName: "workspace-focus-target-" + slot.modelData.id
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             hoverEnabled: true
@@ -278,6 +286,7 @@ Item {
                             onClicked: root.activate(modelData.id)
                         }
                         Accessible.name: Workspaces.workspaceDescription(modelData)
+                        Accessible.description: root.occupancyDescription(slot.modelData.occupied)
                         Accessible.role: Accessible.Button
                         Keys.onPressed: function(event) {
                             if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {

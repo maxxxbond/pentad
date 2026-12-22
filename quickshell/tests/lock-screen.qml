@@ -138,12 +138,17 @@ ShellRoot {
             case 0:
                 root.check("field-exists", field !== null);
                 root.check("placeholder-names-the-password", field && field.placeholder === password, field && field.placeholder);
+                const confirmation = root.find(surface, "lock-power-confirmation");
+                root.check("power-confirmation-starts-closed", confirmation && !confirmation.visible);
                 root.check("no-power-buttons-without-logind", !lockContext.power.reboot && !lockContext.power.poweroff);
                 fakeAuth.draft = "abc";
                 break;
             case 1:
                 root.check("typed-text-shows-as-dots", field && field.length === 3 && !field.showsText, field && field.length);
-                field.reveal = true;
+                const eye = root.find(surface, "lock-password-reveal");
+                root.check("reveal-is-a-tab-stop", eye && eye.activeFocusOnTab);
+                if (eye)
+                    eye.clicked();
                 root.check("eye-shows-the-typed-text", field.showsText);
                 fakeAuth.triesLeft = 1;
                 fakeAuth.submit("wrong");

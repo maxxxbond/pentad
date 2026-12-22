@@ -7,6 +7,41 @@ export const MAX_WORDS = 5000;
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 
+// Prefer keeping the crop unobscured. On short outputs, keep the card inside the view and away
+// from the draggable action bar when possible, even when the crop touches an output edge.
+export function statusCardPosition(view, area, card, avoid, inset) {
+  if (!area) return { x: 0, y: 0 };
+  const maxX = Math.max(inset, view.width - card.width - inset);
+  const maxY = Math.max(inset, view.height - card.height - inset);
+  const clamp = (value, max) => Math.max(inset, Math.min(max, value));
+  const x = clamp(area.x + (area.width - card.width) / 2, maxX);
+  const below = area.y + area.height + inset;
+  const above = area.y - card.height - inset;
+  const inside = clamp(area.y + inset, maxY);
+  const afterBar = avoid ? avoid.y + avoid.height + inset : below;
+  const beforeBar = avoid ? avoid.y - card.height - inset : above;
+  const outside = [below, Math.max(below, afterBar), above, Math.min(above, beforeBar)]
+    .filter(y => y >= inset && y <= maxY);
+  if (!avoid) return { x, y: outside[0] ?? inside };
+  const fallbacks = [inside, clamp(afterBar, maxY), clamp(beforeBar, maxY)];
+  function overlap(px, py) {
+    return Math.max(0, Math.min(px + card.width, avoid.x + avoid.width) - Math.max(px, avoid.x))
+      * Math.max(0, Math.min(py + card.height, avoid.y + avoid.height) - Math.max(py, avoid.y));
+  }
+  // Only try shifting left/right after the crop-aligned position. If the entire viewport is
+  // crowded, keep the least overlap rather than pushing the Retry button beyond its bounds.
+  let best = { x, y: outside[0] ?? inside };
+  let score = overlap(best.x, best.y);
+  for (const positions of [outside, fallbacks]) {
+    for (const px of [x, inset, maxX]) for (const py of positions) {
+      const covering = overlap(px, py);
+      if (covering === 0) return { x: px, y: py };
+      if (covering < score) { best = { x: px, y: py }; score = covering; }
+    }
+  }
+  return best;
+}
+
 // The worker's words moved into the frame: `area` is where the read crop sits ({x, y}), `scale`
 // how much the crop was enlarged before reading. Each word gets `index` and `row` (its line's
 // number); unusable entries are dropped.

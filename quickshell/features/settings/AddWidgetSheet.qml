@@ -6,9 +6,8 @@ import qs.theme
 import "../../logic/settings-widget-flow.mjs" as WidgetFlow
 import "../../logic/pentads.mjs" as Pentads
 
-// "Add a widget": a sheet over the settings with one card per installed widget. Choosing a
-// card adds an instance with its defaults in the first section it supports and opens that
-// widget's own page, where placement and options live. No wizard, no review step.
+// One card per installed widget. New cards add directly; a widget already placed offers
+// its existing settings and a separate Add another action. No change until the user adds.
 FocusScope {
     id: root
     required property var services
@@ -27,7 +26,7 @@ FocusScope {
     readonly property real padding: Metrics.space5
     readonly property real gap: 8
     readonly property int columns: sheet.width >= 640 ? 3 : sheet.width >= 420 ? 2 : 1
-    readonly property real cardHeight: 128
+    readonly property real cardHeight: 5 * Metrics.space6
     readonly property alias repeater: cards
     signal cancelled()
 
@@ -48,8 +47,24 @@ FocusScope {
             return zone ? root.t(zone.label) : id;
         }).join(" · ");
     }
-    function countFor(entry) {
-        return placements.filter(function(placement) { return placement.moduleId === entry.id; }).length;
+    function compactZones(zones) {
+        if (zones.length < 2) return zoneLabel(zones);
+        const menu = zones.some(function(zone) { return zone === "left-menu" || zone === "right-menu"; });
+        const bar = zones.some(function(zone) { return zone === "left" || zone === "center" || zone === "right"; });
+        return menu ? (bar ? t("Bar and side menus") : t("Both side menus")) : t("Bar sections");
+    }
+    function instancesFor(entry) {
+        return placements.filter(function(placement) { return placement.moduleId === entry.id; });
+    }
+    function manageExisting(entry) {
+        if (busy) return;
+        const existing = instancesFor(entry);
+        if (existing.length === 1) {
+            if (services.settings.openWidget(existing[0].instanceId))
+                services.settings.flow = "";
+        } else if (existing.length > 1) {
+            services.settings.openPage("widgets");
+        }
     }
     // The slot of the first supported section, so the widget shows up where its manifest says first.
     function firstSlot(entry) {
@@ -156,6 +171,7 @@ FocusScope {
 
         PentadScrollView {
             id: scroll
+            objectName: "widget-pick-scroll"
             x: 0
             y: header.height
             width: parent.width
@@ -172,73 +188,48 @@ FocusScope {
                 Repeater {
                     id: cards
                     model: root.registry
-                    delegate: Control {
+                    delegate: Item {
                         id: card
                         required property int index
                         required property var modelData
                         readonly property var zones: root.zonesFor(modelData)
-                        readonly property int added: root.countFor(modelData)
-                        readonly property string label: String(modelData.name || modelData.id)
+                        readonly property int added: root.instancesFor(modelData).length
+                        readonly property var record: root.services.plugins.catalog[modelData.id]
+                        readonly property string rawLabel: String(modelData.name || modelData.id)
+                        readonly property string label: record && record.builtin ? root.t(rawLabel) : rawLabel
+                        readonly property string purpose: WidgetFlow.widgetDescription(record)
                         objectName: "widgetPick_" + modelData.id
                         x: (index % root.columns) * (grid.cardWidth + root.gap)
                         y: Math.floor(index / root.columns) * (root.cardHeight + root.gap)
                         width: grid.cardWidth
                         height: root.cardHeight
-                        activeFocusOnTab: true
-                        enabled: !root.busy
-                        Accessible.role: Accessible.Button
-                        Accessible.name: root.t("Add ") + label
-                        Accessible.onPressAction: root.add(modelData)
-                        Keys.onPressed: function(event) {
-                            if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                root.add(card.modelData);
-                                event.accepted = true;
-                            }
-                        }
+                        Accessible.role: Accessible.Grouping
+                        Accessible.name: label
+                        Accessible.description: root.zoneLabel(card.zones)
+
                         // Cards sit one tonal step below the sheet; focus is the only edge.
                         ContinuousSurface {
                             anchors.fill: parent
-                            fill: cardHover.hovered || cardTap.pressed ? Theme.tokens.surfaceOverlay : Theme.tokens.surface
-                            edge: card.visualFocus ? Theme.tokens.accent : "transparent"
+                            fill: newHover.hovered || newTap.pressed ? Theme.tokens.surfaceOverlay : Theme.tokens.surface
+                            edge: newTarget.visualFocus ? Theme.tokens.accent : "transparent"
                             edgeWidth: Metrics.focusRing
                             extent: Metrics.radiusCard
-                            opacity: root.busy ? 0.6 : 1
+                            opacity: root.busy ? Metrics.stateDisabled : 1
                             Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
                         }
                         SettingsPlacementArt {
                             id: art
-                            x: 12
-                            y: 12
+                            x: Metrics.space3
+                            y: Metrics.space3
                             zones: card.zones
-                            accessibleName: card.label
+                            Accessible.ignored: true
                         }
-                        Rectangle {
-                            id: addedBadge
-                            objectName: "widgetPickCount"
-                            visible: card.added > 0
-                            anchors.right: parent.right
-                            anchors.rightMargin: Metrics.space3
-                            y: 12
-                            width: badgeText.implicitWidth + 16
-                            height: 20
-                            radius: Metrics.radiusTag
-                            color: Theme.tokens.surfaceOverlay
-                            PentadText {
-                                id: badgeText
-                                anchors.centerIn: parent
-                                text: card.added === 1 ? root.t("Added") : root.t("Added ×{count}", { count: card.added })
-                                textFormat: Text.PlainText
-                                role: "caption"
-                                font.weight: Font.Medium
-                                color: Theme.tokens.text
-                                wrapMode: Text.NoWrap
-                            }
-                        }
+
                         Column {
-                            x: 12
+                            x: Metrics.space3
                             anchors.top: art.bottom
                             anchors.topMargin: Metrics.space2
-                            width: parent.width - 24
+                            width: parent.width - 2 * Metrics.space3
                             PentadText {
                                 objectName: "widgetPickName"
                                 width: parent.width
@@ -250,19 +241,20 @@ FocusScope {
                                 wrapMode: Text.NoWrap
                             }
                             PentadText {
+                                objectName: "widgetPickPurpose"
                                 width: parent.width
-                                visible: card.label !== card.modelData.id
-                                text: card.modelData.id
+                                visible: text !== ""
+                                text: root.t(card.purpose)
                                 textFormat: Text.PlainText
                                 solid: true
                                 role: "caption"
                                 color: Theme.tokens.textMuted
-                                elide: Text.ElideMiddle
+                                elide: Text.ElideRight
                                 wrapMode: Text.NoWrap
                             }
                             PentadText {
                                 width: parent.width
-                                text: root.zoneLabel(card.zones)
+                                text: root.compactZones(card.zones)
                                 textFormat: Text.PlainText
                                 solid: true
                                 role: "caption"
@@ -272,11 +264,117 @@ FocusScope {
                                 wrapMode: Text.NoWrap
                             }
                         }
-                        HoverHandler { id: cardHover; enabled: !root.busy; cursorShape: Qt.PointingHandCursor }
-                        TapHandler {
-                            id: cardTap
+
+                        // A new widget can still be added directly. Existing cards instead have
+                        // separate, named actions and their face no longer inserts a placement.
+                        Control {
+                            id: newTarget
+                            objectName: "widgetPickDirectAdd"
+                            anchors.fill: parent
+                            visible: card.added === 0
                             enabled: !root.busy
-                            onTapped: { card.forceActiveFocus(); root.add(card.modelData); }
+                            activeFocusOnTab: visible
+                            Accessible.role: Accessible.Button
+                            Accessible.name: root.t("Add {name}", { name: card.label })
+                            Accessible.onPressAction: if (visible && enabled) root.add(card.modelData)
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                    if (!event.isAutoRepeat)
+                                        root.add(card.modelData);
+                                    event.accepted = true;
+                                }
+                            }
+                            HoverHandler {
+                                id: newHover
+                                enabled: newTarget.visible && newTarget.enabled
+                                cursorShape: Qt.PointingHandCursor
+                            }
+                            TapHandler {
+                                id: newTap
+                                enabled: newTarget.visible && newTarget.enabled
+                                onTapped: eventPoint => {
+                                    // The technical ID is a sibling action, never a request to add.
+                                    if (moduleInfo.contains(moduleInfo.mapFromItem(newTarget, eventPoint.position)))
+                                        return;
+                                    newTarget.forceActiveFocus(Qt.MouseFocusReason);
+                                    root.add(card.modelData);
+                                }
+                            }
+                            PentadIcon {
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.margins: Metrics.space3
+                                source: Qt.resolvedUrl("../../assets/icons/material/controls/add-symbolic.svg")
+                                pixelSize: Metrics.panelIcon
+                                color: Theme.tokens.textMuted
+                                Accessible.ignored: true
+                            }
+                        }
+
+                        PentadInfoButton {
+                            id: moduleInfo
+                            objectName: "widgetPickModule"
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: Metrics.space3
+                            helpText: card.modelData.id + (card.zones.length > 0 ? "\n" + root.zoneLabel(card.zones) : "")
+                            accessibleName: root.t("Module ID")
+                        }
+                        Rectangle {
+                            id: addedBadge
+                            objectName: "widgetPickCount"
+                            visible: card.added > 0
+                            anchors.right: moduleInfo.left
+                            anchors.rightMargin: Metrics.space1
+                            anchors.verticalCenter: moduleInfo.verticalCenter
+                            width: Math.max(height, badgeText.implicitWidth + Metrics.space2)
+                            height: Metrics.space5
+                            radius: Metrics.radiusPill
+                            color: Theme.tokens.surfaceOverlay
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: card.added === 1 ? root.t("Added") : root.t("Added ×{count}", { count: card.added })
+                            PentadText {
+                                id: badgeText
+                                anchors.centerIn: parent
+                                text: String(card.added)
+                                role: "caption"
+                                color: Theme.tokens.textMuted
+                                Accessible.ignored: true
+                            }
+                        }
+
+                        Row {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: Metrics.space3
+                            visible: card.added > 0
+                            spacing: Metrics.space1
+                            PentadButton {
+                                id: manage
+                                objectName: "widgetPickManage"
+                                controlHeight: Metrics.controlSmall
+                                text: parent.width >= 6 * Metrics.controlSmall ? root.t("Manage") : ""
+                                width: text === "" ? controlHeight : Math.floor((parent.width - Metrics.space1) * 0.46)
+                                iconSource: text === "" ? Qt.resolvedUrl("../../assets/icons/material/controls/settings-symbolic.svg") : ""
+                                accessibleName: root.t("Manage existing {name}", { name: card.label })
+                                requestedEnabled: !root.busy
+                                onClicked: root.manageExisting(card.modelData)
+
+                                PentadHint {
+                                    text: manage.enabled ? root.t("Manage existing") : ""
+                                    shown: manage.enabled && (manage.hovered || manage.visualFocus)
+                                }
+                            }
+                            PentadButton {
+                                objectName: "widgetPickAddAnother"
+                                controlHeight: Metrics.controlSmall
+                                width: parent.width - manage.width - Metrics.space1
+                                text: root.t("Add another")
+                                accessibleName: root.t("Add another {name}", { name: card.label })
+                                requestedEnabled: !root.busy
+                                onClicked: root.add(card.modelData)
+                            }
                         }
                     }
                 }

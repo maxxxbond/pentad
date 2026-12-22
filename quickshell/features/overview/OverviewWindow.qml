@@ -107,6 +107,20 @@ Item {
         return Presentation.overviewCaptureIds(clients, sceneWorkspaceId, workspaceIds,
             navigation.selectedWindow?.instanceId, navigation.dragToken?.ref?.instanceId);
     }
+    property real dragPointerY: -1
+    function revealWorkspace() {
+        if (root.dragging) return;
+        const regular = root.board.spaces.indexOf(root.sceneWorkspaceId);
+        const game = root.board.games.indexOf(root.sceneWorkspaceId);
+        const slot = regular >= 0 ? root.layout.cells[regular] : game >= 0 ? root.layout.gameCells[game] : null;
+        grid.contentY = Layout.overviewScrollToCell(root.layout, slot, grid.contentY);
+    }
+    onSceneWorkspaceIdChanged: Qt.callLater(revealWorkspace)
+    onWidthChanged: Qt.callLater(revealWorkspace)
+    onHeightChanged: Qt.callLater(revealWorkspace)
+    onVisibleChanged: if (visible) Qt.callLater(revealWorkspace)
+    Component.onCompleted: Qt.callLater(revealWorkspace)
+    onDraggingChanged: if (!dragging) dragPointerY = -1
     function browseWorkspace(id) {
         if (navigation.dragToken) return;
         if (navigation.pickerOpen && navigation.selectedWindow) navigation.moveSelected(id);
@@ -359,11 +373,54 @@ Item {
             background: ContinuousSurface { extent: 8; clipContent: false; fill: pinnedButton.hovered ? Theme.tokens.layerPressed : Theme.tokens.layerHover }
         }
     }
-    Item {
+    Flickable {
         id: grid
         objectName: 'overview-grid'
         x: root.layout.x; y: root.layout.y
-        width: root.layout.width; height: root.layout.height
+        width: root.layout.width; height: root.layout.viewportHeight
+        contentWidth: width; contentHeight: root.layout.height
+        clip: root.layout.scrolling
+        // Only the thumb, wheel/trackpad and keyboard move the board. A press-drag on a
+        // window belongs to its existing DragHandler, never a competing Flickable gesture.
+        interactive: false
+        boundsBehavior: Flickable.StopAtBounds
+        function scrollBy(pixels) {
+            contentY = Math.max(0, Math.min(Math.max(0, contentHeight - height), contentY + pixels));
+        }
+        WheelHandler {
+            enabled: root.layout.scrolling
+            target: null
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const delta = event.pixelDelta.y || event.angleDelta.y / 120 * Metrics.controlLarge;
+                if (delta) { grid.scrollBy(-delta); event.accepted = true; }
+            }
+        }
+        ScrollBar.vertical: ScrollBar {
+            parent: root
+            x: grid.x + grid.width + Metrics.space1; y: grid.y; height: grid.height
+            width: Metrics.space2; padding: 0
+            visible: root.layout.scrolling
+            policy: ScrollBar.AlwaysOn
+            focusPolicy: Qt.NoFocus
+            background: null
+            contentItem: Rectangle {
+                implicitWidth: Metrics.space1; implicitHeight: Metrics.controlSmall
+                radius: width / 2
+                color: Theme.tokens.layerHandle
+            }
+        }
+        Timer {
+            // Moving a window beyond the currently visible row needs no second hand on a wheel.
+            readonly property real edge: Math.min(Metrics.controlSmall, grid.height / 4)
+            readonly property real ry: root.dragPointerY - grid.y
+            readonly property int direction: ry < 0 || ry > grid.height ? 0
+                : ry < edge ? -1 : ry > grid.height - edge ? 1 : 0
+            interval: 35; repeat: true
+            running: root.dragging && root.layout.scrolling && direction !== 0
+                && (direction < 0 ? grid.contentY > 0 : grid.contentY < grid.contentHeight - grid.height)
+            onTriggered: grid.scrollBy(direction * Metrics.space4)
+        }
         Repeater {
             model: ScriptModel { values: root.board.spaces }
             delegate: WorkspaceCard {
@@ -381,6 +438,7 @@ Item {
                 otherOutput: String(workspace.monitor || '') !== String(root.anchorOutput?.name || '')
                 services: root.services; navigation: root.navigation
                 dragLayer: dragOverlay; captureIds: root.captureIds; capturePool: captures
+                onDragPositionChanged: position => { root.dragPointerY = position.y; }
             }
         }
         Repeater {
@@ -402,6 +460,7 @@ Item {
                 workarea: root.contentAreaFor(workspace)
                 services: root.services; navigation: root.navigation
                 dragLayer: dragOverlay; captureIds: root.captureIds; capturePool: captures
+                onDragPositionChanged: position => { root.dragPointerY = position.y; }
             }
         }
     }

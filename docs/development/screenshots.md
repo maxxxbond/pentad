@@ -168,6 +168,11 @@ edge, inside or outside the selection, and the toolbar turns vertical on the
 left and right edges. Outside placements without room hug the inner side, and
 everything is clamped to the output.
 
+When several unnamed marks have the same kind, the Layers drawer gives their rows
+a small colour sample and a number that stays with the mark while reordering,
+renaming or undoing. A name you enter replaces the cue. Neither the number nor
+the colour sample is a new annotation or appears in the exported picture.
+
 The `screenshot-editor` headless scenario
 (`node scripts/test-quickshell-headless.mjs --scenario screenshot-editor`)
 renders a synthetic desktop to PNG in a private virtual KWin output and captures
@@ -197,7 +202,9 @@ Before an area is chosen, a strip at the bottom of the overlay picks what lettin
 (`captureModes` in `logic/capture.mjs`): Screenshot shows the action bar above, Record starts recording
 the area and Text recognises and copies its text at once, both through `runAction`. Color leaves the
 overlay and starts the live color picker. `Screenshot.captureMode` keeps the last mode for the next
-capture, until the shell restarts. The hint at the top of the overlay names the mode.
+capture, until the shell restarts. The hint at the top of the overlay names the mode. On narrow
+outputs the strip keeps all four icon targets in reach and shows the active label when there is
+room. Tab reaches the buttons; arrows move focus within the strip and Enter or Space chooses.
 
 The bar has one Capture button for all of this (bar tool `screenshot`); the other screen tools are off
 on a fresh config and can still be shown in Settings, and a saved choice to show one stays. Its menu
@@ -268,6 +275,9 @@ frame, enlarged when small, sent to the worker's `image.ocr` with `words: true`)
 recognised line (`features/screenshot/ScreenshotLiveText.qml`, model in `logic/live-text.mjs`). A drag
 selects words in reading order, a double click takes a line and Ctrl+A everything. A small bar right of
 the text copies the selection or covers it with redaction annotations. Escape or a new area clears it.
+The status card previews long failure reasons in two lines and keeps the selected area and toolbar
+clear when there is room. Try again rereads the same selected area after a local crop error or a
+timeout; a missing reader shows the installation hint instead. Recognition still runs locally.
 
 ### Pin to screen
 

@@ -10,7 +10,7 @@ ShellRoot {
         outputs: [{ id: "preview", name: "preview", activeWorkspaceId: root.activeId }],
         workspaces: Array.from({ length: 24 }, function(_, index) {
             const id = String(index + 1);
-            return { id: id, name: id, monitor: "preview", special: false, active: id === root.activeId, occupied: false };
+            return { id: id, name: id, monitor: "preview", special: false, active: id === root.activeId, occupied: id === "2" };
         }),
         focusedOutputId: "preview", activeTitle: "Fixture", activeClass: "fixture"
     } })
@@ -117,6 +117,10 @@ ShellRoot {
                 switcher.presentationSuppressed = false;
                 switcher.barRegionHovered = true;
             } else if (phase === 69) {
+                const full = root.findNamedItem(switcher, "workspace-apps-mark-2");
+                const blank = root.findNamedItem(switcher, "expanded-workspace-fallback-3");
+                check("occupied-without-art-and-empty-are-distinct", full && full.visible && full.opacity > 0
+                    && blank && blank.visible && blank.text === "•" && blank.opacity > 0);
                 check("reduced-motion-snaps-geometry-and-opacity", switcher.width === 300
                     && root.findNamedItem(switcher, "workspace-strip").opacity === 1
                     && root.findNamedItem(switcher, "collapsed-face").opacity === 0,
@@ -136,6 +140,10 @@ ShellRoot {
                 root.findNamedItem(switcher, "workspace-focus-target-24").forceActiveFocus();
                 switcher.held = true;
             } else if (phase === 72) {
+                const full = root.findNamedItem(switcher, "workspace-apps-mark-2");
+                const number = root.findNamedItem(switcher, "expanded-workspace-fallback-2");
+                check("held-numbers-replace-generic-app-mark", full && full.opacity === 0
+                    && number && number.text === "2" && number.opacity === 1);
                 switcher.grabToImage(function(result) {
                     check("held-workspace-capsule-capture", result.saveToFile(Quickshell.env("PENTAD_ARTIFACT_PATH")));
                     finish();

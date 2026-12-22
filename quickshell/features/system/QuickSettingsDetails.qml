@@ -279,6 +279,7 @@ Item {
                 }
                 requestedEnabled: root.actionAvailable && !root.actionPending && !root.actionBlocked
                 pending: root.actionPending
+                pendingDescription: root.services.text("In progress")
                 onClicked: root.toggleCurrent()
             }
         }

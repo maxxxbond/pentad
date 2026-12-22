@@ -7,12 +7,18 @@ import '../../logic/lock-screen.mjs' as LockLogic
 
 // One screen of the lock: the blurred wallpaper, the clock and the card with the password field.
 // It shows nothing from the session behind it: no notifications, media or window titles.
-Item {
+FocusScope {
     id: root
+
+    focus: true
 
     required property var context
     required property var auth
     property string output: ""
+
+    property LockPowerButton powerTrigger: null
+    readonly property bool canConfirmPower: powerTrigger !== null && visible && powerTrigger.visible
+        && context.power[powerTrigger.powerAction] && !auth.unlockedState
 
     // Emitted once the exit fade has finished after a successful unlock.
     signal finished
@@ -30,11 +36,63 @@ Item {
         : auth.noticeText()
     readonly property bool showNotice: notice !== "" && (auth.busy || auth.banned || auth.draft.length === 0)
 
+    function requestPower(trigger: LockPowerButton): void {
+        if (root.powerTrigger !== null || !root.activeFocus || !trigger.visible
+                || !root.context.power[trigger.powerAction] || root.auth.unlockedState)
+            return;
+        const reason = trigger.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
+        root.powerTrigger = trigger;
+        cancelPower.forceActiveFocus(reason);
+    }
+
+    function dismissPower(restoreTrigger: bool, keyboard: bool): void {
+        const original = root.powerTrigger;
+        if (original === null)
+            return;
+        const restore = restoreTrigger && root.activeFocus && original.visible;
+        root.powerTrigger = null;
+        if (root.auth.unlockedState)
+            return;
+        if (restore)
+            original.forceActiveFocus(keyboard ? Qt.TabFocusReason : Qt.OtherFocusReason);
+        else
+            password.focusEditor(Qt.OtherFocusReason);
+    }
+
+    function confirmPower(keyboard: bool): void {
+        if (!root.canConfirmPower || !root.activeFocus)
+            return;
+        const action = root.powerTrigger.powerAction;
+        root.dismissPower(true, keyboard);
+        root.context.runPower(action);
+    }
+
+    // A pending decision belongs to this visible, focused lock surface and available action.
+    onCanConfirmPowerChanged: {
+        const original = root.powerTrigger;
+        if (!canConfirmPower && original !== null) {
+            // The confirmation is already disabled. Clear it after the availability binding settles.
+            Qt.callLater(() => {
+                if (root.powerTrigger === original)
+                    root.dismissPower(false, false);
+            });
+        }
+    }
+    onActiveFocusChanged: if (!activeFocus) dismissPower(false, false)
+    onOutputChanged: dismissPower(false, false)
+    onVisibleChanged: if (!visible) dismissPower(false, false)
+
+    Keys.onPressed: event => {
+        root.context.refreshLayout();
+        event.accepted = false;
+    }
+
     Component.onCompleted: enter.start()
 
     Connections {
         target: root.auth
         function onUnlocked() {
+            root.dismissPower(false, false);
             leave.start();
         }
     }
@@ -119,6 +177,8 @@ Item {
             LockPasswordField {
                 id: password
                 objectName: "lockPasswordField"
+                focus: true
+                enabled: !confirmation.visible && !leave.running
                 width: parent.width
                 context: root.context
                 auth: root.auth
@@ -157,6 +217,7 @@ Item {
         fill: Theme.tokens.surface
         castsShadow: true
         opacity: stage.opacity
+        enabled: !confirmation.visible && !leave.running
         // From the data, not from the children: a child of a hidden item reads as hidden, so a dock
         // hidden before the layout and logind answered would never come back.
         visible: root.context.layout !== "" || root.context.power.suspend || root.context.power.reboot
@@ -197,25 +258,131 @@ Item {
                 visible: root.context.power.suspend || root.context.power.reboot || root.context.power.poweroff
 
                 LockPowerButton {
-                    context: root.context
+                    id: sleepButton
+                    objectName: "lock-power-suspend"
+                    powerAction: "suspend"
+                    question: root.context.text("Sleep?")
                     visible: root.context.power.suspend
+                    controlHeight: dock.height - 2 * Metrics.capsulePadding
                     iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/bedtime-symbolic.svg")
-                    label: root.context.text("Sleep")
-                    onConfirmed: root.context.runPower("suspend")
+                    text: root.context.text("Sleep")
+                    onClicked: root.requestPower(sleepButton)
                 }
                 LockPowerButton {
-                    context: root.context
+                    id: restartButton
+                    objectName: "lock-power-reboot"
+                    powerAction: "reboot"
+                    question: root.context.text("Restart?")
                     visible: root.context.power.reboot
+                    controlHeight: dock.height - 2 * Metrics.capsulePadding
                     iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/restart-alt-symbolic.svg")
-                    label: root.context.text("Restart")
-                    onConfirmed: root.context.runPower("reboot")
+                    text: root.context.text("Restart")
+                    onClicked: root.requestPower(restartButton)
                 }
                 LockPowerButton {
-                    context: root.context
+                    id: shutdownButton
+                    objectName: "lock-power-poweroff"
+                    powerAction: "poweroff"
+                    question: root.context.text("Shut down?")
                     visible: root.context.power.poweroff
+                    controlHeight: dock.height - 2 * Metrics.capsulePadding
                     iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/power-settings-new-symbolic.svg")
-                    label: root.context.text("Shut down")
-                    onConfirmed: root.context.runPower("poweroff")
+                    text: root.context.text("Shut down")
+                    onClicked: root.requestPower(shutdownButton)
+                }
+            }
+        }
+    }
+
+    // The trigger never confirms its own action. A separate, deliberately focused control does.
+    MouseArea {
+        anchors.fill: parent
+        z: 1
+        visible: confirmation.visible
+        onClicked: root.dismissPower(true, false)
+    }
+
+    FocusScope {
+        id: confirmation
+        objectName: "lock-power-confirmation"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: dock.top
+        anchors.bottomMargin: Metrics.space2
+        z: 2
+        visible: root.powerTrigger !== null
+        width: Math.min(Metrics.lockCardWidth - Metrics.space6, Math.max(0, root.width - 2 * Metrics.space4))
+        height: body.implicitHeight + 2 * Metrics.space4
+
+        Accessible.role: Accessible.Dialog
+        Accessible.name: prompt.text
+
+        Keys.onEscapePressed: root.dismissPower(true, true)
+        Keys.onPressed: event => {
+            if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
+                return;
+            event.accepted = true;
+            if (event.isAutoRepeat)
+                return;
+            if (cancelPower.activeFocus)
+                root.dismissPower(true, true);
+            else if (applyPower.activeFocus)
+                root.confirmPower(true);
+        }
+
+        ContinuousSurface {
+            anchors.fill: parent
+            fill: Theme.tokens.surfaceRaised
+            extent: Metrics.radiusPopover
+            castsShadow: true
+
+            // Do not turn a click inside the card into a backdrop click.
+            MouseArea { anchors.fill: parent }
+
+            Column {
+                id: body
+                x: Metrics.space4
+                y: Metrics.space4
+                width: confirmation.width - 2 * Metrics.space4
+                spacing: Metrics.space2
+
+                PentadText {
+                    id: prompt
+                    width: parent.width
+                    role: "section"
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    text: root.powerTrigger !== null ? root.powerTrigger.question : ""
+                    Accessible.ignored: true
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: Metrics.space2
+
+                    PentadButton {
+                        id: cancelPower
+                        objectName: "lock-power-cancel"
+                        width: (parent.width - Metrics.space2) / 2
+                        focus: true
+                        text: root.context.text("Cancel")
+                        restFill: Theme.tokens.surfaceOverlay
+                        KeyNavigation.tab: applyPower
+                        KeyNavigation.backtab: applyPower
+                        onClicked: root.dismissPower(true, visualFocus)
+                    }
+                    PentadButton {
+                        id: applyPower
+                        objectName: "lock-power-confirm"
+                        width: cancelPower.width
+                        text: root.powerTrigger !== null ? root.powerTrigger.text : ""
+                        variant: root.powerTrigger !== null && root.powerTrigger.powerAction === "suspend" ? "primary" : "danger"
+                        restFill: Theme.tokens.surfaceOverlay
+                        requestedEnabled: root.canConfirmPower
+                        KeyNavigation.tab: cancelPower
+                        KeyNavigation.backtab: cancelPower
+                        onClicked: root.confirmPower(visualFocus)
+                    }
                 }
             }
         }

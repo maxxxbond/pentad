@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    buildSections, clipboardFailureText, dayTitle, entryType, entrySubtitle, formatSize, matchesQuery,
+    buildSections, clipboardFailureText, copyTarget, dayTitle, entryType, entrySubtitle, formatSize, matchesQuery,
     newestFirst, previewKind, previewSource, rowTime, stashFailureText, typeBadge, typeCounts,
 } from '../../quickshell/logic/stash-view.mjs';
 import { english } from '../../quickshell/logic/i18n.mjs';
@@ -18,6 +18,17 @@ function file(id, name, addedAt, extra = {}) {
 }
 
 const PHOTO_INFO = { available: true, mimeType: 'image/png', size: 1000 };
+
+test('copyTarget keeps all selected files and requires a choice for mixed content', () => {
+    const a = file('a', 'One.txt', '');
+    const b = file('b', 'Résumé #2.txt', '');
+    const c = { id: 'c', kind: 'image', localUri: 'file:///home/u/Photo.png' };
+    const note = { id: 'note', kind: 'text', text: 'Read this later' };
+    assert.equal(copyTarget([], 'a'), null);
+    assert.deepEqual(copyTarget([note], 'a'), { kind: 'entry', id: 'note' });
+    assert.deepEqual(copyTarget([a, b, c], 'b'), { kind: 'files', ids: ['a', 'b', 'c'] });
+    assert.deepEqual(copyTarget([a, note, c], 'note'), { kind: 'mixed', id: 'note', ids: ['a', 'c'] });
+});
 
 function fixture() {
     const entries = [

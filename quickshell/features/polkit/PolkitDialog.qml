@@ -188,12 +188,17 @@ ContinuousSurface {
             error: !!card.view.noticeIsError && !!card.view.notice
             opacity: card.view.busy ? 0.6 : 1
             Accessible.passwordEdit: !card.view.visibleAnswer
+            Accessible.description: notice.visible ? notice.text : ""
             onAccepted: card.confirm()
             Keys.onEscapePressed: card.cancelled()
             Component.onCompleted: forceActiveFocus()
         }
         PentadText {
+            id: notice
             objectName: "polkit-dialog-notice"
+            // The one-second countdown is separate. Only a new stable diagnosis is a status change.
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
             visible: text !== ""
             width: parent.width
             text: card.locked ? (card.lockedOpenEnded ? card.t("Wait a few minutes, then try again.") : card.t("Even the right password is refused until the time runs out.")) : card.view.notice === "locked" ? "" : card.view.notice === "wrong-password" ? card.t("That password did not work. Try again.") : card.view.notice || ""
