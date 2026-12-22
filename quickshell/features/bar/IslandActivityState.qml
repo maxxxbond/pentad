@@ -169,6 +169,16 @@ Scope {
             root.showTransient(IslandLogic.toolResultEvent(Feedback.feedbackFor(kind, result, root.text, root.plural)));
         }
     }
+    // A long screenshot while it is taken; its failures come back as a passing result.
+    readonly property var longCapture: services.longCapture && services.longCapture.busy
+        ? { phase: services.longCapture.phase, height: services.longCapture.pictureHeight, misses: services.longCapture.misses } : null
+    Connections {
+        target: root.services.longCapture || null
+        ignoreUnknownSignals: true
+        function onFinished(result) {
+            root.showTransient(IslandLogic.toolResultEvent(Feedback.feedbackFor('long', result, root.text, root.plural)));
+        }
+    }
     Connections {
         target: root.services.screenshot || null
         ignoreUnknownSignals: true
@@ -183,7 +193,7 @@ Scope {
     readonly property var panelActivities: IslandLogic.islandProcesses({ now: recording ? activityNow : 0,
         recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking || (joiningWifi ? 'wifi-join' : ''), recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports })
+        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports, longCapture: longCapture })
     readonly property var liveActivities: IslandLogic.compactIslandActivities(panelActivities, transientActivity, activityNow, kindsElsewhere)
     function publishProcesses() {
         if (services.activity && services.activity.processes !== undefined)
@@ -233,6 +243,7 @@ Scope {
         const kind = activity ? activity.kind : '';
         if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
         else if (kind === 'recording' && services.desktop) services.desktop.command('record');
+        else if (kind === 'long-capture' && services.longCapture) services.longCapture.finish();
         else if ((kind === 'focus' || kind === 'focus-break') && focusSessions) focusSessions.stop();
         else if (kind === 'game' && gameMode) gameMode.resume();
         // The link was checked to be https on a known meeting host (logic/meetings.mjs).

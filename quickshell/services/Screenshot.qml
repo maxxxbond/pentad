@@ -85,11 +85,62 @@ QtObject {
         }
     }
 
+    // The overlay opened in one capture mode, as the Capture menu's Long screenshot does.
+    function openInMode(id, requestedOutput) {
+        if (active || busy || Capture.captureMode(id).id !== id || Capture.captureMode(id).command) return false;
+        captureMode = id;
+        return open('capture', requestedOutput || '');
+    }
+
+    // Long screenshot: the overlay leaves the screen to the area, which services/LongCapture.qml films
+    // while it scrolls; the stitched picture comes back through openLong().
+    signal longCaptureRequested(var area)
+    property var pendingLong: null
+    function openLong(result, requestedOutput) {
+        if (!result || !result.session || !result.path || !(result.width > 0) || !(result.height > 0)) return false;
+        pendingLong = result;
+        // The menus may close at once, and the editor then already holds the picture.
+        if (open('long', requestedOutput || '') || (active && session === result.session)) return true;
+        pendingLong = null;
+        cleanupSession(result.session);
+        return false;
+    }
+    function applyLong() {
+        const long = pendingLong;
+        pendingLong = null;
+        releaseMenus();
+        if (!long) { fail('The long screenshot is gone.'); return; }
+        outputId = pendingOutput;
+        imagePath = long.path;
+        imageWidth = long.width;
+        imageHeight = long.height;
+        session = long.session;
+        windowRegions = [];
+        const map = ({});
+        map[outputId] = { output: outputId, session: session, path: imagePath, width: imageWidth, height: imageHeight, windowRegions: [] };
+        frames = map;
+        choosingOutput = false;
+        captureTokens = [session];
+        // The picture opens in the editor whole, as a monitor shot does.
+        mode = 'edit';
+        prepareSelection({ x: 0, y: 0, width: imageWidth, height: imageHeight });
+    }
+
     function runAction(id, rect) {
         if (!active || mode !== 'capture' || phase !== 'editing' || worker) return false;
         const action = Capture.captureAction(id);
         if (!action) return false;
         if (id === 'edit') { mode = 'edit'; return true; }
+        if (id === 'long') {
+            const area = rect && rect.width > 0 && rect.height > 0 ? logicalRect(rect) : null;
+            if (!area || !services.longCapture || services.longCapture.busy) return false;
+            // Closing from inside the editor's own handler would destroy it mid-call.
+            Qt.callLater(function() {
+                root.close();
+                root.longCaptureRequested(area);
+            });
+            return true;
+        }
         if (!action.command || !rect || !(rect.width > 0) || !(rect.height > 0)) return false;
         captureRect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
         actionRequested(action.command);
@@ -256,7 +307,8 @@ QtObject {
 
     function open(requestedMode, requestedOutput) {
         if (active || busy) return false;
-        if (!['edit', 'copy', 'window', 'monitor', 'pick', 'capture'].includes(requestedMode)) return false;
+        if (!['edit', 'copy', 'window', 'monitor', 'pick', 'capture', 'long'].includes(requestedMode)) return false;
+        if (requestedMode === 'long' && !pendingLong) return false;
         if (requestedMode === 'pick' && !pickToken) return false;
         focusReturnSerial++;
         focusReturnPending = false;
@@ -350,7 +402,8 @@ QtObject {
         if (!active || phase !== 'preparing' || !screenClearing || worker) return;
         captureGateDeadline.stop();
         screenClearing = false;
-        if (mode === 'edit' || mode === 'copy' || mode === 'pick' || mode === 'capture') captureAllOutputs();
+        if (mode === 'long') applyLong();
+        else if (mode === 'edit' || mode === 'copy' || mode === 'pick' || mode === 'capture') captureAllOutputs();
         else captureOutput(pendingOutput);
     }
 
@@ -584,6 +637,11 @@ QtObject {
 
     function close() {
         const abandonedPick = pickToken;
+        // A long screenshot that never reached the editor is not kept.
+        if (pendingLong) {
+            cleanupSession(pendingLong.session);
+            pendingLong = null;
+        }
         clearLiveText();
         captureRect = null;
         pickToken = '';

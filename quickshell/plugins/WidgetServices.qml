@@ -43,6 +43,7 @@ QtObject {
     property var screenshot
     property var captureHistory
     property var capturePins
+    property var longCapture
     property var workspaceHeld
     property var activity
     property var clock

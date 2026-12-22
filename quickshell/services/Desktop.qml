@@ -1011,8 +1011,9 @@ QtObject {
             });
             return requestId;
         }
-        if (name === "screenshot") {
-            const accepted = screenshotController && screenshotController.open('edit', '');
+        if (name === "screenshot" || name === "long-screenshot") {
+            const accepted = screenshotController && (name === "screenshot" ? screenshotController.open('edit', '')
+                : typeof screenshotController.openInMode === 'function' && screenshotController.openInMode('long', ''));
             Qt.callLater(function() {
                 root.commandFinished(requestId, { ok: !!accepted, reason: accepted ? 'accepted' : 'unavailable',
                     message: accepted ? '' : 'Screenshot editor is unavailable or busy' });

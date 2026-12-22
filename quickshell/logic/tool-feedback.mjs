@@ -143,6 +143,8 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
     case 'replay-failed': return { tone: 'error', title: text('Replay stopped'), detail: text('See the notification') };
     case 'missing-recorder': return { tone: 'error', title: text('Needs gpu-screen-recorder'), detail: '' };
     case 'missing-grim': return { tone: 'error', title: text('Needs grim'), detail: '' };
+    // A long screenshot (services/LongCapture.qml) that could not start or open in the editor.
+    case 'long-area': return { tone: 'error', title: text('Area too small'), detail: text('Select a larger area') };
     case 'missing-pw-record': return { tone: 'error', title: text('Needs pw-record'), detail: text('Part of PipeWire') };
     case 'note-empty': return { tone: 'error', title: text('Nothing was heard'), detail: text('Check the microphone') };
     case 'record-failed': return { tone: 'error', title: text('Recording stopped'), detail: text('See the notification') };
