@@ -273,10 +273,14 @@ export function clipUtf8(text, maxBytes) {
 
 export { fileUri } from './local-file-uri.mjs';
 
-// Decode a QR code or barcode in the picked image and copy its text. $1: the picked PNG.
+// Decode a QR code or barcode in the picked image, copy its text and print it, so the shell can act
+// on it (a Wi-Fi code offers to join the network, logic/wifi-code.mjs). The notification leaves a Wi-Fi
+// code's password out. $1: the picked PNG.
 export const qrScript = need(['zbarimg', 'wl-copy']) + 'text=$(zbarimg --quiet --raw "$1" 2>/dev/null); '
   + "[ -n \"$text\" ] || { notify-send -a Pentad 'Pentad' 'No code found'; exit 4; }; "
-  + 'printf %s "$text" | wl-copy; notify-send -a Pentad -- \'Code copied\' "$text"';
+  + 'printf %s "$text" | wl-copy; '
+  + 'case "$text" in [Ww][Ii][Ff][Ii]:*) notify-send -a Pentad -- \'Wi-Fi code copied\' ;; '
+  + '*) notify-send -a Pentad -- \'Code copied\' "$text" ;; esac; printf %s "$text"';
 
 // Copy the size of the picked area. $1: "WxH".
 export const rulerScript = need(['wl-copy']) + 'printf %s "$1" | wl-copy; notify-send -a Pentad -- \'Size copied\' "$1 px"';

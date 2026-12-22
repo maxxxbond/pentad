@@ -77,7 +77,7 @@ export function transientMs(event) {
   if (event && event.kind === 'game-reminder') return REMINDER_MS;
   if (event && (event.kind === 'game-summary' || event.kind === 'game-week')) return SUMMARY_MS;
   if (event && event.kind === 'game-friends') return REMINDER_MS;
-  return event && event.kind === 'tool-result' && event.path ? FILE_RESULT_MS : TRANSIENT_MS;
+  return event && event.kind === 'tool-result' && (event.path || event.wifi) ? FILE_RESULT_MS : TRANSIENT_MS;
 }
 
 // Game mode's play time reminder ('break' or 'late') after `played` seconds of play.
@@ -135,6 +135,12 @@ export function toolResultEvent(feedback, source = '') {
     event.path = String(feedback.path);
     if (feedback.edit === true) event.edit = true;
   }
+  // A scanned Wi-Fi code (logic/wifi-code.mjs): pressing the island joins that network.
+  if (feedback.wifi && event.tone === 'success' && typeof feedback.wifi.ssid === 'string') {
+    const wifi = feedback.wifi;
+    event.wifi = { ssid: wifi.ssid, security: String(wifi.security || ''), password: String(wifi.password || ''),
+      hidden: wifi.hidden === true };
+  }
   return source ? Object.assign(event, { source: String(source) }) : event;
 }
 
@@ -146,6 +152,11 @@ export function openablePath(activity) {
 // A saved clip or game recording, which the island opens in the clip editor rather than a player.
 export function editablePath(activity) {
   return openablePath(activity) && activity.edit === true ? activity.path : '';
+}
+
+// The Wi-Fi network a pressed result joins ({ ssid, security, password, hidden }), or null.
+export function joinableWifi(activity) {
+  return !!activity && activity.kind === 'tool-result' && activity.wifi && activity.wifi.ssid ? activity.wifi : null;
 }
 
 // Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity feed.
@@ -518,6 +529,8 @@ function describe(activity, text, plural) {
     case 'recolor':
       return { icon: 'tools/palette', tone: 'text', busy: true, title: text('Applying colors'), detail: '' };
     case 'tool-result':
+      if (activity.wifi) return { icon: 'wifi', tone: activity.tone, title: activity.title, detail: activity.detail,
+        hoverIcon: 'wifi', hoverTitle: text('Connect') };
       return activity.path
         ? { icon: 'activity/check-circle', tone: activity.tone, title: activity.title, detail: activity.detail,
           hoverIcon: activity.edit ? 'tools/content-cut' : 'media/play-arrow', hoverTitle: activity.edit ? text('Edit') : /\.(png|jpe?g|webp)$/i.test(activity.path) ? text('Open') : text('Play') }

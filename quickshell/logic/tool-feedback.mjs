@@ -2,6 +2,8 @@
 // and the island read the same answers, so a tool never ends in silence: the button flashes the
 // tone, the island shows the title and detail. Pure functions, English source text through `text`.
 
+import { parseWifiCode, wifiCodeTitle } from './wifi-code.mjs';
+
 
 // How long a finished tool keeps its success or failure mark on the bar button.
 export const FLASH_MS = 1500;
@@ -70,6 +72,7 @@ export function workingTitle(kind, text = english) {
     case 'qr-scan': return text('Reading the code…');
     case 'ruler': return text('Measuring…');
     case 'record': return text('Starting the recording…');
+    case 'wifi-join': return text('Connecting…');
     case 'replay': return text('Saving the clip…');
     default: return text('Working…');
   }
@@ -97,7 +100,12 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
       case 'ocr': return { tone: 'success', title: text('Text copied'),
         detail: Number.isInteger(result.words) && result.words > 0 ? plural(result.words, '{count} word', '{count} words') : '' };
       case 'translate': return { tone: 'success', title: text('Translation copied'), detail: '' };
-      case 'qr-scan': return { tone: 'success', title: text('Code copied'), detail: '' };
+      // A Wi-Fi code also carries the network, which the island offers to join (logic/wifi-code.mjs).
+      case 'qr-scan': {
+        const wifi = parseWifiCode(result.message);
+        return wifi ? { tone: 'success', title: wifiCodeTitle(wifi, text), detail: text('Code copied'), wifi }
+          : { tone: 'success', title: text('Code copied'), detail: '' };
+      }
       case 'image-search': return { tone: 'success', title: text('Opened in the browser'), detail: '' };
       case 'ruler': return { tone: 'success', title: text('Size copied'), detail: '' };
       // A text tool on the selection (logic/instant-text.mjs): its own line, and a look at the result.
