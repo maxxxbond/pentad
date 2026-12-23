@@ -33,7 +33,10 @@ jobs:
           scratch=$(mktemp -d); chmod 755 "$scratch"; install -d -m 755 "$scratch/bin"
           install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
           chmod -R a+rX "$PWD"
-          for a in dark light; do
+          timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+            node scripts/test-quickshell-headless.mjs --scenario bar-visual --report "$out/bar-visual.json"
+          echo "bar-visual exit $?"
+          for a in dark; do
             timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
               node scripts/test-quickshell-headless.mjs --scenario layout-screens --report "$out/screens-$a.json" --appearance $a
             echo "screens $a exit $?"

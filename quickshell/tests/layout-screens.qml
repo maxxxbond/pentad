@@ -176,6 +176,7 @@ ShellRoot {
         const artifact = Quickshell.env("PENTAD_ARTIFACT_PATH");
         if (!artifact) return;
         pending++;
+        fixtureWindow.contentItem.update();
         item.grabToImage(function (result) {
             root.check("capture" + suffix, result.saveToFile(artifact + suffix), artifact + suffix);
             pending--;
