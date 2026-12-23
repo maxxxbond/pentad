@@ -522,10 +522,7 @@ ShellRoot {
             const statusCluster = root.findNamedItem(wide, 'bar-status-cluster');
             const clockDivider = root.findNamedItem(wide, 'clock-status-divider');
             const systemSlot = root.findNamedItem(wide, 'bar-system-slot');
-            const savedSystemWithoutClock = root.nativeServices.config.documents.layout.widgets
-                .filter(function(item) { return item.slot === 'system' && item.moduleId !== 'pentad.clock'; })
-                .map(function(item) { return ({ moduleId: item.moduleId }); });
-            if (!savedSystemWithoutClock.length) savedSystemWithoutClock.push({ moduleId: 'pentad.tools' });
+            const clockView = systemSlot ? systemSlot.viewFor('pentad.clock') : null;
             const barX = function(item) { return item ? item.mapToItem(wide, 0, 0).x : -1; };
             const checks = [
                 { name: 'wide-island-physical-center', passed: Math.abs(wide.islandCenter - 1024) < 0.5 },
@@ -740,9 +737,11 @@ ShellRoot {
                         && recordingRight === restRight + Metrics.statusIcon + Metrics.statusGap
                         && recordingWidth > states[1].width && afterRight === restRight;
                 })(), detail: root.privacyProbeDetail },
-                { name: 'clock-divider-separates-status-from-system-slot', passed: !!statusCluster && !!clockDivider && clockDivider.visible
-                    && !!systemSlot && barX(clockDivider) > barX(statusCluster) && barX(systemSlot) > barX(clockDivider) },
-                { name: 'clock-divider-hidden-for-saved-system-without-clock', passed: !wide.systemHasClock(savedSystemWithoutClock) }
+                { name: 'clock-divider-separates-status-from-clock', passed: !!statusCluster && !!clockDivider && clockDivider.visible
+                    && !!clockView && barX(clockDivider) > barX(statusCluster) && barX(clockView) > barX(clockDivider) },
+                // The tray and the status icons are widgets of the right section now, so they move and take frames like the rest.
+                { name: 'tray-and-status-are-system-slot-widgets', passed: !!systemSlot && !!systemSlot.viewFor('pentad.tray')
+                    && !!systemSlot.viewFor('pentad.status') && !!systemSlot.viewFor('pentad.pinned-tiles') }
             ].concat(root.interactionChecks);
             root.pendingChecks = checks;
             wide.grabToImage(function(titleResult) {

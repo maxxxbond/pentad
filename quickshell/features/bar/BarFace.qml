@@ -211,8 +211,22 @@ Item {
         if (action === 'left' || action === 'right') sideRequested(action);
         else actionRequested(action);
     }
-    function systemHasClock(placements) {
-        return placements.some(function(item) { return item.moduleId === 'pentad.clock'; });
+    // Built-in widgets the keyboard stops cover: the status row and the clock may stand in the left
+    // or the right section, so both slots are asked. Looked up again whenever the bar takes the
+    // keyboard or a slot's widgets change.
+    property var keyParts: ({ status: null, clock: null })
+    function findKeyParts() {
+        const find = function(moduleId) { return system.viewFor(moduleId) || navigation.viewFor(moduleId); };
+        keyParts = { status: find('pentad.status'), clock: find('pentad.clock') };
+    }
+    onKeyboardActiveChanged: if (keyboardActive) findKeyParts()
+    Connections {
+        target: system
+        function onPlacementsChanged() { if (root.keyboardActive) Qt.callLater(root.findKeyParts) }
+    }
+    Connections {
+        target: navigation
+        function onPlacementsChanged() { if (root.keyboardActive) Qt.callLater(root.findKeyParts) }
     }
 
     Rectangle {
@@ -473,43 +487,6 @@ Item {
             height: parent.height
             anchors.verticalCenter: parent.verticalCenter
             spacing: right.spacing
-            BarTiles { objectName: "bar-pinned-tiles"; services: root.services; anchors.verticalCenter: parent.verticalCenter; onDetailsRequested: root.sideRequested('right') }
-            TrayWidget { id: tray; objectName: "bar-tray-widget"; services: root.services; outputId: root.outputId; mode: root.layout.trayIcons; anchors.verticalCenter: parent.verticalCenter }
-            Item {
-                objectName: "tray-status-divider"
-                width: 10
-                height: Metrics.panelControl
-                visible: tray.trayItems.length > 0
-                anchors.verticalCenter: parent.verticalCenter
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 4; height: 4; radius: 2
-                    color: Theme.tokens.textMuted
-                    opacity: 0.9
-                }
-            }
-            KeyboardLayoutIndicator {
-                objectName: "bar-keyboard-indicator"
-                services: root.services
-                ink: root.ink
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            UpdatesIndicator { services: root.services; anchors.verticalCenter: parent.verticalCenter }
-            StatusCluster { id: statusCluster; objectName: "bar-status-cluster"; services: root.services; onActivated: root.sideRequested('right') }
-            Item {
-                objectName: "clock-status-divider"
-                width: 10; height: Metrics.panelControl
-                visible: root.systemHasClock(system.placements)
-                anchors.verticalCenter: parent.verticalCenter
-                Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: Theme.tokens.textMuted; opacity: 0.9 }
-            }
-            MeetingChip {
-                id: meetingChip
-                services: root.services
-                anchors.verticalCenter: parent.verticalCenter
-                onMenuRequested: meetingMenu.open(false)
-                MeetingMenu { id: meetingMenu; services: root.services; anchorItem: meetingChip; onCalendarRequested: root.sideRequested('right') }
-            }
             BarSlot { id: system; objectName: "bar-system-slot"; services: root.services; slot: 'system'; outputId: root.outputId; height: parent.height; anchors.verticalCenter: parent.verticalCenter; onActivated: function(action) { if (action === 'left' || action === 'right') root.sideRequested(action) } }
         }
     }
@@ -519,10 +496,15 @@ Item {
     BarKeyStop { cover: activeTitle; armed: root.keyboardActive && !activeTitle.desktop; name: root.text('App menu'); onTriggered: appMenu.open(true) }
     // The island has stops of its own: the main island, the bubble and the light (LiveIsland).
     BarKeyStop { cover: privacy; armed: root.keyboardActive; name: privacy.hint; onTriggered: privacyMenu.open(true) }
-    BarKeyStop { cover: meetingChip; armed: root.keyboardActive; name: meetingChip.Accessible.name; onTriggered: meetingMenu.open(true) }
+    BarKeyStop {
+        cover: root.keyParts.status ? root.keyParts.status.meetingChip : null
+        armed: root.keyboardActive
+        name: cover ? cover.Accessible.name : ''
+        onTriggered: root.keyParts.status.meetingMenu.open(true)
+    }
     BarKeyStop { cover: replay; armed: root.keyboardActive && !!replay.capture; name: replay.hint; onTriggered: replay.capture.toggleOverlay() }
-    BarKeyStop { cover: statusCluster; armed: root.keyboardActive; name: root.text('Control center'); onTriggered: root.sideRequested('right') }
-    BarKeyStop { cover: system; armed: root.keyboardActive; name: root.text('Clock'); onTriggered: root.sideRequested('right') }
+    BarKeyStop { cover: root.keyParts.status ? root.keyParts.status.statusCluster : null; armed: root.keyboardActive; name: root.text('Control center'); onTriggered: root.sideRequested('right') }
+    BarKeyStop { cover: root.keyParts.clock; armed: root.keyboardActive; name: root.text('Clock'); onTriggered: root.sideRequested('right') }
     // One focus ring for the whole bar, drawn only while the bar has the keyboard: a capsule edge just
     // outside whatever has focus. The parts keep their own look; nothing is drawn for the pointer.
     Rectangle {

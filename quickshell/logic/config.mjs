@@ -51,6 +51,11 @@ export const defaultWidgets = [
     modelSource: 'registry', modelRole: 'chat', provider: 'api', baseUrl: '', model: '', credentialRef: 'pentad-chat-api', apiKeyEnv: '' } },
   // Things that last have a place of their own beside the clock, hidden while nothing runs, so the
   // island keeps music, recording and passing events.
+  // The pinned tiles, the tray and the status icons were fixed parts of the bar; as widgets they can
+  // move, take a frame or be taken off like the rest.
+  { instanceId: 'pinned-tiles-main', moduleId: 'pentad.pinned-tiles', slot: 'system', enabled: true, settings: {} },
+  { instanceId: 'tray-main', moduleId: 'pentad.tray', slot: 'system', enabled: true, settings: {} },
+  { instanceId: 'status-main', moduleId: 'pentad.status', slot: 'system', enabled: true, settings: {} },
   { instanceId: 'focus-main', moduleId: 'pentad.focus', slot: 'system', enabled: true, settings: {} },
   { instanceId: 'work-main', moduleId: 'pentad.work', slot: 'system', enabled: true, settings: {} },
   { instanceId: 'clock-main', moduleId: 'pentad.clock', slot: 'system', enabled: true, settings: { defaultDurationSeconds: 1500 } },
@@ -228,6 +233,17 @@ export function parseDocument(name, text) {
           const added = Object.assign({}, placement, { settings: {} });
           if (clock >= 0) value.widgets.splice(clock, 0, added); else value.widgets.push(added);
           ids.add(placement.instanceId);
+        }
+        // The pinned tiles, the tray and the status icons became widgets: layouts saved before then get
+        // them where they stood, in front of the right section's widgets, unless they already place them.
+        const barParts = ['pentad.pinned-tiles', 'pentad.tray', 'pentad.status'];
+        const missing = barParts.filter(moduleId => !value.widgets.some(widget => widget.moduleId === moduleId));
+        if (missing.length) {
+          const first = value.widgets.findIndex(widget => widget.slot === 'system');
+          const added = missing.map(moduleId => Object.assign({}, defaultWidgets.find(widget => widget.moduleId === moduleId), { settings: {} }))
+            .filter(placement => !ids.has(placement.instanceId));
+          value.widgets.splice(first >= 0 ? first : value.widgets.length, 0, ...added);
+          for (const placement of added) ids.add(placement.instanceId);
         }
       }
     } else if (name === 'interface') {

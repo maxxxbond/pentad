@@ -19,7 +19,7 @@ const valid = widgets => parseDocument('layout', JSON.stringify(Object.assign({}
 test('a listing names every section and what can still be placed', () => {
   const listing = describeLayout(fresh(), catalog);
   assert.deepEqual(Object.keys(listing.sections), zoneIds);
-  assert.deepEqual(listing.sections.right.map(entry => entry.instanceId), ['tools-main', 'focus-main', 'work-main', 'clock-main']);
+  assert.deepEqual(listing.sections.right.map(entry => entry.instanceId), ['tools-main', 'pinned-tiles-main', 'tray-main', 'status-main', 'focus-main', 'work-main', 'clock-main']);
   assert.ok(listing.available.some(entry => entry.moduleId === 'pentad.weather' && entry.zones.includes('right')));
   assert.ok(!listing.available.some(entry => entry.moduleId === 'pentad.json'), 'tools are not offered');
 });
@@ -38,11 +38,11 @@ test('a widget is named by instance id, or by module id while one placement is o
 test('add puts a widget at the end of a section, or before a named one, and keeps the document valid', () => {
   const end = applyOperation(fresh(), catalog, { op: 'add', module: 'pentad.weather', zone: 'right' });
   assert.ok(end.ok);
-  assert.deepEqual(names(end.widgets, 'right'), ['tools', 'focus', 'work', 'clock', 'weather']);
+  assert.deepEqual(names(end.widgets, 'right'), ['tools', 'pinned-tiles', 'tray', 'status', 'focus', 'work', 'clock', 'weather']);
   assert.deepEqual(names(end.widgets, 'left-menu'), ['workspaces', 'weather', 'chat'], 'the menu keeps its weather');
   assert.equal(valid(end.widgets).ok, true);
   const before = applyOperation(fresh(), catalog, { op: 'add', module: 'pentad.weather', zone: 'right', before: 'pentad.clock' });
-  assert.deepEqual(names(before.widgets, 'right'), ['tools', 'focus', 'work', 'weather', 'clock']);
+  assert.deepEqual(names(before.widgets, 'right'), ['tools', 'pinned-tiles', 'tray', 'status', 'focus', 'work', 'weather', 'clock']);
   assert.equal(valid(before.widgets).ok, true);
 });
 
@@ -59,14 +59,14 @@ test('move carries a widget out of its only section, or the one named', () => {
   const moved = applyOperation(fresh(), catalog, { op: 'move', widget: 'weather-main', to: 'right', before: 'clock-main' });
   assert.ok(moved.ok);
   assert.deepEqual(names(moved.widgets, 'left-menu'), ['workspaces', 'chat']);
-  assert.deepEqual(names(moved.widgets, 'right'), ['tools', 'focus', 'work', 'weather', 'clock']);
+  assert.deepEqual(names(moved.widgets, 'right'), ['tools', 'pinned-tiles', 'tray', 'status', 'focus', 'work', 'weather', 'clock']);
   assert.equal(valid(moved.widgets).ok, true);
   const within = applyOperation(fresh(), catalog, { op: 'move', widget: 'clock-main', to: 'right', before: 'focus-main' });
-  assert.deepEqual(names(within.widgets, 'right'), ['tools', 'clock', 'focus', 'work']);
+  assert.deepEqual(names(within.widgets, 'right'), ['tools', 'pinned-tiles', 'tray', 'status', 'clock', 'focus', 'work']);
   assert.equal(applyOperation(fresh(), catalog, { op: 'move', widget: 'clock-main', to: 'right', before: 'tools-main' }).reason, 'other-slot',
     'the tools pill draws ahead of the system slot, so nothing of that slot stands before it');
   const both = fresh().map(item => (item.instanceId === 'weather-main' ? Object.assign({}, item, { settings: Object.assign({}, item.settings, { _zones: ['left-menu', 'right'] }) }) : item));
-  assert.deepEqual(names(both, 'right'), ['tools', 'weather', 'focus', 'work', 'clock'], 'without a stored order it stands first in its slot');
+  assert.deepEqual(names(both, 'right'), ['tools', 'weather', 'pinned-tiles', 'tray', 'status', 'focus', 'work', 'clock'], 'without a stored order it stands first in its slot');
   assert.equal(applyOperation(both, catalog, { op: 'move', widget: 'weather-main', to: 'left' }).reason, 'ambiguous-zone');
   const fromRight = applyOperation(both, catalog, { op: 'move', widget: 'weather-main', from: 'right', to: 'left' });
   assert.deepEqual([names(fromRight.widgets, 'left'), names(fromRight.widgets, 'left-menu')], [['telemetry', 'weather'], ['workspaces', 'weather', 'chat']]);
@@ -77,7 +77,7 @@ test('add places a new instance with its own settings, so a module id can then n
   const two = applyOperation(fresh(), catalog, { op: 'add', module: 'pentad.weather', zone: 'right' }).widgets;
   assert.equal(resolveWidget(two, catalog, 'pentad.weather').reason, 'ambiguous-widget');
   const fromRight = applyOperation(two, catalog, { op: 'remove', widget: 'weather-1' });
-  assert.deepEqual(names(fromRight.widgets, 'right'), ['tools', 'focus', 'work', 'clock']);
+  assert.deepEqual(names(fromRight.widgets, 'right'), ['tools', 'pinned-tiles', 'tray', 'status', 'focus', 'work', 'clock']);
   assert.deepEqual(names(fromRight.widgets, 'left-menu'), ['workspaces', 'weather', 'chat']);
   const gone = applyOperation(fresh(), catalog, { op: 'remove', widget: 'clock-main' });
   assert.equal(gone.widgets.find(item => item.instanceId === 'clock-main').enabled, false);
@@ -133,7 +133,7 @@ test('a batch of operations applies all or none and names the one that failed', 
     { op: 'move', widget: 'clock-main', to: 'right', before: 'focus-main' },
   ]);
   assert.ok(batch.ok);
-  assert.deepEqual(names(batch.widgets, 'right'), ['tools', 'clock', 'focus', 'work', 'weather']);
+  assert.deepEqual(names(batch.widgets, 'right'), ['tools', 'pinned-tiles', 'tray', 'status', 'clock', 'focus', 'work', 'weather']);
   const start = fresh();
   const broken = applyOperations(start, catalog, [{ op: 'add', module: 'pentad.weather', zone: 'right' }, { op: 'size', widget: 'clock-main', size: 'huge' }]);
   assert.deepEqual([broken.ok, broken.reason, broken.index], [false, 'invalid-size', 1]);
