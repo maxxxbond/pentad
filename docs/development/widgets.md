@@ -99,6 +99,10 @@ A shared layout is the file `pentad-layout.json`: the widgets of each section in
 
 Pressing a widget in Edit layout chooses it: the tray shows its size and Take off, and in place of the presets a card (`features/layout/WidgetCard.qml`) with the widget's own settings (from `settingsFields`, through `SettingsForm`) and its frame (outer margin, inner padding, background). All settings opens the widget's page in Settings. The card writes every edit as a `set` or `frame` operation of `logic/layout-ops.mjs` through the layout session, the same way `pentad layout` does, so Undo walks it back with the moves.
 
+## Edit the layout in Settings
+
+Settings → Widgets → Layout lists the five sections in the order the bar and the menus draw them. Choosing a widget opens, under its row, Move up and Move down (within its own slot), Move to… (the other sections its manifest names), its size and the same card as in Edit layout. Each section's Add a widget list holds the installed widgets that may go there and do not stand there yet. All of it goes through the layout editor's session (`quickshell/services/LayoutEditSession.qml`), so Edit layout, this list and `pentad layout` share one Undo. The Catalog below it is unchanged.
+
 ## Edit the layout from a terminal
 
 `pentad layout` changes the layout through the running shell, with the same checks and the same Undo as Edit layout:

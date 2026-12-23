@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { dropPlaces, dropVerdict, move, place, remove, resize, sectionEntries, sectionLimit, sections, settle, trayEntries } from '../../quickshell/logic/layout-edit.mjs';
+import { addable, dropPlaces, dropVerdict, move, place, remove, resize, sectionEntries, sectionLimit, sections, settle, trayEntries } from '../../quickshell/logic/layout-edit.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
 import { zoneIds } from '../../quickshell/logic/pentads.mjs';
 
@@ -38,6 +38,16 @@ test('the tray lists widgets, not tools, with where each may go', () => {
   const clock = tray.find(entry => entry.moduleId === 'pentad.clock');
   assert.deepEqual(clock.zones, ['left-menu', 'left', 'right', 'right-menu']);
   assert.ok(tray.every(entry => entry.icon && entry.name));
+});
+
+test('a section offers to add only widgets that may go there and are not there yet', () => {
+  const left = addable(fresh(), catalog, 'left').map(entry => entry.moduleId);
+  assert.ok(left.includes('pentad.weather'), 'weather stands only in the left menu');
+  assert.ok(!left.includes('pentad.json'), 'tools stay in the tools sheet');
+  const menu = addable(fresh(), catalog, 'left-menu').map(entry => entry.moduleId);
+  assert.ok(!menu.includes('pentad.weather'), 'weather already stands in the left menu');
+  for (const entry of addable(fresh(), catalog, 'center'))
+    assert.ok(entry.zones.includes('center'));
 });
 
 test('the widget tray visits active placements once and lists all of a widget’s zones', () => {

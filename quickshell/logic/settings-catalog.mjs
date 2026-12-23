@@ -447,6 +447,11 @@ export const pages = [
           help: 'Drag widgets between the bar and the menus, right on the desktop.',
           keywords: ['arrange', 'drag', 'move', 'sections', 'place', 'bar', 'menu'] },
       ] },
+      { id: 'layout', label: 'Layout',
+        help: 'Each section of the bar and the menus. Choose a widget to move it, size it or change its settings.', items: [
+        { key: 'layoutStudioPanel', kind: 'text', control: 'panel', panel: 'layout-studio', label: 'Layout',
+          keywords: ['layout', 'sections', 'order', 'move', 'size', 'frame', 'add', 'remove', 'bar', 'menu'] },
+      ] },
       { id: 'leftPanel', label: 'Left panel', items: [
         toggle('assistantChat', 'interface', 'assistantChat', 'Chat with Pentad', true, {
           help: 'Off, the left panel is only the tools you pick by hand, and nothing you type there goes to a model.',
