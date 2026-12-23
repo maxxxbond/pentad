@@ -377,7 +377,6 @@ Item {
             resume: !!(stashServices && stashServices.gameMode),
             timer: !!services.activity && typeof services.activity.timerCommand === "function",
             activity: !!(stashServices && stashServices.toolWorkspace && stashServices.popups),
-            notifications: !!(stashServices && stashServices.popups),
             steam: !!(stashServices && stashServices.gameHub),
             report: !!(stashServices && stashServices.gameDiagnostics),
             focus: !!focusSessions,
@@ -428,10 +427,6 @@ Item {
             services.activity.timerCommand(id.slice(6));
         } else if (id === "end-focus" && focusSessions) {
             focusSessions.toggle();
-        } else if (id === "show-notifications" && stashServices.popups) {
-            stashServices.popups.open("right", outputId);
-            if (stashServices.gameMode)
-                stashServices.gameMode.clearMissed();
         } else if (id === "copy-game-report" && stashServices.gameDiagnostics && sceneActivity) {
             stashServices.gameDiagnostics.copyReport(sceneActivity);
         } else if (id === "open-game-report" && stashServices.gameDiagnostics && sceneActivity) {

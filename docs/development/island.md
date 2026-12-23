@@ -31,9 +31,7 @@ end, at most two lines of text, and at most two buttons, the activity's own acti
 as the primary one. The card is always 360 px wide and hangs from the middle of the island with its
 bubble; when it belongs to the bubble, the bubble lights up. While the pointer rests on the island or
 its card, the card stays. Notifications never show in the island: their popups stay in the corner
-on the right. A game in the background shows its name, time and the notifications waiting
-(Notifications and Resume); the summary after a game carries what waited during it (Notifications and
-Clips with their counts), so it is one card instead of two. An activity with nothing new grows
+on the right. A game in the background shows its name, its time and Resume; the summary after a game shows how it ran and its clips. Neither names notifications, which stay in the corner. An activity with nothing new grows
 nothing.
 
 Capture tools never end in silence. `Desktop` emits `toolFinished(kind, result)` for every request it

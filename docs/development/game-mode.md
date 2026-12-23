@@ -11,7 +11,7 @@ The first rule that matches decides: the person's own rule for the app (Settings
 | Switch | Key in `interface.json` | Default | Effect |
 | --- | --- | --- | --- |
 | Give the game its own space | `gamePlaySpace` | on | The game moves to a Play workspace (9000 and up); closing it shows the workspace it came from, if the person is still on the Play space |
-| Hold notifications | `gameHoldNotifications` | on | Automatic Do not disturb with the reason `game`, only while the game has the focus. When the game closes the island shows "While you played" with what arrived during those stretches, until the notification center is opened |
+| Hold notifications | `gameHoldNotifications` | on | Automatic Do not disturb with the reason `game`, only while the game has the focus. When the game closes, the summary card in the corner ("While you played", see [notifications](notifications.md)) says how many arrived. The island never shows notifications |
 | Keep the screen awake | `gameKeepAwake` | on | `systemd-inhibit --what=idle` for the session |
 | Switch night light off | `gameNightLightOff` | on | Only when it was on; it comes back on afterwards |
 | Use the performance power mode | `gamePerformance` | on | power-profiles-daemon `performance` when it exists; the earlier profile afterwards |

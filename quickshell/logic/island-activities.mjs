@@ -133,11 +133,6 @@ export function opensCaptures(activity) {
   return !!activity && activity.kind === 'game-summary' && activity.captures > 0;
 }
 
-// Pressing the island while it lists what waited during a game opens the notification center.
-export function opensNotifications(activity) {
-  return !!activity && activity.kind === 'game-missed';
-}
-
 export function transientFrom(event, now) {
   return event ? Object.assign({}, event, { until: now + transientMs(event) }) : null;
 }
@@ -184,13 +179,12 @@ export function opensActivity(activity) {
 // The steady activities, most important first: a screen recording, a desktop tool at work (`tool`
 // names it, such as 'ocr'), new colours on their way after a theme change (`recoloring`), screen sharing, a meeting
 // about to start or just started (`meeting`: logic/meetings.mjs nextMeeting in its 'live' phase), a focus
-// session or its break, a game waiting in the background, what waited while a game had the screen
-// (`missed`: { count, apps, played }), the timer (`timer`: { status, remainingSeconds }), Steam's
+// session or its break, a game waiting in the background, the timer (`timer`: { status, remainingSeconds }), Steam's
 // downloads and running file jobs. `jobs` (logic/jobs.mjs islandJobs) names the job and how far it is;
 // without it the island only counts `fileJobs`. Every contender is listed, in that order; an empty list
 // leaves the island to the player or the idle logo.
 export function islandProcesses({ now = 0, recording = false, recordingSince = 0, recordingSource = 'screen', recordingAudio = '', tool = '',
-  recoloring = false, screenShare = false, meeting = null, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
+  recoloring = false, screenShare = false, meeting = null, focus = null, game = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
   downloads = null, reports = [], longCapture = null } = {}) {
   const list = [];
   // A game that crashed or stuttered (logic/game-diagnostics.mjs reportCards), until it is dismissed.
@@ -221,14 +215,10 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
     const count = Math.max(1, Math.floor(game.count || 1));
     const activity = { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)),
       position: Math.max(1, Math.min(count, Math.floor(game.position || 1))), count };
-    if (game.waiting > 0) activity.waiting = Math.floor(game.waiting);
     const stats = statLinesOf(game.stats);
     if (stats.length) activity.stats = stats;
     list.push(activity);
   }
-  if (missed && missed.count > 0)
-    list.push({ kind: 'game-missed', count: Math.floor(missed.count), apps: Array.isArray(missed.apps) ? missed.apps.slice(0, 3).map(String) : [],
-      played: Math.max(0, Math.floor(missed.played || 0)) });
   if (timerVisible) {
     const status = timer && ['running', 'paused', 'finished'].indexOf(timer.status) >= 0 ? timer.status : 'running';
     list.push({ kind: 'timer', status, remainingSeconds: Math.max(0, Math.floor((timer && timer.remainingSeconds) || 0)),
@@ -251,22 +241,12 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
 
 // The compact island reads the same process rows as the panel. Give it its own array: it can omit
 // kinds shown by other widgets and put an unexpired notice first without changing the panel's list.
-// A passing event comes first. While the summary after a game shows, what waited during the game rides in it as its count (`missed`) instead
-// of a card of its own.
+// A passing event comes first. The island shows events, never notifications: those stay in the
+// corner on the right.
 export function compactIslandActivities(processes, transient, now = 0, elsewhere = []) {
   const hidden = Array.isArray(elsewhere) && elsewhere.length ? elsewhere : null;
-  let list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
-  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) {
-    let shown = transient;
-    if (transient.kind === 'game-summary') {
-      const missed = list.find(item => item.kind === 'game-missed');
-      if (missed) {
-        shown = Object.assign({}, transient, { missed: missed.count });
-        list = list.filter(item => item !== missed);
-      }
-    }
-    list.unshift(shown);
-  }
+  const list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
+  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) list.unshift(transient);
   return list;
 }
 
@@ -406,7 +386,6 @@ export function compactValue(activity) {
     case 'focus-break': return formatTimer(activity.remainingSeconds);
     case 'timer': return activity.status === 'finished' ? '' : formatTimer(activity.remainingSeconds);
     case 'game': return activity.count > 1 ? `${activity.position}/${activity.count}` : '';
-    case 'game-missed': return String(activity.count);
     case 'charging':
     case 'battery-low': return activity.percent === null || activity.percent === undefined ? '' : `${activity.percent}%`;
     // The device's battery is the rim of its disc; the name is the fact.
@@ -428,19 +407,12 @@ function cardOf(activity, view, text, plural) {
   // The summary after a game has room for a third line, for a game adapter's numbers.
   const room = activity.kind === 'game-summary' && activity.stats ? 3 : 2;
   const line = value => { if (value && card.lines.length < room) card.lines.push(String(value)); };
-  const notifications = count => ({ id: 'notifications', label: text('Notifications {count}', { count }) });
   switch (activity.kind) {
     case 'game':
       card.meta = formatTimer(activity.elapsedSeconds);
       line(statsText(activity.stats));
-      line(activity.waiting > 0 ? plural(activity.waiting, '{count} notification is waiting', '{count} notifications are waiting')
-        : text('In the background'));
+      line(text('In the background'));
       if (activity.count > 1) line(text('Game {position} of {count}', { position: activity.position, count: activity.count }));
-      if (activity.waiting > 0) card.secondary = notifications(activity.waiting);
-      break;
-    case 'game-missed':
-      card.meta = activity.played >= 60 ? duration(activity.played, text) : '';
-      line(activity.apps.slice(0, 3).join(', '));
       break;
     case 'meeting':
       card.meta = view.detail;
@@ -455,7 +427,6 @@ function cardOf(activity, view, text, plural) {
       if (activity.temperature > 0) speed.push(text('GPU up to {degrees} °C', { degrees: activity.temperature }));
       line(speed.join(', '));
       if (activity.stutters > 0) line(causeText(activity.lagCause, activity.lagName, text));
-      if (activity.missed > 0) card.secondary = notifications(activity.missed);
       card.primary = activity.captures > 0 ? { id: 'primary', label: text('Clips {count}', { count: activity.captures }) } : null;
       break;
     }
@@ -478,11 +449,8 @@ function capsuleText(activity, view, text) {
   const join = parts => parts.filter(Boolean).join(' · ');
   switch (activity.kind) {
     case 'game': {
-      const parts = [activity.title, formatTimer(activity.elapsedSeconds)];
-      if (activity.waiting > 0) parts.push(text('{count} waiting', { count: activity.waiting }));
-      return join(parts);
+      return join([activity.title, formatTimer(activity.elapsedSeconds)]);
     }
-    case 'game-missed': return activity.apps.slice(0, 3).join(', ');
     case 'meeting': return [activity.minutes > 0 ? text('In {count} min', { count: activity.minutes }) : '',
       activity.service ? text('On {service}', { service: activity.service }) : ''].filter(Boolean).join(' · ');
     case 'game-summary': {
@@ -531,17 +499,8 @@ function describe(activity, text, plural) {
     case 'game': {
       const parts = [formatTimer(activity.elapsedSeconds)];
       if (activity.count > 1) parts.push(`${activity.position}/${activity.count}`);
-      if (activity.waiting > 0) parts.push(plural(activity.waiting, '{count} waiting', '{count} waiting'));
       return { icon: 'activity/sports-esports', tone: 'text', title: activity.title, detail: parts.join(' · '),
         hoverIcon: 'activity/sports-esports', hoverTitle: text('Resume') };
-    }
-    case 'game-missed': {
-      const parts = [];
-      if (activity.played >= 60) parts.push(duration(activity.played, text));
-      parts.push(plural(activity.count, '{count} notification', '{count} notifications'));
-      if (activity.apps.length) parts.push(activity.apps.slice(0, 2).join(', '));
-      return { icon: 'activity/notifications-active', tone: 'text', title: text('While you played'), detail: parts.join(' · '),
-        hoverIcon: 'notifications', hoverTitle: text('Show notifications') };
     }
     case 'game-reminder':
       return activity.reminder === 'late'

@@ -753,10 +753,9 @@ Item {
         onWheelMoved: wheel => root.handleWheel(wheel, root.shownDropOwner)
         onActionRequested: id => root.cardAction(id)
     }
-    // The card's buttons: its own action runs like a press on the island; Notifications opens what
-    // waited (logic/island-activities.mjs cardOf).
+    // The card's button runs its activity's own action, like a press on the island
+    // (logic/island-activities.mjs cardOf).
     function cardAction(id) {
-        if (id === 'notifications') activityState.openMissed();
-        else press(Qt.LeftButton, shownDropOwner, true);
+        press(Qt.LeftButton, shownDropOwner, true);
     }
 }

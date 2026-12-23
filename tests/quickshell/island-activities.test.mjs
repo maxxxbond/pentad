@@ -87,7 +87,7 @@ test('every icon the island can name is bundled', async () => {
   const { access } = await import('node:fs/promises');
   const kinds = [{ kind: 'recording', elapsedSeconds: 0 }, { kind: 'screen-share' }, { kind: 'charging', percent: 1 },
     { kind: 'file-jobs', count: 1 }, { kind: 'focus', remainingSeconds: 1 }, { kind: 'focus-break', remainingSeconds: 1 },
-    { kind: 'battery-low', percent: 9 }, { kind: 'game-missed', count: 1, apps: [], played: 0 },
+    { kind: 'battery-low', percent: 9 },
     { kind: 'game-summary', title: 'x', played: 1, captures: 1 }, { kind: 'game', title: 'x', elapsedSeconds: 1, position: 1, count: 1 },
     { kind: 'timer', status: 'finished', remainingSeconds: 0 }, toolResultEvent({ tone: 'error', title: 'x' }),
     toolResultEvent({ tone: 'success', title: 'x', path: '/a.mp4', edit: true }),
@@ -152,7 +152,6 @@ test('the compact island shows one short fact, the card names the action', () =>
   assert.equal(compactValue({ kind: 'charging', percent: null }), '');
   assert.equal(compactValue({ kind: 'game', position: 2, count: 3 }), '2/3');
   assert.equal(compactValue({ kind: 'game', position: 1, count: 1 }), '');
-  assert.equal(compactValue({ kind: 'game-missed', count: 4 }), '4');
   // Progress and the queue are on the ring; the island has no number beside it.
   assert.equal(compactValue({ kind: 'file-jobs', count: 1, progress: 0.416 }), '');
   assert.equal(compactValue({ kind: 'file-jobs', count: 2, progress: null }), '');
@@ -278,10 +277,8 @@ test('the rim of the disc says how far, so the fact beside it is said once', () 
 test('the capsule under the island says only what the island does not, and its action', () => {
   const recording = activityPresentation({ kind: 'recording', elapsedSeconds: 83 });
   assert.deepEqual([recording.more, recording.action, recording.drops], ['', 'Stop recording', true]);
-  const game = activityPresentation({ kind: 'game', title: 'Hades II', elapsedSeconds: 3000, position: 1, count: 2, waiting: 3 });
-  assert.deepEqual([game.value, game.more, game.action], ['1/2', 'Hades II · 50:00 · 3 waiting', 'Resume']);
-  const missed = activityPresentation({ kind: 'game-missed', count: 7, apps: ['Discord', 'Telegram'], played: 0 });
-  assert.deepEqual([missed.value, missed.more], ['7', 'Discord, Telegram']);
+  const game = activityPresentation({ kind: 'game', title: 'Hades II', elapsedSeconds: 3000, position: 1, count: 2 });
+  assert.deepEqual([game.value, game.more, game.action], ['1/2', 'Hades II · 50:00', 'Resume']);
   const summary = activityPresentation(gameSummaryEvent({ kind: 'game-summary', title: 'Hades II', played: 4000, captures: 2, fps: 144 }));
   assert.equal(summary.value, '144 FPS');
   assert.ok(!summary.more.includes('144'));
@@ -338,19 +335,19 @@ test('each place of the island has a name for screen readers', async () => {
   assert.equal(spokenName(null, null, source => source === 'Activity' ? 'Активність' : source), 'Активність');
 });
 
-test('the summary after a game carries what waited during it, and the card waits longer when it has buttons', () => {
+test('the game cards name no notifications, and a card waits longer when it has a button', () => {
   const summary = transientFrom(gameSummaryEvent({ kind: 'game-summary', title: 'CS2', played: 4800, captures: 3, fps: 144, low1: 48, temperature: 72 }), 0);
   const list = islandActivities({ now: 1, transient: summary, missed: { count: 4, apps: ['Telegram'], played: 4800 } });
   assert.deepEqual(list.map(item => item.kind), ['game-summary']);
   const card = activityPresentation(list[0]).card;
   assert.equal(card.title, 'CS2 · 1 h 20 min');
   assert.deepEqual(card.lines, ['144 FPS, 1% low 48, GPU up to 72 °C']);
-  assert.deepEqual([card.secondary.label, card.primary.label], ['Notifications 4', 'Clips 3']);
+  assert.deepEqual([card.secondary, card.primary.label], [null, 'Clips 3']);
   assert.equal(transientMs({ kind: 'charging', percent: 50 }), TRANSIENT_MS);
   assert.equal(transientMs({ kind: 'game-summary', title: 'CS2', played: 60, captures: 1 }), ACTION_MS);
   const game = activityPresentation({ kind: 'game', title: 'CS2', elapsedSeconds: 4324, position: 1, count: 1, waiting: 2 }).card;
-  assert.deepEqual([game.title, game.meta, game.lines[0], game.secondary.label, game.primary.label],
-    ['CS2', '01:12:04', '2 notifications are waiting', 'Notifications 2', 'Resume']);
+  assert.deepEqual([game.title, game.meta, game.lines[0], game.secondary, game.primary.label],
+    ['CS2', '01:12:04', 'In the background', null, 'Resume']);
 });
 
 test('a long screenshot shows on the island while it is taken, and a press finishes it', () => {
@@ -375,7 +372,7 @@ test('a game adapter\'s numbers show on the game card and in the summary after i
   const [game] = islandProcesses({ game: { title: 'CS2', elapsedSeconds: 600, position: 1, count: 1, waiting: 2, stats } });
   assert.equal(game.stats.length, 3);
   const card = activityPresentation(game).card;
-  assert.deepEqual(card.lines, ['Kills 23 · Deaths 11 · Aces 1', '2 notifications are waiting']);
+  assert.deepEqual(card.lines, ['Kills 23 · Deaths 11 · Aces 1', 'In the background']);
   const summary = gameSummaryEvent({ kind: 'game-summary', title: 'CS2', played: 4800, fps: 144, low1: 48, stats: stats.slice(0, 2) });
   assert.deepEqual(summary.stats, [{ label: 'Kills', value: '23' }, { label: 'Deaths', value: '11' }]);
   const lines = activityPresentation(Object.assign({}, summary, { stutters: 3, lagCause: 'cpu', lagName: '' })).card.lines;

@@ -7,7 +7,7 @@ import {
 } from '../../quickshell/logic/game-care.mjs';
 import { parseDocument } from '../../quickshell/logic/config.mjs';
 import {
-  activityPresentation, gamePlayedEvent, gameWeekEvent, SUMMARY_MS, gameReminderEvent, islandActivity, opensNotifications, transientMs, REMINDER_MS,
+  activityPresentation, gamePlayedEvent, gameWeekEvent, SUMMARY_MS, gameReminderEvent, islandActivity, transientMs, REMINDER_MS,
 } from '../../quickshell/logic/island-activities.mjs';
 
 const minute = 60 * 1000;
@@ -155,20 +155,12 @@ test('Steam downloads keep the computer on; an open game comes first', () => {
   assert.equal(stayOnReason({}), '');
 });
 
-test('the island lists what waited during the game, reminds about play time and names the time played', () => {
-  const missed = islandActivity({ missed: { count: 5, apps: ['Discord', 'Steam', 'Mail', 'Extra'], played: 4800 } });
-  assert.deepEqual(missed, { kind: 'game-missed', count: 5, apps: ['Discord', 'Steam', 'Mail'], played: 4800 });
-  assert.equal(opensNotifications(missed), true);
-  let view = activityPresentation(missed);
-  assert.equal(view.title, 'While you played');
-  assert.equal(view.detail, '1 h 20 min · 5 notifications · Discord, Steam');
-  assert.equal(activityPresentation(islandActivity({ missed: { count: 1, apps: [], played: 0 } })).detail, '1 notification');
-  assert.equal(islandActivity({ missed: { count: 0, apps: [] } }), null);
-  assert.equal(islandActivity({ game: { title: 'Ember Run' }, missed: { count: 2 } }).kind, 'game', 'a game still waiting comes first');
-  assert.equal(islandActivity({ missed: { count: 2 }, timerVisible: true }).kind, 'game-missed');
-
-  const waiting = activityPresentation(islandActivity({ game: { title: 'Ember Run', elapsedSeconds: 61, waiting: 3 } }));
-  assert.equal(waiting.detail, '01:01 · 3 waiting');
+test('the island shows no notifications, reminds about play time and names the time played', () => {
+  // What waited during a game is a notification: one card in the corner says it, never the island.
+  assert.equal(islandActivity({ missed: { count: 5, apps: ['Discord'], played: 4800 } }), null);
+  let view;
+  const game = activityPresentation(islandActivity({ game: { title: 'Ember Run', elapsedSeconds: 61, waiting: 3 } }));
+  assert.equal(game.detail, '01:01', 'a game in the background names no notifications');
 
   const reminder = gameReminderEvent('break', 7200);
   assert.equal(transientMs(reminder), REMINDER_MS);
