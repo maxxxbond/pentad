@@ -24,7 +24,7 @@ PanelWindow {
 
     signal pressed(int button)
     signal wheelMoved(var wheel)
-    signal actionRequested()
+    signal actionRequested(string id)
 
     objectName: 'island-drop-window'
     readonly property var hostWindow: root.barItem.QsWindow.window
@@ -108,7 +108,7 @@ PanelWindow {
                 height: implicitHeight
                 presentation: root.presentation
                 opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
-                onActionRequested: root.actionRequested()
+                onActionRequested: id => root.actionRequested(id)
             }
         }
     }

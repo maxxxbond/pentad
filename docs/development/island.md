@@ -3,7 +3,7 @@
 The island in the middle of the bar shows the current track by default. Other activities take its place
 when they need the user's eye, in the order `quickshell/logic/island-activities.mjs` sets:
 
-1. A passing event, for `TRANSIENT_MS` (3.2 s): a charger plugged in (the battery went from discharging to
+1. A passing event, for `TRANSIENT_MS` (6 s, or `ACTION_MS`, 8 s, when its card has a button): a charger plugged in (the battery went from discharging to
    charging), a Bluetooth device connected (with its battery when the device reports one), or the result
    of a capture tool (see below).
 2. A screen recording started from the bar, with its running time. Clicking the island stops it.
@@ -24,9 +24,17 @@ are `features/bar/ActivityWidget.qml`, drawn like the island's row: a disc whose
 countdown, the progress ring) and one fact; the tooltip says the rest. Pressing Downloads and tasks opens
 the Activity feed; Focus and timer opens the menu the clock opens.
 
-On hover the island grows a capsule out of the bar under it with only what the island does not say
-(`more`: a game's name, the saved file, the apps that wrote) and the one action; an activity with
-nothing new grows nothing.
+A passing event grows a card out of the bar under the island at once, and hovering
+an activity shows its card. Every card has one layout (`cardOf` in `logic/island-activities.mjs`,
+drawn by `features/bar/IslandCard.qml`): a header with the icon, the title and one quiet fact at its
+end, at most two lines of text, and at most two buttons, the activity's own action
+as the primary one. The card is always 360 px wide and hangs from the middle of the island with its
+bubble; when it belongs to the bubble, the bubble lights up. While the pointer rests on the island or
+its card, the card stays. Notifications never show in the island: their popups stay in the corner
+on the right. A game in the background shows its name, time and the notifications waiting
+(Notifications and Resume); the summary after a game carries what waited during it (Notifications and
+Clips with their counts), so it is one card instead of two. An activity with nothing new grows
+nothing.
 
 Capture tools never end in silence. `Desktop` emits `toolFinished(kind, result)` for every request it
 tracks (record, OCR, translate, image search, QR scan, ruler), and the Screenshot service emits `exported`

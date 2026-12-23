@@ -10,6 +10,13 @@
 //                       a range that passes midnight runs overnight).
 //   focusSummary        When automatic Do not disturb ends, one card counts the notifications it kept
 //                       off the screen (logic/notifications.mjs heldSummary).
+//   dndMode             What the Do not disturb switch lets through: "important" (important
+//                       notifications and critical ones still show) or "all" (nothing shows; everything
+//                       still reaches the center).
+//
+// The four rules are the levels the person sees (`levelOf`): Important ("through", also every
+// notification the important list matches: a person, a word, a call), Normal (no rule), Quiet and Off.
+// An important person or word lifts a Quiet app's notification to Important; Off always wins.
 // A running focus session (services.focusSessions) is one more automatic reason, "focus-session", and
 // a game that has the screen (services.gameMode) is another, "game".
 //
@@ -28,7 +35,24 @@ export const focusDefaults = Object.freeze({
   focusFrom: '22:00',
   focusTo: '07:00',
   focusSummary: true,
+  dndMode: 'important',
 });
+
+// What the Do not disturb switch lets through.
+export const dndModes = Object.freeze(['important', 'all']);
+
+// The levels, in the order Settings shows them, and the rule each is stored as.
+export const levels = Object.freeze(['important', 'normal', 'quiet', 'off']);
+const levelRules = Object.freeze({ important: 'through', normal: 'show', quiet: 'quiet', off: 'off' });
+const ruleLevels = Object.freeze({ through: 'important', show: 'normal', quiet: 'quiet', off: 'off' });
+
+export function ruleOfLevel(level) {
+  return levelRules[level] || 'show';
+}
+
+export function levelOfRule(rule) {
+  return ruleLevels[rule] || 'normal';
+}
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -98,6 +122,23 @@ export function effectiveRule(rules, record, calls) {
   return /(^|[.-])call([.-]|$)/i.test(String(record.category || '')) ? 'through' : rule;
 }
 
+// The level one notification lands at. `important` is logic/important.mjs importance() for it (or
+// null): a listed person, word or app makes it Important unless its app is Off. Calls count as
+// important while `calls` is on, as in effectiveRule.
+export function levelOf(rules, record, calls, important) {
+  const rule = effectiveRule(rules, record, calls);
+  if (rule === 'off') return 'off';
+  if (rule === 'through' || important) return 'important';
+  return rule === 'quiet' ? 'quiet' : 'normal';
+}
+
+// How many apps sit at each level, for the tiles over the app list. `apps` is knownApps().
+export function levelCounts(apps) {
+  const counts = { important: 0, normal: 0, quiet: 0, off: 0 };
+  for (const app of Array.isArray(apps) ? apps : []) counts[levelOfRule(app && app.rule)] += 1;
+  return counts;
+}
+
 // Whether a window from `hyprctl clients` covers the screen. Hyprland's fullscreen state is 0 for none,
 // 1 for maximised, 2 for fullscreen and 3 for both; a maximised window still shows the bar and is
 // ordinary work, so it never starts Do not disturb. Older Hyprland reports a boolean with a separate
@@ -133,6 +174,7 @@ export function focusSettings(preferences) {
     from: isTime(value.focusFrom) ? value.focusFrom : focusDefaults.focusFrom,
     to: isTime(value.focusTo) ? value.focusTo : focusDefaults.focusTo,
     summary: flag('focusSummary'),
+    dndMode: dndModes.includes(value.dndMode) ? value.dndMode : focusDefaults.dndMode,
   };
 }
 

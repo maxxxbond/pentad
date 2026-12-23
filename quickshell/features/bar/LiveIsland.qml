@@ -209,9 +209,11 @@ Item {
     readonly property real dropProgress: dropProgressEase.value
     PentadEasedValue { id: dropProgressEase; to: root.dropView ? 1 : 0 }
     onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = ''; shownDropOwner = '' }
-    // Where the card hangs from: the middle and width of its place in the island.
-    readonly property real dropAnchorWidth: shownDropOwner === 'side' ? sideWidth : mainWidth
-    readonly property real dropAnchorCentre: shownDropOwner === 'side' ? sideX + sideWidth / 2 : mainX + mainWidth / 2
+    // Where the card hangs from: always the middle of the island with its bubble, so a card never
+    // slides out under the bubble; the bubble it belongs to lights up instead.
+    readonly property real dropAnchorWidth: mainWidth + sideRoom
+    readonly property real dropAnchorCentre: mainX + (mainWidth + sideRoom) / 2
+    readonly property bool sideOwnsCard: shownDropOwner === 'side' && dropProgress > 0
     signal activated()
     // The island's own action, the same from the compact island and from its card's button.
     // `part` says which place was pressed: 'main' (the default) or 'side', the bubble.
@@ -617,7 +619,7 @@ Item {
             objectName: 'island-side-capsule'
             anchors.fill: parent
             radius: Metrics.radiusPill
-            color: root.sideHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            color: root.sideHovered || root.sideOwnsCard ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
             scale: root.sideTransient ? root.arrivalScale : 1
             Behavior on color { ColorAnimation { duration: Motion.state } }
         }
@@ -749,6 +751,12 @@ Item {
         presentation: root.shownDrop
         onPressed: button => root.press(button, root.shownDropOwner)
         onWheelMoved: wheel => root.handleWheel(wheel, root.shownDropOwner)
-        onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner, true)
+        onActionRequested: id => root.cardAction(id)
+    }
+    // The card's buttons: its own action runs like a press on the island; Notifications opens what
+    // waited (logic/island-activities.mjs cardOf).
+    function cardAction(id) {
+        if (id === 'notifications') activityState.openMissed();
+        else press(Qt.LeftButton, shownDropOwner, true);
     }
 }

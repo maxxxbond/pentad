@@ -5,8 +5,10 @@ import { duration } from './focus-session.mjs';
 import { causeText } from './game-diagnostics.mjs';
 
 // How long a passing event (a charger plugged in, a device connected) holds the island before the
-// island goes back to what it showed.
-export const TRANSIENT_MS = 3200;
+// island goes back to what it showed: 6 s, or 8 s when its card has something to press. The pointer on
+// the island or its card holds it longer (IslandActivityState).
+export const TRANSIENT_MS = 6000;
+export const ACTION_MS = 8000;
 
 const percentOf = value => Number.isFinite(value) ? Math.round(Math.max(0, Math.min(100, value))) : null;
 
@@ -64,20 +66,20 @@ export function gamepadDevices(names, bluetoothDevices) {
   return devices;
 }
 
-// A result with a file to open (a saved clip or recording) stays longer, so there is time to press it.
-export const FILE_RESULT_MS = 6000;
-
-// A play time reminder holds a little longer, as the bar comes back over the game only for it.
-export const REMINDER_MS = 8000;
-
-// The summary after a game holds longest: it has the most to read.
-export const SUMMARY_MS = 12000;
+// Older names for the two times: a result with a file to open, a play time reminder and the summary
+// after a game all follow the card's rule now.
+export const FILE_RESULT_MS = ACTION_MS;
+export const REMINDER_MS = TRANSIENT_MS;
+export const SUMMARY_MS = ACTION_MS;
 
 export function transientMs(event) {
-  if (event && event.kind === 'game-reminder') return REMINDER_MS;
-  if (event && (event.kind === 'game-summary' || event.kind === 'game-week')) return SUMMARY_MS;
-  if (event && event.kind === 'game-friends') return REMINDER_MS;
-  return event && event.kind === 'tool-result' && (event.path || event.wifi) ? FILE_RESULT_MS : TRANSIENT_MS;
+  if (!event) return TRANSIENT_MS;
+  // The week in games and friends who are playing have the most to read; a result with a file or a
+  // network to join has something to press.
+  if (event.kind === 'game-week' || event.kind === 'game-friends') return ACTION_MS;
+  if (event.kind === 'tool-result' && (event.path || event.wifi)) return ACTION_MS;
+  const view = activityPresentation(event);
+  return view && view.card && (view.card.primary || view.card.secondary) ? ACTION_MS : TRANSIENT_MS;
 }
 
 // Game mode's play time reminder ('break' or 'late') after `played` seconds of play.
@@ -232,10 +234,22 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
 
 // The compact island reads the same process rows as the panel. Give it its own array: it can omit
 // kinds shown by other widgets and put an unexpired notice first without changing the panel's list.
+// A passing event comes first. While the summary after a game shows, what waited during the game rides in it as its count (`missed`) instead
+// of a card of its own.
 export function compactIslandActivities(processes, transient, now = 0, elsewhere = []) {
   const hidden = Array.isArray(elsewhere) && elsewhere.length ? elsewhere : null;
-  const list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
-  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) list.unshift(transient);
+  let list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
+  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) {
+    let shown = transient;
+    if (transient.kind === 'game-summary') {
+      const missed = list.find(item => item.kind === 'game-missed');
+      if (missed) {
+        shown = Object.assign({}, transient, { missed: missed.count });
+        list = list.filter(item => item !== missed);
+      }
+    }
+    list.unshift(shown);
+  }
   return list;
 }
 
@@ -332,6 +346,7 @@ export function activityPresentation(activity, text = english, plural = englishP
   Object.assign(view, { value: view.value !== undefined ? view.value : compactValue(activity), action: view.hoverTitle || '',
     rim: activityRim(activity, view) });
   view.more = capsuleText(activity, view, text);
+  view.card = cardOf(activity, view, text, plural);
   view.drops = view.more !== '' || view.action !== '';
   return inlineActivity(activity) ? Object.assign(view, { inline: true }) : view;
 }
@@ -385,6 +400,56 @@ export function compactValue(activity) {
     case 'meeting': return activity.title.length > 20 ? activity.title.slice(0, 19).replace(/\s+$/, '') + '…' : activity.title;
     default: return '';
   }
+}
+
+// The card under the island (IslandCard), one layout for every activity: a header with the icon, a
+// title and a quiet fact at its end (`meta`), at most two lines of text, and at most two buttons:
+// `secondary` ({ id, label }) and `primary` (the activity's own action, id 'primary').
+function cardOf(activity, view, text, plural) {
+  const card = { icon: view.icon, tone: view.tone, title: String(view.title || ''), meta: '', lines: [],
+    primary: view.action ? { id: 'primary', label: view.action } : null, secondary: null };
+  const line = value => { if (value && card.lines.length < 2) card.lines.push(String(value)); };
+  const notifications = count => ({ id: 'notifications', label: text('Notifications {count}', { count }) });
+  switch (activity.kind) {
+    case 'game':
+      card.meta = formatTimer(activity.elapsedSeconds);
+      line(activity.waiting > 0 ? plural(activity.waiting, '{count} notification is waiting', '{count} notifications are waiting')
+        : text('In the background'));
+      if (activity.count > 1) line(text('Game {position} of {count}', { position: activity.position, count: activity.count }));
+      if (activity.waiting > 0) card.secondary = notifications(activity.waiting);
+      break;
+    case 'game-missed':
+      card.meta = activity.played >= 60 ? duration(activity.played, text) : '';
+      line(activity.apps.slice(0, 3).join(', '));
+      break;
+    case 'meeting':
+      card.meta = view.detail;
+      line(activity.service ? text('On {service}', { service: activity.service }) : '');
+      break;
+    case 'game-summary': {
+      card.title = activity.title + ' · ' + duration(activity.played, text);
+      const speed = [];
+      if (activity.fps > 0) speed.push(text('{fps} FPS', { fps: activity.fps }));
+      if (activity.low1 > 0) speed.push(text('1% low {fps}', { fps: activity.low1 }));
+      if (activity.temperature > 0) speed.push(text('GPU up to {degrees} °C', { degrees: activity.temperature }));
+      line(speed.join(', '));
+      if (activity.stutters > 0) line(causeText(activity.lagCause, activity.lagName, text));
+      if (activity.missed > 0) card.secondary = notifications(activity.missed);
+      card.primary = activity.captures > 0 ? { id: 'primary', label: text('Clips {count}', { count: activity.captures }) } : null;
+      break;
+    }
+    case 'timer':
+      card.meta = activity.status === 'finished' ? '' : formatTimer(activity.remainingSeconds);
+      line(activity.status === 'paused' ? text('Paused') : '');
+      break;
+    case 'tool':
+    case 'recolor':
+      break;
+    default:
+      // Only what the capsule had to say: a charger's percent is the island's own fact already.
+      if (view.more && view.detail && view.detail !== card.title) line(view.detail);
+  }
+  return card;
 }
 
 // What the capsule under the island says: only what the island does not, or ''.
