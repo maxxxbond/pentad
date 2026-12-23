@@ -204,6 +204,12 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property Backup backup: Backup {
+        config: container.config
+        filePicker: container.filePicker
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property DragMotion dragMotion: DragMotion {
         config: container.config
         preview: container.preview
