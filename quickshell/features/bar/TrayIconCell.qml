@@ -19,13 +19,13 @@ Item {
     property bool attention: !!trayService && typeof trayService.needsAttention === "function"
         && trayService.needsAttention(itemId)
     readonly property string attentionLabel: attention
-        ? (typeof services.text === "function" ? services.text("Needs attention") : "Needs attention") : ""
+        ? (services && typeof services.text === "function" ? services.text("Needs attention") : "Needs attention") : ""
     readonly property string appDetail: nativeItem && nativeItem.tooltipDescription ? nativeItem.tooltipDescription : ""
     // The drawer hangs the menu from the icon's own well (TrayWidget), in the well's colour.
     property string menuPlacement: "below"
     property color menuFill: Theme.tokens.surface
     property var testMenuEntries: null
-    readonly property var trayService: services.tray || null
+    readonly property var trayService: services ? services.tray || null : null
     readonly property var nativeItem: trayService ? trayService.nativeItemFor(itemId) : null
     readonly property bool symbolicSource: !!nativeItem && String(nativeItem.icon).indexOf('-symbolic') >= 0
     readonly property bool showingColor: iconMode === "color"
@@ -64,7 +64,7 @@ Item {
         id: menuPopup
         objectName: "tray-context-menu"
         anchorItem: cell
-        manager: cell.services.popups || null
+        manager: cell.services ? cell.services.popups || null : null
         services: cell.services
         menuHandle: cell.nativeItem && cell.nativeItem.hasMenu ? cell.nativeItem.menu : null
         entriesOverride: cell.testMenuEntries
