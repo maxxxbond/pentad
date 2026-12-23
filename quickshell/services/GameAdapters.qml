@@ -36,6 +36,19 @@ QtObject {
     property var runProblems: ({})
     // The event as JSON text: a JS object through a signal reaches other files as a QVariant.
     signal moment(string event)
+    // The numbers each adapter keeps for the game it runs for (adapter id → { items, card }), from the
+    // start of the game until it is started again, so the summary after it can still show them.
+    property var stats: ({})
+    function setStats(id, value) {
+        const next = Object.assign({}, stats);
+        if (value) next[id] = value;
+        else delete next[id];
+        stats = next;
+    }
+    // The stats of the adapter for an open game, or null (logic/game-adapters.mjs statsForGame).
+    function statsFor(key, windowClass) {
+        return Rules.statsForGame(adapters, stats, key, windowClass);
+    }
 
     function request(payload, done) {
         const finish = typeof done === "function" ? done : function() {};
@@ -136,11 +149,14 @@ QtObject {
                         const parsed = Rules.parseRunLine(line);
                         if (!parsed) return;
                         if (parsed.event) root.moment(JSON.stringify(parsed.event));
+                        else if (parsed.stats) root.setStats(String(runner.modelData), parsed.stats);
                         else if (parsed.problem) root.setProblem(String(runner.modelData), parsed.problem);
                     }
                 }
                 stderr: SplitParser {}
             }
+            // A new game session starts its numbers again.
+            Component.onCompleted: root.setStats(String(modelData), null)
             Component.onDestruction: process.running = false
         }
     }

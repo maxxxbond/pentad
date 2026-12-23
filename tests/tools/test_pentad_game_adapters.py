@@ -61,9 +61,18 @@ def log_manifest(**changes):
     return manifest
 
 
-def gsi(round_number, kills, *, steam=ME, phase="live", health=100, mvps=0):
+def gsi(round_number, kills, *, steam=ME, phase="live", health=100, mvps=0, total=0, deaths=0):
     return {"provider": {"steamid": ME}, "map": {"phase": "live", "round": round_number}, "round": {"phase": phase},
-            "player": {"steamid": steam, "state": {"health": health, "round_kills": kills}, "match_stats": {"mvps": mvps}}}
+            "player": {"steamid": steam, "state": {"health": health, "round_kills": kills},
+                       "match_stats": {"mvps": mvps, "kills": total, "deaths": deaths}}}
+
+
+CS2_STATS = [
+    {"id": "kills", "label": "Kills", "labels": {"uk": "Вбивства"}, "value": "player.match_stats.kills"},
+    {"id": "deaths", "label": "Deaths", "value": "player.match_stats.deaths"},
+    {"id": "best_round", "label": "Best round", "value": "player.state.round_kills", "keep": "max"},
+    {"id": "aces", "label": "Aces", "when": "rises(player.state.round_kills) && player.state.round_kills == 5", "keep": "count"},
+]
 
 
 class ConditionTests(unittest.TestCase):
@@ -142,6 +151,33 @@ class ManifestTests(unittest.TestCase):
         self.refused(cs2_manifest(rules=[dict(rule, match="x")]))
         self.refused(cs2_manifest(rules=[rule, rule]))
 
+    def test_stats_and_the_card(self):
+        checked = rules.validate(cs2_manifest(stats=CS2_STATS, card=["kills", "aces"]))
+        self.assertEqual([stat["id"] for stat in checked["stats"]], ["kills", "deaths", "best_round", "aces"])
+        self.assertEqual(checked["stats"][0]["labels"], {"uk": "Вбивства"})
+        self.assertEqual(checked["card"], ["kills", "aces"])
+        # Without a card the first three stats are on it.
+        self.assertEqual(rules.validate(cs2_manifest(stats=CS2_STATS))["card"], ["kills", "deaths", "best_round"])
+        self.assertEqual(rules.validate(cs2_manifest())["stats"], [])
+        stat = CS2_STATS[0]
+        self.refused(cs2_manifest(stats=[dict(stat, id="kills") for _ in range(2)]))
+        self.refused(cs2_manifest(stats=[dict(stat, id=f"s{index}") for index in range(7)]))
+        self.refused(cs2_manifest(stats=[dict(stat, label="A label much longer than the card has room for")]))
+        self.refused(cs2_manifest(stats=[dict(stat, labels={"Ukrainian": "Вбивства"})]))
+        self.refused(cs2_manifest(stats=[dict(stat, labels={"uk": "x\u001b[31m"})]))
+        self.refused(cs2_manifest(stats=[dict(stat, keep="average")]))
+        self.refused(cs2_manifest(stats=[dict(stat, keep="count")]))
+        self.refused(cs2_manifest(stats=[{"id": "x", "label": "X"}]))
+        self.refused(cs2_manifest(stats=[dict(stat, value="player.name(")]))
+        self.refused(cs2_manifest(stats=[dict(stat, match="kills")]))
+        self.refused(cs2_manifest(stats=[dict(stat, script="x")]))
+        self.refused(cs2_manifest(stats=CS2_STATS, card=["kills", "kills"]))
+        self.refused(cs2_manifest(stats=CS2_STATS, card=["kills", "deaths", "aces", "best_round"]))
+        self.refused(cs2_manifest(stats=CS2_STATS, card=["headshots"]))
+        # Stats read what the sources already give: they ask for nothing new.
+        self.assertEqual(rules.permissions_hash(rules.validate(cs2_manifest())),
+                         rules.permissions_hash(rules.validate(cs2_manifest(stats=CS2_STATS))))
+
     def test_permissions_follow_the_sources_only(self):
         first = rules.validate(cs2_manifest())
         kinds = [item["kind"] for item in rules.permissions(first)]
@@ -179,6 +215,34 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(engine.feed("log", "[CHAT] Alex has reached the goal [Into Fire]", 1), [])
         found = engine.feed("log", "[CHAT] Steve has reached the goal [Into Fire]", 2)
         self.assertEqual([(e["rule"], e["label"]) for e in found], [("goal", "Into Fire")])
+
+    def test_stats_keep_the_last_the_most_and_a_count_for_the_player_only(self):
+        engine = rules.Engine(cs2_manifest(stats=CS2_STATS, card=["kills", "aces"]))
+        self.assertIsNone(engine.take_stats())
+        engine.feed("gsi", gsi(1, 0, total=3, deaths=1), 0, catch_up=True)
+        self.assertIsNone(engine.take_stats(), "what came before Pentad listened counts for nothing")
+        engine.feed("gsi", gsi(1, 2, total=5, deaths=1), 1)
+        engine.feed("gsi", gsi(1, 5, total=8, deaths=1), 2)
+        engine.feed("gsi", gsi(2, 9, total=40, steam=MATE), 3)
+        engine.feed("gsi", gsi(2, 1, total=9, deaths=2), 4)
+        numbers = engine.take_stats()
+        self.assertEqual({item["id"]: item["value"] for item in numbers["items"]},
+                         {"kills": 9, "deaths": 2, "best_round": 5, "aces": 1})
+        self.assertEqual(numbers["card"], ["kills", "aces"])
+        self.assertEqual(numbers["items"][0], {"id": "kills", "label": "Kills", "labels": {"uk": "Вбивства"}, "value": 9})
+        self.assertIsNone(engine.take_stats(), "only a change is sent again")
+        engine.feed("gsi", gsi(2, 1, total=9, deaths=2), 5)
+        self.assertIsNone(engine.take_stats())
+
+    def test_log_stats_count_matching_lines(self):
+        manifest = log_manifest(stats=[{"id": "goals", "label": "Goals", "keep": "count",
+                                        "match": "\\[CHAT\\] (?P<who>\\w{1,16}) has reached the goal", "when": "m.who == vars.player"}])
+        engine = rules.Engine(manifest)
+        engine.feed("log", "[main/INFO]: Setting user: Steve", 0, catch_up=True)
+        engine.feed("log", "[CHAT] Steve has reached the goal [A]", 1)
+        engine.feed("log", "[CHAT] Alex has reached the goal [A]", 2)
+        engine.feed("log", "[CHAT] Steve has reached the goal [B]", 3)
+        self.assertEqual(engine.take_stats()["items"][0]["value"], 2)
 
     def test_labels_are_short_plain_text(self):
         manifest = log_manifest(rules=[{"id": "x", "match": "says (?P<text>.{1,200})", "emit": {"kind": "custom", "label": "{m.text}", "weight": 1}}])
@@ -362,6 +426,25 @@ class RunTests(Fixture):
         found = self.lines(out, 2)
         self.assertEqual(found[1]["event"]["rule"], "ace")
         self.assertEqual(found[1]["event"]["adapter"], "someone.cs2")
+
+    def test_stats_are_sent_when_they_change(self):
+        logs = self.base / "home" / "game" / "logs"
+        logs.mkdir(parents=True)
+        latest = logs / "latest.log"
+        latest.write_text("Setting user: Steve\n")
+        local = self.base / "data" / "pentad" / "adapters" / "someone.minecraft"
+        local.mkdir(parents=True)
+        manifest = log_manifest(stats=[{"id": "goals", "label": "Goals", "keep": "count",
+                                        "match": "\\[CHAT\\] (?P<who>\\w{1,16}) has reached the goal", "when": "m.who == vars.player"}])
+        (local / "manifest.json").write_text(json.dumps(manifest))
+        self.assertTrue(self.request(operation="prepare", id="someone.minecraft")["ok"])
+        out = self.start("someone.minecraft")
+        with latest.open("a") as handle:
+            handle.write("[CHAT] Steve has reached the goal [A]\n")
+        found = self.lines(out, 3)
+        stats = [line["stats"] for line in found if "stats" in line]
+        self.assertEqual(stats, [{"items": [{"id": "goals", "label": "Goals", "labels": {}, "value": 1}], "card": ["goals"],
+                                  "adapter": "someone.minecraft"}])
 
     def test_a_log_is_followed_across_a_new_file(self):
         logs = self.base / "home" / "game" / "logs"
@@ -552,6 +635,16 @@ class AuthorTests(unittest.TestCase):
             out = io.StringIO()
             self.assertEqual(adapters.check(root, out), 0)
             self.assertIn("Adds a settings file", out.getvalue())
+            # A sample can also say what the stats are at its end.
+            (root / "manifest.json").write_text(json.dumps(cs2_manifest(stats=CS2_STATS)))
+            (root / "fixtures" / "three.expected.json").write_text(json.dumps([{"rule": "3k", "kind": "multikill", "label": "3 kills"}]))
+            (root / "fixtures" / "three.stats.json").write_text(json.dumps({"kills": 0, "deaths": 0, "best_round": 3}))
+            out = io.StringIO()
+            self.assertEqual(adapters.test(root, out), 0, out.getvalue())
+            (root / "fixtures" / "three.stats.json").write_text(json.dumps({"kills": 4}))
+            out = io.StringIO()
+            self.assertEqual(adapters.test(root, out), 1)
+            self.assertIn("three.stats.json", out.getvalue())
 
 
 if __name__ == "__main__":

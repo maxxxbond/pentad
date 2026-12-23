@@ -369,3 +369,17 @@ test('a long screenshot shows on the island while it is taken, and a press finis
   assert.equal(stitching.busy, true);
   assert.equal(stitching.action, '');
 });
+
+test('a game adapter\'s numbers show on the game card and in the summary after it', () => {
+  const stats = [{ label: 'Kills', value: '23' }, { label: 'Deaths', value: '11' }, { label: 'Aces', value: '1' }, { label: 'MVP', value: '4' }];
+  const [game] = islandProcesses({ game: { title: 'CS2', elapsedSeconds: 600, position: 1, count: 1, waiting: 2, stats } });
+  assert.equal(game.stats.length, 3);
+  const card = activityPresentation(game).card;
+  assert.deepEqual(card.lines, ['Kills 23 · Deaths 11 · Aces 1', '2 notifications are waiting']);
+  const summary = gameSummaryEvent({ kind: 'game-summary', title: 'CS2', played: 4800, fps: 144, low1: 48, stats: stats.slice(0, 2) });
+  assert.deepEqual(summary.stats, [{ label: 'Kills', value: '23' }, { label: 'Deaths', value: '11' }]);
+  const lines = activityPresentation(Object.assign({}, summary, { stutters: 3, lagCause: 'cpu', lagName: '' })).card.lines;
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0], 'Kills 23 · Deaths 11');
+  assert.equal(gameSummaryEvent({ kind: 'game-summary', title: 'CS2', played: 4800 }).stats, undefined);
+});

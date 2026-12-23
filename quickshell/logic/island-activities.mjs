@@ -93,6 +93,18 @@ export function gamePlayedEvent(title, played) {
   return title ? { kind: 'game-played', title: String(title), played: Math.max(0, Math.floor(Number(played) || 0)) } : null;
 }
 
+// At most three of a game adapter's numbers, as plain { label, value } text.
+function statLinesOf(stats) {
+  if (!Array.isArray(stats)) return [];
+  return stats.filter(item => item && item.label && item.value !== undefined).slice(0, 3)
+    .map(item => ({ label: String(item.label).slice(0, 24), value: String(item.value).slice(0, 12) }));
+}
+
+// One line of a game adapter's numbers on the card: "Kills 23 · Deaths 11".
+function statsText(stats) {
+  return Array.isArray(stats) ? stats.map(item => item.label + ' ' + item.value).join(' · ') : '';
+}
+
 // The summary after a game (logic/game-hub.mjs sessionSummary) as a passing event.
 export function gameSummaryEvent(summary) {
   if (!summary || summary.kind !== 'game-summary' || !summary.title) return null;
@@ -100,6 +112,9 @@ export function gameSummaryEvent(summary) {
     captures: Math.max(0, Math.floor(summary.captures || 0)) };
   for (const key of ['fps', 'low1', 'temperature', 'peak', 'highlights', 'stutters'])
     if (Number.isFinite(summary[key]) && summary[key] > 0) event[key] = Math.floor(summary[key]);
+  // The numbers the game's adapter kept: [{ label, value }] (logic/game-adapters.mjs statLines).
+  const stats = statLinesOf(summary.stats);
+  if (stats.length) event.stats = stats;
   // Why it stuttered (logic/game-diagnostics.mjs summaryFacts).
   if (event.stutters > 0 && typeof summary.lagCause === 'string')
     Object.assign(event, { lagCause: summary.lagCause, lagName: String(summary.lagName || '') });
@@ -207,6 +222,8 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
     const activity = { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)),
       position: Math.max(1, Math.min(count, Math.floor(game.position || 1))), count };
     if (game.waiting > 0) activity.waiting = Math.floor(game.waiting);
+    const stats = statLinesOf(game.stats);
+    if (stats.length) activity.stats = stats;
     list.push(activity);
   }
   if (missed && missed.count > 0)
@@ -408,11 +425,14 @@ export function compactValue(activity) {
 function cardOf(activity, view, text, plural) {
   const card = { icon: view.icon, tone: view.tone, title: String(view.title || ''), meta: '', lines: [],
     primary: view.action ? { id: 'primary', label: view.action } : null, secondary: null };
-  const line = value => { if (value && card.lines.length < 2) card.lines.push(String(value)); };
+  // The summary after a game has room for a third line, for a game adapter's numbers.
+  const room = activity.kind === 'game-summary' && activity.stats ? 3 : 2;
+  const line = value => { if (value && card.lines.length < room) card.lines.push(String(value)); };
   const notifications = count => ({ id: 'notifications', label: text('Notifications {count}', { count }) });
   switch (activity.kind) {
     case 'game':
       card.meta = formatTimer(activity.elapsedSeconds);
+      line(statsText(activity.stats));
       line(activity.waiting > 0 ? plural(activity.waiting, '{count} notification is waiting', '{count} notifications are waiting')
         : text('In the background'));
       if (activity.count > 1) line(text('Game {position} of {count}', { position: activity.position, count: activity.count }));
@@ -428,6 +448,7 @@ function cardOf(activity, view, text, plural) {
       break;
     case 'game-summary': {
       card.title = activity.title + ' · ' + duration(activity.played, text);
+      line(statsText(activity.stats));
       const speed = [];
       if (activity.fps > 0) speed.push(text('{fps} FPS', { fps: activity.fps }));
       if (activity.low1 > 0) speed.push(text('1% low {fps}', { fps: activity.low1 }));
