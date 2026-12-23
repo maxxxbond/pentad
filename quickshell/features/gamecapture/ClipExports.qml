@@ -106,6 +106,8 @@ Item {
                         anchors.fill: parent
                         visible: row.active
                         progress: row.modelData.progress
+                        accessibleName: root.kindLabel(row.modelData.kind)
+                        Accessible.description: root.stateLabel(row.modelData)
                     }
                     PentadIcon {
                         rasterScale: root.zoom

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { widgetSteps, buildPlacement, registryFromCatalog } from '../../quickshell/logic/settings-widget-flow.mjs';
+import { widgetSteps, buildPlacement, registryFromCatalog, widgetDescription } from '../../quickshell/logic/settings-widget-flow.mjs';
 import { createFlow, setDraft, canContinue, next } from '../../quickshell/logic/settings-flow.mjs';
 import { defaultWidgets, parseDocument, slots } from '../../quickshell/logic/config.mjs';
 
@@ -89,4 +89,13 @@ test('registryFromCatalog maps Plugins.catalog entries', () => {
   const catalog = { 'pentad.tools': { manifest: { id: 'pentad.tools', name: 'Tools', allowedSlots: ['tools'] }, builtin: true } };
   assert.deepEqual(registryFromCatalog(catalog), [{ id: 'pentad.tools', name: 'Tools', allowedSlots: ['tools'], settingsFields: [], defaults: {} }]);
   assert.deepEqual(registryFromCatalog(null), []);
+});
+
+test('chooser descriptions use bundled copy or a declared external category without guessing', () => {
+  assert.equal(widgetDescription({ builtin: true, manifest: { id: 'pentad.weather' } }), 'See the local forecast');
+  assert.equal(widgetDescription({ builtin: false, manifest: { id: 'pentad.weather' } }), '');
+  assert.equal(widgetDescription({ manifest: { id: 'some.pdf', tool: { category: 'Documents' } } }), 'Documents');
+  assert.equal(widgetDescription({ builtin: true, manifest: { id: 'constructor' } }), '');
+  assert.equal(widgetDescription({ manifest: { id: 'some.undefined', description: 'Not part of this contract' } }), '');
+  assert.equal(widgetDescription(null), '');
 });

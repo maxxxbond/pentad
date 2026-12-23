@@ -10,6 +10,7 @@ import "../../logic/game-library.mjs" as Library
 // viewer (PictureViewer.qml), both here in the hub and both worked by the gamepad too.
 HubTab {
     id: root
+    readonly property bool compact: width < 720
     // The folder of one game ('' for all), from the chips or the library's Clips button.
     property string game: ''
     signal closeRequested
@@ -19,15 +20,29 @@ HubTab {
     readonly property var shownCaptures: Library.capturesOf(capture.captures, game)
     // One tile per clip: its trimmed, vertical, 10 MB and GIF versions fold into it (Rules.groupVersions).
     readonly property var gameGroups: Rules.groupVersions(shownCaptures)
-    // What game adapters caught ('3 kills', 'Ace'): a tag on the tile and a second row of chips that
+    // What game adapters caught ('3 kills', 'Ace'): a caption on the tile and a second row of chips that
     // keeps the clips with one of them ('' for all).
     property string tag: ''
     readonly property var moments: capture.moments || ({})
     readonly property var tags: Library.captureTags(gameGroups, moments)
     readonly property string shownTag: tags.some(item => item.tag === tag) ? tag : ''
     readonly property var shownGroups: Library.groupsTagged(gameGroups, moments, shownTag)
-    // The versions of the open clip, for the editor's switcher.
-    readonly property var editingVersions: editingPath ? Rules.versionsOf(capture.captures, editingPath) : []
+    // Compute before moment filtering so an identity doesn't change when a tag hides a namesake.
+    readonly property var cardNotes: Rules.replayLabelNotes(gameGroups.map(group => group.lead), root.cardLabel,
+        clip => {
+            const precise = root.whenLabel(clip.modified, true);
+            const size = root.sizeLabel(clip);
+            return [precise, size ? [precise, size].filter(Boolean).join('  ·  ') : ''];
+        }, count => root.t('Capture {count}', { count: count }))
+    // A sibling changes the selected path, not this group or its focusable delegates.
+    readonly property string editingGroup: editingPath ? Rules.versionKey(editingPath) : ''
+    readonly property var editingVersions: editingGroup ? Rules.versionsForKey(capture.captures, editingGroup) : []
+    readonly property var versionNotes: Rules.replayLabelNotes(editingVersions, clip => root.versionName(clip.path),
+        clip => {
+            const size = root.sizeLabel(clip);
+            const precise = root.whenLabel(clip.modified, true);
+            return [size, precise, size && precise ? size + '  ·  ' + precise : ''];
+        }, count => root.t('Version {count}', { count: count }))
     readonly property string editingPath: capture.editing
     readonly property var editingCapture: editingPath ? (capture.captures.find(item => item.path === editingPath) || {
             path: editingPath,
@@ -35,7 +50,9 @@ HubTab {
             modified: 0,
             bytes: 0
         }) : null
-    readonly property int columns: Math.max(2, Math.floor((width + Metrics.space4) / (300 + Metrics.space4)))
+    readonly property int columns: Math.max(2, Math.floor(compact
+        ? (width - 2 * Metrics.space2 + Metrics.space4) / (180 + Metrics.space4)
+        : (width + Metrics.space4) / (300 + Metrics.space4)))
     readonly property var chipItems: {
         const list = [];
         for (let index = 0; index < chips.count; index++)
@@ -76,12 +93,28 @@ HubTab {
             capture.editing = others[0].path;
         capture.trashCapture(path);
     }
-    function whenLabel(modified) {
+    function whenLabel(modified, seconds = false) {
         if (!(modified > 0))
             return '';
         const date = new Date(modified);
+        if (!Number.isFinite(date.getTime()))
+            return '';
+        const time = Qt.formatTime(date, seconds ? 'hh:mm:ss' : 'hh:mm');
         const today = Library.dayOf(new Date());
-        return Library.dayOf(date) === today ? Qt.formatTime(date, 'hh:mm') : date.toLocaleDateString(services.i18n ? services.i18n.locale : Qt.locale(), 'd MMM') + ' ' + Qt.formatTime(date, 'hh:mm');
+        return Library.dayOf(date) === today ? time : date.toLocaleDateString(services.i18n ? services.i18n.locale : Qt.locale(), 'd MMM') + ' ' + time;
+    }
+    function cardTitle(clip) {
+        return clip.game || root.kindLabel(clip.kind);
+    }
+    function cardLabel(clip) {
+        return [root.cardTitle(clip), root.whenLabel(clip.modified)].filter(Boolean).join('  ·  ');
+    }
+    function sizeLabel(clip) {
+        // The replay size formatter rounds up to 1 MB; avoid showing that for smaller files.
+        return clip.bytes >= 1000000 ? Rules.formatBytes(clip.bytes) : '';
+    }
+    function versionName(path) {
+        return root.madeLabel(path) || (Rules.captureKind(path) === 'gif' ? root.t('GIF') : root.t('Original'));
     }
     readonly property bool viewingPicture: !!editingCapture && Rules.isPicture(editingCapture.kind)
     readonly property var viewer: viewerLoader.item
@@ -139,6 +172,7 @@ HubTab {
         visible: !root.editingPath
         Flow {
             id: filters
+            objectName: 'game-replay-filters'
             anchors.left: parent.left
             anchors.right: actions.left
             anchors.rightMargin: Metrics.space4
@@ -168,6 +202,7 @@ HubTab {
         // The moments caught in these clips, most common first.
         Row {
             id: tagRow
+            objectName: 'game-replay-tags'
             anchors.left: parent.left
             anchors.right: actions.left
             anchors.rightMargin: Metrics.space4
@@ -207,18 +242,36 @@ HubTab {
                 iconRasterScale: root.zoom
                 id: reelButton
                 visible: !!root.services.gameHub
+                objectName: 'game-replay-make-highlight'
+                iconSource: root.compact ? root.icon('activity/movie-edit') : ''
                 leadingIcon: root.icon('activity/movie-edit')
                 text: root.services.gameHub && root.services.gameHub.reelState === 'working' ? root.t('Making highlights') : root.services.gameHub && root.services.gameHub.reelState === 'few' ? root.t('Not enough clips today') : root.t('Highlights of the day')
-                enabled: !!root.services.gameHub && root.services.gameHub.reelState !== 'working'
+                width: root.compact ? controlHeight : implicitWidth
+                requestedEnabled: !!root.services.gameHub && root.services.gameHub.reelState !== 'working'
+                pending: root.compact && !!root.services.gameHub && root.services.gameHub.reelState === 'working'
+                feedbackDescription: pending ? text : ''
+                PentadToolTip {
+                    anchorItem: reelButton
+                    text: reelButton.text
+                    visible: root.compact && (reelButton.hovered || reelButton.visualFocus)
+                }
                 onClicked: root.services.gameHub.makeReel()
                 HubFocusRing { shown: root.focusedItem === reelButton }
             }
             PentadButton {
                 iconRasterScale: root.zoom
                 id: folderButton
+                objectName: 'game-replay-open-folder'
+                iconSource: root.compact ? root.icon('tools/folder-open') : ''
                 leadingIcon: root.icon('tools/folder-open')
                 text: root.t('Open folder')
+                width: root.compact ? controlHeight : implicitWidth
                 enabled: root.capture.directory !== ''
+                PentadToolTip {
+                    anchorItem: folderButton
+                    text: folderButton.text
+                    visible: root.compact && (folderButton.hovered || folderButton.visualFocus)
+                }
                 onClicked: {
                     root.capture.showFolder();
                     root.closeRequested();
@@ -237,8 +290,9 @@ HubTab {
         }
         Flickable {
             id: grid
+            objectName: 'game-replay-grid'
             anchors.top: tagRow.bottom
-            anchors.topMargin: Metrics.space5
+            anchors.topMargin: root.compact ? Metrics.space2 : Metrics.space5
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -272,12 +326,16 @@ HubTab {
                         readonly property var capture: modelData.lead
                         readonly property int versionCount: modelData.versions.length
                         readonly property string tag: Library.tagOf(modelData, root.moments)
+                        readonly property string identity: root.cardNotes[tile.capture.path] || ''
                         signal clicked
                         width: tileFlow.tileWidth
-                        height: picture.height + Metrics.space2 + label.height
+                        height: picture.height + Metrics.space2 + caption.implicitHeight
                         onClicked: root.openCapture(tile.capture)
                         Accessible.role: Accessible.Button
-                        Accessible.name: root.kindLabel(tile.capture.kind) + ' ' + root.whenLabel(tile.capture.modified) + (tile.tag ? ', ' + tile.tag : '') + (tile.versionCount > 1 ? ', ' + root.plural(tile.versionCount, '{count} version', '{count} versions') : '')
+                        Accessible.name: [root.kindLabel(tile.capture.kind), tile.capture.game, tile.identity || root.whenLabel(tile.capture.modified),
+                            root.madeLabel(tile.capture.path), tile.tag,
+                            tile.versionCount > 1 ? root.plural(tile.versionCount, '{count} version', '{count} versions') : ''].filter(Boolean).join(', ')
+                        Accessible.onPressAction: tile.clicked()
                         ContinuousSurface {
                             rasterScale: root.zoom
                             id: picture
@@ -295,10 +353,19 @@ HubTab {
                             }
                             Image {
                                 id: thumb
+                                objectName: 'game-replay-thumbnail'
                                 anchors.fill: parent
                                 source: root.capture.thumbnailFor(tile.capture)
                                 sourceSize.width: Math.ceil(tileFlow.tileWidth * 2)
                                 fillMode: Image.PreserveAspectCrop
+                                // Only the requested width is specified in sourceSize. Once ready,
+                                // the implicit dimensions describe the decoded image; read them
+                                // once instead of binding fillMode back to Qt's image geometry.
+                                onStatusChanged: if (status === Image.Ready) Qt.callLater(updateFillMode)
+                                function updateFillMode() {
+                                    if (status === Image.Ready)
+                                        fillMode = implicitHeight > implicitWidth ? Image.PreserveAspectFit : Image.PreserveAspectCrop;
+                                }
                                 asynchronous: true
                                 cache: false
                             }
@@ -308,73 +375,23 @@ HubTab {
                                 anchors.top: parent.top
                                 anchors.margins: Metrics.space2
                                 visible: madeText.text !== ''
-                                width: madeText.implicitWidth + 2 * Metrics.space3
+                                width: Math.min(madeText.implicitWidth + 2 * Metrics.space3, Math.max(0, parent.width - 2 * Metrics.space2))
                                 height: Metrics.controlSmall
                                 radius: height / 2
                                 color: Theme.tokens.glass
                                 PentadText {
                                     id: madeText
                                     anchors.centerIn: parent
+                                    width: Math.max(0, parent.width - 2 * Metrics.space3)
                                     role: 'caption'
                                     solid: true
                                     color: Theme.tokens.onGlass
                                     text: root.madeLabel(tile.capture.path)
-                                    wrapMode: Text.NoWrap
-                                }
-                            }
-                            // What a game adapter caught in it.
-                            Rectangle {
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: Metrics.space2
-                                visible: tile.tag !== ''
-                                width: Math.min(tagText.implicitWidth + Metrics.panelIcon + Metrics.space1 + 2 * Metrics.space3, parent.width / 2)
-                                height: Metrics.controlSmall
-                                radius: height / 2
-                                color: Theme.tokens.glass
-                                PentadIcon {
-                                    id: tagIcon
-                                    rasterScale: root.zoom
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Metrics.space3 - 2
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    source: root.icon('activity/trophy')
-                                    pixelSize: Metrics.panelIcon
-                                    color: Theme.tokens.onGlass
-                                }
-                                PentadText {
-                                    id: tagText
-                                    anchors.left: tagIcon.right
-                                    anchors.leftMargin: Metrics.space1
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: Metrics.space3
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    role: 'caption'
-                                    solid: true
-                                    color: Theme.tokens.onGlass
-                                    text: tile.tag
+                                    textFormat: Text.PlainText
+                                    horizontalAlignment: Text.AlignHCenter
                                     elide: Text.ElideRight
                                     wrapMode: Text.NoWrap
-                                }
-                            }
-                            // How many versions were made of this clip.
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.bottom: parent.bottom
-                                anchors.margins: Metrics.space2
-                                visible: tile.versionCount > 1
-                                width: versionText.implicitWidth + 2 * Metrics.space3
-                                height: Metrics.controlSmall
-                                radius: height / 2
-                                color: Theme.tokens.glass
-                                PentadText {
-                                    id: versionText
-                                    anchors.centerIn: parent
-                                    role: 'caption'
-                                    solid: true
-                                    color: Theme.tokens.onGlass
-                                    text: root.plural(tile.versionCount, '{count} version', '{count} versions')
-                                    wrapMode: Text.NoWrap
+                                    Accessible.ignored: true
                                 }
                             }
                             // What a press does.
@@ -399,20 +416,72 @@ HubTab {
                             lift: true
                             shown: root.focusedItem === tile
                         }
-                        PentadText {
-                            id: label
+                        Column {
+                            id: caption
                             anchors.top: picture.bottom
                             anchors.topMargin: Metrics.space2
                             width: parent.width
-                            role: 'body'
-                            solid: true
-                            color: Theme.tokens.textMuted
-                            text: (tile.capture.game ? tile.capture.game : root.kindLabel(tile.capture.kind)) + '  ·  ' + root.whenLabel(tile.capture.modified)
-                            elide: Text.ElideRight
-                            wrapMode: Text.NoWrap
+                            spacing: Metrics.space1
+                            PentadText {
+                                width: parent.width
+                                role: 'body'
+                                solid: true
+                                color: Theme.tokens.text
+                                text: tile.identity !== '' ? root.cardTitle(tile.capture) : root.cardLabel(tile.capture)
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                                Accessible.ignored: true
+                            }
+                            PentadText {
+                                objectName: 'game-replay-identity-detail'
+                                visible: text !== ''
+                                width: parent.width
+                                role: 'caption'
+                                solid: true
+                                color: Theme.tokens.textMuted
+                                text: tile.identity
+                                textFormat: Text.PlainText
+                                elide: Text.ElideLeft
+                                wrapMode: Text.NoWrap
+                                Accessible.ignored: true
+                            }
+                            Item {
+                                id: metadata
+                                objectName: 'game-replay-tile-metadata'
+                                visible: tile.tag !== '' || tile.versionCount > 1
+                                width: parent.width
+                                height: visible ? Math.max(moment.height, versions.height) : 0
+                                // Secondary facts share the caption; neither covers the frame.
+                                PentadText {
+                                    id: moment
+                                    visible: text !== ''
+                                    width: Math.max(0, versions.visible ? versions.x - Metrics.space1 : parent.width)
+                                    role: 'caption'
+                                    color: Theme.tokens.textMuted
+                                    text: tile.tag
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    wrapMode: Text.NoWrap
+                                    Accessible.ignored: true
+                                }
+                                PentadText {
+                                    id: versions
+                                    visible: tile.versionCount > 1
+                                    x: moment.visible ? parent.width - width : 0
+                                    width: Math.min(implicitWidth, moment.visible ? parent.width / 2 : parent.width)
+                                    role: 'caption'
+                                    color: Theme.tokens.textMuted
+                                    text: root.plural(tile.versionCount, '{count} version', '{count} versions')
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    wrapMode: Text.NoWrap
+                                    Accessible.ignored: true
+                                }
+                            }
                         }
                         MouseArea {
-                            anchors.fill: picture
+                            anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onEntered: root.focusOn(tile)
@@ -443,10 +512,12 @@ HubTab {
         ClipEditor {
             services: root.services
             zoom: root.zoom
+            viewportHeight: root.height
             capture: root.editingCapture
             presented: root.presented
             versions: root.editingVersions
-            versionLabel: path => root.madeLabel(path) || (Rules.captureKind(path) === 'gif' ? root.t('GIF') : root.t('Original'))
+            versionLabel: path => root.versionName(path)
+            versionClue: path => root.versionNotes[path] || ''
             autoplay: root.capture.editingPlays
             playFrom: root.capture.editingFrom || 0
             focusedItem: root.focusedItem

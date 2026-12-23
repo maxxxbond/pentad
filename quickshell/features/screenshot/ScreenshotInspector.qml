@@ -270,23 +270,22 @@ ContinuousSurface {
                     accessibleName: root.services.text('Color ') + modelData
                     helpText: ''
                     checked: current
+                    Accessible.checkable: true
+                    Accessible.checked: current
                     requestedEnabled: root.editable
-                    background: Item {}
+                    // Focus is a filled tile; the applied ink is marked inside the dot. They
+                    // look different even when focus is on another gray swatch.
+                    background: Rectangle {
+                        objectName: 'annotation-swatch-keyboard-focus'
+                        visible: swatchButton.visualFocus
+                        radius: Metrics.radiusSmall
+                        color: Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, 0.30))
+                    }
                     contentItem: Item {
                         implicitWidth: Metrics.exposedIcon
                         implicitHeight: Metrics.exposedIcon
-                        // The current colour wears a ring, the others a hairline edge.
                         Rectangle {
-                            anchors.centerIn: parent
-                            width: Metrics.controlSmall - 4
-                            height: width
-                            radius: width / 2
-                            color: 'transparent'
-                            border.width: 2
-                            border.color: Theme.tokens.text
-                            visible: swatchButton.current || swatchButton.visualFocus
-                        }
-                        Rectangle {
+                            id: inkDot
                             anchors.centerIn: parent
                             readonly property real diameter: swatchButton.hovered && !swatchButton.current ? Metrics.exposedIcon + 2 : Metrics.exposedIcon
                             width: diameter
@@ -296,15 +295,30 @@ ContinuousSurface {
                             border.width: 1
                             border.color: Theme.tokens.layerHandle
                             Behavior on width {
+                                enabled: !Theme.tokens.reducedMotion
                                 NumberAnimation {
                                     duration: Motion.short
                                     easing.type: Motion.easeStandard
                                 }
                             }
+                            PentadIcon {
+                                objectName: 'annotation-swatch-selected-check'
+                                anchors.centerIn: parent
+                                visible: swatchButton.current
+                                source: Qt.resolvedUrl('../../assets/icons/material/controls/check-symbolic.svg')
+                                pixelSize: Metrics.panelIcon - 2
+                                color: Theme.inkOn(swatchButton.modelData)
+                                Accessible.ignored: true
+                            }
                         }
                     }
+                    Keys.onReturnPressed: swatchButton.clicked()
+                    Keys.onEnterPressed: swatchButton.clicked()
                     onClicked: {
+                        const fromKeyboard = visualFocus;
                         root.colorChosen(modelData);
+                        if (fromKeyboard)
+                            colorChip.forceActiveFocus(Qt.TabFocusReason);
                         root.fold();
                     }
                 }

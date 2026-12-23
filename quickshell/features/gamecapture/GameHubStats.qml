@@ -184,7 +184,8 @@ HubTab {
                     required property int index
                     width: bars.barWidth
                     height: bars.height
-                    readonly property real share: root.week.peak > 0 ? modelData.seconds / root.week.peak : 0
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: dayName.text + ": " + (amount.text || (root.counting ? root.short(0) : '—'))
                     PentadText {
                         id: amount
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -193,16 +194,32 @@ HubTab {
                         role: 'caption'
                         solid: true
                         color: Theme.tokens.textMuted
-                        text: day.modelData.seconds >= 60 ? root.short(day.modelData.seconds) : ''
+                        text: day.modelData.seconds >= 60 ? root.short(day.modelData.seconds)
+                            : day.modelData.seconds > 0 ? root.t('{seconds} s', {seconds: day.modelData.seconds}) : ''
+                        Accessible.ignored: true
                     }
                     Rectangle {
                         id: bar
+                        objectName: 'game-hub-day-bar-' + day.index
                         anchors.bottom: dayName.top
                         anchors.bottomMargin: Metrics.space2
                         width: parent.width
-                        height: Math.max(4, day.share * (parent.height - dayName.height - amount.height - 3 * Metrics.space2))
+                        height: Library.dayBarHeight(day.modelData.seconds, root.week.peak,
+                            parent.height - dayName.height - amount.height - 3 * Metrics.space2, Metrics.space1)
+                        visible: height > 0
                         radius: Metrics.radiusSmall
-                        color: day.index === 6 ? Theme.tokens.accent : day.modelData.seconds > 0 ? Qt.alpha(Theme.tokens.accent, 0.55) : Theme.tokens.layerWell
+                        color: day.index === 6 ? Theme.tokens.accent : Qt.alpha(Theme.tokens.accent, 0.55)
+                        Accessible.ignored: true
+                    }
+                    // A neutral baseline tick locates an empty day without plotting phantom minutes.
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: bar.bottom
+                        width: Math.min(parent.width, Metrics.space3)
+                        height: 1
+                        visible: !bar.visible
+                        color: Theme.tokens.layerHandle
+                        Accessible.ignored: true
                     }
                     PentadText {
                         id: dayName
@@ -210,7 +227,9 @@ HubTab {
                         anchors.horizontalCenter: parent.horizontalCenter
                         role: 'caption'
                         solid: true
-                        color: day.index === 6 ? Theme.tokens.textStrong : Theme.tokens.textMuted
+                        font.weight: day.index === 6 ? Font.DemiBold : Font.Normal
+                        color: day.index === 6 ? Theme.tokens.accent : Theme.tokens.textMuted
+                        Accessible.ignored: true
                         text: {
                             const parts = day.modelData.day.split('-').map(Number);
                             return day.index === 6 ? root.t('Today') : new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(root.locale, 'ddd');

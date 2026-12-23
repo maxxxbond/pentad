@@ -143,6 +143,16 @@ function playFor(playTime, key, title, today) {
   return { total, week, today: whole(days[today]) };
 }
 
+// A stopped counter can still have a real recorded history; an unobserved zero isn't a claim
+// that the game was never played. The ordinary duration labels retain their rounding.
+export function playHistoryLabel(tr, seconds, tracking) {
+  if (!Number.isFinite(seconds) || seconds < 0 || (seconds === 0 && !tracking)) return '—';
+  const t = orEnglish(tr);
+  if (seconds > 0 && seconds < 60) return t.text('<1 min');
+  const parts = durationParts(seconds);
+  return parts.hours > 0 ? t.text('{hours} h {minutes} min', parts) : t.text('{minutes} min', parts);
+}
+
 function clipsFor(captures, title) {
   const wanted = normalTitle(title);
   return wanted ? (Array.isArray(captures) ? captures : []).filter(capture => isObject(capture) && normalTitle(capture.game) === wanted).length : 0;
@@ -196,19 +206,28 @@ export const needsAnticheat = game => isObject(game) && ANTICHEAT_GAMES.has(norm
 // What such a game is missing, as a short list ("Secure Boot, Kernel signed for Easy Anti-Cheat"),
 // or '' when nothing is known to be missing.
 // `report` is the helper's JSON: { ready, checks: [{ id, state, label, detail }] }.
-export function anticheatMissing(tr, game, report) {
-  if (!needsAnticheat(game) || !isObject(report) || report.ready !== false || !Array.isArray(report.checks)) return '';
+function unmetChecks(game, report) {
+  if (!needsAnticheat(game) || !isObject(report) || report.ready !== false || !Array.isArray(report.checks)) return [];
   let missing = report.checks.filter(check => isObject(check) && check.state === 'missing');
-  // Lockdown, signed modules and kexec all come with the kernel made for Easy Anti-Cheat: one item.
+  // The related kernel checks describe the same requirement. Prefer its representative label.
   const kernel = missing.filter(check => KERNEL_CHECKS.has(check.id));
   if (kernel.length) {
     const named = kernel.find(check => check.id === 'kernel') || kernel[0];
     missing = missing.filter(check => !KERNEL_CHECKS.has(check.id) || check === named);
   }
+  return missing.filter(check => check.id === 'secure-boot').concat(missing.filter(check => check.id !== 'secure-boot'));
+}
+
+// The disclosure lists each distinct unmet requirement. The compact launch notice below keeps
+// its existing bounded wording; expanding a name must never change launch or system state.
+export function unmetRequirementNames(game, report) {
+  return unmetChecks(game, report).map(check => typeof check.label === 'string' && check.label.trim() || text(check.id, 120)).filter(Boolean);
+}
+
+export function anticheatMissing(tr, game, report) {
+  const missing = unmetChecks(game, report);
   if (!missing.length) return '';
   const t = orEnglish(tr);
-  // Secure Boot first: it is the one a player hears about, and the step in the firmware settings.
-  missing = missing.filter(check => check.id === 'secure-boot').concat(missing.filter(check => check.id !== 'secure-boot'));
   const names = missing.slice(0, 3).map(check => text(check.label, 60)).join(', ');
   const more = missing.length > 3 ? ' ' + t.text('+{count} more', { count: missing.length - 3 }) : '';
   return names + more;
@@ -420,6 +439,12 @@ export function weekStats(playTime, today) {
   top.sort((a, b) => b.seconds - a.seconds || a.title.localeCompare(b.title));
   const total = days.reduce((sum, item) => sum + item.seconds, 0);
   return { days, total, lastWeek, peak: Math.max(0, ...days.map(item => item.seconds)), top: top.slice(0, 5) };
+}
+
+// A zero day is a baseline tick, not a played bar. A positive duration stays visible at small scales.
+export function dayBarHeight(seconds, peak, space, minimum) {
+  if (!(seconds > 0 && peak > 0 && space > 0)) return 0;
+  return Math.min(space, Math.max(minimum, space * seconds / peak));
 }
 
 // Sessions of the week from the play-time file's `recent` list: { count, longest: { title, played }

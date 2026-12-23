@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  animatedTransitions, availableImages, builtinDefault, collapseHome, displayName, expandHome, fileUrlToPath, isImagePath, parseWallpaper, pickRandom,
+  animatedTransitions, availableImages, builtinDefault, collapseHome, displayName, expandHome, fileUrlToPath, galleryTargets, isImagePath, parseWallpaper, pickRandom,
   pickTransition, rotateIntervals, rotateSeconds, shaderTransitions, stepWallpaper, transitionOrigin, transitions,
   wallpaperDefaults, wallpaperFor, withWallpaper,
 } from "../../quickshell/logic/wallpaper.mjs";
@@ -12,6 +12,22 @@ test("an empty wallpaper document resolves to defaults", () => {
   const value = parseWallpaper({});
   assert.deepEqual(value, { ...wallpaperDefaults, outputs: {} });
   assert.equal(parseDocument("wallpaper", "{}").ok, true);
+});
+
+test("gallery keeps output identities when two models match or an output disappears", () => {
+  const displays = [
+    { value: "DP-1", label: "Studio" }, { value: "HDMI-A-1", label: "Studio" }, { value: "DP-2", label: "Projector" },
+  ];
+  assert.deepEqual(galleryTargets(displays, "DP-1", "All", "Unavailable"), {
+    available: true, options: [
+      { value: "", label: "All" }, { value: "DP-1", label: "Studio · DP-1" },
+      { value: "HDMI-A-1", label: "Studio · HDMI-A-1" }, { value: "DP-2", label: "Projector" },
+    ],
+  });
+  const missing = galleryTargets(displays.slice(1), "DP-1", "All", "Unavailable");
+  assert.equal(missing.available, false);
+  assert.deepEqual(missing.options.at(-1), { value: "DP-1", label: "Unavailable · DP-1" });
+  assert.deepEqual(galleryTargets([], "", "All", "Unavailable"), { available: true, options: [{ value: "", label: "All" }] });
 });
 
 test("rejects unsafe or malformed wallpaper fields", () => {

@@ -262,7 +262,7 @@ Item {
                 Accessible.checked: modelData.kind === "toggle" && active
                 Accessible.name: actionAvailable ? root.text(modelData.label)
                     : root.text("{control} unavailable", { control: root.text(modelData.label) })
-                Accessible.description: pending ? "In progress" : ""
+                Accessible.description: pending ? root.text("In progress") : ""
                 Rectangle {
                     anchors.fill: parent
                     radius: Metrics.radiusLarge
@@ -297,6 +297,7 @@ Item {
                     width: parent.width + 2
                     height: parent.height + 2
                     visible: control.pending && !control.flashTone
+                    Accessible.ignored: true
                     running: visible
                 }
                 MouseArea {

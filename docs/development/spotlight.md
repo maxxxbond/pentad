@@ -26,13 +26,13 @@ Motion: opening drops the capsule in and the drop-down follows, the home tiles a
 
 **Results and preview.** Results are grouped under muted section titles and use full-colour icons; the selected row gets a tonal surface. A 288px preview pane on the right follows the selection: an app's open windows as pictures (click one to go to exactly that window) with their count and workspaces, or its icon and description; a picture thumbnail; a file's kind, size and modification date; the calculator result; clipboard text and images. The foot of the pane says what the keys do as clickable rows with keycaps: Enter, Shift+Enter (new window for an app that has one, copy or paste for the clipboard, show in folder for a file) and Tab for more actions. Outputs narrower than about 620px drop the pane; then the selected row shows its primary action with ↵. The emoji grid keeps its own preview.
 
-**Mouse.** Hover moves the selection only after the pointer itself moves, so rows sliding under a resting cursor never take it from the keyboard. The row under the pointer shows Pin (apps) and ⋯; ⋯, a right-click or Tab open the result's actions as a small menu at the pointer (beside the selection from the keyboard), and a press anywhere else closes it. A file row drags out into any app as a `text/uri-list`: while the compositor holds the drag the overlay lets the pointer through, and Spotlight closes once the drag ends.
+**Mouse.** Hover moves the selection only after the pointer itself moves, so rows sliding under a resting cursor never take it from the keyboard. Moving out of Spotlight does not close it. Clicking outside or using Escape still closes it. The row under the pointer shows Pin (apps) and ⋯; ⋯, a right-click or Tab open the result's actions as a small menu at the pointer (beside the selection from the keyboard), and a press anywhere else closes it. A file row drags out into any app as a `text/uri-list`: while the compositor holds the drag the overlay lets the pointer through, and Spotlight closes once the drag ends.
 
 Surfaces use Pentad theme tokens and Geist, without outlines or accent fills. The workspace overview remains a separate feature.
 
 | Shortcut | Action |
 | --- | --- |
-| ↑ / ↓, Ctrl+N / Ctrl+P | Select a result or action |
+| ↑ / ↓, Ctrl+N / Ctrl+P | Select a result or action. From the first result below the home tiles, ↑ returns to the tile you left. |
 | Enter, click result | Run the primary action |
 | Alt+1…9 | Run a visible result by position |
 | Shift+Enter | New window (app with a window), the other clipboard choice, show a file in its folder |
@@ -65,6 +65,11 @@ Result sources add items from other programs. Built in: SSH hosts from `~/.ssh/c
 ## Files
 
 Ordinary queries of two or more characters also search files by name.
+
+**Show in folder** asks the desktop's file manager to select the indexed item by its exact
+URI using [FileManager1](https://www.freedesktop.org/specifications/file-manager-interface/).
+If it cannot select the item, Spotlight shows **Open folder** instead. Click it or press
+Shift+Enter again to open just the containing folder.
 
 **Live index.** When `pentad-find` is installed (packages build it; `install.sh` builds it when Rust's `cargo` is present), it keeps the names of every file and folder under the home folder in memory, skipping hidden ones, `node_modules` and `__pycache__` folders and network mounts (NFS, SMB, sshfs and the like), and follows changes with inotify, so a file saved a moment ago is found at once.
 

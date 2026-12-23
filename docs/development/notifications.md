@@ -28,7 +28,7 @@ Do not disturb also turns on by itself, without saving anything:
 
 Critical notifications still show their popup while automatic Do not disturb is active. The quick settings tile shows the reason. Turning the tile off snoozes only the current reason, so the next fullscreen window or the next evening starts it again. The rules live in `logic/notification-focus.mjs`.
 
-When automatic Do not disturb ends, `focusSummary` (on) shows one card for what it kept off the screen: why it was on ("While you played"), how many unread notifications arrived and the three apps that sent most of them. The card is written by the shell, never enters the center and opens the center when pressed; it is skipped when nothing was held, when everything was already read, and when the user's own switch is on. The controller marks such records `held` (never saved) and counts them with `heldSummary` in `logic/notifications.mjs`.
+When automatic Do not disturb ends, `focusSummary` (on) shows one card with the reason ("While you played") and a **View notifications** action with the number still unread. App names and notification contents stay in the inbox. The card never enters history; its action opens the right panel on that output and reveals the inbox even if the drawer is short. The summary is skipped when nothing was held, when everything was already read, and when the user's own switch is on. The controller marks such records `held` (never saved) and counts them with `heldSummary` in `logic/notifications.mjs`.
 
 ## Native API limits
 

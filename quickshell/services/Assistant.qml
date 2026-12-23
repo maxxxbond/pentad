@@ -36,6 +36,9 @@ QtObject {
     readonly property bool active: !preview && !safeMode && !!capabilities && !!config && wanted
     // id -> conversation (logic/assistant-conversation.mjs)
     property var conversations: ({})
+    // Reply text is draft data, like attached files, not part of the persisted conversation.
+    property var replyDrafts: ({})
+    property var recentDeletion: null
     // conversation id -> model request id while it waits for the model
     property var busy: ({})
     // model request id -> { id, round, text }
@@ -139,14 +142,60 @@ QtObject {
         markDirty(next.id);
         conversationChanged(next.id);
     }
-    // Removes a thread. Its changes stay in place and in the change journal.
+    function rememberReply(id, words, outside) {
+        if (!id || !conversation(id)) return;
+        const previous = replyDrafts[id];
+        if (words && previous?.text === words && previous.outside === outside) return;
+        if (!words && !previous) return;
+        const next = Object.assign({}, replyDrafts);
+        if (words) next[id] = { text: words, outside: outside === true };
+        else delete next[id];
+        replyDrafts = next;
+    }
+
+    function canForget(id) {
+        const current = conversation(id);
+        return !!current && !busy[id] && !current.items.some(item =>
+            item.kind === 'change' && (item.state === 'saving' || item.state === 'held')
+            || item.kind === 'confirm' && item.state === 'running');
+    }
+    // Internal cleanup on a failed new chat and explicit removal share the same guard.
+    // A thread's changes stay in place and in the change journal.
     function forget(id) {
-        cancel(id);
+        if (!canForget(id)) return false;
+        rememberReply(id, '', false);
         if (toolRunner) toolRunner.discardDraft(id);
         const all = Object.assign({}, conversations);
         delete all[id];
         conversations = all;
         markDirty(id);
+        return true;
+    }
+    function removeThread(id) {
+        if (!canForget(id)) return false;
+        const current = conversation(id);
+        const draft = replyDrafts[id];
+        const attached = toolRunner ? toolRunner.snapshotDraft(id) : null;
+        if (!forget(id)) return false;
+        recentDeletion = { id: id, title: Threads.threadTitle(current), thread: current, draft: draft, attached: attached };
+        deleteUndoTimer.restart();
+        return true;
+    }
+    function restoreThread(id) {
+        const undo = recentDeletion;
+        if (!undo || undo.id !== id || conversation(id)) return false;
+        deleteUndoTimer.stop();
+        recentDeletion = null;
+        conversations = Object.assign({}, conversations, { [id]: undo.thread });
+        if (undo.draft) rememberReply(id, undo.draft.text, undo.draft.outside);
+        if (toolRunner && undo.attached) toolRunner.restoreDraft(id, undo.attached);
+        markDirty(id);
+        conversationChanged(id);
+        return true;
+    }
+    property Timer deleteUndoTimer: Timer {
+        interval: 12000
+        onTriggered: root.recentDeletion = null
     }
     function setBusy(id, requestId) {
         const next = Object.assign({}, busy);

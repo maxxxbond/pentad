@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import "../../logic/network-settings.mjs" as Net
@@ -19,6 +20,9 @@ ContinuousSurface {
     readonly property var info: net && net.details ? net.details[uuid] || null : null
     readonly property bool loaded: !!info && info.ok === true
     readonly property bool canWrite: loaded && !services.safeMode && pendingRequest === ""
+    // The Settings Wi-Fi and other connection types keep their own existing action flows.
+    readonly property bool explicitForget: kind === "ethernet" || kind === "vpn"
+    readonly property bool canConfirmForget: explicitForget && canWrite && !services.preview
     readonly property bool hasMac: kind === "ethernet" || kind === "usb" || kind === "wifi"
     readonly property bool hasIp: kind !== "hotspot"
     property string pendingRequest: ""
@@ -38,6 +42,31 @@ ContinuousSurface {
     extent: Metrics.radiusSmall
 
     function t(source, args) { return services.text(source, args); }
+    function askToForget() {
+        if (!canConfirmForget || uuid === "" || forgetDialog.visible)
+            return;
+        forgetDialog.targetUuid = uuid;
+        forgetDialog.keyboardAction = forgetTrigger.visualFocus;
+        forgetDialog.open();
+    }
+    function confirmForget() {
+        if (!canConfirmForget || !forgetDialog.opened || forgetDialog.targetUuid !== uuid)
+            return;
+        const target = forgetDialog.targetUuid;
+        forgetDialog.targetUuid = "";
+        forgetDialog.close();
+        run("forget", net.forget(target));
+    }
+    function closeForgetDialog() {
+        if (forgetDialog && forgetDialog.visible)
+            forgetDialog.close();
+    }
+
+    onUuidChanged: closeForgetDialog()
+    onKindChanged: closeForgetDialog()
+    onCanConfirmForgetChanged: if (!canConfirmForget) closeForgetDialog()
+    onVisibleChanged: if (!visible) closeForgetDialog()
+
     function run(key, requestId) {
         failure = "";
         failureKey = key;
@@ -96,8 +125,8 @@ ContinuousSurface {
             root.pendingKey = "";
             if (!result.ok) {
                 root.fail(key, result.reason, result.message);
-                // The hold button latches after it fires; let it be held again.
-                if (key === "forget") forgetButton.reset();
+                // Unchanged hold-to-remove actions can be retried after a failure.
+                if (key === "forget" && !root.explicitForget) forgetButton.reset();
                 return;
             }
             if (key === "forget") root.forgotten();
@@ -442,7 +471,8 @@ ContinuousSurface {
             errorText: error ? root.failure : ""
             PentadHoldButton {
                 id: forgetButton
-                objectName: "network-details-forget"
+                objectName: root.explicitForget ? "" : "network-details-forget"
+                visible: !root.explicitForget
                 width: parent ? parent.width : 200
                 destructive: true
                 text: root.kind === "wifi" ? root.t("Forget this network") : root.t("Remove connection")
@@ -450,6 +480,134 @@ ContinuousSurface {
                 iconSource: Qt.resolvedUrl("../../assets/icons/material/network/delete-symbolic.svg")
                 enabled: root.canWrite
                 onConfirmed: root.run("forget", root.net.forget(root.uuid))
+            }
+            PentadButton {
+                id: forgetTrigger
+                objectName: "network-details-forget"
+                visible: root.explicitForget
+                width: parent ? parent.width : implicitWidth
+                requestedEnabled: root.canConfirmForget
+                variant: "danger"
+                text: root.t("Remove connection")
+                leadingIcon: Qt.resolvedUrl("../../assets/icons/material/network/delete-symbolic.svg")
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.askToForget(); }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.askToForget(); }
+                onClicked: root.askToForget()
+            }
+        }
+    }
+
+    Popup {
+        id: forgetDialog
+        objectName: "network-details-forget-dialog"
+        property string targetUuid: ""
+        property bool keyboardAction: false
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Metrics.lockCardWidth - Metrics.space6,
+            Math.max(0, (parent ? parent.width : root.width) - 2 * Metrics.space4))
+        padding: Metrics.space4
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: forgetCancel.forceActiveFocus(keyboardAction ? Qt.TabFocusReason : Qt.OtherFocusReason)
+        onClosed: {
+            const restore = targetUuid === root.uuid && root.visible && root.canConfirmForget
+                && forgetTrigger.visible && forgetTrigger.enabled;
+            targetUuid = "";
+            if (restore)
+                forgetTrigger.forceActiveFocus(keyboardAction ? Qt.TabFocusReason : Qt.OtherFocusReason);
+        }
+
+        Overlay.modal: Rectangle { color: Qt.alpha(Theme.tokens.surface, 0.72) }
+
+        background: ContinuousSurface {
+            extent: Metrics.radiusPopover
+            fill: Theme.tokens.surfaceRaised
+            castsShadow: true
+        }
+
+        contentItem: FocusScope {
+            objectName: "network-details-forget-body"
+            implicitHeight: dialogBody.implicitHeight
+            Accessible.role: Accessible.Dialog
+            Accessible.name: title.text
+            Keys.onShortcutOverride: event => {
+                if (event.key === Qt.Key_Escape)
+                    event.accepted = true;
+            }
+            Keys.onEscapePressed: {
+                forgetDialog.keyboardAction = true;
+                forgetDialog.close();
+            }
+            Keys.onPressed: event => {
+                if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
+                    return;
+                event.accepted = true;
+                if (event.isAutoRepeat)
+                    return;
+                if (forgetCancel.activeFocus) {
+                    forgetDialog.keyboardAction = true;
+                    forgetDialog.close();
+                } else if (forgetConfirm.activeFocus) {
+                    root.confirmForget();
+                }
+            }
+
+            Column {
+                id: dialogBody
+                width: parent.width
+                spacing: Metrics.space2
+                PentadText {
+                    id: title
+                    width: parent.width
+                    role: "section"
+                    text: root.t("Remove saved connection?")
+                    horizontalAlignment: Text.AlignHCenter
+                    Accessible.ignored: true
+                }
+                PentadText {
+                    width: parent.width
+                    visible: text !== ""
+                    text: root.loaded ? root.info.id || "" : ""
+                    textFormat: Text.PlainText
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    color: Theme.tokens.textMuted
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: Metrics.space2
+                    PentadButton {
+                        id: forgetCancel
+                        objectName: "network-details-forget-cancel"
+                        width: (parent.width - Metrics.space2) / 2
+                        focus: true
+                        text: root.t("Cancel")
+                        restFill: Theme.tokens.surfaceOverlay
+                        KeyNavigation.tab: forgetConfirm
+                        KeyNavigation.backtab: forgetConfirm
+                        onClicked: {
+                            forgetDialog.keyboardAction = visualFocus;
+                            forgetDialog.close();
+                        }
+                    }
+                    PentadButton {
+                        id: forgetConfirm
+                        objectName: "network-details-forget-confirm"
+                        width: forgetCancel.width
+                        text: root.t("Remove")
+                        variant: "danger"
+                        restFill: Theme.tokens.surfaceOverlay
+                        requestedEnabled: root.canConfirmForget && forgetDialog.targetUuid === root.uuid
+                        KeyNavigation.tab: forgetCancel
+                        KeyNavigation.backtab: forgetCancel
+                        onClicked: root.confirmForget()
+                    }
+                }
             }
         }
     }

@@ -8,6 +8,7 @@ import Qt.labs.folderlistmodel
 import '../logic/i18n.mjs' as Languages
 import '../logic/plugin-manifest.mjs' as Rules
 import '../logic/widget-catalog.mjs' as Catalogs
+import '../logic/widget-requires.mjs' as Requires
 
 QtObject {
     id: registry
@@ -127,7 +128,7 @@ QtObject {
     property var sources: []
     readonly property string widgetsHelper: services && services.config && services.config.helperPath
         ? services.config.helperPath.replace(/pentad-files\.py$/, 'pentad_widgets.py') : ''
-    function sourceRequest(payload, done) {
+    function sourceRequest(payload, done, timeout) {
         const finish = typeof done === 'function' ? done : function() {};
         if (safeMode || !widgetsHelper || (services && services.preview)) {
             Qt.callLater(function() { finish({ ok: false, reason: 'unavailable' }); });
@@ -135,7 +136,7 @@ QtObject {
         }
         const component = Qt.createComponent('SystemRequest.qml');
         const worker = component.status === Component.Ready
-            ? component.createObject(registry, { helperPath: widgetsHelper, payload: payload, timeout: 90000 }) : null;
+            ? component.createObject(registry, { helperPath: widgetsHelper, payload: payload, timeout: timeout || 90000 }) : null;
         if (!worker) { Qt.callLater(function() { finish({ ok: false, reason: 'unavailable' }); }); return; }
         worker.finished.connect(function(reply) {
             let result = null;
@@ -184,6 +185,30 @@ QtObject {
             refreshSources();
             if (typeof done === 'function') done(reply);
         });
+    }
+    // ---- programs widgets need (manifest `requires`, logic/widget-requires.mjs) ----
+    // { command: bool } from the last lookup; a command not in it has not been looked up.
+    property var commandsPresent: ({})
+    property int commandsRevision: 0
+    function refreshCommands(done) {
+        const names = Requires.commandsToCheck(catalog);
+        const request = ++registry.commandsRevision;
+        if (!names.length) {
+            commandsPresent = {};
+            if (typeof done === 'function') Qt.callLater(done);
+            return;
+        }
+        sourceRequest({ operation: 'commands', commands: names }, function(reply) {
+            if (request === registry.commandsRevision && reply.ok && reply.present && typeof reply.present === 'object')
+                registry.commandsPresent = reply.present;
+            if (typeof done === 'function') done();
+        });
+    }
+    // Asks for the password through polkit and runs pacman; only after the user pressed Install.
+    function installPackages(packages, done) {
+        sourceRequest({ operation: 'install-packages', packages: packages }, function(reply) {
+            refreshCommands(function() { if (typeof done === 'function') done(reply); });
+        }, 620000);
     }
     property FileView bundled: FileView {
         path: Qt.resolvedUrl('../builtin-registry.json')

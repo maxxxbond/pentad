@@ -15,8 +15,12 @@ Item {
     property bool blocked: false
     // Rows added under the app's own menu (TrayWidget passes "Keep in bar" or "Move to drawer").
     property var extraEntries: []
-    // The app asks for attention while its icon stands outside the drawer: a dot under the icon.
-    property bool attention: false
+    // Genuine StatusNotifier attention is distinct from a hidden icon briefly shown after changing.
+    property bool attention: !!trayService && typeof trayService.needsAttention === "function"
+        && trayService.needsAttention(itemId)
+    readonly property string attentionLabel: attention
+        ? (typeof services.text === "function" ? services.text("Needs attention") : "Needs attention") : ""
+    readonly property string appDetail: nativeItem && nativeItem.tooltipDescription ? nativeItem.tooltipDescription : ""
     // The drawer hangs the menu from the icon's own well (TrayWidget), in the well's colour.
     property string menuPlacement: "below"
     property color menuFill: Theme.tokens.surface
@@ -37,6 +41,7 @@ Item {
     enabled: !blocked
     activeFocusOnTab: true
     Accessible.name: nativeItem ? nativeItem.title : itemId
+    Accessible.description: attentionLabel
     Accessible.role: Accessible.Button
 
     function canOpenMenu() {
@@ -72,7 +77,7 @@ Item {
     PentadToolTip {
         visible: pointer.containsMouse && !!cell.nativeItem && !menuPopup.opened
         text: cell.nativeItem ? (cell.nativeItem.tooltipTitle || cell.nativeItem.title || "") : ""
-        detail: cell.nativeItem ? (cell.nativeItem.tooltipDescription || "") : ""
+        detail: [cell.attentionLabel, cell.appDetail].filter(Boolean).join(" · ")
     }
 
     PentadIcon {
@@ -85,16 +90,20 @@ Item {
         color: cell.symbolicSource ? Theme.tokens.textStrong : Theme.tokens.text
         symbolic: cell.symbolicSource || !cell.showingColor
         preserveLuminance: !cell.symbolicSource
-        accessibleName: cell.nativeItem ? cell.nativeItem.title : ""
+        // The containing button already exposes the app name and attention state.
     }
 
     Rectangle {
-        objectName: "tray-attention-dot"
+        objectName: "tray-attention-mark"
         visible: cell.attention
-        width: 4; height: 4; radius: width / 2
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
+        width: 10; height: width; radius: width / 2
+        anchors.right: parent.right
+        anchors.top: parent.top
         color: Theme.tokens.accent
+        Accessible.ignored: true
+        // A small fixed ! is legible without colour; no pulse or moving neighbouring icons.
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 1; width: 2; height: 5; radius: width / 2; color: Theme.tokens.onAccent }
+        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 7; width: 2; height: width; radius: width / 2; color: Theme.tokens.onAccent }
     }
 
     // Enter, Return and Space activate the icon; the Menu key and Shift+F10 open its menu. Returns

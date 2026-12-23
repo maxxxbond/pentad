@@ -170,12 +170,20 @@ ContinuousSurface {
                     readonly property bool hovered: cellArea.containsMouse || openButton.hovered
                     // Nothing here takes focus from a press, so focus on a cell came from the keyboard.
                     readonly property bool reached: activeFocus || openButton.activeFocus
+                    property string lastPreviewPath: ''
+                    // A preview can fail even though the original file can still be opened.
+                    readonly property bool previewUnavailable: thumbnail.status === Image.Error
+                        || thumbnail.status === Image.Null && !modelData.path
+                    readonly property bool keepingPreview: thumbnail.status === Image.Loading && lastPreviewPath === modelData.path
+                    readonly property bool previewPending: thumbnail.status === Image.Loading && !keepingPreview
+                    readonly property string previewMessage: previewUnavailable ? root.services.text('Preview unavailable')
+                        : previewPending ? root.services.text('Loading…') : ''
                     width: root.cellWidth
                     height: root.cellHeight
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Button
                     Accessible.name: root.caption(modelData)
-                    Accessible.description: root.services.text('Copy')
+                    Accessible.description: [cell.previewMessage, root.services.text('Copy')].filter(Boolean).join('  ·  ')
                     Accessible.focusable: true
                     Accessible.onPressAction: root.copyRequested(modelData.path)
                     Keys.onReturnPressed: root.copyRequested(modelData.path)
@@ -200,6 +208,7 @@ ContinuousSurface {
                         border.color: cell.hovered || cell.activeFocus ? Theme.tokens.accent : Theme.tokens.layerWell
                         clip: true
                         Image {
+                            id: thumbnail
                             anchors.fill: parent
                             anchors.margins: frame.border.width
                             source: Files.fileUri(cell.modelData.path)
@@ -207,6 +216,44 @@ ContinuousSurface {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
+                            // Keep a decoded image during a refresh of this capture, never while
+                            // showing the name and actions for a different file.
+                            retainWhileLoading: true
+                            visible: status === Image.Ready || cell.keepingPreview
+                            onStatusChanged: if (status === Image.Ready) cell.lastPreviewPath = cell.modelData.path
+                        }
+                        PentadProgressRing {
+                            objectName: 'capture-history-preview-pending'
+                            anchors.centerIn: parent
+                            visible: cell.previewPending
+                            width: Metrics.statusIcon
+                            height: width
+                            Accessible.ignored: true
+                        }
+                        Column {
+                            objectName: 'capture-history-preview-unavailable'
+                            anchors.centerIn: parent
+                            width: Math.max(0, frame.width - 2 * Metrics.space2)
+                            spacing: Metrics.space1
+                            visible: cell.previewUnavailable
+                            PentadIcon {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                source: Qt.resolvedUrl('../../assets/icons/material/screenshot/visibility-off-symbolic.svg')
+                                pixelSize: Metrics.panelIcon
+                                color: Theme.tokens.textMuted
+                                Accessible.ignored: true
+                            }
+                            PentadText {
+                                width: parent.width
+                                role: 'caption'
+                                color: Theme.tokens.textMuted
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                text: root.services.text('Unavailable')
+                                Accessible.ignored: true
+                            }
                         }
                     }
                     PentadText {

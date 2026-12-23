@@ -8,6 +8,7 @@ import "../../logic/settings-schema.mjs" as Schema
 import "../../logic/pentads.mjs" as Pentads
 import "../../logic/wallpaper.mjs" as WallpaperRules
 import "../../logic/settings-color.mjs" as ColorLogic
+import "../../logic/language-picker.mjs" as LanguagePicker
 
 SettingsRow {
     id: field
@@ -15,6 +16,8 @@ SettingsRow {
     required property var controller
     property var documents: ({})
     property var services: null
+    // The section heading's trailing slot (SettingsSection.accessorySlot), for a device panel's power switch.
+    property Item headerSlot: null
     objectName: "settings-field-" + (item && item.key !== undefined ? String(item.key) : "")
 
     readonly property string control: item.control || "value"
@@ -129,11 +132,13 @@ SettingsRow {
 
     label: isAction || fullBleed ? "" : labelText
     infoAccessibleName: t("About this setting")
+    reviewAccessibleName: t("Reset to default")
     // An action row says what it does under its title, so its help is not hidden behind a "?".
     helpText: !fullBleed && !isAction && (item.help !== undefined) ? t(item.help) : ""
     pending: hasDesired && requestId !== "" && controller.pendingId === requestId
     error: failed
     errorText: failed ? controller.error : ""
+    Accessible.description: pending ? t("In progress") : error ? errorText || t("Error") : ""
 
     Connections {
         target: field.controller
@@ -160,6 +165,7 @@ SettingsRow {
             case "stepper": return stepperControl;
             case "text": return textControl;
             case "font": return fontControl;
+            case "language": return languageControl;
             case "color": return colorControl;
             case "chips": return chipsControl;
             case "toggleChips": return toggleChipsControl;
@@ -194,6 +200,8 @@ SettingsRow {
         PentadToggle {
             implicitHeight: Metrics.controlSmall
             accessibleName: field.labelText
+            pendingDescription: field.t("In progress")
+            errorDescription: field.t("Error")
             checked: !!field.displayed
             pending: field.pending
             requestedEnabled: !field.blocked
@@ -390,6 +398,7 @@ SettingsRow {
         SettingsDevicePanel {
             services: field.services
             panel: field.item.panel
+            headerSlot: field.headerSlot
         }
     }
     Component {
@@ -475,6 +484,30 @@ SettingsRow {
             emptyText: field.t("No font matches")
             enabled: !field.blocked
             onCommitted: function(family) { field.change(family); }
+        }
+    }
+
+    Component {
+        id: languageControl
+        SettingsLanguageField {
+            readonly property var i18n: field.services ? field.services.i18n : null
+            choices: LanguagePicker.languageChoices({
+                languages: i18n ? i18n.languages : [],
+                shippedCodes: i18n ? i18n.shipped.map(function(entry) { return entry.code; }) : [],
+                systemLocale: i18n ? i18n.systemLocale : "",
+                systemName: i18n ? Qt.locale(i18n.systemLocale).nativeLanguageName : "",
+                tr: i18n,
+                // Read only so the hints follow a change of the interface language.
+                catalog: i18n ? i18n.catalog : null
+            })
+            value: field.displayed === undefined ? "auto" : String(field.displayed)
+            faceLabel: LanguagePicker.faceText(choices, value, i18n)
+            accessibleName: field.labelText
+            searchPlaceholder: field.t("Filter languages")
+            emptyText: field.t("No language matches")
+            ownText: field.t("Your file")
+            enabled: !field.blocked
+            onCommitted: function(language) { field.change(language); }
         }
     }
 
@@ -629,6 +662,8 @@ SettingsRow {
             screens: wallpaper ? wallpaper.outputs : []
             folderLabel: wallpaper ? wallpaper.document.directory : ""
             allScreensLabel: field.t("All screens")
+            screenLabel: field.t("Screen")
+            unavailableScreenLabel: field.t("Screen unavailable")
             randomLabel: field.t("Random")
             chooseLabel: field.t("Choose file…")
             emptyTitle: field.t("No images in this folder")

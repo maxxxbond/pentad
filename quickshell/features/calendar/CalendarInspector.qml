@@ -19,6 +19,10 @@ Rectangle {
         return (calendar.visibleEvents || []).filter(e => !e.allDay && !calendar.isSelected(e) &&
             Dates.dateOf(e) < end && Dates.dateOf(e, true) > start);
     }
+    function resumeEditor() {
+        const editorItem = inspectorView.item as CalendarEditor;
+        if (editorItem) editorItem.restoreEditorFocus();
+    }
     function repeatLabel(value) {
         return value === "daily" ? calendar.tr("Every day") : value === "weekly" ? calendar.tr("Every week")
             : value === "monthly" ? calendar.tr("Every month") : "";
@@ -41,13 +45,51 @@ Rectangle {
             }
             PentadButton {
                 objectName: "calendar-app-inspector-close"; iconSource: Qt.resolvedUrl("../../assets/icons/material/close-symbolic.svg")
-                controlHeight: Metrics.controlSmall; accessibleName: inspector.calendar.tr("Close details")
+                controlHeight: Metrics.controlSmall; accessibleName: inspector.calendar.tr(inspector.calendar.editing ? "Close editor" : "Close details")
                 requestedEnabled: !inspector.calendar.pendingRequest; onClicked: inspector.calendar.closeDetails()
             }
         }
+        ColumnLayout {
+            id: discardPrompt
+            visible: inspector.calendar.confirmDiscard
+            Layout.fillWidth: true
+            spacing: Metrics.space2
+            onVisibleChanged: if (visible) Qt.callLater(function() { keep.forceActiveFocus(Qt.TabFocusReason); });
+            PentadText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.weight: Font.DemiBold
+                text: inspector.calendar.tr("Discard changes?")
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Metrics.space1
+                PentadButton {
+                    id: keep
+                    objectName: "calendar-editor-keep-draft"
+                    text: inspector.calendar.tr("Keep editing")
+                    onClicked: inspector.calendar.keepEditing()
+                }
+                PentadButton {
+                    objectName: "calendar-editor-discard-draft"
+                    text: inspector.calendar.tr("Discard")
+                    variant: "danger"
+                    onClicked: inspector.calendar.discardDraft()
+                }
+            }
+        }
+        Connections {
+            target: inspector.calendar
+            function onConfirmDiscardChanged() {
+                if (!inspector.calendar.confirmDiscard && inspector.calendar.editing)
+                    Qt.callLater(function() { inspector.resumeEditor(); });
+            }
+        }
         Loader {
+            id: inspectorView
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 0
             active: inspector.visible
+            enabled: !inspector.calendar.confirmDiscard
             sourceComponent: inspector.calendar.editing ? editor : detail
             Component { id: editor; CalendarEditor { calendar: inspector.calendar } }
             Component {

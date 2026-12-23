@@ -14,6 +14,16 @@ Column {
     property var focusedItem
     property var stops: []
     readonly property bool canRetry: session.status === "failed" || session.mixFailed
+    property real availableHeight: -1
+    readonly property real inlineNameWidth: Math.min(Math.max(0, width * 0.32), Metrics.controlLarge * 4)
+    readonly property real twoLineHeight: Metrics.controlMedium - Metrics.space1 + Metrics.controlSmall
+    readonly property real stackedHeight: heading.implicitHeight + rows.count * (twoLineHeight + spacing)
+        + (detailText.visible ? detailText.height + spacing : 0) + (retry.visible ? retry.height + spacing : 0)
+    // Keep at least 144 logical pixels of inline slider travel. Give the sliders a second
+    // line only when every track and the next editor control still fit in the viewport.
+    readonly property bool compact: width - inlineNameWidth - Metrics.controlMedium - Metrics.controlLarge
+        - Metrics.space3 - 2 * Metrics.space2 < 144
+        && (availableHeight < 0 || availableHeight >= stackedHeight + Metrics.controlMedium + Metrics.space2)
     readonly property string detail: {
         if (session.status === "reading") return textFor("Reading audio tracks…");
         if (session.status === "failed") return textFor("Track details unavailable. Using the file’s default audio. Retry to export with sound.");
@@ -37,6 +47,7 @@ Column {
     }
     onCanRetryChanged: Qt.callLater(refreshStops)
     PentadText {
+        id: heading
         role: "section"
         text: root.textFor("Clip audio")
         color: Theme.tokens.textStrong
@@ -50,7 +61,7 @@ Column {
             id: row
             required property var modelData
             width: root.width
-            height: Metrics.controlMedium
+            height: root.compact ? root.twoLineHeight : Metrics.controlMedium
             readonly property string name: Audio.trackName(modelData, root.textFor)
             readonly property real gain: Audio.gainOf(root.session.levels, modelData.index)
             readonly property var actions: [mute, level]
@@ -70,20 +81,22 @@ Column {
                 id: nameLabel
                 anchors.left: mute.right
                 anchors.leftMargin: Metrics.space2
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(Math.max(0, root.width * 0.32), Metrics.controlLarge * 4)
+                y: (Metrics.controlMedium - height) / 2
+                width: root.compact ? Math.max(0, percent.x - x - Metrics.space2) : root.inlineNameWidth
                 role: "body"
                 color: row.gain > 0 ? Theme.tokens.text : Theme.tokens.textMuted
                 elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+                textFormat: Text.PlainText
                 text: row.name
             }
             PentadSlider {
                 id: level
-                anchors.left: nameLabel.right
-                anchors.leftMargin: Metrics.space3
-                anchors.right: percent.left
-                anchors.rightMargin: Metrics.space2
-                anchors.verticalCenter: parent.verticalCenter
+                // The shorter layout puts the track name and value above a long slider.
+                // Keep the slider's target in line with its mute button for spatial navigation.
+                x: root.compact ? nameLabel.x : nameLabel.x + nameLabel.width + Metrics.space3
+                width: Math.max(0, (root.compact ? row.width : percent.x - Metrics.space2) - x)
+                y: root.compact ? Metrics.controlMedium - Metrics.space1 : (Metrics.controlMedium - height) / 2
                 size: "thin"
                 from: 0
                 to: 100
@@ -107,7 +120,7 @@ Column {
             PentadText {
                 id: percent
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                y: (Metrics.controlMedium - height) / 2
                 width: Math.max(Metrics.controlLarge, implicitWidth)
                 horizontalAlignment: Text.AlignRight
                 font.features: {"tnum":1}
@@ -118,6 +131,7 @@ Column {
         }
     }
     PentadText {
+        id: detailText
         width: parent.width
         visible: text !== ""
         role: "caption"

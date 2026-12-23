@@ -417,6 +417,21 @@ ShellRoot {
                 const memory = root.named("settings-models-stat-memory");
                 root.check("hero-shows-vram-of-loaded-models", memory !== null && memory.modelData.value === "6.6 GB", memory ? memory.modelData : null);
                 root.check("hero-shows-ocr-cache", root.named("settings-models-stat-cache").modelData.value === "12 MiB");
+                const breakdown = root.findNamed(hero, "settings-vram-breakdown");
+                const toggle = root.findNamed(hero, "settings-vram-details-toggle");
+                const cardHeight = hero.height;
+                root.check("vram-breakdown-is-opt-in", toggle && toggle.visible && breakdown && !breakdown.visible
+                    && root.findNamed(hero, "settings-vram-model-allocation") === null);
+                if (toggle && breakdown) {
+                    toggle.clicked();
+                    wait(35);
+                    const row = root.findNamed(breakdown, "settings-vram-model-allocation");
+                    root.check("vram-breakdown-reuses-the-existing-space", breakdown.visible && hero.height === cardHeight
+                        && row && row.modelData.name === "qwen3.5:9b" && row.modelData.bytes === 6600000000);
+                    toggle.clicked();
+                    wait(35);
+                    root.check("vram-summary-restored-without-resize", !breakdown.visible && hero.height === cardHeight);
+                }
                 root.check("installed-cards-from-the-list", root.named("settings-installed-model-qwen3.5:9b") !== null
                     && root.named("settings-installed-size-qwen3.5:9b").text === "6.6"
                     && root.named("settings-installed-size-gpt-oss:120b-cloud").text === "cloud");

@@ -66,10 +66,8 @@ Item {
     // The shelf keeps its list still while something is carried, so the control under the pointer
     // is not rebuilt mid-drag.
     property var shelfItems: []
-    // A round control on the shelf has no words of its own, so the shelf's title names the one under the pointer.
-    property string shelfLabel: ""
     readonly property real shelfHeight: editing
-        ? Metrics.space3 * 2 + 16 + Metrics.space2 + Math.max(shelfGrid.implicitHeight, grid.cellHeight) : 0
+        ? Metrics.space3 + Metrics.space2 * 2 + Math.max(shelfGrid.implicitHeight, grid.cellHeight) : 0
     implicitHeight: editBarHeight + grid.implicitHeight + shelfHeight
     onHiddenTilesChanged: refreshShelf()
     onChosenColumnsChanged: refreshShelf()
@@ -259,7 +257,6 @@ Item {
         shelfGrid.draggingId = "";
         carryingId = "";
         carriedIn = false;
-        shelfLabel = "";
         refreshShelf();
     }
 
@@ -287,6 +284,8 @@ Item {
 
     MenuGrid {
         id: grid
+        // Keep the carried control and its corner mark above the receiving shelf.
+        z: root.removeArmed ? 1 : 0
         y: root.editBarHeight
         width: root.width
         columns: root.displayColumns
@@ -355,10 +354,20 @@ Item {
                 // Reaches the discs that sit over the control's corners.
                 margin: Metrics.space2
                 enabled: root.editing
-                onHoveredChanged: {
-                    if (!cell.shelved) return;
-                    if (hovered) root.shelfLabel = tile.label;
-                    else if (root.shelfLabel === tile.label) root.shelfLabel = "";
+            }
+
+            // Only a pointed or keyboard-focused icon needs its name on screen.
+            Loader {
+                active: cell.shelved && root.editing && cell.placement.template === "icon"
+                sourceComponent: PentadHint {
+                    parent: cell
+                    axis: "horizontal"
+                    objectName: "control-center-shelf-hint-" + cell.key
+                    text: tile.label
+                    readonly property bool carrying: root.carryingId !== "" || grid.draggingId !== ""
+                    shown: cell.pointed && !carrying
+                    // A hint's pointer-crossing grace must not cover the drop preview.
+                    onCarryingChanged: if (carrying && visible) dismiss()
                 }
             }
 
@@ -519,11 +528,16 @@ Item {
                     }
                 }
             }
-            // The corner disc: minus on a placed control, plus on a shelf control under the pointer.
+            // The same corner mark describes the drop on the moving control, not on a separate label.
             Button {
+                id: editAction
                 objectName: (cell.shelved ? "control-center-edit-add-" : "control-center-edit-remove-") + cell.key
-                readonly property bool shown: cell.shelved ? root.editing && root.carryingId === "" && cell.pointed
-                    : cell.handles && !cell.lifted
+                readonly property bool placing: !cell.shelved && root.carriedIn && root.carryingId === cell.key
+                readonly property bool dropCue: !cell.shelved && grid.draggingId === cell.key && (root.removeArmed || placing)
+                readonly property bool addMark: cell.shelved || placing
+                readonly property bool shown: dropCue || (cell.shelved
+                    ? root.editing && root.carryingId === "" && grid.draggingId === "" && cell.pointed
+                    : cell.handles && !cell.lifted)
                 x: cell.cornerInset - width / 2
                 y: cell.cornerInset - height / 2
                 z: 30
@@ -533,8 +547,9 @@ Item {
                 visible: opacity > 0
                 opacity: shown ? 1 : 0
                 scale: shown ? (down ? 0.9 : 1) : 0.4
-                enabled: shown
+                enabled: shown && !dropCue
                 focusPolicy: Qt.NoFocus
+                Accessible.ignored: dropCue
                 Accessible.name: cell.shelved ? root.services.text("Add {name}", { name: tile.label })
                     : root.services.text("Hide {name}", { name: tile.label })
                 Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
@@ -542,7 +557,8 @@ Item {
                 onClicked: if (cell.shelved) root.addItem(cell.key); else root.hideItem(cell.key)
                 background: Rectangle {
                     radius: height / 2
-                    color: cell.shelved ? Theme.tokens.accent : parent.hovered ? Theme.tokens.error : Theme.tokens.surfaceOverlay
+                    color: editAction.addMark ? Theme.tokens.accent : editAction.dropCue ? Theme.tokens.text
+                        : editAction.hovered ? Theme.tokens.error : Theme.tokens.surfaceOverlay
                     border.width: 2
                     border.color: Theme.tokens.surface
                     Behavior on color { ColorAnimation { duration: Motion.state } }
@@ -550,10 +566,10 @@ Item {
                 contentItem: Item {
                     PentadIcon {
                         anchors.centerIn: parent
-                        source: cell.shelved ? Qt.resolvedUrl("../../assets/icons/material/controls/add-symbolic.svg")
+                        source: editAction.addMark ? Qt.resolvedUrl("../../assets/icons/material/controls/add-symbolic.svg")
                             : Qt.resolvedUrl("../../assets/icons/material/controls/remove-symbolic.svg")
                         pixelSize: Metrics.panelIcon
-                        color: cell.shelved ? Theme.tokens.onAccent : Theme.tokens.text
+                        color: editAction.addMark ? Theme.tokens.onAccent : editAction.dropCue ? Theme.tokens.surface : Theme.tokens.text
                     }
                 }
             }
@@ -624,6 +640,12 @@ Item {
         visible: opacity > 0
         opacity: root.editing ? 1 : 0
         enabled: root.editing
+        readonly property string stateDescription: root.removeArmed ? root.services.text("Release to remove")
+            : root.carriedIn ? root.services.text("Release to add")
+            : root.shelfItems.length === 0 ? root.services.text("All added") : ""
+        Accessible.role: Accessible.Grouping
+        Accessible.name: root.services.text("Available controls")
+        Accessible.description: stateDescription
         Behavior on opacity { NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard } }
 
         Rectangle {
@@ -643,23 +665,19 @@ Item {
             opacity: root.removeArmed ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.state } }
         }
-        PentadText {
-            id: shelfTitle
-            x: root.removeArmed ? Metrics.space2 : 0
-            y: Metrics.space3
-            width: parent.width - x
-            text: root.removeArmed ? root.services.text("Release to take it out")
-                : root.shelfLabel ? root.shelfLabel
-                : root.shelfItems.length ? root.services.text("More controls")
-                : root.services.text("Every control is in the panel")
-            role: "caption"
-            color: root.removeArmed || root.shelfLabel ? Theme.tokens.text : Theme.tokens.textMuted
-            elide: Text.ElideRight
+        // A quiet check marks an empty shelf. Keep the drop target usable even with no controls in it.
+        PentadIcon {
+            objectName: "control-center-shelf-all-added"
+            anchors.centerIn: parent
+            visible: root.shelfItems.length === 0 && !root.removeArmed
+            source: Qt.resolvedUrl("../../assets/icons/material/controls/check-symbolic.svg")
+            pixelSize: Metrics.statusIcon
+            color: Theme.tokens.textMuted
         }
         MenuGrid {
             id: shelfGrid
             objectName: "control-center-shelf-grid"
-            y: shelfTitle.y + shelfTitle.height + Metrics.space2
+            y: Metrics.space2
             width: parent.width
             columns: root.displayColumns
             cellHeight: grid.cellHeight

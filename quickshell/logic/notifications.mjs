@@ -65,6 +65,28 @@ export function parseNotificationArchive(input) {
   return { schemaVersion: 1, dnd: input.dnd, records: records };
 }
 
+// Reserve room for the shadow only where it fits. The same geometry drives the native surface,
+// its scroll viewport and the physical-pixel rectangle used to blur notifications in saved clips.
+export function notificationPopupFrame(outputWidth, outputHeight, belowBar, naturalHeight, shadowRoom, deviceScale = 1) {
+  function safe(n) { return Number.isFinite(n) ? Math.max(0, n) : 0; }
+  const w = safe(outputWidth), h = safe(outputHeight), room = safe(shadowRoom);
+  const margin = Math.min(16, w / 2);
+  const card = Math.min(360, w - 2 * margin);
+  const side = Math.min(room, (w - card) / 2);
+  const cardTop = Math.min(h, safe(belowBar) + 12);
+  const top = Math.min(room, cardTop);
+  const body = Math.min(safe(naturalHeight), Math.max(0, h - cardTop - 12));
+  const bottom = Math.min(room, Math.max(0, h - cardTop - body));
+  const width = card + 2 * side, height = top + body + bottom;
+  const x = Math.max(0, Math.min(w - width, w - card - margin - side)), y = cardTop - top;
+  const scale = Number.isFinite(deviceScale) && deviceScale > 0 ? deviceScale : 1;
+  // Include all of the shadow/reveal, and never shrink the previous 408px corner on a wide output.
+  const privacyLeft = Math.floor(Math.max(0, Math.min(x, w - 408)) * scale);
+  return { x, y, width, height, side, top, bottom, body,
+    privacy: { x: privacyLeft, y: 0, width: Math.ceil(w * scale) - privacyLeft,
+      height: Math.ceil(Math.min(h, Math.max(y + height, cardTop + body + 16)) * scale) } };
+}
+
 // Card looks: a compact toast, a large title, a single line that opens on hover, and a source header.
 export const notificationStyles = ['toast', 'bold', 'line', 'source'];
 
@@ -354,11 +376,12 @@ export function createNotificationController(sessionId, scheduler, effects) {
       if (disposed || state.status !== 'available' || state.dnd || state.focus || openCenters.size) return '';
       ephemeral.forEach((record) => { if (record.summary) dropPopup(record.key, 4); });
       const id = allocateId(), values = isObject(input) ? input : {};
+      const summaryCount = Number.isSafeInteger(values.summaryCount) ? Math.min(MAX_HISTORY, Math.max(0, values.summaryCount)) : 0;
       const record = { key: String(sessionId) + '.summary.' + id, wireId: id, sender: null,
         app: bounded(values.app || 'Pentad', 80), desktopEntry: '', category: '', icon: bounded(values.icon, 512),
         image: '', title: bounded(values.title, 160), body: bounded(values.body, 4096), receivedAt: scheduler.wallNow(),
         urgency: 'normal', transient: true, resident: false, read: true, actions: [], reply: null, repeat: 1,
-        summary: true };
+        summary: true, summaryCount };
       ephemeral.set(record.key, record); live.set(id, record); presented.add(record.key); popupKeys.add(record.key);
       remaining.set(record.key, popupTimeout);
       const visible = state.history.filter((item) => popupKeys.has(item.key)).concat(Array.from(ephemeral.values()));

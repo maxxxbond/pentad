@@ -143,5 +143,83 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.call({"operation": "inspect", "url": empty.as_uri()})["reason"], "no-widget")
 
 
+class RequiresTests(unittest.TestCase):
+    """`commands` and `install-packages`, against a fake pacman and pkexec."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.bin = Path(self.tmp.name) / "bin"
+        self.bin.mkdir()
+        self.log = Path(self.tmp.name) / "pacman.log"
+        self.env = {"HOME": self.tmp.name, "PATH": str(self.bin)}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def tool(self, name, body):
+        path = self.bin / name
+        path.write_text("#!/bin/sh\n" + body + "\n")
+        path.chmod(0o755)
+
+    def fake_system(self, known=("gallery-dl", "ffmpeg"), pkexec_exit=None):
+        known_list = " ".join(known)
+        self.tool("pacman", f'''echo "$*" >> "{self.log}"
+if [ "$1" = -Si ]; then shift; [ "$1" = -- ] && shift
+  for p in "$@"; do case " {known_list} " in *" $p "*) ;; *) echo "error: package '$p' was not found" >&2; exit 1 ;; esac; done
+  exit 0
+fi
+exit 0''')
+        if pkexec_exit is None:
+            self.tool("pkexec", f'PATH="{self.bin}:$PATH" exec "$@"')
+        else:
+            self.tool("pkexec", f"exit {pkexec_exit}")
+
+    def call(self, request):
+        out = io.StringIO()
+        widgets.main(io.StringIO(json.dumps(request) + "\n"), out, self.env)
+        return json.loads(out.getvalue())
+
+    def test_commands_reports_what_is_on_path(self):
+        self.tool("yt-dlp", "exit 0")
+        reply = self.call({"operation": "commands", "commands": ["yt-dlp", "gallery-dl"]})
+        self.assertEqual(reply, {"ok": True, "present": {"yt-dlp": True, "gallery-dl": False}})
+
+    def test_commands_refuses_paths_and_options(self):
+        for bad in (["../sh"], ["-x"], ["a b"], "yt-dlp", [1]):
+            self.assertEqual(self.call({"operation": "commands", "commands": bad})["reason"], "invalid", bad)
+
+    def test_install_runs_pacman_once_through_pkexec(self):
+        self.fake_system()
+        reply = self.call({"operation": "install-packages", "packages": ["gallery-dl", "ffmpeg"]})
+        self.assertEqual(reply, {"ok": True, "packages": ["gallery-dl", "ffmpeg"]})
+        lines = self.log.read_text().splitlines()
+        self.assertEqual(lines, ["-Si -- gallery-dl ffmpeg", "-S --needed --noconfirm -- gallery-dl ffmpeg"])
+
+    def test_install_refuses_names_pacman_would_read_as_options(self):
+        self.fake_system()
+        for bad in (["--overwrite=*"], ["Bad"], [], ["a", "a"], "gallery-dl", ["x"] * 17):
+            self.assertEqual(self.call({"operation": "install-packages", "packages": bad})["reason"], "invalid-package", bad)
+        self.assertFalse(self.log.exists())
+
+    def test_the_root_script_refuses_options_on_its_own(self):
+        done = subprocess.run(["/bin/sh", "-c", widgets.PACKAGES_SCRIPT, "pentad-packages", "--overwrite=*"], capture_output=True,
+                              env={"PATH": str(self.bin)})
+        self.assertEqual(done.returncode, 64)
+
+    def test_unknown_package_is_not_installed(self):
+        self.fake_system()
+        reply = self.call({"operation": "install-packages", "packages": ["not-a-package"]})
+        self.assertEqual(reply["reason"], "not-found")
+        self.assertNotIn("--needed", self.log.read_text())
+
+    def test_cancelled_password_and_missing_tools(self):
+        self.fake_system(pkexec_exit=126)
+        self.assertEqual(self.call({"operation": "install-packages", "packages": ["gallery-dl"]})["reason"], "denied")
+        (self.bin / "pkexec").unlink()
+        self.assertEqual(self.call({"operation": "install-packages", "packages": ["gallery-dl"]})["reason"], "no-pkexec")
+        (self.bin / "pacman").unlink()
+        self.assertEqual(self.call({"operation": "install-packages", "packages": ["gallery-dl"]})["reason"], "no-pacman")
+
+
 if __name__ == "__main__":
     unittest.main()

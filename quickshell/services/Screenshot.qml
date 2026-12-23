@@ -47,7 +47,7 @@ QtObject {
     property string pickToken: ''
     property string pickLabel: ''
     property int pickScale: 1
-    // Engines the overlay offers next to the chosen area ({ id, name }); empty when the tool needs no choice.
+    // Per-use image search offers ({ id, name, host, sendsImage, preferred }); other pickers use an empty list.
     property var pickEngines: []
     property var pickChoice: []
     property var analysis: null
@@ -149,7 +149,8 @@ QtObject {
     }
 
     // Live text: the words recognised in the chosen area, which the overlay lets the user select
-    // like text in a document. state: idle | reading | ready | empty | failed. Words are in the
+    // like text in a document. state: idle | reading | ready | empty | failed. Only transient
+    // failures offer retry; a missing reader asks the user to install it instead. Words are in the
     // frozen frame's pixels (logic/live-text.mjs).
     property var liveText: ({ state: 'idle', words: [], rect: null, message: '' })
     property int liveTextSerial: 0
@@ -184,7 +185,7 @@ QtObject {
             return;
         }
         if (!result.ok || !result.path) {
-            liveText = Object.assign({}, liveText, { state: 'failed', message: result.error || 'Could not read the area.' });
+            liveText = Object.assign({}, liveText, { state: 'failed', retryable: true, message: result.error || 'Could not read the area.' });
             return;
         }
         const layout = services.config.documents.layout;
@@ -198,8 +199,9 @@ QtObject {
                 root.discardCrop(result.path);
                 if (serial !== root.liveTextSerial) return;
                 if (!answer || answer.ok !== true) {
-                    root.liveText = Object.assign({}, root.liveText, { state: 'failed',
-                        message: answer && answer.reason === 'timeout' ? 'Reading the text took too long.' : 'Text recognition failed.' });
+                    const timedOut = answer && answer.reason === 'timeout';
+                    root.liveText = Object.assign({}, root.liveText, { state: 'failed', retryable: timedOut === true,
+                        message: timedOut ? 'Reading the text took too long.' : 'Text recognition failed.' });
                     return;
                 }
                 const words = LiveText.placeWords(answer.value && answer.value.words, area, scale);
@@ -245,6 +247,8 @@ QtObject {
         // Signals hand arrays over as Qt lists, so the ids are copied into a plain array.
         const ids = [];
         for (let i = 0; engines && i < engines.length; i++) ids.push(String(engines[i]));
+        if (pickEngines.length && (!ids.length || new Set(ids).size !== ids.length
+            || !ids.every(id => pickEngines.some(engine => engine.id === id)))) return false;
         pickChoice = ids;
         phase = 'exporting';
         error = '';

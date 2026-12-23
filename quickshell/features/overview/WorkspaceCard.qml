@@ -27,6 +27,7 @@ Rectangle {
     property int headerHeight: 0
     property bool highlighted: selected
     signal workspaceSelected(string id)
+    signal dragPositionChanged(point position)
     property string query: ""
     property bool dropHover: false
     // The pointer over this card during a drag, in global coordinates, and where the window lands.
@@ -456,6 +457,7 @@ Rectangle {
                             const point = root.dragLayer.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
                             proxy.x = point.x - proxy.width / 2;
                             proxy.y = point.y - proxy.height / 2;
+                            root.dragPositionChanged(point);
                         }
                         onCentroidChanged: if (active) positionProxy()
                         onCanceled: hitTarget.cancelDrag()

@@ -10,6 +10,7 @@ import "../../logic/settings-search.mjs" as Search
 Item {
     id: root
     required property var services
+    signal searchCleared()
     readonly property string query: services.settings.query
     readonly property real gutter: Metrics.space5
     readonly property var results: Search.search(Catalog.pages, query, services.i18n)
@@ -37,6 +38,10 @@ Item {
         services.settings.openPage(pageId, tabId);
         services.settings.setQuery("");
     }
+    function hasReplayDestination(hit) {
+        const target = HubSettings.hitTarget(Catalog.pages, hit);
+        return target.kind === "hub" && target.tab === "replays" && !!services.instantReplay;
+    }
     // A hit opens where its setting lives: the hub's sheet, a bar tool's panel or the page.
     function openHit(hit) {
         const target = HubSettings.hitTarget(Catalog.pages, hit);
@@ -49,15 +54,51 @@ Item {
         if (target.kind === "tool") services.settings.toolRequest = target.tool;
     }
 
-    PentadIcon {
+    // One hint for the whole list; result labels and hit areas never change size.
+    PentadHint {
+        id: destinationHint
+        objectName: "settings-result-destination-hint"
+        property var trigger: null
+        parent: trigger || root
+        text: trigger ? trigger.destinationLabel : ""
+        shown: !!trigger && trigger.visible && trigger.replayDestination && (trigger.hovered || trigger.visualFocus)
+    }
+
+    Column {
+        id: empty
         objectName: "settings-search-empty"
-        visible: root.results.length === 0
+        visible: root.query !== "" && root.results.length === 0
         anchors.centerIn: parent
-        source: Qt.resolvedUrl("../../assets/icons/material/media/search-symbolic.svg")
-        pixelSize: 48
-        color: Theme.tokens.textMuted
-        opacity: 0.6
-        accessibleName: root.services.text("No results")
+        width: Math.max(0, Math.min(root.width - 2 * root.gutter, Metrics.settingsHalfMin))
+        spacing: Metrics.space2
+
+        PentadText {
+            width: parent.width
+            role: "section"
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            text: root.services.text("No matching settings")
+        }
+        // The field can be hidden on the rail. Keep the failed query in view and never
+        // interpret it as rich text; a very long query must not widen the page.
+        PentadText {
+            objectName: "settings-search-empty-query"
+            width: parent.width
+            color: Theme.tokens.textMuted
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.NoWrap
+            elide: Text.ElideMiddle
+            text: root.query
+        }
+        PentadButton {
+            objectName: "settings-search-clear"
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: root.services.text("Clear search")
+            onClicked: {
+                root.services.settings.setQuery("");
+                root.searchCleared();
+            }
+        }
     }
 
     PentadScrollView {
@@ -110,14 +151,21 @@ Item {
                         delegate: Button {
                             id: hit
                             required property var modelData
+                            readonly property bool replayDestination: root.hasReplayDestination(modelData)
+                            readonly property string destinationLabel: replayDestination
+                                ? root.services.text("Game hub") + " › " + root.services.text("Replays") : ""
+                            onHoveredChanged: if (hovered && replayDestination) destinationHint.trigger = hit
+                            onVisualFocusChanged: if (visualFocus && replayDestination) destinationHint.trigger = hit
                             objectName: "settings-result-" + modelData.pageId + "-" + modelData.key
                             width: hitColumn.width
                             implicitHeight: Metrics.settingsRowMinHeight
                             leftPadding: Metrics.settingsRowInset - hitColumn.x
                             rightPadding: Metrics.settingsRowInset - hitColumn.x
                             focusPolicy: Qt.StrongFocus
+                            hoverEnabled: true
                             text: root.services.text(modelData.label, modelData.labelArgs)
                             Accessible.name: group.modelData.label + ": " + root.services.text(modelData.label, modelData.labelArgs)
+                            Accessible.description: destinationLabel
                             Accessible.role: Accessible.Button
                             onClicked: root.openHit(modelData)
                             // The usual state layers, concentric with the card: its radius less the inset.
@@ -137,6 +185,17 @@ Item {
                             }
                             contentItem: PentadText {
                                 text: hit.text
+                                rightPadding: hit.replayDestination ? Metrics.panelIcon + Metrics.space2 : 0
+                                Accessible.ignored: true
+                                PentadIcon {
+                                    objectName: "settings-replay-destination"
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: hit.replayDestination
+                                    source: visible ? Qt.resolvedUrl("../../assets/icons/material/stash/open-in-new-symbolic.svg") : ""
+                                    pixelSize: Metrics.panelIcon
+                                    color: Theme.tokens.textMuted
+                                }
                                 textFormat: Text.PlainText
                                 verticalAlignment: Text.AlignVCenter
                                 wrapMode: Text.NoWrap

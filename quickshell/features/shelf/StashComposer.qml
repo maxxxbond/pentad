@@ -9,17 +9,13 @@ import qs.theme
 Item {
     id: root
     required property var services
-    property string pendingId: ''
     property string sidebarOutput: ''
     readonly property alias input: field
     readonly property alias scroller: scroll
     implicitHeight: Math.max(add.height, box.height)
 
     function submit() {
-        const draft = root.services.stash.draft;
-        if (!draft.trim() || root.pendingId) return false;
-        root.pendingId = root.services.shelf.addNote(draft) || '';
-        return root.pendingId !== '';
+        return root.services.stash.submitDraft(root.services.shelf);
     }
 
     // The overlay is a layer above normal windows and would cover the portal chooser, so it
@@ -42,15 +38,6 @@ Item {
         });
         if (!started && overlay) stash.show();
         return started;
-    }
-
-    Connections {
-        target: root.services.shelf
-        function onCommandFinished(requestId, result) {
-            if (requestId !== root.pendingId) return;
-            root.pendingId = '';
-            if (result.ok) root.services.stash.draft = '';
-        }
     }
 
     // Up to about four lines, then the draft scrolls. The field draws its own surface and insets an

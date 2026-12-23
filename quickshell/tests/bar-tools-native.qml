@@ -21,7 +21,10 @@ ShellRoot {
             const scale = options.scale || 1;
             Qt.callLater(function() {
                 if (root.scenario === "cancel") { picker.pickCancelled(token); return; }
-                picker.picked(token, { path: Quickshell.env("PENTAD_BT_PICKS") + "/pentad-pick-" + hex + ".png", width: 320 * scale, height: 200 * scale,
+                // Simulate explicit confirmation for the named/default route. The ask case returns
+                // no ids as an older picker would: it must neither copy the image nor open a page.
+                const approved = (options.engines || []).filter(engine => engine.preferred).map(engine => engine.id);
+                picker.picked(token, { engines: approved, path: Quickshell.env("PENTAD_BT_PICKS") + "/pentad-pick-" + hex + ".png", width: 320 * scale, height: 200 * scale,
                     scale: scale, rect: { x: 10, y: 20, width: 320, height: 200 }, outputId: "DP-1",
                     logical: root.scenario === "nologic" ? null : { x: 100, y: 50, width: 320, height: 200 } });
             });
@@ -47,7 +50,7 @@ ShellRoot {
         text: [
             ["ocr", function(r) { return r.ok && r.reason === "ok"; }],
             ["translate", function(r) { return r.ok && r.reason === "ok"; }],
-            ["image-search", function(r) { return r.ok && r.reason === "choose"; }],
+            ["image-search", function(r) { return !r.ok && r.reason === "cancelled"; }],
             ["image-open:yandex", function(r) { return r.ok && r.reason === "opened"; }],
             ["image-search:saucenao", function(r) { return r.ok && r.reason === "opened"; }],
             ["image-open:nope", function(r) { return !r.ok; }]

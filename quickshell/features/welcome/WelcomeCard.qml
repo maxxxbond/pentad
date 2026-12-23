@@ -23,7 +23,7 @@ ContinuousSurface {
     readonly property var step: Welcome.steps[stepIndex]
     readonly property bool last: stepIndex === Welcome.steps.length - 1
     readonly property var documents: services.config ? services.config.documents : ({})
-    readonly property real padding: Metrics.space6
+    readonly property real padding: width < 480 ? Metrics.space4 : Metrics.space6
     readonly property string superIcon: {
         const cheatsheet = card.services.cheatsheet;
         const file = KeybindsLogic.superLogoFile(cheatsheet && cheatsheet.superKeyLogo ? cheatsheet.superKeyLogo : "pentad");
@@ -86,80 +86,98 @@ ContinuousSurface {
     Accessible.role: Accessible.Dialog
     Accessible.name: card.t(card.step.title)
 
-    // ---- steps indicator and skip ----
-    Row {
-        id: dots
-        objectName: "welcome-steps"
-        x: card.padding
-        y: card.padding + Math.round((Metrics.controlSmall - Metrics.space2) / 2)
-        spacing: Metrics.space2
-        Repeater {
-            model: Welcome.steps.length
-            delegate: Rectangle {
-                required property int index
-                width: index === card.stepIndex ? Metrics.space5 : Metrics.space2
-                height: Metrics.space2
-                radius: height / 2
-                color: index <= card.stepIndex ? Theme.tokens.accent : Theme.tokens.layerTrack
-                Behavior on width {
-                    enabled: !Theme.tokens.reducedMotion
-                    NumberAnimation {
-                        duration: Motion.short
-                    }
+    // A readable position and a single title stay with the step when its contents scroll.
+    Item {
+        id: progress
+        x: card.padding; y: card.padding
+        width: Math.max(0, card.width - 2 * card.padding)
+        height: Metrics.controlSmall
+        PentadText {
+            id: countLabel
+            objectName: "welcome-step-count"
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, Math.max(0, progress.width - (skip.visible ? skip.width + Metrics.space2 : 0)))
+            text: card.t("Step {current} of {total}", { current: card.stepIndex + 1, total: Welcome.steps.length })
+            role: "caption"; font.weight: Font.Medium
+            color: Theme.tokens.textMuted
+            wrapMode: Text.NoWrap; elide: Text.ElideRight
+        }
+        Row {
+            objectName: "welcome-steps"
+            x: countLabel.width + Metrics.space3
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Metrics.space1
+            visible: x + implicitWidth <= progress.width - (skip.visible ? skip.width + Metrics.space2 : 0)
+            Accessible.ignored: true
+            Repeater {
+                model: Welcome.steps.length
+                delegate: Rectangle {
+                    required property int index
+                    width: Metrics.space2; height: Metrics.space1; radius: height / 2
+                    color: index <= card.stepIndex ? Theme.tokens.accent : Theme.tokens.layerTrack
+                    Behavior on color { ColorAnimation { duration: Motion.state } }
                 }
             }
         }
+        PentadButton {
+            id: skip
+            objectName: "welcome-skip"
+            visible: !card.last
+            anchors.right: parent.right
+            controlHeight: Metrics.controlSmall
+            restFill: "transparent"; ink: Theme.tokens.textMuted
+            text: card.t("Skip")
+            onClicked: card.finished(false)
+        }
     }
-    PentadButton {
-        objectName: "welcome-skip"
-        visible: !card.last
-        anchors.right: parent.right
-        anchors.rightMargin: card.padding
-        y: card.padding
-        controlHeight: Metrics.controlSmall
-        restFill: "transparent"
-        ink: Theme.tokens.textMuted
-        text: card.t("Skip")
-        onClicked: card.finished(false)
+    Item {
+        id: stepHeading
+        x: progress.x; y: progress.y + progress.height + Metrics.space2
+        width: progress.width
+        height: Math.max(mark.visible ? mark.height : 0, heading.implicitHeight)
+        PentadLogo {
+            id: mark
+            visible: card.step.id === "welcome" || card.step.id === "done"
+            anchors.verticalCenter: parent.verticalCenter
+            pixelSize: Metrics.controlMedium
+            color: Theme.tokens.accent
+            Accessible.ignored: true
+        }
+        PentadText {
+            id: heading
+            objectName: "welcome-title"
+            x: mark.visible ? mark.width + Metrics.space3 : 0
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, stepHeading.width - x)
+            role: "title"; font.weight: Font.DemiBold
+            text: card.t(card.step.title)
+            Accessible.role: Accessible.Heading
+        }
     }
 
     // ---- the step ----
     PentadScrollView {
         id: scroll
         x: 0
-        y: card.padding + Metrics.controlSmall + Metrics.space4
+        y: stepHeading.y + stepHeading.height + Metrics.space3
         width: parent.width
-        height: footer.y - y - Metrics.space4
+        height: Math.max(0, footer.y - y - Metrics.space4)
         contentWidth: availableWidth
         clip: true
         Column {
             id: body
             x: card.padding
-            width: scroll.availableWidth - 2 * card.padding
+            width: Math.max(0, scroll.availableWidth - 2 * card.padding)
             spacing: Metrics.space5
 
-            PentadLogo {
-                visible: card.step.id === "welcome" || card.step.id === "done"
-                pixelSize: Metrics.logo * 2
-                color: Theme.tokens.accent
-            }
-            Column {
-                width: body.width
-                spacing: Metrics.space2
-                PentadText {
-                    objectName: "welcome-title"
-                    width: parent.width
-                    role: "title"
-                    font.weight: Font.DemiBold
-                    text: card.t(card.step.title)
-                }
-                PentadText {
-                    objectName: "welcome-lead"
-                    width: parent.width
-                    color: Theme.tokens.textMuted
-                    lineHeight: 1.3
-                    text: card.step.id === "welcome" ? card.t("Pentad gathers your desktop into five parts: your tools on the left, what is going on in the middle, quick tools for what is on screen on the right, and the control center in the right menu. A few choices now, and everything else waits in Settings.") : card.step.id === "look" ? card.t("Dark, light, or switching with the time of day. Apps that follow the system theme switch along.") : card.step.id === "widgets" ? card.t("Pick what each of the five parts shows. Change it, or add widgets from others, in Settings → Widgets.") : card.step.id === "keyboard" ? card.t("Add the layouts you type in and choose how to switch between them.") : card.step.id === "performance" ? card.t("Speed builds every bar menu ahead of time, so even the first open is instant. Save memory builds a menu as the pointer reaches the bar.") : card.step.id === "keys" ? card.t("Pentad is quickest from the keyboard. These four are worth remembering; Super + / shows the rest at any time.") : card.t("Tap Super to start. Settings are in the control center, behind the right side of the bar, and you can see this tour again from Settings → About.")
-                }
+            PentadText {
+                // The four key rows already explain themselves, including how to see every shortcut.
+                visible: card.step.id !== "keys"
+                objectName: "welcome-lead"
+                width: parent.width
+                color: Theme.tokens.textMuted
+                lineHeight: 1.3
+                text: card.step.id === "welcome" ? card.t("Choose your language, look and widgets. You can change them later in Settings.") : card.step.id === "look" ? card.t("Dark, light, or switching with the time of day. Apps that follow the system theme switch along.") : card.step.id === "widgets" ? card.t("Pick what each of the five parts shows. Change it, or add widgets from others, in Settings → Widgets.") : card.step.id === "keyboard" ? card.t("Add the layouts you type in and choose how to switch between them.") : card.step.id === "performance" ? card.t("Speed builds every bar menu ahead of time, so even the first open is instant. Save memory builds a menu as the pointer reaches the bar.") : card.t("Tap Super to start. Settings are in the control center, behind the right side of the bar, and you can see this tour again from Settings → About.")
             }
 
             // The keyboard step's layouts come first: that is what the step is about.
@@ -210,8 +228,9 @@ ContinuousSurface {
                     memory: SystemText.formatBytes(card.installedMemory, card.t)
                 })
             }
-            // Keys to know.
+            // The same four keys stay discoverable in narrow windows and longer translations.
             Column {
+                id: shortcuts
                 visible: card.step.id === "keys"
                 width: body.width
                 spacing: Metrics.space3
@@ -221,10 +240,13 @@ ContinuousSurface {
                         id: shortcutRow
                         required property var modelData
                         width: body.width
-                        height: Metrics.controlMedium
+                        readonly property bool stacked: Welcome.stackShortcutRow(width, caps.implicitWidth, Metrics.space4)
+                        height: stacked ? caps.implicitHeight + Metrics.space1 + actionLabel.implicitHeight
+                            : Math.max(Metrics.controlMedium, actionLabel.implicitHeight)
+                        objectName: "welcome-shortcut-" + modelData.keys.join("-")
                         Row {
                             id: caps
-                            anchors.verticalCenter: parent.verticalCenter
+                            y: shortcutRow.stacked ? 0 : (shortcutRow.height - height) / 2
                             spacing: Metrics.space1
                             Repeater {
                                 model: shortcutRow.modelData.keys
@@ -239,11 +261,11 @@ ContinuousSurface {
                             }
                         }
                         PentadText {
-                            x: Metrics.space6 * 4
-                            width: parent.width - x
-                            anchors.verticalCenter: parent.verticalCenter
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
+                            id: actionLabel
+                            x: shortcutRow.stacked ? 0 : Math.max(Metrics.space6 * 4, caps.implicitWidth + Metrics.space4)
+                            y: shortcutRow.stacked ? caps.height + Metrics.space1 : (shortcutRow.height - height) / 2
+                            width: Math.max(0, parent.width - x)
+                            wrapMode: Text.Wrap
                             text: card.t(shortcutRow.modelData.label)
                         }
                     }
@@ -258,38 +280,41 @@ ContinuousSurface {
         x: card.padding
         y: card.height - card.padding - height
         width: card.width - 2 * card.padding
-        height: Metrics.controlMedium
+        readonly property bool stacked: card.last && backButton.implicitWidth + settingsButton.implicitWidth
+            + nextButton.implicitWidth + 2 * Metrics.space2 > width
+        height: stacked ? 2 * Metrics.controlMedium + Metrics.space2 : Metrics.controlMedium
         PentadButton {
+            id: backButton
             objectName: "welcome-back"
             visible: card.stepIndex > 0
-            anchors.left: parent.left
             controlHeight: Metrics.controlMedium
-            restFill: "transparent"
-            ink: Theme.tokens.textMuted
+            restFill: "transparent"; ink: Theme.tokens.textMuted
             text: card.t("Back")
             onClicked: card.go(card.stepIndex - 1)
         }
-        Row {
-            anchors.right: parent.right
-            spacing: Metrics.space2
-            PentadButton {
-                objectName: "welcome-open-settings"
-                visible: card.last
-                controlHeight: Metrics.controlMedium
-                restFill: "transparent"
-                ink: Theme.tokens.textMuted
-                text: card.t("Open Settings")
-                onClicked: card.finished(true)
-            }
-            PentadButton {
-                id: nextButton
-                objectName: "welcome-next"
-                controlHeight: Metrics.controlMedium
-                restFill: Theme.tokens.surfaceOverlay
-                text: card.last ? card.t("Start using Pentad") : card.stepIndex === 0 ? card.t("Get started") : card.t("Next")
-                onClicked: card.last ? card.finished(false) : card.go(card.stepIndex + 1)
-            }
+        PentadButton {
+            id: settingsButton
+            objectName: "welcome-open-settings"
+            visible: card.last
+            x: footer.stacked ? footer.width - width : nextButton.x - Metrics.space2 - width
+            width: footer.stacked ? Math.min(implicitWidth, Math.max(0, footer.width - backButton.width - Metrics.space2)) : implicitWidth
+            controlHeight: Metrics.controlMedium
+            restFill: "transparent"; ink: Theme.tokens.textMuted
+            text: card.t("Open Settings")
+            onClicked: card.finished(true)
         }
+        PentadButton {
+            id: nextButton
+            objectName: "welcome-next"
+            x: footer.width - width
+            y: footer.stacked ? Metrics.controlMedium + Metrics.space2 : 0
+            width: footer.stacked ? footer.width : implicitWidth
+            controlHeight: Metrics.controlMedium
+            restFill: Theme.tokens.surfaceOverlay
+            text: card.last ? card.t("Start using Pentad") : card.stepIndex === 0 ? card.t("Get started") : card.t("Next")
+            onClicked: card.last ? card.finished(false) : card.go(card.stepIndex + 1)
+        }
+
     }
 
     Keys.onEscapePressed: card.finished(false)

@@ -62,7 +62,7 @@ PentadButton {
     // A short grace lets the pointer cross from the "?" onto the bubble without it closing.
     Timer {
         id: leaveGrace
-        interval: 160
+        interval: Metrics.tooltipLeaveGrace
         onTriggered: if (!control.pinned && !control.hovered && !explanation.hovered && !control.activeFocus)
             explanation.close()
     }

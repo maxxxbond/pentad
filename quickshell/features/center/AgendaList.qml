@@ -6,7 +6,7 @@ import "../../logic/center-panel.mjs" as CenterLogic
 
 // The agenda, a list region of the center panel's sheet: three tabs in one place. Today is what is
 // still ahead today, Tasks are the organizer's tasks with their marks, Soon is what starts within a
-// week. Four rows fit; the rest is in the organizer.
+// week. Four rows fit; Soon can jump to the organizer at the first event that did not fit.
 Item {
     id: root
     // The region's box from logic/center-panel.mjs, or null while there is no organizer.
@@ -18,6 +18,12 @@ Item {
     required property date now
     property bool readOnly: true
     property string tab: "today"
+    signal calendarOpened
+    readonly property var eventPage: organizer && tab !== "tasks" ? CenterLogic.agendaPreview(organizer.events, now, tab) : null
+    readonly property bool soonOverflow: !!eventPage && tab === "soon" && eventPage.hidden > 0
+    readonly property bool canOpenMore: soonOverflow && !readOnly && typeof organizer.openCalendarApp === "function"
+    readonly property real noteRoom: canOpenMore ? overflowAction.width + Metrics.space1
+        : note !== "" ? passiveNote.implicitWidth + Metrics.space1 : 0
     readonly property int padding: Metrics.space4 + Metrics.space1
     readonly property int rowHeight: 48
     // A fixed number, so the panel can size the card from the count without waiting on the card.
@@ -36,7 +42,11 @@ Item {
             label: text("Soon")
         }
     ]
-    readonly property var events: organizer && tab !== "tasks" ? CenterLogic.agendaRows(organizer.events, now, tab, maxRows) : []
+    // Let long translated labels use spare space from short ones. Measure the selected weight so
+    // changing tab cannot move its neighbours, including beside the overflow action.
+    readonly property var tabLabelWidths: measureTabs.font.pixelSize > 0
+        ? tabs.map(item => Math.ceil(measureTabs.advanceWidth(item.label) + 1)) : []
+    readonly property var events: eventPage ? eventPage.rows : []
     readonly property var tasks: organizer && tab === "tasks" ? organizer.orderedTasks.slice(0, maxRows) : []
     readonly property int count: tab === "tasks" ? tasks.length : events.length
     readonly property string note: {
@@ -47,9 +57,8 @@ Item {
                 count: organizer.incompleteCount
             }) : "";
         if (tab === "soon")
-            return text("7 days");
-        // All of today's, not only the rows that fit.
-        const total = events.length < maxRows ? events.length : CenterLogic.agendaRows(organizer.events, now, tab, 1000).length;
+            return soonOverflow ? text("+{count}", {count:eventPage.hidden}) : text("7 days");
+        const total = eventPage ? eventPage.total : 0;
         return total > 0 ? root.plural(total, "{count} event", "{count} events") : "";
     }
     visible: !!box
@@ -57,6 +66,13 @@ Item {
     y: box ? box.y : 0
     width: box ? box.width : 0
     height: box ? box.height : 0
+
+    FontMetrics {
+        id: measureTabs
+        font.family: Theme.tokens.fontFamily
+        font.pixelSize: Metrics.textBody
+        font.weight: Font.Medium
+    }
 
     function sub(row) {
         if (row.next) {
@@ -84,18 +100,25 @@ Item {
     Row {
         id: tabRow
         objectName: "center-agenda-tabs"
+        readonly property real available: Math.max(0, width - (root.tabs.length - 1) * spacing)
+        readonly property real labelsTotal: root.tabLabelWidths.reduce((sum, item) => sum + item, 0)
+        readonly property real labelScale: labelsTotal > 0 ? Math.min(1, available / labelsTotal) : 1
+        readonly property real padPerTab: Math.min(2 * Metrics.space2 + Metrics.space1,
+            Math.max(0, available - labelsTotal) / root.tabs.length)
         x: root.padding - Metrics.space2
         y: 14
         height: Metrics.space5
+        width: Math.max(0, root.width - x - root.padding - root.noteRoom)
         spacing: Metrics.space1 / 2
         Repeater {
             model: root.tabs
             delegate: Rectangle {
                 id: tabButton
                 required property var modelData
+                required property int index
                 readonly property bool current: root.tab === modelData.id
                 objectName: "center-agenda-tab-" + modelData.id
-                width: tabLabel.implicitWidth + 2 * Metrics.space2 + 4
+                width: (root.tabLabelWidths[index] || 0) * tabRow.labelScale + tabRow.padPerTab
                 height: tabRow.height
                 radius: height / 2
                 color: current ? Theme.tokens.surfaceOverlay : tabHover.hovered ? Qt.alpha(Theme.tokens.surfaceOverlay, 0.6) : "transparent"
@@ -110,6 +133,9 @@ Item {
                     id: tabLabel
                     anchors.centerIn: parent
                     text: tabButton.modelData.label
+                    width: Math.min(implicitWidth, Math.max(0, parent.width - Math.min(Metrics.space1, tabRow.padPerTab)))
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
                     font.weight: tabButton.current ? Font.Medium : Font.Normal
                     color: tabButton.current ? Theme.tokens.text : Theme.tokens.textMuted
                     wrapMode: Text.NoWrap
@@ -135,16 +161,41 @@ Item {
         }
     }
     PentadText {
+        id: passiveNote
         anchors.right: parent.right
         anchors.rightMargin: root.padding
         anchors.verticalCenter: tabRow.verticalCenter
-        visible: root.note !== ""
+        visible: !root.canOpenMore && root.note !== ""
+        width: Math.min(implicitWidth, Math.max(0, root.width - root.padding - tabRow.x - tabRow.childrenRect.width - Metrics.space1))
         text: root.note
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideRight
         role: "caption"
         color: Theme.tokens.textMuted
         wrapMode: Text.NoWrap
         renderType: Text.NativeRendering
     }
+    PentadButton {
+        id: overflowAction
+        objectName: "center-agenda-more"
+        anchors.right: parent.right
+        anchors.rightMargin: root.padding
+        anchors.verticalCenter: tabRow.verticalCenter
+        visible: root.canOpenMore
+        variant: "quiet"
+        width: Math.min(implicitWidth, Metrics.space5 * 3)
+        controlHeight: Metrics.controlSmall
+        iconSize: Metrics.panelIcon
+        leadingIcon: Qt.resolvedUrl("../../assets/icons/tabler/calendar-event-symbolic.svg")
+        text: root.note
+        accessibleName: visible ? root.plural(root.eventPage.hidden,
+            "{count} more event. Open calendar", "{count} more events. Open calendar") : ""
+        onClicked: {
+            if (root.canOpenMore && root.organizer.openCalendarApp(root.eventPage.targetDay, null, true))
+                root.calendarOpened();
+        }
+    }
+
     Column {
         id: rows
         x: root.padding

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
-  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, groupVersions, trashCommand, pruneList, sortedPlace, soundSource,
+  copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, versionsForKey, groupVersions, replayLabelNotes, trashCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailMade, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES, saveTimeoutMs,
 } from '../../quickshell/logic/instant-replay.mjs';
@@ -494,4 +494,49 @@ test('a buffer of an hour or two keeps the whole session on the disk', () => {
   assert.equal(saveTimeoutMs(0), 15000);
   assert.equal(saveTimeoutMs(7200), 15000 + 144000);
   assert.equal(parseDocument('interface', JSON.stringify({ replayLength: 7200 })).ok, true);
+});
+
+
+test('replay labels add detail only to collisions and preserve exact paths for routing', () => {
+  const items = [
+    { path: '/private/a.mp4', label: 'Atlas · 10:42', clues: ['10:42:50'] },
+    { path: '/private/b.mp4', label: 'Atlas · 10:42', clues: ['10:42:05'] },
+    { path: '/private/c.mp4', label: 'Atlas · 10:43', clues: ['10:43:17'] },
+    { path: '/private/d.mp4', label: 'Track · 10:42', clues: ['10:42:50'] },
+  ];
+  const notes = replayLabelNotes(items, item => item.label, item => item.clues, index => 'Capture ' + index);
+  assert.deepEqual(Object.entries(notes), [['/private/a.mp4', '10:42:50'], ['/private/b.mp4', '10:42:05']]);
+  assert.ok(Object.values(notes).every(label => !label.includes('/')));
+});
+
+test('same-kind versions pick readable unique metadata before numbered fallbacks', () => {
+  const items = [
+    { path: '/private/q.mp4', label: 'Original', clues: [] },
+    { path: '/private/t1.mp4', label: 'Trimmed', clues: ['5 MB', '10:45:15'] },
+    { path: '/private/t2.mp4', label: 'Trimmed', clues: ['5 MB', '10:45:15'] },
+    { path: '/private/t3.mp4', label: 'Trimmed', clues: ['5 MB', '10:45:17'] },
+    { path: '/private/t4.mp4', label: 'Trimmed', clues: ['11 MB', '10:45:15'] },
+    { path: '/private/a1.mp4', label: 'Vertical', clues: ['', ''] },
+    { path: '/private/a2.mp4', label: 'Vertical', clues: ['', ''] },
+  ];
+  const notes = replayLabelNotes(items, item => item.label, item => item.clues, index => 'Version ' + index);
+  assert.equal(notes['/private/q.mp4'], undefined, 'the unique original has no added noise');
+  assert.equal(notes['/private/t4.mp4'], '11 MB');
+  assert.equal(notes['/private/t3.mp4'], '10:45:17');
+  assert.equal(notes['/private/t1.mp4'], '5 MB  ·  Version 1');
+  assert.equal(notes['/private/t2.mp4'], '5 MB  ·  Version 2');
+  assert.equal(notes['/private/a1.mp4'], 'Version 1');
+  assert.equal(notes['/private/a2.mp4'], 'Version 2');
+  assert.equal(items[0].label,'Original');
+});
+
+
+test('a repeated version switch can keep the same group key, including a dotted clip name', () => {
+  const paths = ['/v/Atlas.v2.mp4', '/v/Atlas.v2-trimmed.mp4', '/v/Atlas.v2-trimmed (2).mp4', '/v/Atlas.mp4'];
+  const captures = paths.map((path, index) => ({ path, modified: index, kind: 'clip' }));
+  const key = versionKey(paths[0]);
+  assert.equal(key, '/v/Atlas.v2');
+  assert.equal(versionKey(paths[2]), key);
+  assert.deepEqual(versionsForKey(captures, key).map(item => item.path), [paths[0], paths[2], paths[1]]);
+  assert.deepEqual(versionsOf(captures, paths[2]), versionsForKey(captures, key));
 });

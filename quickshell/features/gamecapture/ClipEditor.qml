@@ -20,6 +20,8 @@ Item {
     id: root
     // The hub's zoom (GameHubView.qml stage), for sharp icons.
     property real zoom: 1
+    // The logical viewport, not implicitHeight, which includes offscreen rows.
+    property real viewportHeight: -1
     required property var services
     // { path, kind, modified, bytes } from services.instantReplay.captures, or a path alone.
     property var capture: null
@@ -42,6 +44,7 @@ Item {
     // The versions of this clip ({ path, … }, the original first) and how to name one.
     property var versions: []
     property var versionLabel: path => ''
+    property var versionClue: path => ''
 
     readonly property var exportButtons: [saveButton, gifButton, verticalButton, wholeButton, shareButton, copy].concat(phoneButton.visible ? [phoneButton] : []).concat([linkButton, folder, trash]).concat(linkPanel.visible ? [stopLink] : [])
     readonly property var versionChips: {
@@ -399,6 +402,8 @@ Item {
 
         // The versions made of this clip, to switch between.
         Flow {
+            id: versionFlow
+            objectName: 'game-replay-version-selector'
             width: parent.width
             visible: root.versions.length > 1
             spacing: Metrics.space2
@@ -408,8 +413,27 @@ Item {
                 delegate: PentadChip {
                     id: versionChip
                     required property var modelData
-                    text: root.versionLabel(modelData.path)
+                    readonly property string kindLabel: root.versionLabel(modelData.path)
+                    readonly property string clue: root.versionClue(modelData.path)
+                    readonly property string fullLabel: [kindLabel, clue].filter(Boolean).join('  ·  ')
+                    // Keep the clue readable before the type when the translated chip cannot fit.
+                    // Measure the full label independently so switching order cannot affect the fit.
+                    readonly property bool cueFirst: clue !== '' && labelMetrics.advanceWidth(fullLabel)
+                        + leftPadding + rightPadding + Metrics.panelIcon + Metrics.space1 > versionFlow.width
+                    text: cueFirst ? clue + '  ·  ' + kindLabel : fullLabel
+                    Accessible.name: fullLabel
                     checked: modelData.path === root.path
+                    font.weight: Font.Medium
+                    FontMetrics {
+                        id: labelMetrics
+                        font.family: Theme.tokens.fontFamily
+                        font.pixelSize: Metrics.textCaption
+                        font.weight: Font.Medium
+                    }
+                    // Reserve the check's space in both states: choosing a revision must not
+                    // move the next target or rewrap a row. The full label stays accessible.
+                    readonly property real stableWidth: implicitWidth + (checked ? 0 : Metrics.panelIcon + Metrics.space1)
+                    width: Math.min(versionFlow.width, stableWidth)
                     onToggled: {
                         checked = Qt.binding(() => versionChip.modelData.path === root.path);
                         if (versionChip.modelData.path !== root.path)
@@ -599,6 +623,7 @@ Item {
         ClipAudioControls {
             id: audioControls
             width: parent.width
+            availableHeight: root.viewportHeight < 0 ? -1 : Math.max(0, root.viewportHeight - y)
             session: clipAudio
             trackUnavailable: !!root.player && root.player.trackUnavailable
             textFor: (source, args) => root.t(source, args)

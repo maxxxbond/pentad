@@ -151,7 +151,6 @@ Item {
                 itemId: modelData
                 iconMode: root.iconMode
                 blocked: root.blocked
-                attention: true
                 extraEntries: root.drawerEntries(modelData)
             }
         }

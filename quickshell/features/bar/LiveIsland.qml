@@ -487,6 +487,7 @@ Item {
             anchors.fill: parent
             clip: true
             presentation: root.activityView
+            progressAccessibleName: root.text("In progress")
             hovered: root.mainHovered
             maximumWidth: 320
             scale: root.transientShown ? root.arrivalScale : 1
@@ -626,6 +627,7 @@ Item {
             anchors.fill: parent
             clip: true
             presentation: root.sideView
+            progressAccessibleName: root.text("In progress")
             hovered: root.sideHovered
             maximumWidth: 160
             scale: root.sideTransient ? root.arrivalScale : 1

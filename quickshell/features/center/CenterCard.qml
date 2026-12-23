@@ -1,6 +1,7 @@
 import QtQuick
 import qs.components
 import qs.theme
+import "../../logic/center-card-header.mjs" as Header
 
 // One small widget of the center panel: a header line (icon, name, a trailing note) and its content, on
 // the card that logic/center-panel.mjs gives it (the panel draws the card under it). A widget that
@@ -40,6 +41,7 @@ Item {
     height: box ? box.height : 0
     Accessible.role: pressable ? Accessible.Button : Accessible.Grouping
     Accessible.name: accessibleName
+    Accessible.description: card.line ? card.lineValue : card.trailing
     Accessible.onPressAction: if (pressable)
         card.activated()
     // A pressable card is a button for the keyboard too: Tab reaches it, Enter or Space presses it. Only
@@ -75,24 +77,34 @@ Item {
         }
     }
     Item {
+        id: header
         objectName: "center-card-header"
+        readonly property real textStart: headerIcon.visible ? headerIcon.width + Metrics.space2 : 0
+        readonly property var composition: Header.headerLayout(width, textStart, Metrics.space2, titleLabel.implicitWidth,
+            trailingText.visible ? trailingText.implicitWidth : 0, card.line && card.height >= titleLabel.implicitHeight
+                + trailingText.implicitHeight + Metrics.space1)
+        readonly property bool stacked: composition.stacked
         visible: card.title !== ""
         x: card.padding
         y: card.line ? Math.round((card.height - height) / 2) : card.topPadding
-        width: card.width - 2 * card.padding
-        height: card.headerHeight
+        width: Math.max(0, card.width - 2 * card.padding)
+        // A folded card already has enough height for two readable lines. Only use it when the
+        // normal one-line composition would ask a name or status to give up real information.
+        height: stacked ? Math.min(card.height, titleLabel.implicitHeight + Metrics.space1 + trailingText.implicitHeight)
+                        : card.headerHeight
         PentadIcon {
             id: headerIcon
-            anchors.verticalCenter: parent.verticalCenter
+            y: header.stacked ? (titleLabel.height - height) / 2 : Math.floor((parent.height - height) / 2)
             visible: String(card.icon) !== ""
             source: card.icon
             pixelSize: Metrics.exposedIcon
             color: card.iconColor
         }
         PentadText {
-            anchors.verticalCenter: parent.verticalCenter
-            x: headerIcon.visible ? headerIcon.width + Metrics.space2 : 0
-            width: parent.width - x - (trailingText.visible ? trailingText.implicitWidth + Metrics.space2 : 0)
+            id: titleLabel
+            y: header.stacked ? 0 : Math.floor((parent.height - height) / 2)
+            x: header.textStart
+            width: header.composition.titleWidth
             text: card.title
             font.weight: Font.Medium
             wrapMode: Text.NoWrap
@@ -101,13 +113,16 @@ Item {
         }
         PentadText {
             id: trailingText
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            x: header.stacked ? 0 : parent.width - width
+            y: header.stacked ? parent.height - height : Math.floor((parent.height - height) / 2)
+            // On full-height cards the header stays one row, but a long note cannot erase its name.
+            width: header.composition.valueWidth
             visible: text !== ""
             text: card.line ? card.lineValue : card.trailing
             role: card.line ? "body" : "caption"
-            color: card.line ? Theme.tokens.text : Theme.tokens.textMuted
+            color: card.line && !header.stacked ? Theme.tokens.text : Theme.tokens.textMuted
             wrapMode: Text.NoWrap
+            elide: Text.ElideRight
             font.features: {
                 "tnum": 1
             }

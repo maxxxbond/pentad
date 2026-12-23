@@ -81,6 +81,7 @@ Item {
                 accessibleName: root.t("Compressed memory")
                 checked: root.active
                 pending: root.pendingKey === "switch"
+                pendingDescription: root.t("In progress")
                 requestedEnabled: root.canWrite
                 onToggled: {
                     root.run("switch", checked ? root.zram.setSize(root.status.size || Rules.DEFAULT_SIZE) : root.zram.turnOff());

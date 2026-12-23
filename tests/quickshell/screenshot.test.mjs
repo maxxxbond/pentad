@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   addAnnotation, createDocument, deleteAnnotation, exportDocument, hitTest,
   imageToView, redo, setCrop, undo, updateAnnotation, viewToImage,
-  MAX_BEND_POINTS, MAX_NAME_LENGTH, MAX_STEP_NUMBER, blurBlock, inkOn, nextStepNumber, layerList, moveAnnotation, insertPathPoint, movePathHandle, nearestOnPath, pathAnchors, pathBounds,
+  MAX_BEND_POINTS, MAX_NAME_LENGTH, MAX_STEP_NUMBER, blurBlock, inkOn, nextStepNumber, layerList, layerBadgeState, layerBadgeNumber, moveAnnotation, insertPathPoint, movePathHandle, nearestOnPath, pathAnchors, pathBounds,
   pathEndAngle, pathHandleAt, pathHandles, pathSegments, removePathPoint, segmentPoint, snapAngle,
 } from '../../quickshell/logic/screenshot.mjs';
 
@@ -300,4 +300,41 @@ test('blur and spotlight are rectangles; blur squares follow the stroke width wi
 
 test('inkOn picks the readable ink', () => {
   assert.deepEqual(['#ff5252', '#fff176', '#111111', '#ffffff', 'bad'].map(inkOn), ['#ffffff', '#111111', '#ffffff', '#111111', '#ffffff']);
+});
+
+
+test('layer badges appear only for repeated unnamed paint marks and never enter the document/export', () => {
+  let doc = createDocument(200, 200);
+  for (const layer of [annotation('r1'), annotation('b1', {type:'brush',points:[{x:14,y:16}]}),
+    annotation('named', {name:'Outline'}), annotation('cover', {type:'redact',locked:true})])
+    doc = addAnnotation(doc,layer);
+  const once = layerBadgeState(doc);
+  assert.deepEqual(doc.annotations.map(item => layerBadgeNumber(item,once)), [0,0,0,0]);
+  doc = addAnnotation(doc,annotation('r2'));
+  const exportBefore = exportDocument(doc);
+  const repeated = layerBadgeState(doc,once);
+  assert.deepEqual(doc.annotations.map(item => layerBadgeNumber(item,repeated)), [1,0,0,0,2]);
+  assert.deepEqual(exportDocument(doc),exportBefore);
+  assert.equal(once.ids.has('r2'),false);
+  assert.equal(repeated.ids.has('cover'),false);
+});
+
+test('layer badges survive moves, rename, delete, undo and a later same-kind mark', () => {
+  let doc = createDocument(200,200);
+  for (const id of ['a','b','c']) doc=addAnnotation(doc,annotation(id));
+  const badges=layerBadgeState(doc);
+  const find=(inDoc,id)=>inDoc.annotations.find(item=>item.id===id);
+  const moved=moveAnnotation(doc,'a',2);
+  assert.equal(layerBadgeState(moved,badges),badges);
+  assert.deepEqual(moved.annotations.map(item=>layerBadgeNumber(item,badges)),[2,3,1]);
+  const named=updateAnnotation(moved,'b',{name:'My mark'});
+  assert.equal(layerBadgeNumber(find(named,'b'),badges),0);
+  assert.equal(layerBadgeNumber(find(undo(named),'b'),badges),2);
+  const removed=deleteAnnotation(deleteAnnotation(moved,'b'),'c');
+  assert.equal(layerBadgeNumber(find(removed,'a'),layerBadgeState(removed,badges)),1);
+  const newDoc=addAnnotation(removed,annotation('d'));
+  const later=layerBadgeState(newDoc,badges);
+  assert.equal(layerBadgeNumber(find(newDoc,'d'),later),4);
+  assert.equal(layerBadgeNumber(find(undo(removed),'c'),later),3);
+  assert.equal(layerBadgeNumber(find(newDoc,'d'),layerBadgeState(newDoc)),2,'another capture has its own numbering');
 });

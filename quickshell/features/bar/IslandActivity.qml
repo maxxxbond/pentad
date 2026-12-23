@@ -15,6 +15,7 @@ Item {
     objectName: 'island-activity'
     property var presentation: null
     property bool hovered: false
+    property string progressAccessibleName: "In progress"
     property real maximumWidth: 320
     // The action lives in the capsule under the island; only an activity without one shows it here.
     readonly property bool actionShown: hovered && !!presentation && !!presentation.hoverIcon && presentation.drops !== true
@@ -79,6 +80,7 @@ Item {
         presentation: root.leaving
         actionShown: root.leavingAction
         maximumWidth: root.maximumWidth
+        progressAccessibleName: root.progressAccessibleName
         opacity: 1 - root.leaveProgress
         scale: 1 - 0.08 * root.leaveProgress
         visible: !!root.leaving && root.leaveProgress < 1
@@ -92,6 +94,7 @@ Item {
         presentation: root.presentation
         actionShown: root.actionShown
         maximumWidth: root.maximumWidth
+        progressAccessibleName: root.progressAccessibleName
         opacity: root.enterProgress
         scale: 0.94 + 0.06 * root.enterProgress
         visible: !!root.presentation
@@ -101,6 +104,7 @@ Item {
         id: row
         property var presentation: null
         property bool actionShown: false
+        required property string progressAccessibleName
         property real maximumWidth: 320
         readonly property bool busy: !!presentation && presentation.busy === true && !actionShown
         readonly property bool pulsing: !!presentation && presentation.pulse === true && !actionShown
@@ -130,6 +134,7 @@ Item {
             size: Metrics.space5
             presentation: row.presentation
             actionShown: row.actionShown
+            progressAccessibleName: row.progressAccessibleName
             accessibleName: row.presentation ? row.presentation.title || '' : ''
         }
         PentadText {

@@ -184,6 +184,20 @@ QtObject {
     function reply(key, text) { return controller ? controller.reply(key, text) : false; }
     // Popups never take keyboard focus, so a popup's reply opens the center, which consumes this request.
     property string replyRequest: ""
+    // The automatic summary opens the inbox on its own output, even in a short right drawer.
+    property string inboxRequest: ""
+    property Timer inboxRequestExpiry: Timer { interval: 3000; onTriggered: root.inboxRequest = "" }
+    function requestInbox(outputId) {
+        if (!outputId) return;
+        inboxRequest = outputId;
+        inboxRequestExpiry.restart();
+    }
+    function takeInboxRequest(outputId) {
+        if (!outputId || inboxRequest !== outputId) return false;
+        inboxRequest = "";
+        inboxRequestExpiry.stop();
+        return true;
+    }
     function requestReply(key) { replyRequest = String(key || ""); }
     function takeReplyRequest(key) {
         if (!key || replyRequest !== key) return false;
@@ -396,20 +410,15 @@ QtObject {
         reply: function(id, text) { root.replyNative(id, text); },
         summary: function(held) { root.showHeldSummary(held); } })
     function words(source, args) { return i18n ? i18n.text(source, args) : Words.translate(null, source, args); }
-    function countWords(count, one, other, args) {
-        return i18n ? i18n.plural(count, one, other, args) : Words.plural(null, count, one, other, args);
-    }
     // The card after automatic Do not disturb (logic/notifications.mjs heldSummary): why it was on,
-    // how many notifications it kept back and from which apps. Pressing it opens the center.
+    // how many notifications it kept back. Sender names and contents stay in the inbox.
     function showHeldSummary(held) {
         if (!controller || !held || !(held.count > 0)) return;
         const titles = { "game": "While you played", "fullscreen": "While you were in full screen",
             "screen-share": "While you shared your screen", "focus-session": "While you focused" };
-        let apps = (held.apps || []).join(", ");
-        if (held.more > 0) apps = words("{apps} and {count} more", { apps: apps, count: held.more });
         controller.showSummary({ app: "Pentad",
             title: words(titles[held.reason] || "While Do not disturb was on"),
-            body: countWords(held.count, "{count} notification from {apps}", "{count} notifications from {apps}", { apps: apps }) });
+            summaryCount: held.count });
     }
     // Important notifications (logic/important.mjs): unread ones from listed people, apps and words,
     // calls and critical ones, as rows for the notch sheet and the light at the notch's end.

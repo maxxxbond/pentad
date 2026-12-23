@@ -113,7 +113,13 @@ ShellRoot {
         function exportBindings(fragment) { exports += 1; return true; }
     }
     QtObject {
+        id: fakeReplaySettings
+        property string requestedTab: ""
+        function openHubSettings(tab) { requestedTab = tab; }
+    }
+    QtObject {
         id: fakeServices
+        property var instantReplay: null
         property var config: fakeConfig
         property var screenshot: fakeScreenshot
         property var plugins: fakePlugins
@@ -317,6 +323,7 @@ ShellRoot {
             height: parent.height
             visible: controller.query !== ""
             services: fakeServices
+            onSearchCleared: sidebar.focusSearch()
         }
         Loader {
             id: addSheet
@@ -500,14 +507,18 @@ ShellRoot {
                 root.settle(saved.requestId);
                 wait(100);
 
-                // Add a widget: one sheet, one click, then the new widget's own page.
+                // Already placed widgets add a new instance only through the explicit action.
                 controller.runAction("widgets.add");
                 wait(200);
                 root.check("add-sheet-opens", controller.flow === "add-widget" && addSheet.item !== null);
                 const pick = addSheet.item ? root.findNamed(addSheet.item, "widgetPick_pentad.weather") : null;
                 root.check("add-sheet-lists-installed-widgets", pick !== null);
                 const countBefore = fakeConfig.documents.layout.widgets.length;
+                const requestBefore = root.lastSave().requestId;
                 if (pick) root.click(pick);
+                root.check("existing-chooser-face-does-not-duplicate", root.lastSave().requestId === requestBefore);
+                const another = pick ? root.findNamed(pick, "widgetPickAddAnother") : null;
+                if (another) root.click(another);
                 saved = root.lastSave();
                 const added = saved ? saved.document.widgets[saved.document.widgets.length - 1] : null;
                 root.check("picking-a-card-adds-an-instance-in-its-first-section", saved !== null && saved.name === "layout"
@@ -525,15 +536,36 @@ ShellRoot {
                 wait(50);
                 const hit = root.findNamed(results, "settings-result-bar-trayIcons");
                 root.check("search-finds-tray-icons", hit !== null && results.visible && !page.visible);
+                root.check("local-settings-result-has-no-destination", hit && hit.Accessible.description === "");
                 if (hit) hit.clicked();
                 wait(50);
                 root.check("result-opens-page-and-clears-query", controller.pageId === "bar" && controller.query === "");
 
+                controller.setQuery("replay");
+                wait(50);
+                const replayHit = root.findNamed(results, "settings-result-games-replayLength");
+                const cue = replayHit && root.findNamed(replayHit, "settings-replay-destination");
+                root.check("replay-cue-hidden-without-service", cue && !cue.visible && replayHit.Accessible.description === "");
+                fakeServices.instantReplay = fakeReplaySettings;
+                wait(40);
+                root.check("replay-destination-is-visible-and-named", cue && cue.visible
+                    && replayHit.Accessible.description === "Game hub › Replays");
+                if (replayHit) replayHit.clicked();
+                wait(40);
+                root.check("replay-result-opens-the-existing-hub-route-once",
+                    fakeReplaySettings.requestedTab === "replays" && controller.pageId === "bar" && controller.query === "");
+                fakeServices.instantReplay = null;
                 controller.setQuery("zzzzqq");
                 wait(50);
                 const empty = root.findNamed(results, "settings-search-empty");
-                root.check("empty-result-shows-icon-only", empty !== null && empty.visible === true);
-                controller.setQuery("");
+                const failedQuery = root.findNamed(results, "settings-search-empty-query");
+                const clearSearch = root.findNamed(results, "settings-search-clear");
+                root.check("empty-search-shows-query-and-recovery", empty && empty.visible
+                    && failedQuery && failedQuery.text === "zzzzqq" && clearSearch && clearSearch.visible);
+                if (clearSearch) root.click(clearSearch);
+                wait(40);
+                root.check("clear-empty-search-restores-page-and-editor-focus",
+                    controller.query === "" && controller.pageId === "bar" && sidebar.searchField.activeFocus && page.visible);
 
                 // Appearance: swatches commit the accent, the font row is a picker.
                 controller.openPage("appearance");
@@ -656,6 +688,31 @@ ShellRoot {
                     saved ? String(saved.document.clockFormat) : "no save");
                 root.settle(saved.requestId);
                 wait(50);
+
+                // The interface language is a picker that holds any number of catalogs: the button
+                // says what Auto resolves to, the list opens with Auto and English, a pick saves.
+                const languageField = root.findNamed(page, "settings-field-language");
+                const languagePicker = languageField ? languageField.controlItem : null;
+                root.check("language-picker-shows-auto", languagePicker !== null && languagePicker.faceLabel === "Auto · English",
+                    languagePicker ? languagePicker.faceLabel : "no picker");
+                if (languagePicker) languagePicker.toggle();
+                wait(200);
+                root.check("language-picker-lists-choices", languagePicker !== null && languagePicker.popup.opened === true
+                    && languagePicker.shown.length === 2 && languagePicker.shown[0].value === "auto" && languagePicker.shown[1].value === "en",
+                    languagePicker ? languagePicker.popup.opened + "/" + languagePicker.shown.length : "no picker");
+                if (languagePicker) languagePicker.choose("en");
+                wait(100);
+                saved = root.lastSave();
+                root.check("language-pick-saves-interface", languagePicker !== null && languagePicker.popup.opened === false
+                    && saved !== null && saved.name === "interface" && saved.document.language === "en",
+                    saved ? JSON.stringify(saved.document.language) : "no save");
+                if (saved) root.settle(saved.requestId);
+                wait(50);
+                if (languageField) languageField.change("auto");
+                saved = root.lastSave();
+                if (saved) root.settle(saved.requestId);
+                wait(50);
+                root.check("help-translate-row-renders", root.findNamed(page, "settings-action-helpTranslate") !== null);
 
                 // Notification popups save into the interface document.
                 controller.openPage("notifications");

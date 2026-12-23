@@ -10,6 +10,7 @@
 
 import { formatTimer } from './clock.mjs';
 import { causeText } from './game-diagnostics.mjs';
+import { dayKey } from './organizer.mjs';
 
 export const LIST_WIDTH = 290;
 export const PLAYER_WIDTH = 420;
@@ -303,6 +304,17 @@ export const GAP = 8;
 export const SMALL_HEIGHT = 124;
 export const LIST_EMPTY = LIST_HEADER + 40;
 export const LIST_MAX_ROWS = 4;
+
+// Keep the full count distinct from the rows in the glance. The overflow route lands on
+// the first omitted occurrence's day; a still-running event from yesterday lands on today.
+export function agendaPreview(events, now, tab) {
+  const all = agendaRows(events, now, tab);
+  const rows = all.slice(0, LIST_MAX_ROWS);
+  const next = all[rows.length];
+  const targetDay = next ? dayKey(new Date(Math.max(next.start, new Date(now).getTime()))) : '';
+  return {rows, total:all.length, hidden:all.length - rows.length, targetDay};
+}
+
 // The song text inside the player: as tall as makes the player two small widgets high, so two of them
 // stand beside it exactly.
 export const LYRICS_HEIGHT = 2 * SMALL_HEIGHT + GAP - PLAYER_HEIGHT;

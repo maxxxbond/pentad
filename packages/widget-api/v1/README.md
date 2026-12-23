@@ -44,6 +44,7 @@ External widgets load from `$XDG_CONFIG_HOME/pentad/plugins/<folder>/` (`~/.conf
 | `credentials` | no | [Credentials](#credentials). |
 | `tool` | no | [Sidebar tools](#sidebar-tools). |
 | `spotlight` | no | [Spotlight sources](#spotlight-sources). |
+| `requires` | no | [Programs a widget needs](#programs-a-widget-needs). |
 | `capabilities` | no | [Capabilities](#capabilities). |
 
 Sections and slots:
@@ -247,6 +248,24 @@ A widget can add results to Spotlight with a `spotlight` object. Each source nam
 
 Pentad's own sources use the same protocol (`helpers/pentad_sources.py`): SSH hosts (`ssh`), recent VS Code, VSCodium and Cursor projects (`code`), tmux sessions (`tmux`), Obsidian notes (`notes`), saved screenshots (`shot`) and games installed through Steam, Epic's launcher, Heroic and Lutris (`game`).
 
+## Programs a widget needs
+
+A widget that runs programs on the computer names them in `requires`, so the user does not have to read its README to find out what to install:
+
+```json
+"requires": [
+  { "command": "yt-dlp", "package": "yt-dlp" },
+  { "command": "ffmpeg", "package": "ffmpeg" },
+  { "command": "gallery-dl", "package": "gallery-dl", "optional": true, "purpose": "Picture posts and galleries" }
+]
+```
+
+- `command` is the program's name as it is looked up on `PATH`, with no directory. At most 16 entries, each command once.
+- `package` is the Arch package that provides it. Without it Pentad only names the program, and the user installs it themselves.
+- `optional: true` means the widget works without the program except for what `purpose` says. `purpose` is English, at most 80 characters, and is translated by the widget's own catalog.
+- Settings → Widgets → From a link lists every widget, installed from a link or by hand, whose programs are missing. Install asks for the password through polkit once and runs `pacman -S --needed` for the named packages; a package that is not in the configured repositories is refused before anything runs, and AUR packages are not offered. Without pacman or pkexec the row only names the programs. Pentad never installs anything until the user presses Install.
+- A widget still loads when a program is missing. It should still say so itself when a run fails, because the user may not have opened Settings, and on other distributions the package names may differ.
+
 ## Capabilities
 
 A capability is a named function the host provides: a chat model, embeddings, translation, OCR, barcode reading, PDF text. A widget asks for the capability and never names a model or a backend. The user chooses those once in Pentad's settings, and every widget follows.
@@ -362,6 +381,7 @@ From a source checkout, run the contract and catalog logic tests with `pnpm run 
 - `spotlight` is additive: hosts before it ignore the key, so a widget that declares sources still loads there without them.
 - `query` on a Spotlight source is additive. A host before it rejects the manifest key as unsupported, so a widget that must load there should not set it.
 - `context.previewState` and the view's `previewStates` flag are additive. Hosts before them never set the field and never read the flag, so a view that reads it still loads there and shows its own state.
+- `requires` is additive: hosts before it ignore the key, so a widget that declares it still loads there and the user installs the programs by hand.
 - `image` on a Spotlight item and picture paths in its `icon` are additive. A host before them ignores `image` and draws a picture icon as a tinted symbol.
 
 ## Isolation (TODO)

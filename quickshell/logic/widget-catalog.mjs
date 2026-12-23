@@ -57,5 +57,9 @@ export function localizeManifest(manifest, catalog) {
       return next;
     });
   }
+  if (Array.isArray(manifest.requires)) {
+    copy.requires = manifest.requires.map(item =>
+      (item && typeof item === 'object' && typeof item.purpose === 'string' ? Object.assign({}, item, { purpose: tr(item.purpose) }) : item));
+  }
   return copy;
 }

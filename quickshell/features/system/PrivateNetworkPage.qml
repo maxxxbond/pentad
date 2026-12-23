@@ -162,6 +162,7 @@ Column {
                         checkable: false
                         checked: root.tailscaleOn
                         pending: root.privateNetworks.busy === "tailscale"
+                        pendingDescription: root.services.text("In progress")
                         requestedEnabled: !root.readOnly && root.privateNetworks.busy === ""
                             && !!root.tailscale && root.tailscale.state !== "unavailable"
                         onClicked: root.privateNetworks.setActive("tailscale", !root.tailscaleOn)

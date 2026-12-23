@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
 import '../logic/chat.mjs' as ChatLogic
+import '../logic/language-picker.mjs' as LanguagePicker
 import '../logic/settings-bindings.mjs' as Bindings
 import '../logic/settings-catalog.mjs' as Catalog
 import '../logic/settings-controller.mjs' as Logic
@@ -135,9 +136,10 @@ QtObject {
     }
 
     function applyState(state) {
-        pendingId = state.pendingId;
         pendingKey = state.pendingKey;
         error = state.error;
+        // Fields finish their optimistic edit when the ticket changes. Publish its result first.
+        pendingId = state.pendingId;
     }
 
     // Pages that moved into a tab of another page keep working for IPC and older callers.
@@ -259,6 +261,10 @@ QtObject {
             return true;
         }
         if (name === 'welcome.open') return openWelcome();
+        if (name === 'translations.help') {
+            if (services.preview) return false;
+            return Qt.openUrlExternally(LanguagePicker.translateGuide);
+        }
         if (name === 'layout.edit') return openLayoutEdit();
         if (name === 'layout.edit.toggle') return toggleLayoutEdit();
         if (name === 'hotkeys.reset') { if (services.hotkeys) services.hotkeys.resetAll(); return !!services.hotkeys; }

@@ -4,9 +4,9 @@ import qs.components
 import qs.theme
 import "../../logic/models-settings.mjs" as Rules
 
-// A capsule meter of the graphics memory: one segment per loaded model in the local hue, the rest
-// of the used memory in a softer step of it, and the free part as the bare track. The optional
-// legend names each part. Data from Rules.vramMeter().
+// A capsule meter of graphics memory: the models' combined allocation in the local hue,
+// other allocations in a softer step of it, and the free part as the bare track. The optional
+// legend names the segments; the Models hero discloses individual allocations on demand.
 Column {
     id: root
     required property var services
@@ -15,6 +15,10 @@ Column {
     property var tr: null
     property bool legend: false
     property int barHeight: Metrics.space2
+    readonly property real residentFraction: meter.available
+        ? Math.min(1, meter.residentBytes / meter.totalBytes) : 0
+    readonly property real otherFraction: meter.available
+        ? Math.min(1 - residentFraction, meter.otherFraction) : 0
     spacing: Metrics.space2
     objectName: "settings-vram-meter"
 
@@ -30,17 +34,15 @@ Column {
         extent: height / 2
         Row {
             height: strip.height
-            Repeater {
-                model: root.meter.available ? root.meter.models : []
-                delegate: Rectangle {
-                    required property var modelData
-                    width: Math.max(2, Math.round(strip.width * modelData.fraction))
-                    height: strip.height
-                    color: root.hue
-                }
+            Rectangle {
+                objectName: "settings-vram-models-segment"
+                width: strip.width * root.residentFraction
+                height: strip.height
+                color: root.hue
             }
             Rectangle {
-                width: root.meter.available ? Math.round(strip.width * root.meter.otherFraction) : 0
+                objectName: "settings-vram-other-segment"
+                width: strip.width * root.otherFraction
                 height: strip.height
                 color: Qt.alpha(root.hue, 0.4)
             }
@@ -53,7 +55,8 @@ Column {
         Repeater {
             model: {
                 if (!root.meter.available) return [];
-                const list = root.meter.models.map(function(model) { return { label: model.name, tone: 1 }; });
+                const list = [];
+                if (root.meter.residentBytes > 0) list.push({ label: root.t("Models"), tone: 1 });
                 if (root.meter.otherBytes > 0) list.push({ label: root.t("other") + " " + Rules.bytesText(root.meter.otherBytes, root.tr), tone: 0.4 });
                 list.push({ label: root.t("free ") + Rules.bytesText(root.meter.freeBytes, root.tr), tone: 0 });
                 return list;

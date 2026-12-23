@@ -89,7 +89,7 @@ PanelWindow {
             width: preferredWidth
             height: parent.height
             services: window.services
-            collapsed: card.width < 720
+            collapsed: card.width - Metrics.settingsNavWidth < Metrics.settingsPageMinWithNavigation
             badges: ({ widgets: State.enabledWidgetCount(window.services.config.documents) })
         }
         Item {
@@ -116,6 +116,7 @@ PanelWindow {
                 anchors.fill: parent
                 visible: window.services.settings.query !== ''
                 services: window.services
+                onSearchCleared: sidebar.focusSearch()
             }
         }
         Loader {

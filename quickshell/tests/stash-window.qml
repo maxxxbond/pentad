@@ -561,6 +561,26 @@ ShellRoot {
                 root.feedbackUris = [root.file('/Documents/fourth.txt')];
                 root.feedbackServices.shelf.commandFinished(oldId, { ok: true });
                 root.check('keep-retargeting-ignores-previous-ack', !!oldId && !keepFeedback.pending && !keepFeedback.kept);
+                const input = root.find(view, 'stash-composer-input');
+                stash.draft = 'First delayed note';
+                input.forceActiveFocus();
+                root.keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+                root.check('note-is-pending-before-its-receipt', !!stash.draftRequest);
+                stash.draft = 'Second unsent note';
+                root.phase = 30;
+            } else if (root.phase === 30 && root.settled(!stash.draftRequest)) {
+                root.check('receipt-preserves-newer-draft', stash.draft === 'Second unsent note'
+                    && shelf.entries.some(entry => entry.text === 'First delayed note'));
+                const uri = root.file('/Documents/delayed-drop.txt');
+                const drop = { formats: ['text/uri-list'], accepted: false,
+                    getDataAsString: format => uri, accept: action => { drop.accepted = true; } };
+                const accepted = view.receiveDrop(drop);
+                root.check('accepted-drop-shows-pending-not-success', accepted && drop.accepted
+                    && stash.dropPending && !stash.dropNotice);
+                root.phase = 31;
+            } else if (root.phase === 31 && root.settled(!stash.dropPending)) {
+                root.check('only-successful-drop-receipt-confirms-storage', stash.dropNotice === 'added'
+                    && shelf.entries.some(entry => entry.label === 'delayed-drop.txt'));
                 root.finish();
                 stop();
             }

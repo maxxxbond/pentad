@@ -17,7 +17,7 @@ export const tiers = Object.freeze({ read: 'read', change: 'change', confirm: 'c
 // grants) and the assistant's own settings are never in reach.
 export const assistantDocuments = Object.freeze(['theme', 'layout', 'interface', 'spotlight', 'wallpaper', 'displays']);
 const valueControls = ['toggle', 'segmented', 'steps', 'costCards', 'dropdown', 'slider', 'stepper', 'text', 'color', 'swatches',
-  'font', 'options', 'cards', 'palettes', 'wallpapers'];
+  'font', 'language', 'options', 'cards', 'palettes', 'wallpapers'];
 const valueKinds = ['boolean', 'select', 'integer', 'color', 'text'];
 // Settings that weaken a protection: a change always waits for a click.
 export const guardedSettings = Object.freeze(['polkitAgent']);

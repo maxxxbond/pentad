@@ -258,6 +258,7 @@ Item {
                             visible: !tab.music && !tab.important && !tab.starter
                             size: Metrics.space5
                             presentation: tab.view
+                            progressAccessibleName: root.text("In progress")
                         }
                     }
                     PentadText {

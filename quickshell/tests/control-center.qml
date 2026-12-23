@@ -5,6 +5,7 @@ import QtTest
 import qs.theme
 import qs.services
 import qs.shell
+import qs.features.system as SystemUi
 import "../logic/session-actions.mjs" as SessionRules
 import "../logic/organizer.mjs" as OrganizerLogic
 import "../logic/i18n.mjs" as I18nLogic
@@ -12,6 +13,10 @@ import "../logic/i18n.mjs" as I18nLogic
 ShellRoot {
     id: root
     property Services services: Services { preview: true; safeMode: true }
+    Component {
+        id: compactHeaderProbe
+        SystemUi.SessionHeader { width: 226; height: implicitHeight; visible: false }
+    }
     property int reservedTopHeight: 40
     property var checks: []
     property int step: 0
@@ -318,7 +323,9 @@ ShellRoot {
                 key: "stability-" + index, app: "Fixture " + Math.floor(index / 5),
                 desktopEntry: "fixture-" + Math.floor(index / 5), category: "",
                 icon: "", title: "Fixture notification " + index,
-                body: "A history item used to verify stable expanded content and scroll position.",
+                body: index === 98 ? Array.from({ length: 14 }, function(_, line) {
+                    return "Handoff line " + (line + 1);
+                }).join("\n") : "A history item used to verify stable expanded content and scroll position.",
                 receivedAt: 200000 - index, urgency: "normal", transient: false,
                 resident: true, read: false
             });
@@ -374,7 +381,20 @@ ShellRoot {
         check("notification-list-scroll-survives-model-update", !!stabilityAnchorKey && !!anchorItem
             && Math.abs(restoredOffset - stabilityOffset) <= 2,
             "anchor=" + stabilityAnchorKey + ", offset=" + stabilityOffset + ", restored=" + restoredOffset);
-        stabilityDone();
+        const read = findNamed(card, "notification-read-full");
+        check("long-history-entry-offers-local-reader", !!read && read.visible && card.canReadFull);
+        if (!read || !read.visible) { stabilityDone(); return; }
+        card.fullTextRequested(read);
+        Qt.callLater(function() {
+            const text = root.findNamed(center, "notification-reader-body");
+            root.check("history-reader-preserves-last-line", !!text && text.text.endsWith("Handoff line 14")
+                && text.lineCount >= 14 && !text.truncated);
+            center.closeReader(false);
+            root.check("reader-does-not-dismiss-notification", center.history.some(function(record) {
+                return record.key === key;
+            }));
+            root.stabilityDone();
+        });
     }
     function report() {
         console.log("PENTAD_TEST " + JSON.stringify({
@@ -500,6 +520,11 @@ ShellRoot {
                 root.check("editing-is-calm-until-pointed", !!handle && handle.opacity < 0.01 && !!remove
                     && remove.opacity < 0.01 && !named("menu-grid-free-cell") && !!named("control-center-shelf-overnight"),
                     JSON.stringify({ handle: handle ? handle.opacity : null, remove: remove ? remove.opacity : null }));
+                const shelf = named("control-center-edit-shelf");
+                root.check("shelf-is-icon-first-and-keeps-its-accessible-name", shelf
+                    && !named("control-center-shelf-heading") && !named("control-center-shelf-status")
+                    && shelf.Accessible.name === grid.services.text("Available controls") && shelf.stateDescription === ""
+                    && named("control-center-shelf-grid").y === Metrics.space2);
                 const airplaneCell = named("control-center-edit-cell-airplane");
                 root.pointer.mouseMove(airplaneCell, airplaneCell.width / 2, airplaneCell.height / 2, 0, Qt.NoButton, Qt.NoModifier);
             } else if (root.editStep === 3) {
@@ -554,7 +579,9 @@ ShellRoot {
                 root.pointer.mousePress(dnd, dnd.width / 2, dnd.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
                 root.pointer.mouseMove(dnd, dnd.width / 2 + 10, dnd.height / 2, 0, Qt.LeftButton, Qt.NoModifier);
                 root.pointer.mouseMove(dnd, below.x, below.y, 0, Qt.LeftButton, Qt.NoModifier);
-                root.check("shelf-arms-removal-under-a-held-control", grid.removeArmed === true);
+                root.check("shelf-arms-removal-under-a-held-control", grid.removeArmed === true
+                    && named("control-center-edit-shelf").stateDescription === grid.services.text("Release to remove")
+                    && named("control-center-edit-remove-dnd").dropCue && !named("control-center-edit-remove-dnd").addMark);
                 root.pointer.mouseRelease(dnd, below.x, below.y, Qt.LeftButton, Qt.NoModifier, 0);
             } else if (root.editStep === 8) {
                 root.check("dropping-on-shelf-hides-control-and-offers-it-there", !grid.removeArmed
@@ -569,6 +596,8 @@ ShellRoot {
                 root.pointer.mouseMove(carry, carry.width / 2 + 10, carry.height / 2, 0, Qt.LeftButton, Qt.NoModifier);
                 root.pointer.mouseMove(carry, point.x, point.y, 0, Qt.LeftButton, Qt.NoModifier);
                 root.check("shelf-control-joins-grid-under-pointer", grid.carriedIn && grid.menuGrid.draggingId === "dnd"
+                    && named("control-center-edit-shelf").stateDescription === grid.services.text("Release to add")
+                    && named("control-center-edit-remove-dnd").dropCue && named("control-center-edit-remove-dnd").addMark
                     && grid.menuGrid.resolvedLayout.items.some(function(item) { return item.instanceId === "dnd"; }));
                 root.pointer.mouseRelease(carry, point.x, point.y, Qt.LeftButton, Qt.NoModifier, 0);
             } else if (root.editStep === 9) {
@@ -1159,6 +1188,14 @@ ShellRoot {
                 root.check("control-center-loaded", !!panel && !!center);
                 const userName = root.findNamed(panel.sessionHeader, "control-center-user-name");
                 const hostName = root.findNamed(panel.sessionHeader, "control-center-host-name");
+                const probe = compactHeaderProbe.createObject(panel, {services: root.fakeUiServices});
+                const compactName = root.findNamed(probe, "control-center-user-name");
+                const compactLock = root.findNamed(probe, "control-center-session-lock");
+                const compactPower = root.findNamed(probe, "control-center-session-menu");
+                root.check("narrow-profile-and-direct-actions-have-separate-space", probe && probe.stacked
+                    && compactName && compactName.width > 140 && compactLock && compactPower
+                    && compactLock.width >= 44 && compactPower.width >= 44 && probe.height >= 80);
+                if (probe) probe.destroy();
                 root.check("header-shows-user-and-pc", !!userName && userName.text === "Max"
                     && !!hostName && hostName.text === "pentad-pc");
                 root.check("notification-center-filled", root.services.notifications.state.history.length === 5

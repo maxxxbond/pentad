@@ -3,31 +3,38 @@ import QtQuick
 import qs.theme
 import qs.components
 
-// Vertical list of image-search engines shown beside the chosen area; any number can be ticked.
+// Reviewing the picked area never copies it or opens a site. Only the single confirmation does.
 ContinuousSurface {
     id: root
     required property var services
     property var engines: []
     property var selected: ({})
     readonly property int padding: Metrics.space2
-    readonly property int rowHeight: Metrics.controlSmall + 4
-    readonly property var chosen: root.engines.filter(function (engine) {
-        return root.selected[engine.id] === true;
-    }).map(function (engine) {
-        return engine.id;
-    })
-    readonly property real panelWidth: 216
-    readonly property real panelHeight: 2 * padding + grip.height + list.height + 8 + searchButton.height
-    // Wanted top-left corner of the panel in the parent's coordinates.
+    readonly property var chosen: engines.filter(engine => selected[engine.id] === true).map(engine => engine.id)
+    readonly property real panelWidth: Math.min(288, Math.max(1, parent ? parent.width - 16 : 288))
+    readonly property real fixedHeight: 2 * padding + grip.height + footer.height + action.height + 2 * Metrics.space2
+    readonly property real listHeight: Math.max(0, Math.min(rows.height, (parent ? parent.height - 16 : 460) - fixedHeight))
+    readonly property real panelHeight: fixedHeight + listHeight
     signal dragged(real x, real y)
     signal searchRequested(var ids)
+    signal cancelRequested
 
+    function resetChoice() {
+        const first = {};
+        for (const engine of engines)
+            if (engine.preferred === true)
+                first[engine.id] = true;
+        selected = first;
+        if (viewport)
+            viewport.contentY = 0;
+    }
     function toggle(id) {
         const next = Object.assign({}, selected);
         next[id] = !next[id];
         selected = next;
     }
-
+    onEnginesChanged: resetChoice()
+    onVisibleChanged: resetChoice()
     width: panelWidth
     height: panelHeight
     extent: Metrics.radiusCard
@@ -39,7 +46,6 @@ ContinuousSurface {
         x: root.padding
         y: root.padding
         width: root.width - 2 * root.padding
-        spacing: 0
 
         Item {
             id: grip
@@ -48,7 +54,7 @@ ContinuousSurface {
             Accessible.name: root.services.text('Move panel')
             Row {
                 anchors.verticalCenter: parent.verticalCenter
-                x: 4
+                x: Metrics.space1
                 spacing: Metrics.space2
                 PentadIcon {
                     anchors.verticalCenter: parent.verticalCenter
@@ -58,20 +64,18 @@ ContinuousSurface {
                 }
                 PentadText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.services.text('Search with')
-                    color: Theme.tokens.textMuted
+                    text: root.services.text('Search by image')
                 }
             }
             MouseArea {
                 id: gripArea
                 property point grab: Qt.point(0, 0)
                 anchors.fill: parent
+                anchors.rightMargin: closeButton.width
                 hoverEnabled: true
                 preventStealing: true
                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                onPressed: function (mouse) {
-                    grab = mapToItem(root, mouse.x, mouse.y);
-                }
+                onPressed: function (mouse) { grab = mapToItem(root, mouse.x, mouse.y); }
                 onPositionChanged: function (mouse) {
                     if (!pressed || !root.parent)
                         return;
@@ -79,88 +83,150 @@ ContinuousSurface {
                     root.dragged(p.x - grab.x, p.y - grab.y);
                 }
             }
+            ScreenshotIconButton {
+                id: closeButton
+                objectName: 'image-search-cancel'
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                accessibleName: root.services.text('Cancel')
+                iconSource: Qt.resolvedUrl('../../assets/icons/material/close-symbolic.svg')
+                onClicked: root.cancelRequested()
+            }
         }
 
-        Column {
-            id: list
+        Flickable {
+            id: viewport
+            objectName: 'image-search-options'
             width: parent.width
-            spacing: 0
-            Repeater {
-                model: root.engines
-                delegate: Item {
-                    id: row
-                    required property var modelData
-                    readonly property bool checked: root.selected[modelData.id] === true
-                    width: list.width
-                    height: root.rowHeight
-                    // A press does not focus the row, so focus here always came from the keyboard.
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.CheckBox
-                    Accessible.name: row.modelData.name
-                    Accessible.checkable: true
-                    Accessible.checked: row.checked
-                    Accessible.focusable: true
-                    Accessible.onPressAction: root.toggle(row.modelData.id)
-                    Accessible.onToggleAction: root.toggle(row.modelData.id)
-                    Keys.onSpacePressed: root.toggle(row.modelData.id)
-                    Keys.onReturnPressed: root.toggle(row.modelData.id)
-                    Keys.onEnterPressed: root.toggle(row.modelData.id)
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.topMargin: 1
-                        anchors.bottomMargin: 1
-                        radius: height / 2
-                        color: rowArea.pressed ? Theme.tokens.surfaceRaised : rowArea.containsMouse ? Theme.tokens.surfaceOverlay : 'transparent'
-                        border.width: row.activeFocus ? Metrics.focusRing : 0
-                        border.color: Theme.tokens.accent
-                    }
-                    Rectangle {
-                        id: box
-                        x: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 18
-                        height: 18
-                        radius: Metrics.radiusSmall
-                        color: row.checked ? Theme.tokens.accent : Theme.tokens.surfaceOverlay
-                        PentadIcon {
-                            anchors.centerIn: parent
-                            visible: row.checked
-                            source: Qt.resolvedUrl('../../assets/icons/material/controls/check-symbolic.svg')
-                            pixelSize: 14
-                            color: Theme.tokens.onAccent
+            height: root.listHeight
+            contentHeight: rows.height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            interactive: contentHeight > height
+
+            Column {
+                id: rows
+                width: viewport.width
+                Repeater {
+                    model: root.engines
+                    delegate: Item {
+                        id: row
+                        required property var modelData
+                        readonly property bool checked: root.selected[modelData.id] === true
+                        readonly property string transfer: modelData.sendsImage
+                            ? root.services.text('Auto-upload · {host}', { host: modelData.host })
+                            : root.services.text('Open only · {host}', { host: modelData.host })
+                        objectName: 'image-search-site-' + modelData.id
+                        width: rows.width
+                        height: Math.max(Metrics.controlSmall, labels.implicitHeight + 2 * Metrics.space1)
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.name: row.modelData.name
+                        Accessible.description: row.transfer
+                        Accessible.checkable: true
+                        Accessible.checked: row.checked
+                        Accessible.focusable: true
+                        Accessible.onPressAction: root.toggle(row.modelData.id)
+                        Accessible.onToggleAction: root.toggle(row.modelData.id)
+                        Keys.onSpacePressed: root.toggle(row.modelData.id)
+                        Keys.onReturnPressed: root.toggle(row.modelData.id)
+                        Keys.onEnterPressed: root.toggle(row.modelData.id)
+                        onActiveFocusChanged: {
+                            if (!activeFocus)
+                                return;
+                            if (y < viewport.contentY)
+                                viewport.contentY = y;
+                            else if (y + height > viewport.contentY + viewport.height)
+                                viewport.contentY = y + height - viewport.height;
                         }
-                    }
-                    PentadText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: box.x + box.width + 10
-                        width: parent.width - x - 8
-                        text: row.modelData.name
-                        elide: Text.ElideRight
-                    }
-                    MouseArea {
-                        id: rowArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.toggle(row.modelData.id)
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            radius: Metrics.radiusSmall
+                            color: row.activeFocus ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.accent, 0.24))
+                                : rowArea.pressed || row.checked ? Theme.tokens.surfaceRaised
+                                : rowArea.containsMouse ? Theme.tokens.surfaceOverlay : 'transparent'
+                        }
+                        Rectangle {
+                            id: box
+                            x: Metrics.space2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 18
+                            height: width
+                            radius: Metrics.radiusSmall
+                            color: row.checked ? Theme.tokens.accent : Theme.tokens.surfaceOverlay
+                            PentadIcon {
+                                anchors.centerIn: parent
+                                visible: row.checked
+                                source: Qt.resolvedUrl('../../assets/icons/material/controls/check-symbolic.svg')
+                                pixelSize: 14
+                                color: Theme.tokens.onAccent
+                            }
+                        }
+                        Column {
+                            id: labels
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: box.x + box.width + Metrics.space2
+                            width: row.width - x - transferIcon.width - 2 * Metrics.space2
+                            PentadText {
+                                width: parent.width
+                                text: row.modelData.name
+                                wrapMode: Text.Wrap
+                            }
+                            PentadText {
+                                width: parent.width
+                                text: row.transfer
+                                role: 'caption'
+                                color: Theme.tokens.textMuted
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        PentadIcon {
+                            id: transferIcon
+                            anchors.right: parent.right
+                            anchors.rightMargin: Metrics.space2
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: row.modelData.sendsImage ? Qt.resolvedUrl('../../assets/icons/material/media/cloud-upload-symbolic.svg')
+                                : Qt.resolvedUrl('../../assets/icons/material/updates/open-in-new-symbolic.svg')
+                            pixelSize: Metrics.exposedIcon
+                            color: row.checked ? Theme.tokens.accent : Theme.tokens.textMuted
+                        }
+                        MouseArea {
+                            id: rowArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.toggle(row.modelData.id)
+                        }
                     }
                 }
             }
         }
 
-        Item {
+        Item { width: 1; height: Metrics.space2 }
+        PentadText {
+            id: footer
+            objectName: 'image-search-clipboard'
             width: parent.width
-            height: 8
+            role: 'caption'
+            color: Theme.tokens.textMuted
+            wrapMode: Text.Wrap
+            text: root.services.text('Copies the selected area to the clipboard. Paste it yourself on open-only sites.')
         }
-
+        Item { width: 1; height: Metrics.space2 }
         ScreenshotIconButton {
-            id: searchButton
+            id: action
+            objectName: 'image-search-confirm'
             width: parent.width
-            enabled: root.chosen.length > 0
+            requestedEnabled: root.chosen.length > 0
             emphasized: enabled
-            text: root.services.text('Search')
+            text: root.chosen.length ? root.services.text('Search with {count}', { count: root.chosen.length }) : root.services.text('Search')
+            Accessible.description: footer.text
             iconSource: Qt.resolvedUrl('../../assets/icons/material/media/search-symbolic.svg')
-            onClicked: root.searchRequested(root.chosen)
+            onClicked: {
+                if (root.chosen.length)
+                    root.searchRequested(root.chosen);
+            }
         }
     }
 }

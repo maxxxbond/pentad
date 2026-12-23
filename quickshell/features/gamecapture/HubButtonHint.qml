@@ -13,6 +13,7 @@ Item {
     id: hint
     property string button: 'a'
     property string label: ''
+    property bool showLabel: true
     // The pad family whose names to show (services/Gamepad.qml `family`).
     property string family: 'xbox'
     // The hub's zoom (GameHubView.qml stage), so the glyph is drawn sharp at its real size.
@@ -27,11 +28,13 @@ Item {
     property color hue: button === 'a' ? Theme.tokens.accent : button === 'b' ? Theme.tokens.error : Theme.tokens.textStrong
     property color wellColor: bumper ? (hover.hovered && !labelled ? Theme.tokens.layerHover : Theme.tokens.layerWell) : Qt.alpha(hue, hover.hovered && !labelled ? 0.28 : 0.18)
     readonly property string shape: Pad.buttonShape(family, button)
-    readonly property bool labelled: label !== ''
-    implicitWidth: line.implicitWidth + (labelled ? Metrics.space1 + Metrics.space4 : 0)
+    readonly property bool labelled: showLabel && label !== ''
+    readonly property real labelledWidth: well.width + (label === '' ? 0
+        : labelText.implicitWidth + line.spacing + Metrics.space1 + Metrics.space4)
+    implicitWidth: labelled ? labelledWidth : well.width
     implicitHeight: disc + (labelled ? Metrics.space1 * 2 : 0)
     Accessible.role: Accessible.Button
-    Accessible.name: labelled ? label : Pad.buttonGlyph(family, button)
+    Accessible.name: label || Pad.buttonGlyph(family, button)
     Accessible.onPressAction: hint.clicked()
 
     // The capsule a labelled hint sits in; it lights under the pointer.
@@ -81,6 +84,7 @@ Item {
         }
         // The label stands level with the disc: the middle of its capitals on the disc's middle.
         HubCentredText {
+            id: labelText
             visible: hint.labelled
             height: hint.disc
             font.pixelSize: Metrics.textSection + Metrics.space1

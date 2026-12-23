@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keyboardLayoutState, keyboardLayoutNames, keyboardLayoutName, keyboardLayoutAfter } from '../../quickshell/logic/keyboard-layout.mjs';
+import { keyboardLayoutState, keyboardLayoutNames, keyboardLayoutName, keyboardLayoutAfter, keyboardLayoutMenuRows } from '../../quickshell/logic/keyboard-layout.mjs';
 
 const devices = keyboards => JSON.stringify({ mice: [], keyboards });
 
@@ -67,4 +67,22 @@ test('steps through layouts with wrap-around', () => {
     assert.equal(keyboardLayoutAfter(-1, 3, 1), 1);
     assert.equal(keyboardLayoutAfter(0, 1, 1), -1);
     assert.equal(keyboardLayoutAfter(0, 2, 0), -1);
+});
+
+test('bar disambiguates only repeated codes and does not change public base labels', () => {
+    const input = (codes, variants, active = 0) => keyboardLayoutState(devices([
+        { main: true, layout: codes, variant: variants, active_layout_index: active, active_keymap: 'English' },
+    ])).layouts;
+    const names = { us: 'English (US)', 'us(dvorak)': 'English (Dvorak)', de: 'German' };
+    const rows = keyboardLayoutMenuRows(input('us,us,de', ',dvorak,'), names);
+    assert.deepEqual(rows.map(row => row.barLabel), ['US', 'US·DV', 'DE']);
+    assert.deepEqual(rows.map(row => row.label), ['US', 'US', 'DE']);
+    assert.equal(rows[1].name, 'English (Dvorak)');
+    assert.deepEqual(keyboardLayoutMenuRows(input('us', 'dvorak'), names).map(row => row.barLabel), ['US']);
+    const unknown = keyboardLayoutMenuRows(input('us,us,us,us', ',foo_alpha,foo_beta,1'), names);
+    assert.equal(new Set(unknown.map(row => row.barLabel)).size, 4);
+    assert.match(unknown[1].name, /foo_alpha/);
+    const foreign = keyboardLayoutMenuRows(input('English (US),English (Dvorak)', ','), {});
+    assert.deepEqual(foreign.map(row => row.barLabel), ['ENG·US', 'ENG·DV']);
+    assert.equal(foreign[1].name, 'English (Dvorak)');
 });

@@ -10,6 +10,7 @@ Rectangle {
     id: rail
     required property var calendar
     color: Theme.tokens.surfaceRaised
+    CalendarDateNavigation { id: miniNavigation; calendar: rail.calendar; dates: miniDates }
     function focusSearch() { search.forceActiveFocus(Qt.ShortcutFocusReason); search.selectAll(); }
     PentadScrollView {
         anchors.fill: parent
@@ -41,6 +42,7 @@ Rectangle {
             PentadText {
                 width: parent.width; leftPadding: Metrics.space1
                 text: rail.calendar.dateLabel(rail.calendar.shownDate, "MMMM yyyy")
+                Accessible.role: Accessible.Heading
                 font.weight: Font.DemiBold
             }
             Grid {
@@ -57,17 +59,24 @@ Rectangle {
                     }
                 }
                 Repeater {
+                    id: miniDates
                     model: rail.calendar.month
                     delegate: CalendarChoice {
+                        id: dateButton
                         required property var modelData
+                        readonly property Item dateControl: dateButton
                         readonly property string key: Org.dayKey(modelData)
-                        width: mini.width / 7; height: 25; small: true
+                        objectName: "calendar-sidebar-day-" + key
+                        width: mini.width / 7; height: Metrics.space5; small: true; filledFocus: true; capsule: true
+                        focusPolicy: activeFocus || key === miniNavigation.tabKey ? Qt.StrongFocus : Qt.ClickFocus
+                        Keys.onPressed: event => miniNavigation.handle(dateButton.modelData, event, mini.effectiveLayoutDirection === Qt.RightToLeft)
                         text: String(modelData.getDate())
                         accessibleName: rail.calendar.dateLabel(modelData, "dddd d MMMM yyyy")
                         rest: key === rail.calendar.shownKey ? Theme.tokens.surfaceOverlay : "transparent"
-                        ink: key === rail.calendar.todayKey ? Theme.tokens.accent
-                            : modelData.getMonth() === rail.calendar.shownDate.getMonth() ? Theme.tokens.text : Theme.tokens.textFaint
-                        strong: key === rail.calendar.shownKey
+                        ink: modelData.getMonth() === rail.calendar.shownDate.getMonth() ? Theme.tokens.text : Theme.tokens.textMuted
+                        strong: key === rail.calendar.shownKey || key === rail.calendar.todayKey
+                        Accessible.selectable: true
+                        Accessible.selected: key === rail.calendar.shownKey
                         onClicked: rail.calendar.pickDay(modelData)
                     }
                 }

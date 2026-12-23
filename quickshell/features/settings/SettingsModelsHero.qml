@@ -1,14 +1,15 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import "../../logic/models-settings.mjs" as Rules
 
 // The poster strip at the top of the Models page: where the models run ("All local." or the
 // cloud providers in use), and live numbers while the page is open: memory held by loaded models,
-// the last warm-up time, the OCR cache. A capsule meter splits the VRAM into the loaded models,
-// the rest of the used memory and what is free. A broken models.json, safe mode and preview are
-// stated here, since every edit on the page waits for them.
+// the last warm-up time, the OCR cache. A capsule meter splits VRAM into the models' combined
+// allocation, other use and free memory. The breakdown replaces the metrics without resizing the
+// card. A broken models.json, safe mode and preview are stated here before any edits.
 Item {
     id: root
     required property var services
@@ -39,6 +40,10 @@ Item {
         }
         return best;
     }
+    readonly property bool hasStats: !broken && summary.state !== "empty"
+    readonly property bool hasBreakdown: hasStats && meter.available && meter.models.length > 0
+    property bool breakdownOpen: false
+    onHasBreakdownChanged: if (!hasBreakdown) breakdownOpen = false
     readonly property bool wide: width >= 560
     readonly property real padding: Metrics.space5 - Metrics.space1
     objectName: "settings-models-hero"
@@ -61,7 +66,10 @@ Item {
             held = null;
         }
     }
-    onVisibleChanged: hold()
+    onVisibleChanged: {
+        hold();
+        if (!visible) breakdownOpen = false;
+    }
     Component.onCompleted: hold()
     Component.onDestruction: if (held) held.release()
 
@@ -101,7 +109,7 @@ Item {
             x: root.padding
             y: root.padding
             width: card.width - 2 * root.padding
-            height: root.wide ? Math.max(leftColumn.height, rightColumn.height) : leftColumn.height + (rightColumn.visible ? Metrics.space4 + rightColumn.height : 0)
+            height: root.wide ? Math.max(leftColumn.height, rightColumn.height) : leftColumn.height + (root.hasStats ? Metrics.space4 + rightColumn.height : 0)
 
             Column {
                 id: leftColumn
@@ -109,8 +117,10 @@ Item {
                 anchors.bottom: root.wide ? parent.bottom : undefined
                 spacing: Metrics.space1
                 Row {
+                    id: headingRow
                     spacing: Metrics.space2
-                    width: parent.width
+                    // The single disclosure shares the title line, not a row of its own.
+                    width: parent.width - (toggle.visible ? toggle.width + Metrics.space2 : 0)
                     PentadText {
                         id: headFirst
                         objectName: "settings-models-headline"
@@ -124,7 +134,7 @@ Item {
                     }
                     PentadText {
                         objectName: "settings-models-headline-accent"
-                        width: Math.min(implicitWidth, parent.width - headFirst.width - parent.spacing)
+                        width: Math.max(0, Math.min(implicitWidth, parent.width - headFirst.width - parent.spacing))
                         text: root.headline[1]
                         textFormat: Text.PlainText
                         role: "title"
@@ -157,7 +167,7 @@ Item {
             Column {
                 id: rightColumn
                 objectName: "settings-models-stats"
-                visible: !root.broken && root.summary.state !== "empty"
+                visible: root.hasStats && !root.breakdownOpen
                 x: root.wide ? body.width - width : 0
                 y: root.wide ? body.height - height : leftColumn.height + Metrics.space4
                 width: root.wide ? Math.round(body.width * 0.42) : body.width
@@ -228,6 +238,118 @@ Item {
                     tr: root.tr
                     services: root.services
                     legend: true
+                }
+            }
+
+            PentadButton {
+                id: toggle
+                objectName: "settings-vram-details-toggle"
+                visible: root.hasBreakdown
+                x: leftColumn.x + leftColumn.width - width
+                y: leftColumn.y + (headingRow.height - height) / 2
+                width: Metrics.controlSmall
+                controlHeight: Metrics.controlSmall
+                iconSize: Metrics.panelIcon
+                ink: Theme.tokens.textMuted
+                restFill: Theme.tokens.surfaceOverlay
+                iconSource: root.breakdownOpen ? "" : Qt.resolvedUrl("../../assets/icons/material/tools/format-list-bulleted-symbolic.svg")
+                chevron: root.breakdownOpen ? "left" : ""
+                accessibleName: root.breakdownOpen ? root.t("Back") : root.t("Video memory by model")
+                Accessible.expanded: root.breakdownOpen
+                onClicked: root.breakdownOpen = !root.breakdownOpen
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                Keys.onEscapePressed: event => {
+                    event.accepted = root.breakdownOpen;
+                    root.breakdownOpen = false;
+                }
+                Keys.onDownPressed: event => {
+                    event.accepted = root.breakdownOpen;
+                    if (event.accepted) details.forceActiveFocus(Qt.TabFocusReason);
+                }
+                PentadHint {
+                    text: toggle.accessibleName
+                    shown: !root.breakdownOpen && toggle.hovered
+                }
+            }
+
+            // The overview's implicit height also sizes this view. A long model name or a
+            // changing number of loaded models never pushes the next settings section down.
+            Flickable {
+                id: details
+                objectName: "settings-vram-breakdown"
+                anchors.fill: rightColumn
+                visible: root.breakdownOpen && root.hasBreakdown
+                activeFocusOnTab: true
+                clip: true
+                contentWidth: width
+                contentHeight: allocationRows.implicitHeight
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                Accessible.role: Accessible.List
+                Accessible.name: root.t("Video memory by model")
+                onVisibleChanged: if (visible) contentY = 0
+
+                function scrollTo(y) { contentY = Math.max(0, Math.min(contentHeight - height, y)); }
+                Keys.onDownPressed: scrollTo(contentY + Metrics.controlSmall)
+                Keys.onUpPressed: scrollTo(contentY - Metrics.controlSmall)
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_PageDown) scrollTo(contentY + height);
+                    else if (event.key === Qt.Key_PageUp) scrollTo(contentY - height);
+                    else if (event.key === Qt.Key_Home) scrollTo(0);
+                    else if (event.key === Qt.Key_End) scrollTo(contentHeight);
+                    else return;
+                    event.accepted = true;
+                }
+                Keys.onEscapePressed: {
+                    root.breakdownOpen = false;
+                    toggle.forceActiveFocus(Qt.TabFocusReason);
+                }
+                ScrollIndicator.vertical: ScrollIndicator {
+                    active: details.contentHeight > details.height
+                }
+                Column {
+                    id: allocationRows
+                    // A fixed gutter avoids a content-height/scrollbar-width binding cycle.
+                    width: Math.max(0, details.width - Metrics.space2)
+                    spacing: Metrics.space1
+                    PentadText {
+                        width: parent.width
+                        text: root.t("Video memory by model")
+                        role: "caption"
+                        color: Theme.tokens.textMuted
+                    }
+                    Repeater {
+                        model: details.visible ? root.meter.models : []
+                        delegate: Item {
+                            id: allocation
+                            required property var modelData
+                            objectName: "settings-vram-model-allocation"
+                            width: allocationRows.width
+                            implicitHeight: Math.max(modelName.implicitHeight, amount.implicitHeight) + Metrics.space1
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: modelName.text + ", " + amount.text
+
+                            PentadText {
+                                id: modelName
+                                anchors.left: parent.left
+                                anchors.right: amount.left
+                                anchors.rightMargin: Metrics.space2
+                                text: allocation.modelData.name
+                                wrapMode: Text.Wrap
+                                Accessible.ignored: true
+                            }
+                            PentadText {
+                                id: amount
+                                anchors.right: parent.right
+                                text: Rules.bytesText(allocation.modelData.bytes, root.tr)
+                                wrapMode: Text.NoWrap
+                                font.features: ({ tnum: 1 })
+                                font.weight: Font.Medium
+                                Accessible.ignored: true
+                            }
+                        }
+                    }
                 }
             }
         }

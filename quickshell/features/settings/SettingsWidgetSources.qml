@@ -3,10 +3,13 @@ import QtQuick
 import qs.components
 import qs.theme
 import "../../logic/widget-sources.mjs" as Sources
+import "../../logic/widget-requires.mjs" as Requires
 
 // Settings → Widgets → From a link: install an external widget from a git repository, and update or
 // remove the ones installed this way. Looking a link up only downloads and lists what it holds; the
-// widget is copied after Install, and is then added from the catalog like any other.
+// widget is copied after Install, and is then added from the catalog like any other. A widget whose
+// manifest names programs it needs (`requires`) and that are missing gets a row here with Install,
+// which asks for the password through polkit and runs pacman.
 Item {
     id: root
     required property var services
@@ -25,6 +28,10 @@ Item {
     property string notice: ""
     // id → "updating" | "updated" | "current" | a failure reason
     property var rowState: ({})
+    // Widgets with missing programs (logic/widget-requires.mjs).
+    readonly property var missing: Requires.missingRequirements(root.catalog, plugins ? plugins.commandsPresent : ({}))
+    // id → "installing" | a failure reason
+    property var installState: ({})
     objectName: "settings-panel-widget-sources"
     implicitHeight: rows.implicitHeight
 
@@ -34,6 +41,35 @@ Item {
     function nameOf(id) {
         const entry = root.catalog[id];
         return entry && entry.manifest && entry.manifest.name ? entry.manifest.name : id;
+    }
+    function setInstall(id, state) {
+        const next = Object.assign({}, root.installState);
+        next[id] = state;
+        root.installState = next;
+    }
+    function installPrograms(item) {
+        if (root.locked || !item.packages.length || root.installState[item.id] === "installing")
+            return;
+        root.setInstall(item.id, "installing");
+        root.plugins.installPackages(item.packages, reply => root.setInstall(item.id, reply.ok ? "" : reply.reason || "failed"));
+    }
+    function needsText(item) {
+        const names = item.missing.map(entry => entry.command).join(", ");
+        return item.required ? root.t("Needs {programs}", {
+            programs: names
+        }) : root.t("Works better with {programs}", {
+            programs: names
+        });
+    }
+    function needsHelp(item) {
+        const state = root.installState[item.id] || "";
+        if (state !== "" && state !== "installing")
+            return root.t(Requires.installReasonText(state));
+        const purposes = item.missing.filter(entry => entry.purpose !== "").map(entry => entry.command + ": " + entry.purpose);
+        const manual = item.manual.length ? root.t("Install {programs} yourself; no package is named for them.", {
+            programs: item.manual.join(", ")
+        }) : "";
+        return purposes.concat(manual ? [manual] : []).join(" · ");
     }
     function setRow(id, state) {
         const next = Object.assign({}, root.rowState);
@@ -96,10 +132,24 @@ Item {
         });
     }
 
-    onVisibleChanged: if (visible && plugins)
-        plugins.refreshSources()
-    Component.onCompleted: if (plugins)
-        plugins.refreshSources()
+    // A widget that appears or changes may ask for other programs; look them up once a burst settles.
+    onCatalogChanged: if (root.visible)
+        commandsLookup.restart()
+    Timer {
+        id: commandsLookup
+        interval: 300
+        onTriggered: if (root.visible && root.plugins)
+            root.plugins.refreshCommands()
+    }
+
+    onVisibleChanged: if (root.visible && root.plugins) {
+        root.plugins.refreshSources();
+        root.plugins.refreshCommands();
+    }
+    Component.onCompleted: if (root.plugins) {
+        root.plugins.refreshSources();
+        root.plugins.refreshCommands();
+    }
 
     ContinuousSurface {
         anchors.fill: parent
@@ -111,6 +161,36 @@ Item {
         id: rows
         objectName: "settings-section-fields"
         width: parent.width
+
+        // ---- programs widgets need ----
+        Repeater {
+            model: root.locked ? [] : root.missing
+            delegate: SettingsRow {
+                id: needsRow
+                required property var modelData
+                readonly property string installStatus: root.installState[modelData.id] || ""
+                width: rows.width
+                label: root.t("{name}: {needs}", {
+                    name: modelData.name,
+                    needs: root.needsText(modelData)
+                })
+                helpText: root.needsHelp(modelData)
+                error: installStatus !== "" && installStatus !== "installing"
+                PentadButton {
+                    objectName: "settings-widget-requires-install-" + needsRow.modelData.id
+                    visible: needsRow.modelData.packages.length > 0
+                    controlHeight: Metrics.controlSmall
+                    restFill: Theme.tokens.surfaceOverlay
+                    pending: needsRow.installStatus === "installing"
+                    text: root.t("Install")
+                    accessibleName: root.t("Install {packages}", {
+                        packages: needsRow.modelData.packages.join(", ")
+                    })
+                    requestedEnabled: !root.locked && needsRow.installStatus !== "installing"
+                    onClicked: root.installPrograms(needsRow.modelData)
+                }
+            }
+        }
 
         // ---- installed from a link ----
         Repeater {

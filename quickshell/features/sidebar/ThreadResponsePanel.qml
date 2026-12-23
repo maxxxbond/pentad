@@ -312,6 +312,11 @@ FocusScope {
             visible: root.page === "model"
             placeholderText: root.t("Search models")
             fill: Theme.tokens.surfaceOverlay
+            background: ContinuousSurface {
+                extent: Metrics.radiusSmall
+                fill: modelSearch.activeFocus ? Qt.tint(modelSearch.fill, Qt.alpha(Theme.tokens.accent, Metrics.statePressed))
+                    : modelSearch.hovered ? Qt.tint(modelSearch.fill, Theme.tokens.layerHover) : modelSearch.fill
+            }
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: function(event) { root.handle(event, root.currentIndex, true); }
             onTextEdited: {
@@ -354,13 +359,15 @@ FocusScope {
                 required property var modelData
                 required property int index
                 width: Math.max(0, list.width - Metrics.space1)
-                height: Metrics.controlMedium
+                height: row.modelIdentity ? Math.max(Metrics.controlMedium, row.nameBlockHeight + 2 * Metrics.space1) : Metrics.controlMedium
                 objectName: "thread-response-row-" + index
                 hoverEnabled: true
                 PentadButtonCursor {
                     actionable: row.enabled && (!root.editingModels || (!row.modelData.locked && !root.modelVisibilityBusy))
                 }
                 activeFocusOnTab: index === root.currentIndex
+                readonly property bool modelIdentity: root.page === "model" && !root.editingModels
+                readonly property real nameBlockHeight: rowTitle.implicitHeight + (rowDetail ? detail.implicitHeight : 0)
                 readonly property bool chosen: modelData.selected === true
                 readonly property bool cursorRow: root.page === "model" && modelSearch.activeFocus && root.currentIndex === index
                 readonly property string rowDetail: !root.editingModels ? (modelData.detail || "")
@@ -376,27 +383,31 @@ FocusScope {
                     radius: Metrics.radiusSmall
                     color: row.cursorRow || row.activeFocus || row.down ? Theme.tokens.surfaceOverlay
                         : row.hovered ? Theme.tokens.layerHover : "transparent"
-                    border.width: row.visualFocus ? Metrics.focusRing : 0
+                    border.width: row.visualFocus && !row.modelIdentity ? Metrics.focusRing : 0
                     border.color: Theme.tokens.accent
                 }
                 contentItem: Item {
                     PentadText {
-                        anchors { left: parent.left; leftMargin: Metrics.space2; right: detail.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                        id: rowTitle
+                        anchors { left: parent.left; leftMargin: Metrics.space2; right: row.modelIdentity ? mark.left : detail.left; rightMargin: Metrics.space2 }
+                        y: (parent.height - (row.modelIdentity ? row.nameBlockHeight : height)) / 2
                         text: row.modelData.label
                         textFormat: Text.PlainText
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
+                        wrapMode: row.modelIdentity ? Text.Wrap : Text.NoWrap
+                        elide: row.modelIdentity ? Text.ElideNone : Text.ElideRight
                     }
                     PentadText {
                         id: detail
-                        width: Math.min(implicitWidth, parent.width * 0.48)
-                        anchors { right: mark.left; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                        width: row.modelIdentity ? rowTitle.width : Math.min(implicitWidth, parent.width * 0.48)
+                        anchors { right: mark.left; rightMargin: Metrics.space2 }
+                        y: row.modelIdentity ? rowTitle.y + rowTitle.height : (parent.height - height) / 2
+                        visible: row.rowDetail !== ""
                         text: row.rowDetail
                         textFormat: Text.PlainText
                         color: Theme.tokens.textMuted
                         role: "caption"
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
+                        wrapMode: row.modelIdentity ? Text.Wrap : Text.NoWrap
+                        elide: row.modelIdentity ? Text.ElideNone : Text.ElideRight
                     }
                     Item {
                         id: mark

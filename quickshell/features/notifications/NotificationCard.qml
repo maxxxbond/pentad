@@ -17,6 +17,15 @@ FocusScope {
     property string outputId: ""
     property real now: Date.now()
     property bool replyOpen: false
+    property bool readerAvailable: false
+    property bool primaryLookupEnabled: !popup || engaged
+    readonly property bool summary: record.summary === true
+    readonly property bool summaryRoute: summary && !!services.popups && typeof services.popups.open === "function"
+    readonly property bool primaryAction: summary ? summaryRoute : Policy.hasDefaultAction(record)
+        || (visible && primaryLookupEnabled && (!!sourceEntry() || hasSourceWindow()))
+    readonly property bool canReadFull: readerAvailable && !popup && !hidden && expanded
+        && (headlineLabel.truncated || detailLabel.truncated)
+    signal fullTextRequested(Item origin)
     // The lead card of a folded stack stands for its whole group: a badge on its icon counts the group,
     // its chevron unfolds it, and its close button clears it.
     property int groupCount: 1
@@ -28,8 +37,7 @@ FocusScope {
     readonly property var buttons: Policy.notificationButtons(record)
     readonly property bool canReply: live && !!record.reply
     readonly property bool engaged: hover.hovered || root.activeFocus
-    // Clickable only when a click can reach the source; checked while hovered to keep idle cards cheap.
-    readonly property bool clickable: hover.hovered && root.canActivate()
+    readonly property bool clickable: hover.hovered && (root.primaryAction || root.canActivate())
     // The look chosen in Settings → Notifications; every look keeps the same behaviour.
     readonly property string variant: {
         const style = services.notifications ? String(services.notifications.cardStyle || "") : "";
@@ -39,8 +47,8 @@ FocusScope {
     readonly property bool source: variant === "source"
     // The one-line look opens to the full card while the pointer or focus is on it.
     // A notice says it all in its title (see Policy.isNotice) and rests as a one-line capsule in every look.
-    readonly property bool notice: groupCount <= 1 && message.detail === "" && Policy.isNotice(record)
-    readonly property bool compact: !markOpen && (notice || (variant === "line" && !engaged && !expanded && !replyOpen))
+    readonly property bool notice: !summary && groupCount <= 1 && message.detail === "" && Policy.isNotice(record)
+    readonly property bool compact: !summary && !markOpen && (notice || (variant === "line" && !engaged && !expanded && !replyOpen))
     // Cards without app buttons get one Open button, so a request can be answered without reading it all.
     // A desktop entry is only launched outside preview and safe mode, so the button needs a live default there.
     readonly property bool offersOpen: !notice && Policy.offersOpen(record)
@@ -56,7 +64,7 @@ FocusScope {
     // critical records are always important, and hidden or preview cards keep their rules as they are.
     readonly property var importance: services.notifications && typeof services.notifications.importanceOf === "function"
         ? services.notifications.importanceOf(record) : null
-    readonly property bool markable: !hidden && !services.preview && !services.safeMode && !!services.notifications
+    readonly property bool markable: !summary && !hidden && !services.preview && !services.safeMode && !!services.notifications
         && typeof services.notifications.setImportant === "function"
         && !(importance && (importance.reason === "call" || importance.reason === "critical"))
     readonly property int pad: notice ? 8 : bold ? 20 : 12
@@ -102,7 +110,7 @@ FocusScope {
     // From the data, never from child visibility: a card built inside a hidden popup window would
     // otherwise read its children as invisible and keep the body hidden after the window shows.
     readonly property bool hasBody: message.detail !== "" || hasImage
-    readonly property bool hasActions: buttons.length > 0 || (canReply && !replyOpen) || offersOpen
+    readonly property bool hasActions: summaryRoute || buttons.length > 0 || (canReply && !replyOpen) || offersOpen
     // A folded stack with nothing to press keeps its unfold chevron at the end of the last text line
     // instead of on a row of its own, so the stack is no taller than one card.
     readonly property bool inlineUnfold: groupCount > 1 && !compact && !hasActions && !hasImage
@@ -124,10 +132,19 @@ FocusScope {
     implicitHeight: card.height
     height: implicitHeight
     activeFocusOnTab: !popup
-    Accessible.role: Accessible.Button
-    Accessible.name: appName + ": " + message.headline + (message.detail ? ". " + message.detail : "")
-    Keys.onReturnPressed: root.activate()
-    Keys.onEnterPressed: root.activate()
+    Accessible.role: primaryAction && !summary ? Accessible.Button : Accessible.Grouping
+    // Qt Quick dispatches the Button role's advertised Press here. A permanent
+    // Accessible.onPressAction would also advertise Press on a passive Grouping.
+    function accessiblePressAction() { if (primaryAction && !summary) activate(); }
+    Accessible.name: summary ? message.headline : appName + ": " + message.headline + (message.detail ? ". " + message.detail : "")
+    Keys.onReturnPressed: function(event) {
+        event.accepted = root.canActivate();
+        if (event.accepted) root.activate();
+    }
+    Keys.onEnterPressed: function(event) {
+        event.accepted = root.canActivate();
+        if (event.accepted) root.activate();
+    }
     Keys.onDeletePressed: root.dismiss()
     Keys.onEscapePressed: function(event) {
         event.accepted = root.markOpen;
@@ -149,20 +166,28 @@ FocusScope {
         if (!snapshot || snapshot.kind !== "ready") return null;
         return Policy.findNotificationWindow(record, snapshot.value.clients, snapshot.value.mru);
     }
+    function hasSourceWindow() {
+        // Follow the desktop snapshot while history is actually presented. Do not query window
+        // matches for a drawer that was merely prebuilt or for a room full of hidden cards.
+        const state = services.hyprland ? services.hyprland.state : null;
+        return (!state || state.kind !== "unavailable") && !!sourceWindow();
+    }
     function sourceEntry() {
         if (services.preview || services.safeMode) return null;
         const name = record.desktopEntry || record.app;
         return name ? DesktopEntries.heuristicLookup(name) : null;
     }
-    function canActivate() { return record.summary === true || Policy.hasDefaultAction(record) || !!sourceWindow() || !!sourceEntry(); }
+    function canActivate() { return summary ? summaryRoute : Policy.hasDefaultAction(record) || !!sourceWindow() || !!sourceEntry(); }
     // The app's own default action may only navigate internally, and Hyprland ignores most
     // activation requests, so the matching window is focused as well; launching is the last resort.
     function activate() {
         const key = record.key;
         // The summary after automatic Do not disturb stands for what waits in the center.
-        if (record.summary === true) {
+        if (summary) {
+            if (!summaryRoute) return;
+            if (typeof services.notifications.requestInbox === "function") services.notifications.requestInbox(outputId);
             services.notifications.dismiss(key);
-            if (services.popups) services.popups.open("right", outputId);
+            services.popups.open("right", outputId);
             root.activated();
             return;
         }
@@ -639,7 +664,7 @@ FocusScope {
             Item {
                 id: actionRow
                 readonly property bool unfolds: root.groupCount > 1
-                readonly property bool canExpand: !root.compact
+                readonly property bool canExpand: !root.summary && !root.compact
                     && (unfolds || root.expanded || headlineLabel.truncated || detailLabel.truncated)
                 x: root.indent - (root.bold ? 10 : 0)
                 width: content.width - x
@@ -662,7 +687,17 @@ FocusScope {
                     objectName: "notification-actions-flow"
                     width: parent.width - (actionRow.canExpand ? expandButton.width + Metrics.space2 : 0)
                     spacing: root.bold ? 4 : 8
-                    visible: root.hasActions && !root.markOpen
+                    visible: (root.hasActions || root.canReadFull) && !root.markOpen
+                    ActionPill {
+                        objectName: "notification-summary-inbox"
+                        visible: root.summaryRoute
+                        width: Math.min(implicitWidth, actions.width)
+                        primary: true
+                        text: root.record.summaryCount > 0
+                            ? root.services.text("View notifications · {count}", { count: root.record.summaryCount })
+                            : root.services.text("View notifications")
+                        onClicked: root.activate()
+                    }
                     Repeater {
                         model: root.buttons
                         delegate: ActionPill {
@@ -684,6 +719,15 @@ FocusScope {
                         glyph: Qt.resolvedUrl("../../assets/icons/material/notifications/reply-symbolic.svg")
                         text: root.services.text("Reply")
                         onClicked: root.openReply()
+                    }
+                    ActionPill {
+                        id: readFull
+                        objectName: "notification-read-full"
+                        width: Math.min(implicitWidth, actions.width)
+                        visible: root.canReadFull
+                        quiet: true
+                        text: root.services.text("Read full text")
+                        onClicked: root.fullTextRequested(readFull)
                     }
                     ActionPill {
                         objectName: "notification-open-action"

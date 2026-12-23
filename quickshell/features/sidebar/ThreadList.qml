@@ -99,7 +99,7 @@ Item {
             right: parent.right
             top: topBar.bottom
             topMargin: Metrics.space2
-            bottom: parent.bottom
+            bottom: deletionNotice.visible ? deletionNotice.top : parent.bottom
         }
         clip: true
         spacing: Metrics.space1
@@ -203,7 +203,7 @@ Item {
                         RoundButton {
                             id: remove
                             objectName: 'threads-remove'
-                            visible: row.hovered && row.thread.status !== 'working'
+                            visible: (row.hovered || row.visualFocus || activeFocus) && root.assistant.canForget(row.thread.id)
                             anchors {
                                 right: parent.right
                                 rightMargin: Metrics.space1
@@ -216,12 +216,18 @@ Item {
                             accessibleName: root.t('Delete {title}', {
                                 title: row.thread.title
                             })
-                            onClicked: root.assistant.forget(row.thread.id)
+                            onClicked: root.assistant.removeThread(row.thread.id)
                         }
                     }
                 }
             }
         }
+    }
+    ThreadRemovalNotice {
+        id: deletionNotice
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Metrics.space1 }
+        services: root.services
+        onRestored: id => root.openThread(id)
     }
     PentadText {
         visible: root.rows.length === 0
