@@ -232,7 +232,7 @@ Item {
         objectName: "tray-drawer"
         anchorItem: arrow
         barItem: root.barItem
-        manager: root.services.popups || null
+        manager: root.services ? root.services.popups || null : null
         contentItem: Item {
             readonly property int columns: Math.min(5, Math.max(1, root.parts.drawer.length))
             implicitWidth: grid.implicitWidth
