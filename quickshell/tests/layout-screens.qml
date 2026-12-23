@@ -3,7 +3,6 @@ import QtQuick
 import QtQml
 import QtTest
 import Quickshell
-import Quickshell.Io
 import qs.services
 import qs.plugins
 import qs.features.layout
@@ -138,11 +137,13 @@ ShellRoot {
     property Plugins registry: Plugins { safeMode: false; services: root.fakeServices }
 
 
-    FloatingWindow {
+    PanelWindow {
         id: fixtureWindow
         visible: true
+        anchors { top: true; left: true }
+        exclusionMode: ExclusionMode.Ignore
         implicitWidth: 1280
-        implicitHeight: 800
+        implicitHeight: 1000
         color: Theme.tokens.surface
         Loader {
             id: editor
@@ -173,31 +174,15 @@ ShellRoot {
     }
     readonly property var view: editor.item
     property int pending: 0
-    // grabToImage never returns under the private KWin, so the whole screen is taken with spectacle.
-    property var shots: []
-    Process {
-        id: shooter
-        property string target: ""
-        onExited: function (code) {
-            root.check("capture" + target.slice(target.lastIndexOf(".", target.length - 5)), code === 0, target);
-            root.pending--;
-            root.nextShot();
-        }
-    }
-    function nextShot() {
-        if (shooter.running || root.shots.length === 0) return;
-        const target = root.shots[0];
-        root.shots = root.shots.slice(1);
-        shooter.target = target;
-        shooter.command = ["spectacle", "-b", "-n", "-f", "-o", target];
-        shooter.running = true;
-    }
     function shoot(item, suffix) {
         const artifact = Quickshell.env("PENTAD_ARTIFACT_PATH");
         if (!artifact) return;
         pending++;
-        shots = shots.concat([artifact + suffix]);
-        nextShot();
+        fixtureWindow.contentItem.update();
+        item.grabToImage(function (result) {
+            root.check("capture" + suffix, result.saveToFile(artifact + suffix), artifact + suffix);
+            pending--;
+        });
     }
     property int step: 0
     Timer {
