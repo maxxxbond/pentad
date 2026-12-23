@@ -114,6 +114,20 @@ export function heldSummary(records) {
   return { count: held.length, apps: apps.slice(0, 3), more: Math.max(0, apps.length - 3) };
 }
 
+// Whether a popup may show while Do not disturb lets important ones through: an important app or
+// person ("through") or a critical notification.
+export function passesDnd(record) {
+  return isObject(record) && (record.through === true || record.urgency === 'critical');
+}
+
+// Where a popup shows: important and critical ones in the corner under the bar, where they stay in
+// sight; every other one drops out of the island (logic/island-activities.mjs noticeActivity). The
+// shell's own summary card is not a notification of an app and goes to the island too.
+export function noticePlace(record) {
+  if (!isObject(record)) return 'corner';
+  return passesDnd(record) ? 'corner' : 'island';
+}
+
 export function createNotificationController(sessionId, scheduler, effects) {
   let state = Object.assign({}, EMPTY_STATE);
   let summaryEnabled = true;
@@ -122,6 +136,8 @@ export function createNotificationController(sessionId, scheduler, effects) {
   const generations = new Map(), presented = new Set(), hovered = new Set(), popupKeys = new Set();
   const openCenters = new Set(), visibleCenters = new Set();
   let popupTimeout = DEFAULT_TIMEOUT, popupLimit = DEFAULT_POPUP_LIMIT;
+  // What the Do not disturb switch lets through (logic/notification-focus.mjs dndModes).
+  let dndMode = 'important';
   function publish() {
     if (disposed) return;
     const history = state.history.some((record, index, records) =>
@@ -173,9 +189,10 @@ export function createNotificationController(sessionId, scheduler, effects) {
       retirePopup(key, 1); publish();
     }));
   }
-  function policyDismiss(reason) {
+  // Retires the popups on screen; with `keep`, those it returns true for stay.
+  function policyDismiss(reason, keep) {
     const keys = Array.from(live.values()).filter((record) => popupKeys.has(record.key)
-      && (presented.has(record.key) || record.urgency === 'critical')).map((record) => record.key);
+      && (presented.has(record.key) || record.urgency === 'critical') && !(keep && keep(record))).map((record) => record.key);
     keys.forEach((key) => retirePopup(key, reason === undefined ? 4 : reason));
     publish();
   }
@@ -201,7 +218,8 @@ export function createNotificationController(sessionId, scheduler, effects) {
   }
   // Whether a new notification goes to the center without a popup.
   function quietNow(record) {
-    return state.dnd || record.quiet === true || (state.focus && record.urgency !== 'critical' && record.through !== true);
+    return (state.dnd && !(dndMode === 'important' && passesDnd(record))) || record.quiet === true
+      || (state.focus && !passesDnd(record));
   }
   // Whether automatic Do not disturb, and nothing else, keeps this record off the screen.
   function heldByFocus(record) {
@@ -340,7 +358,15 @@ export function createNotificationController(sessionId, scheduler, effects) {
     setDnd: function(enabled) {
       if (state.dnd === enabled) return;
       state = Object.assign({}, state, { dnd: enabled });
-      if (enabled) policyDismiss(); else publish();
+      if (enabled) policyDismiss(undefined, dndMode === 'important' ? passesDnd : null); else publish();
+    },
+    // "important" lets important and critical notifications through the switch; "all" keeps every
+    // popup off the screen. Turning to "all" while the switch is on clears what is still shown.
+    setDndMode: function(mode) {
+      const next = mode === 'all' ? 'all' : 'important';
+      if (next === dndMode) return;
+      dndMode = next;
+      if (state.dnd && next === 'all') policyDismiss();
     },
     // Automatic Do not disturb: shown popups step aside like for the switch, except critical ones.
     setFocus: function(active, reason) {
