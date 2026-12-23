@@ -185,7 +185,7 @@ export const pages = [
     summary: 'Headphones, mice, keyboards and phones',
     keywords: ['bluetooth', 'pair', 'headphones', 'mouse', 'keyboard', 'speaker', 'devices'],
     sections: [
-      { id: 'adapter', label: 'Adapter', items: [
+      { id: 'adapter', label: 'Status', items: [
         { key: 'bluetoothPanel', kind: 'text', control: 'panel', panel: 'bluetooth', label: 'Power' },
       ] },
       { id: 'paired', label: 'My devices', items: [

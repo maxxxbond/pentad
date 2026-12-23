@@ -22,6 +22,10 @@ Item {
     // One muted line under a prominent heading inside the card.
     property string summary: ""
     default property alias content: fields.data
+    // Controls on the heading's line, at its trailing edge: a panel's power switch or a quiet state
+    // ("Searching…"). A panel puts its own item here (`parent: headerSlot`), so its state stays with it.
+    readonly property alias accessorySlot: accessory
+    readonly property real accessoryRoom: accessory.width > 0 ? accessory.width + Metrics.space2 : 0
     readonly property bool wide: width >= 560
     readonly property bool bodyVisible: !(collapsible && collapsed)
     readonly property bool mirrored: LayoutMirroring.enabled
@@ -91,7 +95,7 @@ Item {
                     objectName: "settings-section-title"
                     width: Math.min(implicitWidth, Math.max(0, root.width - 2 * root.captionInset
                         - (chevron.visible ? chevron.width + Metrics.space1 : 0)
-                        - (info.visible ? info.width + header.spacing : 0) - Metrics.space2))
+                        - (info.visible ? info.width + header.spacing : 0) - Metrics.space2 - root.accessoryRoom))
                     text: root.title
                     textFormat: Text.PlainText
                     role: root.prominent ? "section" : "caption"
@@ -140,7 +144,7 @@ Item {
             id: insideTitle
             objectName: "settings-section-title"
             width: Math.min(implicitWidth, Math.max(0, root.width - 2 * Metrics.settingsRowInset
-                - (insideInfo.visible ? insideInfo.width + insideHeader.spacing : 0)))
+                - (insideInfo.visible ? insideInfo.width + insideHeader.spacing : 0) - root.accessoryRoom))
             text: root.title
             textFormat: Text.PlainText
             role: "section"
@@ -159,6 +163,18 @@ Item {
             accessibleName: root.infoAccessibleName
             anchors.verticalCenter: parent.verticalCenter
         }
+    }
+    // Centred on the heading's line. It does not grow the heading: a 28 px switch fits in the air
+    // around a 16 px title, so a card with a switch keeps the rhythm of one without.
+    Row {
+        id: accessory
+        objectName: "settings-section-accessory"
+        readonly property Item line: root.titleInside ? insideHeader : header
+        visible: root.titleInside || root.captioned
+        x: root.mirrored ? Metrics.settingsRowInset : root.width - width - Metrics.settingsRowInset
+        y: line.y + (line.height - height) / 2
+        spacing: Metrics.space2
+        layoutDirection: root.mirrored ? Qt.RightToLeft : Qt.LeftToRight
     }
     PentadText {
         id: insideSummary
