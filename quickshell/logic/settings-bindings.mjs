@@ -1,5 +1,5 @@
 import { defaults, parseDocument } from './config.mjs';
-import { keepOwnAccent } from './theme.mjs';
+import { keepOwnAccent, rememberAccent } from './theme.mjs';
 
 const segments = (path) => String(path).split('.');
 const isObject = (value) => value !== null && typeof value === 'object';
@@ -9,6 +9,11 @@ const setOwn = (value, key, entry) => Object.defineProperty(value, key, {
 });
 
 export function readValue(documents, item) {
+  // A choice that also stands for a switch (`combined`): the switch turned on reads as `combinedValue`.
+  if (item.combined !== undefined) {
+    const doc = own(documents, item.document) ? documents[item.document] : undefined;
+    if (own(doc, item.combined) && doc[item.combined] === true) return item.combinedValue;
+  }
   let node = own(documents, item.document) ? documents[item.document] : undefined;
   for (const segment of segments(item.path)) {
     if (!own(node, segment)) { node = undefined; break; }
@@ -30,13 +35,19 @@ export function writeValue(documents, item, value) {
     if (!own(node, part) || !isObject(node[part])) setOwn(node, part, {});
     node = node[part];
   }
+  // A combined choice: its switch value turns the switch on and keeps the choice behind it, any other
+  // value turns the switch off.
+  if (item.combined !== undefined) {
+    setOwn(document, item.combined, value === item.combinedValue);
+    if (value === item.combinedValue) return { name, document };
+  }
   setOwn(node, parts[parts.length - 1], clone(value));
   return { name, document };
 }
 
 // Theme edits remember the accent the user had before a wallpaper colour took its place
-// (logic/theme.mjs keepOwnAccent): the Accent color field is the user's own pick, the wallpaper
-// swatches are not.
+// (logic/theme.mjs keepOwnAccent): the user's colour field is their own pick, and goes on their list of
+// colours; the wallpaper swatches are not.
 const accentSources = { accent: 'own', wallpaperAccent: 'wallpaper' };
 
 export function commitCheck(documents, item, value) {
@@ -45,8 +56,8 @@ export function commitCheck(documents, item, value) {
   let document = written.document;
   if (name === 'theme') {
     const before = own(documents, 'theme') && isObject(documents.theme) ? documents.theme : defaults.theme;
-    const wallpaper = own(documents, 'wallpaper') && isObject(documents.wallpaper) ? documents.wallpaper : defaults.wallpaper;
-    document = keepOwnAccent(before, document, accentSources[item.key], !!(wallpaper && wallpaper.accentFromWallpaper === true));
+    document = keepOwnAccent(before, document, accentSources[item.key], false);
+    if (accentSources[item.key] === 'own') document.savedAccents = rememberAccent(document.savedAccents, document.accent);
   }
   const parsed = parseDocument(name, JSON.stringify(document));
   return parsed.ok ? { ok: true, name, document } : { ok: false, message: parsed.message };

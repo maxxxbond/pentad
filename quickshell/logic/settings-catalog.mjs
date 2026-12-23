@@ -29,90 +29,96 @@ const opt = (value, label) => ({ value, label });
 const costly = (value, label, cost) => ({ value, label, cost });
 // An option shown as a small picture (SettingsPictureArt.qml draws `art`).
 const pictured = (value, label, art) => ({ value, label, art });
+// An option on a segmented control with an icon before its label (a path under assets/icons) ...
+const iconed = (value, label, icon) => ({ value, label, icon });
+// ... or with the icon alone; the label then names it on hover, and the row's help says what each means.
+const pictogram = (value, label, icon) => ({ value, label, icon, iconOnly: true });
 const toggle = (key, document, path, label, def, extra = {}) =>
   Object.assign({ key, kind: 'boolean', control: 'toggle', document, path, label, default: def }, extra);
 
 export const pages = [
   {
-    id: 'appearance', group: 'personalization', icon: 'tabler/palette-symbolic.svg', label: 'Appearance',
-    summary: 'Theme, colors and type for the whole shell',
+    // Wallpaper and appearance on one page: the image, the colours it gives or takes, and the type
+    // and motion they are shown with belong together. The old Wallpaper page id opens it
+    // (services/SettingsController.qml pageAliases).
+    id: 'appearance', group: 'personalization', icon: 'tabler/palette-symbolic.svg', label: 'Wallpaper & appearance',
+    summary: 'The picture behind your windows, the colors of the shell, its type and motion',
+    hero: 'desktop',
     keywords: ['theme', 'dark', 'light', 'automatic', 'night', 'schedule', 'gtk', 'qt', 'apps', 'accent', 'font', 'motion',
-      'colors', 'palette', 'wallpaper', 'material'],
+      'colors', 'palette', 'wallpaper', 'material', 'background', 'desktop', 'image', 'picture', 'random', 'tint', 'screen', 'monitor'],
     sections: [
       { id: 'theme', label: 'Theme', items: [
-        { key: 'appearance', kind: 'select', control: 'segmented', document: 'theme', path: 'appearance', default: 'dark',
-          label: 'Mode', options: [opt('dark', 'Dark'), opt('light', 'Light'), opt('auto', 'Automatic')] },
+        // Shown in the page header's corner (`corner`), not as a row.
+        { key: 'appearance', kind: 'select', control: 'segmented', corner: true, document: 'theme', path: 'appearance', default: 'dark',
+          label: 'Theme', keywords: ['mode', 'dark', 'light', 'automatic', 'night'],
+          options: [pictogram('light', 'Light', 'material/controls/light-mode-symbolic.svg'),
+            pictogram('dark', 'Dark', 'material/controls/dark-mode-symbolic.svg'),
+            pictogram('auto', 'Automatic', 'material/controls/contrast-symbolic.svg')],
+          help: 'Sun: always light. Moon: always dark. Half circle: light during the day and dark in the evening, at the times you set.' },
         { key: 'lightFrom', kind: 'text', control: 'text', document: 'theme', path: 'lightFrom', default: '07:00',
           label: 'Light from', bandTo: 'darkFrom', bandLabel: 'Light during', bandHelp: 'Drag either end, or focus it and use the arrow keys. The rest of the day is dark.', help: 'Local time, 24-hour, for example 07:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
         { key: 'darkFrom', kind: 'text', control: 'text', document: 'theme', path: 'darkFrom', default: '19:00',
           label: 'Dark from', help: 'Local time, 24-hour, for example 19:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
-        { key: 'fontFamily', kind: 'text', control: 'font', document: 'theme', path: 'fontFamily', default: 'Geist',
-          label: 'Font family',
-          help: 'Any installed font; the list previews each one in its own face.' },
       ] },
-      { id: 'colors', label: 'Colors', items: [
-        { key: 'themePalette', kind: 'select', control: 'palettes', document: 'theme', path: 'palette', default: 'pentad',
-          label: 'Shell colors',
-          options: [Object.assign(opt('pentad', 'Pentad'), { note: 'Built-in colors' }),
-            Object.assign(opt('wallpaper', 'Wallpaper'), { note: 'Taken from the current image' })],
-          help: 'Wallpaper tints the panels, text and accent with the colors of the current image and follows it when it changes. Every color keeps the contrast the built-in palette has; when an image cannot give that, Pentad keeps its own colors. Back on Pentad, your own accent returns.' },
-        toggle('accentFromWallpaper', 'wallpaper', 'accentFromWallpaper', 'Accent follows wallpaper', false,
-          { help: 'After a wallpaper change the accent becomes the first color found. Turned off, your own accent returns.',
-            visibleWhen: { key: 'themePalette', equals: 'pentad' } }),
-        { key: 'accent', kind: 'color', control: 'color', document: 'theme', path: 'accent', default: '#869677',
-          label: 'Accent color',
-          help: 'Color in #RRGGBB format.',
-          visibleWhen: { all: [{ key: 'themePalette', equals: 'pentad' }, { key: 'accentFromWallpaper', equals: false }] } },
+      { id: 'colors', label: 'Interface color', items: [
+        { key: 'themePalette', kind: 'select', control: 'segmented', document: 'theme', path: 'palette', default: 'own',
+          label: 'Colors from',
+          options: [iconed('wallpaper', 'Wallpaper', 'material/tools/image-symbolic.svg'),
+            iconed('own', 'Your color', 'material/screenshot/palette-symbolic.svg')],
+          help: 'Wallpaper: the background, panels, text and accent grow from a color of the current image and follow it when it changes; the image itself stays as it is. Your color: everything grows from the color you pick, and the Pentad color gives the built-in neutral palette. Every color keeps the contrast the built-in palette has; when a color cannot give that, Pentad keeps its own colors.' },
+        { key: 'accent', kind: 'color', control: 'color', presetsFrom: 'saved-accents', document: 'theme', path: 'accent', default: '#869677',
+          label: 'Color',
+          help: 'The Pentad color comes first. A color you pick with the rainbow disc or type in is kept in the row for next time.',
+          visibleWhen: { key: 'themePalette', equals: 'own' } },
         { key: 'wallpaperAccent', kind: 'color', control: 'swatches', document: 'theme', path: 'accent', default: '#869677',
-          label: 'Accent color',
-          help: 'Colors found in the current wallpaper, adjusted for contrast with the theme. Neutral images give none. The first color with the back mark is the accent you had before.',
-          visibleWhen: { any: [{ key: 'themePalette', equals: 'wallpaper' }, { key: 'accentFromWallpaper', equals: true }] } },
+          label: 'Lead color',
+          help: 'Colors found in the current wallpaper, adjusted for contrast with the theme. The whole palette grows from the one you pick. Neutral images give none. The first color with the back mark is your own color.',
+          visibleWhen: { key: 'themePalette', equals: 'wallpaper' } },
+        { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
+          label: 'Wallpaper colors',
+          options: [opt('none', 'Original'), opt('theme', 'Tinted')],
+          help: 'Tinted recolors the image toward your color and follows when it changes. Only with your own color: colors taken from the image would otherwise tint the image again. Needs ImageMagick.',
+          visibleWhen: { key: 'themePalette', equals: 'own' } },
       ] },
-      { id: 'apps', half: true, label: 'Apps', items: [
-        toggle('appThemes', 'theme', 'appThemes', 'Match apps to the theme', true,
-          { rare: true, help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, switches a GTK 3 theme to its light or dark variant when both are installed, and gives kitty, fish, btop, lazygit and yazi the Pentad colors.' }),
-      ] },
-      { id: 'motion', half: true, label: 'Motion', items: [
-        toggle('reducedMotion', 'theme', 'reducedMotion', 'Reduce motion', false,
-          { help: 'Turns off most shell transitions.' }),
-        { key: 'motionStyle', rare: true, kind: 'select', control: 'segmented', document: 'theme', path: 'motionStyle', default: 'jelly',
-          label: 'Panel motion', options: [opt('jelly', 'Jelly'), opt('smooth', 'Smooth')],
-          help: 'How panels come out of the bar. Jelly is soft and springs back when it lands; Smooth glides into place without a bounce.',
-          visibleWhen: { key: 'reducedMotion', equals: false } },
-      ] },
-    ],
-  },
-  {
-    id: 'wallpaper', group: 'personalization', icon: 'tabler/photo-symbolic.svg', label: 'Wallpaper',
-    summary: 'The picture behind your windows and how it is shown',
-    keywords: ['wallpaper', 'background', 'desktop', 'image', 'picture', 'random', 'tint', 'accent', 'palette', 'colors', 'material'],
-    sections: [
-      { id: 'gallery', label: 'Image', items: [
+      { id: 'gallery', label: 'Wallpaper', items: [
         { key: 'wallpaperPath', kind: 'text', control: 'wallpapers', document: 'wallpaper', path: 'path', default: '',
           label: 'Wallpaper' },
       ] },
-      { id: 'display', half: true, label: 'Display', items: [
+      { id: 'display', label: 'Showing the wallpaper', items: [
         { key: 'wallpaperFill', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'fill', default: 'crop',
-          label: 'Fit',
-          options: [opt('crop', 'Fill'), opt('fit', 'Fit'), opt('stretch', 'Stretch'),
-            opt('center', 'Center')] },
-        { key: 'wallpaperTransition', kind: 'select', control: 'dropdown', document: 'wallpaper', path: 'transition', default: 'fade',
-          label: 'Transition',
+          label: 'Fit to screen',
+          options: [pictogram('crop', 'Fill', 'pentad/wallpaper-fill-symbolic.svg'), pictogram('fit', 'Fit', 'pentad/wallpaper-fit-symbolic.svg'),
+            pictogram('stretch', 'Stretch', 'pentad/wallpaper-stretch-symbolic.svg'), pictogram('center', 'Center', 'pentad/wallpaper-center-symbolic.svg')],
+          help: 'Fill: covers the screen and crops what does not fit. Fit: shows the whole image, with bars where it does not reach. Stretch: covers the screen and changes the proportions. Center: the image at its own size in the middle.' },
+        { key: 'wallpaperTransition', kind: 'select', control: 'dropdown', demo: 'transition', document: 'wallpaper', path: 'transition', default: 'fade',
+          label: 'Wallpaper change',
           options: [opt('fade', 'Fade'), opt('wipe', 'Wipe'), opt('disc', 'Disc'),
             opt('pixelate', 'Pixelate'), opt('iris', 'Iris'), opt('random', 'Random'),
-            opt('none', 'Instant')] },
+            opt('none', 'Instant')],
+          help: 'How a new image replaces the old one. The picture beside the list plays it; press it to see it again.' },
         { key: 'wallpaperRotate', kind: 'select', control: 'dropdown', document: 'wallpaper', path: 'rotate', default: 'off',
-          label: 'Rotate',
+          label: 'Change by itself',
           options: [opt('off', 'Off'), opt('15m', '15 min'), opt('30m', '30 min'),
             opt('1h', '1 h'), opt('3h', '3 h'), opt('1d', 'Daily')],
           help: 'After the chosen time the wallpaper changes itself to a random image from the folder. Needs at least two images.' },
-        { key: 'wallpaperFolder', kind: 'text', control: 'text', document: 'wallpaper', path: 'directory', default: '~/Pictures/Wallpapers',
+        { key: 'wallpaperFolder', kind: 'text', control: 'text', rare: true, document: 'wallpaper', path: 'directory', default: '~/Pictures/Wallpapers',
           label: 'Folder',
           help: 'The gallery, random and next wallpaper take pictures from here, and also videos and GIFs, which play muted. A video pauses under a fullscreen window and during a game.' },
-        { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
-          label: 'Tint',
-          options: [opt('none', 'Original'), opt('theme', 'Theme colors')],
-          help: 'Recolors the image toward the theme and follows theme changes. Needs ImageMagick.' },
+      ] },
+      { id: 'motion', label: 'Font & motion', items: [
+        { key: 'fontFamily', kind: 'text', control: 'font', document: 'theme', path: 'fontFamily', default: 'Geist',
+          label: 'Font family',
+          help: 'Any installed font; the list previews each one in its own face.' },
+        // One choice for two settings: "None" is reducedMotion, the others the motion style.
+        { key: 'motion', kind: 'select', control: 'segmented', document: 'theme', path: 'motionStyle', default: 'jelly',
+          combined: 'reducedMotion', combinedValue: 'none',
+          label: 'Panel motion', keywords: ['reduce motion', 'reduced motion', 'animation', 'jelly', 'smooth'],
+          options: [pictogram('jelly', 'Jelly', 'pentad/motion-jelly-symbolic.svg'), pictogram('smooth', 'Smooth', 'pentad/motion-smooth-symbolic.svg'),
+            pictogram('none', 'Reduce motion', 'pentad/motion-none-symbolic.svg')],
+          help: 'Wave: panels come out of the bar soft and spring back when they land. Line: they glide into place without a bounce. Dash: most shell transitions are turned off. The screen below plays the motion.' },
+        toggle('appThemes', 'theme', 'appThemes', 'Apps too', true,
+          { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, switches a GTK 3 theme to its light or dark variant when both are installed, and gives kitty, fish, btop, lazygit and yazi the Pentad colors.' }),
+        { key: 'lookDemo', kind: 'text', control: 'lookDemo', label: 'Preview' },
       ] },
     ],
   },

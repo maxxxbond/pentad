@@ -16,7 +16,7 @@ test('day labels: today, yesterday, then the date', () => {
 
 test('a change is named like the Settings window names it', () => {
   const words = Feed.describeChange(entry('c1', now));
-  assert.equal(words.label, 'Mode');
+  assert.equal(words.label, 'Theme');
   assert.ok(words.place.length > 0);
   assert.equal(words.detail, 'Light → Dark');
   assert.equal(Feed.describeChange({ document: 'layout', changes: [{ key: 'widgets', before: [], after: [1] }] }), null);

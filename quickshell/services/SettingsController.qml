@@ -143,7 +143,16 @@ QtObject {
     }
 
     // Pages that moved into a tab of another page keep working for IPC and older callers.
-    readonly property var pageAliases: ({ 'bar-tools': { pageId: 'bar', tabId: 'tools' } })
+    // Older page ids that live on another page now: Bar tools is a tab of Bar, Wallpaper is part of
+    // Wallpaper & appearance.
+    readonly property var pageAliases: ({ 'bar-tools': { pageId: 'bar', tabId: 'tools' }, 'wallpaper': { pageId: 'appearance' } })
+    // The Wallpaper & appearance page's shared state: the screen the gallery chooses for ("" for every
+    // screen; picked on the hero's screens or the gallery), the image the pointer rests on in the gallery
+    // (the screens preview it), and whether the hero's eye is held (the window steps aside to show the
+    // desktop).
+    property string wallpaperTarget: ''
+    property string wallpaperHover: ''
+    property bool peeking: false
 
     function openPage(requestedId, requestedTab) {
         const current = { pageId: pageId, tabId: tabId, query: query };
@@ -153,7 +162,7 @@ QtObject {
             const target = alias ? alias.pageId : requestedId;
             const known = Catalog.pages.some(function(page) { return page.id === target; });
             nav = known ? Nav.selectPage(current, Catalog.pages, target) : Nav.initialNav(Catalog.pages);
-            if (known && alias) nav = Nav.selectTab(nav, Catalog.pages, alias.tabId);
+            if (known && alias && alias.tabId) nav = Nav.selectTab(nav, Catalog.pages, alias.tabId);
             if (known && requestedTab) nav = Nav.selectTab(nav, Catalog.pages, requestedTab);
         }
         pageId = nav.pageId;
@@ -168,6 +177,8 @@ QtObject {
     function close() {
         flow = '';
         widgetId = '';
+        peeking = false;
+        wallpaperHover = '';
         open = false;
     }
 

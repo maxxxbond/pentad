@@ -114,10 +114,19 @@ Item {
             if (hasTabs && section.tab !== undefined && section.tab !== tabId) continue;
             // A tool's options open under its tile (toolSection), not as a card of their own.
             if (section.tool !== undefined) continue;
-            const items = section.items.filter(function(item) { return root.itemVisible(item); });
+            // A corner item sits in the header (cornerItem), not on its card.
+            const items = section.items.filter(function(item) { return item.corner !== true && root.itemVisible(item); });
             if (items.length > 0) result.push({ id: section.id, source: section, items: items });
         }
         return result;
+    }
+    // The page's one setting shown in the header's corner (`corner: true`, a segmented choice of icons),
+    // so it stays in reach while the page scrolls: Wallpaper & appearance puts the theme there.
+    readonly property var cornerItem: {
+        if (!page || pageOverride !== null) return null;
+        for (const section of page.sections)
+            for (const item of section.items) if (item.corner === true) return item;
+        return null;
     }
     // Two neighbouring sections marked `half` share a row when each card still gets
     // Metrics.settingsHalfMin; anything else, or a narrow window, takes the full width.
@@ -233,7 +242,8 @@ Item {
         Item {
             id: top
             readonly property bool mirrored: LayoutMirroring.enabled
-            readonly property real titleLimit: Math.max(0, width - actions.width - Metrics.space4)
+            readonly property real titleLimit: Math.max(0, width - actions.width - Metrics.space4
+                - (corner.visible ? corner.width + Metrics.space4 : 0))
             readonly property real titleStart: backButton.visible ? backButton.width + crumbLabel.width + 2 * Metrics.space2 : 0
             x: root.gutter
             y: Metrics.space5
@@ -281,6 +291,55 @@ Item {
                 Accessible.name: text
                 HoverHandler { id: titleHover }
                 PentadHint { shown: titleHover.hovered && titleLabel.truncated; text: titleLabel.text }
+            }
+            // The corner: the page's corner setting as icons with its "?", and on a page with the desktop
+            // hero the eye, which shows the desktop while it is held (services.settings.peeking).
+            Row {
+                id: corner
+                objectName: "settings-page-corner"
+                readonly property var item: root.cornerItem
+                readonly property bool peekable: root.heroKind === "desktop"
+                visible: item !== null || peekable
+                anchors.verticalCenter: parent.verticalCenter
+                x: top.mirrored ? actions.width + Metrics.space4 : actions.x - width - Metrics.space4
+                spacing: Metrics.space2
+                LayoutMirroring.enabled: top.mirrored
+                PentadSegmented {
+                    id: cornerChoice
+                    objectName: "settings-page-corner-choice"
+                    visible: corner.item !== null
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitHeight: Metrics.controlSmall
+                    segmentMinimumWidth: Metrics.controlSmall + Metrics.space2
+                    options: corner.item ? corner.item.options.map(function(option) {
+                        return { value: option.value, label: root.t(option.label), iconOnly: option.iconOnly === true,
+                            icon: option.icon !== undefined ? Qt.resolvedUrl("../../assets/icons/" + option.icon) : "" };
+                    }) : []
+                    value: corner.item ? Bindings.readValue(root.documents, corner.item) : undefined
+                    accessibleName: corner.item ? root.t(corner.item.label) : ""
+                    enabled: !root.saving
+                    onActivated: function(value) { if (corner.item) root.services.settings.commit(corner.item, value); }
+                }
+                PentadInfoButton {
+                    visible: corner.item !== null && corner.item.help !== undefined
+                    anchors.verticalCenter: parent.verticalCenter
+                    helpText: corner.item && corner.item.help !== undefined ? root.t(corner.item.help) : ""
+                }
+                PentadButton {
+                    id: peekButton
+                    objectName: "settings-page-peek"
+                    visible: corner.peekable
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "quiet"
+                    width: Metrics.controlSmall
+                    controlHeight: Metrics.controlSmall
+                    iconSource: Qt.resolvedUrl("../../assets/icons/material/window/visibility-symbolic.svg")
+                    iconSize: Metrics.panelIcon
+                    accessibleName: root.t("Hold to see the desktop")
+                    PentadHint { shown: (peekButton.hovered || peekButton.visualFocus) && !peekButton.pressed; text: peekButton.accessibleName }
+                    onPressedChanged: root.services.settings.peeking = pressed
+                    onVisibleChanged: if (!visible) root.services.settings.peeking = false
+                }
             }
             FocusScope {
                 id: actions

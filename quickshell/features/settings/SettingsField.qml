@@ -9,6 +9,7 @@ import "../../logic/pentads.mjs" as Pentads
 import "../../logic/wallpaper.mjs" as WallpaperRules
 import "../../logic/settings-color.mjs" as ColorLogic
 import "../../logic/language-picker.mjs" as LanguagePicker
+import "../../logic/theme.mjs" as ThemeLogic
 
 SettingsRow {
     id: field
@@ -55,8 +56,15 @@ SettingsRow {
             list.push({ value: confirmed, label: field.t("{name} (not connected)", { name: confirmed }) });
         return list;
     }
+    // An option's `icon` is a path under assets/icons; `iconOnly` shows the icon alone (the label names
+    // it on hover and for assistive tech).
     readonly property var optionList: (item.options || []).map(function(option) {
-        return { value: option.value, label: field.t(option.label, option.context ? { context: option.context } : undefined) };
+        const entry = { value: option.value, label: field.t(option.label, option.context ? { context: option.context } : undefined) };
+        if (option.icon !== undefined) {
+            entry.icon = Qt.resolvedUrl("../../assets/icons/" + option.icon);
+            entry.iconOnly = option.iconOnly === true;
+        }
+        return entry;
     }).concat(languageOptions).concat(screenOptions)
 
     // Reset support. SettingsRow may not declare `modified`/`resetRequested` yet, so both are feature-checked.
@@ -160,7 +168,7 @@ SettingsRow {
             case "segmented": return segmentedControl;
             case "steps": return stepsControl;
             case "costCards": return costCardsControl;
-            case "dropdown": return dropdownControl;
+            case "dropdown": return field.item.demo === "transition" ? transitionControl : dropdownControl;
             case "slider": return sliderControl;
             case "stepper": return stepperControl;
             case "text": return textControl;
@@ -172,6 +180,7 @@ SettingsRow {
             case "dayBand": return dayBandControl;
             case "catalog": return catalogControl;
             case "wallpapers": return wallpapersControl;
+            case "lookDemo": return lookDemoControl;
             case "panel": return panelControl;
             case "swatches": return swatchesControl;
             case "palettes": return palettesControl;
@@ -264,6 +273,47 @@ SettingsRow {
             onActivated: function(index) {
                 field.change(field.optionList[index].value);
                 currentIndex = Qt.binding(function() { return field.optionIndex(field.displayed); });
+            }
+        }
+    }
+
+    // The wallpaper change list with a small screen beside it that plays the chosen change.
+    Component {
+        id: transitionControl
+        Row {
+            readonly property var wallpaper: field.services ? field.services.wallpaper : null
+            spacing: Metrics.space2
+            function still(path) {
+                if (!path || !wallpaper) return "";
+                return WallpaperRules.isVideoPath(path) ? (wallpaper.stills[path] || "") : path;
+            }
+            SettingsTransitionDemo {
+                anchors.verticalCenter: parent.verticalCenter
+                transition: String(field.displayed || "fade")
+                fromPath: parent.still(parent.wallpaper ? parent.wallpaper.sharedPath : "")
+                toPath: {
+                    const images = parent.wallpaper ? parent.wallpaper.images : [];
+                    const current = parent.wallpaper ? parent.wallpaper.sharedPath : "";
+                    const next = WallpaperRules.pickRandom(images, current);
+                    return parent.still(next || current);
+                }
+                accessibleName: field.t("Play the wallpaper change")
+            }
+            PentadComboBox {
+                anchors.verticalCenter: parent.verticalCenter
+                implicitHeight: Metrics.controlSmall
+                fitContent: true
+                fill: Theme.tokens.surfaceOverlay
+                model: field.optionList
+                textRole: "label"
+                valueRole: "value"
+                currentIndex: field.optionIndex(field.displayed)
+                accessibleName: field.labelText
+                enabled: !field.blocked
+                onActivated: function(index) {
+                    field.change(field.optionList[index].value);
+                    currentIndex = Qt.binding(function() { return field.optionIndex(field.displayed); });
+                }
             }
         }
     }
@@ -531,7 +581,18 @@ SettingsRow {
             pickerLabel: field.t("Pick any color")
             shadeLabel: field.t("Shade")
             hueLabel: field.t("Hue")
-            presets: field.item.swatches === "vivid" ? ColorLogic.vividSwatches : ColorLogic.defaultSwatches
+            presets: {
+                if (field.item.presetsFrom !== "saved-accents")
+                    return field.item.swatches === "vivid" ? ColorLogic.vividSwatches : ColorLogic.defaultSwatches;
+                // The user's colours: the Pentad sage first, then the ones they picked before; with none
+                // picked yet, a few suggestions.
+                const theme = field.documents && field.documents.theme ? field.documents.theme : null;
+                const saved = theme && Array.isArray(theme.savedAccents) ? theme.savedAccents : [];
+                const rest = saved.length > 0 ? saved : ColorLogic.defaultSwatches.filter(function(swatch) {
+                    return !ColorLogic.sameColor(swatch, ThemeLogic.pentadAccent);
+                });
+                return [ThemeLogic.pentadAccent].concat(rest);
+            }
             enabled: !field.blocked
             onCommitted: function(color) { field.change(color); }
         }
@@ -682,13 +743,38 @@ SettingsRow {
                 if (target === "") field.change(WallpaperRules.collapseHome(path, home));
                 else wallpaper.set(path, target);
             }
-            onTargetSelected: function(output) { target = output; }
+            // The screen picked here or on the hero's screens (services.settings.wallpaperTarget).
+            readonly property bool sharedTarget: field.controller && typeof field.controller.wallpaperTarget === "string"
+            target: sharedTarget ? field.controller.wallpaperTarget : ""
+            onTargetSelected: function(output) {
+                if (sharedTarget) field.controller.wallpaperTarget = output;
+                else target = output;
+            }
+            onPointed: function(path) {
+                if (field.controller && typeof field.controller.wallpaperHover === "string") field.controller.wallpaperHover = path;
+            }
+            Component.onDestruction: {
+                if (field.controller && typeof field.controller.wallpaperHover === "string") field.controller.wallpaperHover = "";
+            }
             onChosen: function(path) { apply(path); }
             onRandomRequested: {
                 const next = WallpaperRules.pickRandom(images, current);
                 if (next) apply(next);
             }
             onFileRequested: wallpaper.chooseFile(target)
+        }
+    }
+
+    // Font & motion's screen: the chosen font and the panel motion, played.
+    Component {
+        id: lookDemoControl
+        SettingsLookDemo {
+            readonly property var wallpaper: field.services ? field.services.wallpaper : null
+            wallpaperPath: wallpaper ? wallpaper.stillFor(wallpaper.sharedPath) : ""
+            sampleTitle: field.t("Notes")
+            sampleText: field.t("The quick brown fox jumps over the lazy dog. 0123456789")
+            panelTitle: field.t("Wi-Fi")
+            playLabel: field.t("Play the motion")
         }
     }
 

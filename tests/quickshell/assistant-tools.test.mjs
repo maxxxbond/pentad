@@ -19,11 +19,11 @@ test('only plain settings of allowed documents are in reach', () => {
 test('search finds settings from a person\'s phrase and says their current value', () => {
   assert.equal(searchSettings(settings, 'switch to dark theme', documents())[0].key, 'appearance');
   assert.equal(searchSettings(settings, 'show seconds on the clock', documents())[0].key, 'showSeconds');
-  assert.equal(searchSettings(settings, 'reduce motion', documents())[0].key, 'reducedMotion');
+  assert.equal(searchSettings(settings, 'reduce motion', documents())[0].key, 'motion');
   assert.equal(searchSettings(settings, 'show seconds on the clock', documents())[0].value, false);
   assert.deepEqual(searchSettings(settings, '   ', documents()), []);
   const appearance = searchSettings(settings, 'dark theme', documents())[0];
-  assert.deepEqual(appearance.options[0], { value: 'dark', label: 'Dark' });
+  assert.deepEqual(appearance.options[1], { value: 'dark', label: 'Dark' });
 });
 
 test('a change is checked against the catalog and the document rules', () => {

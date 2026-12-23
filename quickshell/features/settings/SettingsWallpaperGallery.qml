@@ -27,6 +27,8 @@ FocusScope {
     signal randomRequested()
     signal fileRequested()
     signal targetSelected(string output)
+    // The image the pointer rests on ("" when it leaves), for a preview elsewhere on the page.
+    signal pointed(string path)
 
     // An applied image from outside the folder still shows, first.
     readonly property var entries: root.current && (images || []).indexOf(root.current) < 0
@@ -305,7 +307,12 @@ FocusScope {
                         Accessible.ignored: true
                     }
                 }
-                HoverHandler { id: cardHover; enabled: root.enabled; cursorShape: root.canApply ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                HoverHandler {
+                    id: cardHover
+                    enabled: root.enabled
+                    cursorShape: root.canApply ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onHoveredChanged: root.pointed(hovered ? card.modelData : "")
+                }
                 TapHandler {
                     enabled: root.enabled
                     onTapped: { card.forceActiveFocus(); root.applyCard(card.modelData); }

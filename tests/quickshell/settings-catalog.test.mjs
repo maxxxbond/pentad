@@ -12,10 +12,10 @@ const iconRoot = new URL('../../quickshell/assets/icons/', import.meta.url);
 const documents = () => structuredClone({ theme: defaults.theme, layout: defaults.layout, interface: defaults.interface,
   spotlight: defaults.spotlight, notifications: defaults.notifications, wallpaper: defaults.wallpaper, models: defaults.models });
 const items = pages.flatMap(page => page.sections.flatMap(section => section.items.map(item => [page, item])));
-const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'panel'].includes(item.control));
+const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'panel', 'lookDemo'].includes(item.control));
 
-test('catalog has the twenty-three pages and validates', () => {
-  assert.deepEqual(pages.map(page => page.id), ['appearance', 'wallpaper', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
+test('catalog has the twenty-two pages and validates', () => {
+  assert.deepEqual(pages.map(page => page.id), ['appearance', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
     'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'shortcuts', 'system', 'about']);
   // The notification apps list and the important notification rules edit their document through the settings controller, so it sits on
   // the Notifications page, the list of games and the game profiles do the same on the Games page

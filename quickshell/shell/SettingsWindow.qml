@@ -52,91 +52,107 @@ PanelWindow {
         }
     }
 
-    Rectangle {
-        id: scrim
+    // The eye on Wallpaper & appearance (services.settings.peeking): while it is held the scrim and the
+    // card step aside, so the desktop shows with its wallpaper and colours. Only opacity: the card keeps
+    // the pointer, so letting go of the eye brings it back.
+    Item {
+        id: stage
         anchors.fill: parent
-        color: Theme.tokens.scrim
-        MouseArea {
-            anchors.fill: parent
-            onClicked: card.forceActiveFocus()
-        }
-    }
-    ContinuousSurface {
-        id: card
-        anchors.centerIn: parent
-        width: Math.max(1, Math.min(Metrics.settingsWindowWidth, parent.width - 32))
-        height: Math.max(1, Math.min(Metrics.settingsWindowHeight, parent.height - 32))
-        fill: Theme.tokens.surface
-        extent: Metrics.radiusPopover
-        // A floating surface, like the other full-window overlays: it lifts off the scrim.
-        castsShadow: true
-        focus: true
-        Keys.onEscapePressed: window.dismiss()
-
-        Keys.onPressed: function(event) {
-            // "/" focuses the sidebar search when no text field consumed it.
-            if (event.key === Qt.Key_Slash && event.modifiers === Qt.NoModifier) {
-                sidebar.focusSearch();
-                event.accepted = true;
+        opacity: window.services.settings.peeking ? 0 : 1
+        Behavior on opacity {
+            enabled: !Motion.reducedMotion
+            NumberAnimation {
+                duration: Motion.short
+                easing.type: Motion.easeStandard
             }
         }
-
-        SettingsSidebar {
-            id: sidebar
-            x: 0
-            y: 0
-            z: 5
-            width: preferredWidth
-            height: parent.height
-            services: window.services
-            collapsed: card.width - Metrics.settingsNavWidth < Metrics.settingsPageMinWithNavigation
-            badges: ({ widgets: State.enabledWidgetCount(window.services.config.documents) })
-        }
-        Item {
-            id: content
-            x: sidebar.width
-            y: 0
-            width: parent.width - x
-            height: parent.height
-            SettingsPage {
+        Rectangle {
+            id: scrim
+            anchors.fill: parent
+            color: Theme.tokens.scrim
+            MouseArea {
                 anchors.fill: parent
-                visible: window.services.settings.query === '' && window.services.settings.widgetId === ''
+                onClicked: card.forceActiveFocus()
+            }
+        }
+        ContinuousSurface {
+            id: card
+            anchors.centerIn: parent
+            width: Math.max(1, Math.min(Metrics.settingsWindowWidth, parent.width - 32))
+            height: Math.max(1, Math.min(Metrics.settingsWindowHeight, parent.height - 32))
+            fill: Theme.tokens.surface
+            extent: Metrics.radiusPopover
+            // A floating surface, like the other full-window overlays: it lifts off the scrim.
+            castsShadow: true
+            focus: true
+            Keys.onEscapePressed: window.dismiss()
+
+            Keys.onPressed: function(event) {
+                // "/" focuses the sidebar search when no text field consumed it.
+                if (event.key === Qt.Key_Slash && event.modifiers === Qt.NoModifier) {
+                    sidebar.focusSearch();
+                    event.accepted = true;
+                }
+            }
+
+            SettingsSidebar {
+                id: sidebar
+                x: 0
+                y: 0
+                z: 5
+                width: preferredWidth
+                height: parent.height
                 services: window.services
+                collapsed: card.width - Metrics.settingsNavWidth < Metrics.settingsPageMinWithNavigation
+                badges: ({ widgets: State.enabledWidgetCount(window.services.config.documents) })
+            }
+            Item {
+                id: content
+                x: sidebar.width
+                y: 0
+                width: parent.width - x
+                height: parent.height
+                SettingsPage {
+                    anchors.fill: parent
+                    visible: window.services.settings.query === '' && window.services.settings.widgetId === ''
+                    services: window.services
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: window.services.settings.query === '' && window.services.settings.widgetId !== ''
+                    sourceComponent: WidgetSettings {
+                        services: window.services
+                        instanceId: window.services.settings.widgetId
+                        onBack: window.services.settings.closeWidget()
+                    }
+                }
+                SettingsSearchResults {
+                    anchors.fill: parent
+                    visible: window.services.settings.query !== ''
+                    services: window.services
+                    onSearchCleared: sidebar.focusSearch()
+                }
             }
             Loader {
                 anchors.fill: parent
-                active: window.services.settings.query === '' && window.services.settings.widgetId !== ''
-                sourceComponent: WidgetSettings {
-                    services: window.services
-                    instanceId: window.services.settings.widgetId
-                    onBack: window.services.settings.closeWidget()
-                }
+                active: window.services.settings.flow === 'add-widget'
+                onActiveChanged: if (!active) card.forceActiveFocus()
+                sourceComponent: AddWidgetSheet { services: window.services }
             }
-            SettingsSearchResults {
+            Loader {
                 anchors.fill: parent
-                visible: window.services.settings.query !== ''
-                services: window.services
-                onSearchCleared: sidebar.focusSearch()
+                active: window.services.settings.flow === 'model-provider'
+                onActiveChanged: if (!active) card.forceActiveFocus()
+                sourceComponent: SettingsProviderSheet { services: window.services }
             }
         }
-        Loader {
-            anchors.fill: parent
-            active: window.services.settings.flow === 'add-widget'
-            onActiveChanged: if (!active) card.forceActiveFocus()
-            sourceComponent: AddWidgetSheet { services: window.services }
-        }
-        Loader {
-            anchors.fill: parent
-            active: window.services.settings.flow === 'model-provider'
-            onActiveChanged: if (!active) card.forceActiveFocus()
-            sourceComponent: SettingsProviderSheet { services: window.services }
+        // A palette change, such as an accent picked here, fades through a blur instead of snapping.
+        PentadRecolorVeil {
+            source: card
+            margin: Metrics.overlayShadowRoom
         }
     }
-    // A palette change, such as an accent picked here, fades through a blur instead of snapping.
-    PentadRecolorVeil {
-        source: card
-        margin: Metrics.overlayShadowRoom
-    }
+
     // Opening: the scrim fades in while the card settles from a slightly smaller scale. Opacity and
     // scale only, and the resting values are the defaults, so nothing depends on the animation running.
     ParallelAnimation {

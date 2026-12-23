@@ -1,6 +1,6 @@
 import { widgetSlots } from './plugin-manifest.mjs';
 import { repairPlacementSettings } from './pentads.mjs';
-import { isHexColor, resolveTheme } from './theme.mjs';
+import { isHexColor, paletteSource, resolveTheme, savedAccentLimit } from './theme.mjs';
 import { DEFAULT_ORGANIZER, parseOrganizer } from './organizer.mjs';
 import { notificationStyles, parseNotificationArchive } from './notifications.mjs';
 import { screenshotDefaults, parseScreenshotSettings } from './screenshot-settings.mjs';
@@ -70,7 +70,7 @@ export const defaultWidgets = [
   { instanceId: 'shelf-main', moduleId: 'pentad.shelf', slot: 'tools', enabled: false, settings: {} },
 ];
 export const defaults = {
-  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, motionStyle: 'jelly', palette: 'pentad', ownAccent: '', notificationColors: {},
+  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, reducedMotion: false, motionStyle: 'jelly', palette: 'own', ownAccent: '', savedAccents: [], notificationColors: {},
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [], trayHidden: [],
@@ -154,6 +154,10 @@ export function parseDocument(name, text) {
       if (!isClockTime(value.lightFrom) || !isClockTime(value.darkFrom)) throw new Error('Invalid automatic appearance times');
       if (typeof value.appThemes !== 'boolean') throw new Error('Invalid app theme switch');
       if (value.ownAccent !== '' && !isHexColor(value.ownAccent)) throw new Error('Invalid own accent');
+      if (!Array.isArray(value.savedAccents) || value.savedAccents.length > savedAccentLimit || !value.savedAccents.every(isHexColor))
+        throw new Error('Invalid saved colors');
+      // "pentad" is the older name of the user's own colour.
+      value.palette = paletteSource(value.palette);
       resolveTheme(Object.assign({}, value, { appearance: value.appearance === 'auto' ? 'dark' : value.appearance }));
     } else if (name === 'layout') {
       if (value.schemaVersion !== 1 || !Number.isInteger(value.barHeight) || value.barHeight < 28 || value.barHeight > 40)

@@ -3,17 +3,17 @@ import { conditionKeys } from './settings-bindings.mjs';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 export const groups = Object.freeze(['personalization', 'devices', 'shell', 'behavior', 'system']);
-export const controls = Object.freeze(['toggle', 'segmented', 'steps', 'costCards', 'dropdown', 'slider', 'stepper', 'text', 'color', 'options', 'cards', 'shortcut', 'list', 'pentads', 'framePreview', 'button', 'link', 'value', 'font', 'language', 'chips', 'catalog', 'wallpapers', 'swatches', 'palettes', 'panel',
+export const controls = Object.freeze(['toggle', 'segmented', 'steps', 'costCards', 'dropdown', 'slider', 'stepper', 'text', 'color', 'options', 'cards', 'shortcut', 'list', 'pentads', 'framePreview', 'button', 'link', 'value', 'font', 'language', 'chips', 'catalog', 'wallpapers', 'swatches', 'palettes', 'panel', 'lookDemo',
   'modelsHero', 'modelProviders', 'modelRoles', 'installedModels', 'modelGrants', 'modelWorker']);
 // The Models page's editors (features/settings/SettingsModel*.qml): each edits a part of the
 // `models` document through services.modelSettings and lives only on that document.
 export const modelControls = Object.freeze(['modelsHero', 'modelProviders', 'modelRoles', 'installedModels', 'modelGrants', 'modelWorker']);
 // Editors that take the whole row with no label (SettingsField `bare`) ...
-export const fullBleedControls = Object.freeze(['catalog', 'wallpapers', 'panel'].concat(modelControls));
+export const fullBleedControls = Object.freeze(['catalog', 'wallpapers', 'panel', 'lookDemo'].concat(modelControls));
 // ... and those that also bring their own cards, so a section made only of them draws none.
 export const framelessControls = Object.freeze(['catalog', 'wallpapers', 'panel', 'modelsHero', 'modelProviders', 'modelRoles', 'installedModels']);
 // The accent card a page may open with (`hero`), drawn by SettingsHero.qml.
-export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight', 'game-hub']);
+export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight', 'game-hub', 'desktop']);
 // Where a page's settings live when not in the Settings window (`opens`): the sidebar marks it ↗.
 export const elsewhere = Object.freeze(['game-hub', 'screenshots']);
 // Live device panels a `panel` item can embed; they talk to services, not to a config document.
@@ -25,7 +25,7 @@ export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outp
 // Editors that manage a whole document fragment and never appear as plain manifest fields.
 const editorControls = ['list', 'catalog', 'chips', 'wallpapers'].concat(modelControls);
 const documents = ['theme', 'layout', 'interface', 'spotlight', 'notifications', 'session', 'wallpaper', 'models', 'displays', 'calendars'];
-const actionControls = ['button', 'link', 'value', 'panel'];
+const actionControls = ['button', 'link', 'value', 'panel', 'lookDemo'];
 const nonEmpty = value => typeof value === 'string' && value.trim() !== '';
 // Labels are English; services.text translates them when they are shown.
 const labelled = value => nonEmpty(value.label);
@@ -82,6 +82,14 @@ function itemErrors(item, path, keys, errors) {
   if (item.icon !== undefined && !nonEmpty(item.icon)) errors.push(`${path}.icon must be a non-empty string`);
   if (item.control === 'panel' && !panels.includes(item.panel)) errors.push(`${path} panel requires one of ${panels.join(', ')}`);
   if (modelControls.includes(item.control) && item.document !== 'models') errors.push(`${path} ${item.control} requires document models`);
+  if (item.corner !== undefined && (item.corner !== true || item.control !== 'segmented')) errors.push(`${path}.corner must be true on a segmented control`);
+  if (item.demo !== undefined && item.demo !== 'transition') errors.push(`${path}.demo must be 'transition'`);
+  if (item.presetsFrom !== undefined && (item.presetsFrom !== 'saved-accents' || item.control !== 'color')) errors.push(`${path}.presetsFrom must be 'saved-accents' on a color control`);
+  if (item.combined !== undefined && (!nonEmpty(item.combined) || !Array.isArray(item.options)
+    || !item.options.some(option => object(option) && option.value === item.combinedValue)))
+    errors.push(`${path}.combined needs a combinedValue among the options`);
+  if (Array.isArray(item.options) && item.options.some(option => object(option) && option.icon !== undefined && !nonEmpty(option.icon)))
+    errors.push(`${path}.options icon must be a non-empty string`);
 }
 
 export function validateCatalog(pages) {

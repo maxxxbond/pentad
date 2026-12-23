@@ -128,7 +128,8 @@ test("a theme without a motion style moves like jelly; an unknown style is rejec
 });
 
 test("a theme without a palette source keeps the built-in palette; an unknown source is rejected", () => {
-  assert.equal(resolveTheme(base).palette, "pentad");
+  assert.equal(resolveTheme(base).palette, "own");
+  assert.equal(resolveTheme({ ...base, palette: "pentad" }).palette, "own");
   assert.equal(resolveTheme(base).surface, palettes.dark.surface);
   assert.throws(() => resolveTheme({ ...base, palette: "rainbow" }), /palette source/);
 });
@@ -215,4 +216,12 @@ test("the recolour fade starts on the old picture, ends on the new one and is mo
   }
   assert.deepEqual(recolorFrame(-1), recolorFrame(0));
   assert.deepEqual(recolorFrame(Number.NaN), recolorFrame(0));
+});
+
+test("the user's own colour grows the palette; the Pentad sage keeps the built-in one", () => {
+  assert.equal(resolveTheme({ ...base, palette: "own" }).surface, palettes.dark.surface);
+  assert.equal(resolveTheme({ ...base, palette: "own", appearance: "light", accent: palettes.light.accent }).surface, palettes.light.surface);
+  const grown = resolveTheme({ ...base, palette: "own", accent: "#3A7BD5" });
+  assert.notEqual(grown.surface, palettes.dark.surface);
+  assert.deepEqual({ ...grown, palette: "" }, { ...resolveTheme({ ...base, palette: "wallpaper", accent: "#3A7BD5" }), palette: "" });
 });

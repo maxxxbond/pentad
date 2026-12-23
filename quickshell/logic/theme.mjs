@@ -114,9 +114,33 @@ export const palettes = {
 
 const tonalLevels = ["surface", "surfaceRaised", "surfaceOverlay"];
 
-// Where the base roles come from: the built-in table above, or a palette grown from the accent, which
-// follows the wallpaper when the user picks that (services/Wallpaper.qml keeps the accent on it).
-export const paletteSources = Object.freeze(["pentad", "wallpaper"]);
+// Where the interface colours come from: "own", the user's own colour (the Pentad sage gives the
+// built-in table above, any other colour grows a palette from itself), or "wallpaper", a palette grown
+// from a colour of the current image (services/Wallpaper.qml keeps the accent on it).
+export const paletteSources = Object.freeze(["own", "wallpaper"]);
+// The Pentad sage: always first among the user's colours, and the one that keeps the built-in palette.
+export const pentadAccent = "#869677";
+// How many colours the user's list keeps besides the Pentad sage; the oldest one goes first.
+export const savedAccentLimit = 8;
+
+// The palette source of a theme document. Older documents have none, or "pentad" from before the
+// user's own colour could grow a palette: both mean the user's own colour.
+export function paletteSource(value) {
+  return value === undefined || value === "pentad" ? "own" : value;
+}
+
+// The user's saved colours after picking `hex`: a new colour goes first, one already there keeps its
+// place, so the row does not jump under the pointer. Upper case, no repeats, no Pentad sage (it is
+// always shown first anyway) and at most savedAccentLimit, the oldest going first. A value that is not
+// a colour adds nothing.
+export function rememberAccent(saved, hex) {
+  const result = [];
+  for (const entry of Array.isArray(saved) ? saved : [])
+    if (isHexColor(entry) && entry.toUpperCase() !== pentadAccent && result.indexOf(entry.toUpperCase()) < 0) result.push(entry.toUpperCase());
+  const color = isHexColor(hex) ? hex.toUpperCase() : "";
+  if (color && color !== pentadAccent && result.indexOf(color) < 0) result.unshift(color);
+  return result.slice(0, savedAccentLimit);
+}
 
 // The chroma of the default sage accent: the built-in palettes carry this much hue in their neutrals.
 const brandSeedChroma = 0.048;
@@ -262,8 +286,7 @@ export function resolveTheme(config) {
   const { appearance, accent, fontFamily, reducedMotion } = config;
   // Older theme documents have no style; they keep the one Pentad shipped with.
   const motionStyle = config.motionStyle === undefined ? motionStyles[0] : config.motionStyle;
-  // Older theme documents have no palette source; they keep the built-in palette.
-  const palette = config.palette === undefined ? paletteSources[0] : config.palette;
+  const palette = paletteSource(config.palette);
   if (appearance !== "dark" && appearance !== "light") {
     throw new TypeError("Invalid theme appearance");
   }
@@ -298,7 +321,11 @@ export function resolveTheme(config) {
     tokens.onAccent = inkOn(tokens.accent, tokens.text, tokens.surface);
     return Object.assign(tokens, derivedRoles(tokens));
   };
-  if (palette === "wallpaper") {
+  // The Pentad sage (its light tone, and the accents of older versions it replaced) keeps the built-in palette; any
+  // other colour, the user's own or the wallpaper's, grows the panels, text and accent from itself.
+  const pentadTones = [pentadAccent, palettes.light.accent.toUpperCase()];
+  const builtIn = palette === "own" && (pentadTones.includes(chosen.toUpperCase()) || legacyAccents.has(accent.toUpperCase()));
+  if (!builtIn) {
     // A grown palette is applied only when it keeps every contrast rule; otherwise the built-in one is.
     const grown = seededPalette(chosen, appearance);
     const tokens = build(grown, grown.accent);
@@ -334,6 +361,17 @@ export function keepOwnAccent(before, after, source, follows) {
     if (accent === result.ownAccent) result.ownAccent = "";
   }
   return result;
+}
+
+// Older versions had a separate "Accent follows wallpaper" switch in the wallpaper document. Its job is
+// now the "wallpaper" palette source: returns the theme and wallpaper documents to save once, with the
+// switch moved over, or null when there is nothing to move.
+export function migrateAccentSource(theme, wallpaper) {
+  if (!theme || !wallpaper || wallpaper.accentFromWallpaper !== true) return null;
+  const nextWallpaper = Object.assign({}, wallpaper, { accentFromWallpaper: false });
+  if (paletteSource(theme.palette) === "wallpaper") return { theme: null, wallpaper: nextWallpaper };
+  const nextTheme = keepOwnAccent(theme, Object.assign({}, theme, { palette: "wallpaper" }), "wallpaper", false);
+  return { theme: nextTheme, wallpaper: nextWallpaper };
 }
 
 // Whether two resolved themes draw in different colours: any colour token (an accent, a grown palette,

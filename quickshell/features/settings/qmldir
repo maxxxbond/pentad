@@ -77,3 +77,6 @@ SettingsWidgetStand 1.0 SettingsWidgetStand.qml
 SettingsRing 1.0 SettingsRing.qml
 SettingsRingPiece 1.0 SettingsRingPiece.qml
 SettingsMovePanel 1.0 SettingsMovePanel.qml
+SettingsDesktopHero 1.0 SettingsDesktopHero.qml
+SettingsTransitionDemo 1.0 SettingsTransitionDemo.qml
+SettingsLookDemo 1.0 SettingsLookDemo.qml

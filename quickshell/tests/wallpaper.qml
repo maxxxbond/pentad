@@ -309,7 +309,7 @@ ShellRoot {
             wallpaper.step("next", "");
         } },
         { name: "next-wraps-around", until: function() { return root.frontReady("/blue.png") && wallpaper.sampledPath.endsWith("/blue.png") && wallpaper.candidates.length > 0; }, then: function() {
-            root.saveWallpaper({ accentFromWallpaper: true });
+            fakeConfig.save("theme", Object.assign({}, fakeConfig.documents.theme, { palette: "wallpaper" }));
         } },
         { name: "auto-accent", until: function() { const theme = root.lastSave("theme"); return theme && theme.accent === wallpaper.candidates[0].hex; }, then: function() {
             const screenName = Quickshell.screens[0].name;

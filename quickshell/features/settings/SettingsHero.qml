@@ -7,7 +7,7 @@ import "../../logic/game-library.mjs" as Library
 
 // The accent card at the top of a Settings page (`hero` in the catalog): the page's main thing,
 // large. Sound shows the output and its level, Power the battery, Bar a live preview of the bar
-// and Spotlight what a search looks like. Ink on the card is onAccent; secondary text and the
+// Spotlight what a search looks like, and Wallpaper & appearance the screens with their wallpapers. Ink on the card is onAccent; secondary text and the
 // translucent wells are shares of it, so the card follows any accent.
 ContinuousSurface {
     id: root
@@ -39,7 +39,19 @@ ContinuousSurface {
             : root.kind === "power" ? powerHero
             : root.kind === "bar" ? barHero
             : root.kind === "spotlight" ? spotlightHero
-            : root.kind === "game-hub" ? gameHubHero : null
+            : root.kind === "game-hub" ? gameHubHero
+            : root.kind === "desktop" ? desktopHero : null
+    }
+
+    // Wallpaper & appearance: the screens with their wallpapers and the interface colours.
+    Component {
+        id: desktopHero
+        SettingsDesktopHero {
+            services: root.services
+            ink: root.ink
+            inkMuted: root.inkMuted
+            well: root.well
+        }
     }
 
     // A round translucent well with a glyph: the device on the left of a hero.

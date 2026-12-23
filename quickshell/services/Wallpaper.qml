@@ -58,7 +58,7 @@ QtObject {
     // What a screen actually draws: the recolored copy while one is ready, else the still.
     function displayPathFor(output) {
         const still = stillFor(pathFor(output));
-        if (!still || document.tint !== 'theme') return still;
+        if (!still || !tinting) return still;
         return tinted[still] || still;
     }
 
@@ -182,9 +182,22 @@ QtObject {
         if (root.lastPixels) root.candidates = Palette.accentCandidates(root.lastPixels, { appearance: root.look.appearance });
         root.refreshTint();
     }
-    // Shell colors from the wallpaper grow the whole palette from the accent, so the accent follows the
-    // image then too, whatever the separate switch says.
-    readonly property bool accentFromWallpaper: document.accentFromWallpaper === true || (theme && theme.palette === 'wallpaper')
+    // Interface colours from the wallpaper grow the whole palette from one of its colours, so the accent
+    // follows the image.
+    readonly property bool accentFromWallpaper: !!theme && ThemeRules.paletteSource(theme.palette) === 'wallpaper'
+    // A copy recoloured toward the theme only with the user's own colour: with colours taken from the
+    // image, the image would tint the theme and the theme the image, round and round.
+    readonly property bool tinting: document.tint === 'theme' && !accentFromWallpaper
+    // The older "Accent follows wallpaper" switch becomes the wallpaper palette source, once.
+    property bool accentSourceMoved: false
+    function moveAccentSource() {
+        if (preview || safeMode || accentSourceMoved || !accentInputsReady) return;
+        const moved = ThemeRules.migrateAccentSource(theme, document);
+        if (!moved) return;
+        accentSourceMoved = true;
+        if (moved.theme) config.save('theme', moved.theme);
+        config.save('wallpaper', moved.wallpaper);
+    }
     // Config starts with defaults while its disk read is in flight. Restoring those two
     // documents is not a request to replace the saved swatch with the first sampled colour.
     readonly property bool accentInputsReady: config?.documentStates?.theme?.kind === 'ready'
@@ -194,7 +207,10 @@ QtObject {
         : 'builtin:' + (theme && theme.appearance === 'light' ? 'light' : 'dark')
     property var lastAccentChoice: null
     property bool wantsSampleAccent: false
-    onAccentInputsReadyChanged: Qt.callLater(syncAccent)
+    onAccentInputsReadyChanged: {
+        Qt.callLater(moveAccentSource);
+        Qt.callLater(syncAccent);
+    }
     onAccentImageChoiceChanged: Qt.callLater(syncAccent)
     onAccentFromWallpaperChanged: Qt.callLater(syncAccent)
     Component.onCompleted: Qt.callLater(syncAccent)
@@ -220,7 +236,7 @@ QtObject {
         pendingAccent = hex.toUpperCase();
         pendingAccentTimer.restart();
         return config.save('theme', ThemeRules.keepOwnAccent(theme, Object.assign({}, theme, { accent: hex.toUpperCase() }),
-            'wallpaper', document.accentFromWallpaper === true));
+            'wallpaper', false));
     }
     // An accent on its way to theme.json: written by a helper, then read back, which takes a moment on a
     // slow machine. Cleared when the theme shows it, or after a while if the write never lands.
@@ -233,13 +249,13 @@ QtObject {
     // True while a recoloured copy of `original` in the colours to come is still being made.
     function tintComing(original) {
         const still = stillFor(original);
-        if (document.tint !== 'theme' || !still) return false;
+        if (!tinting || !still) return false;
         if (tintProcess.running && tintProcess.job && tintProcess.job.original === still) return true;
         return tintQueue.some(function(job) { return job.original === still; });
     }
     // True while the colours a recoloured wallpaper needs are not known yet: a new image is being
     // sampled for its accent, or that accent is being saved. A screen keeps its picture meanwhile.
-    readonly property bool colorsComing: document.tint === 'theme' && !preview && !safeMode
+    readonly property bool colorsComing: tinting && !preview && !safeMode
         && ((sampling && accentFromWallpaper) || pendingAccent !== '')
     // True while the colours are still on their way after a change: a new image being sampled for its
     // accent, the accent being saved, or a recoloured copy of the wallpaper being made. The island says so
@@ -253,7 +269,7 @@ QtObject {
     property var tintQueue: []
     property string tintError: ''
     readonly property var wantedTints: {
-        if (document.tint !== 'theme') return [];
+        if (!tinting) return [];
         const paths = [document.path || root.builtinPath].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))
             .filter(function(path) { return path; })
             .map(function(path) { return root.stillFor(Rules.expandHome(path, root.home)); })
