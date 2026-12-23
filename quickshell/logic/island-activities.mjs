@@ -5,8 +5,10 @@ import { duration } from './focus-session.mjs';
 import { causeText } from './game-diagnostics.mjs';
 
 // How long a passing event (a charger plugged in, a device connected) holds the island before the
-// island goes back to what it showed.
-export const TRANSIENT_MS = 3200;
+// island goes back to what it showed: 6 s, or 8 s when its card has something to press. The pointer on
+// the island or its card holds it longer (IslandActivityState).
+export const TRANSIENT_MS = 6000;
+export const ACTION_MS = 8000;
 
 const percentOf = value => Number.isFinite(value) ? Math.round(Math.max(0, Math.min(100, value))) : null;
 
@@ -64,20 +66,15 @@ export function gamepadDevices(names, bluetoothDevices) {
   return devices;
 }
 
-// A result with a file to open (a saved clip or recording) stays longer, so there is time to press it.
-export const FILE_RESULT_MS = 6000;
-
-// A play time reminder holds a little longer, as the bar comes back over the game only for it.
-export const REMINDER_MS = 8000;
-
-// The summary after a game holds longest: it has the most to read.
-export const SUMMARY_MS = 12000;
+// Older names for the two times: a result with a file to open, a play time reminder and the summary
+// after a game all follow the card's rule now.
+export const FILE_RESULT_MS = ACTION_MS;
+export const REMINDER_MS = TRANSIENT_MS;
+export const SUMMARY_MS = ACTION_MS;
 
 export function transientMs(event) {
-  if (event && event.kind === 'game-reminder') return REMINDER_MS;
-  if (event && (event.kind === 'game-summary' || event.kind === 'game-week')) return SUMMARY_MS;
-  if (event && event.kind === 'game-friends') return REMINDER_MS;
-  return event && event.kind === 'tool-result' && event.path ? FILE_RESULT_MS : TRANSIENT_MS;
+  const view = event ? activityPresentation(event) : null;
+  return view && view.card && (view.card.primary || view.card.secondary) ? ACTION_MS : TRANSIENT_MS;
 }
 
 // Game mode's play time reminder ('break' or 'late') after `played` seconds of play.
@@ -118,7 +115,7 @@ export function opensCaptures(activity) {
 
 // Pressing the island while it lists what waited during a game opens the notification center.
 export function opensNotifications(activity) {
-  return !!activity && activity.kind === 'game-missed';
+  return !!activity && (activity.kind === 'game-missed' || activity.kind === 'notices');
 }
 
 export function transientFrom(event, now) {
@@ -151,6 +148,38 @@ export function editablePath(activity) {
 // Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity feed.
 export function opensActivity(activity) {
   return !!activity && (activity.kind === 'file-jobs' || (activity.kind === 'tool-result' && activity.source === 'jobs'));
+}
+
+// How many senders the island's card lists before it says how many more there are.
+export const NOTICE_ROWS = 3;
+
+// The popups that drop out of the island (logic/notifications.mjs noticePlace) as one activity: a
+// single notification ('notice', with its key, sender, text and whether it takes a reply) or several
+// ('notices', one row per app with its senders and newest text, newest app first). `records` are the
+// controller's popup records for this output, newest first; null when there are none.
+export function noticeActivity(records) {
+  const list = (Array.isArray(records) ? records : []).filter(record => record && typeof record.key === 'string');
+  if (!list.length) return null;
+  const sorted = list.slice().sort((a, b) => (b.receivedAt || 0) - (a.receivedAt || 0));
+  if (sorted.length === 1) {
+    const record = sorted[0];
+    return { kind: 'notice', key: record.key, keys: [record.key], app: String(record.app || ''),
+      title: String(record.title || ''), body: String(record.body || ''), reply: !!record.reply,
+      opens: Array.isArray(record.actions) && record.actions.some(action => action && action.key === 'default'),
+      count: Math.max(1, record.repeat || 1) };
+  }
+  const groups = new Map();
+  for (const record of sorted) {
+    const app = String(record.app || '').trim() || 'Unknown app';
+    const group = groups.get(app) || { app, names: [], body: String(record.body || ''), count: 0 };
+    const name = String(record.title || '').trim();
+    if (name && group.names.indexOf(name) < 0) group.names.push(name);
+    group.count += Math.max(1, record.repeat || 1);
+    groups.set(app, group);
+  }
+  const rows = Array.from(groups.values());
+  return { kind: 'notices', keys: sorted.map(record => record.key), count: rows.reduce((sum, row) => sum + row.count, 0),
+    groups: rows.map(row => ({ app: row.app, names: row.names.slice(0, 2), body: row.body, count: row.count })) };
 }
 
 // The steady activities, most important first: a screen recording, a desktop tool at work (`tool`
@@ -217,15 +246,29 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
 
 // The compact island reads the same process rows as the panel. Give it its own array: it can omit
 // kinds shown by other widgets and put an unexpired notice first without changing the panel's list.
-export function compactIslandActivities(processes, transient, now = 0, elsewhere = []) {
+// Notifications for the island (`notice`, noticeActivity) come first, then a passing event. While the
+// summary after a game shows, what waited during the game rides in it as its count (`missed`) instead
+// of a card of its own.
+export function compactIslandActivities(processes, transient, now = 0, elsewhere = [], notice = null) {
   const hidden = Array.isArray(elsewhere) && elsewhere.length ? elsewhere : null;
-  const list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
-  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) list.unshift(transient);
+  let list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
+  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) {
+    let shown = transient;
+    if (transient.kind === 'game-summary') {
+      const missed = list.find(item => item.kind === 'game-missed');
+      if (missed) {
+        shown = Object.assign({}, transient, { missed: missed.count });
+        list = list.filter(item => item !== missed);
+      }
+    }
+    list.unshift(shown);
+  }
+  if (notice) list.unshift(notice);
   return list;
 }
 
 export function islandActivities(input = {}) {
-  return compactIslandActivities(islandProcesses(input), input.transient, input.now, input.elsewhere);
+  return compactIslandActivities(islandProcesses(input), input.transient, input.now, input.elsewhere, input.notice || null);
 }
 
 // Things that last get bar widgets of their own, which take them off the island while they are placed:
@@ -317,7 +360,8 @@ export function activityPresentation(activity, text = english, plural = englishP
   Object.assign(view, { value: view.value !== undefined ? view.value : compactValue(activity), action: view.hoverTitle || '',
     rim: activityRim(activity, view) });
   view.more = capsuleText(activity, view, text);
-  view.drops = view.more !== '' || view.action !== '';
+  view.card = cardOf(activity, view, text, plural);
+  view.drops = view.more !== '' || view.action !== '' || activity.kind === 'notice' || activity.kind === 'notices';
   return inlineActivity(activity) ? Object.assign(view, { inline: true }) : view;
 }
 
@@ -366,10 +410,85 @@ export function compactValue(activity) {
     case 'device': return String(activity.label || '') || (activity.battery === null || activity.battery === undefined ? '' : `${activity.battery}%`);
     case 'game-summary': return activity.fps > 0 ? `${activity.fps} FPS` : '';
     case 'game-lag': return String(activity.count);
+    case 'notice': return shortName(activity.title || activity.app);
+    case 'notices': return String(activity.count);
     // The meeting's name is the fact; a long one is cut so the island stays narrow.
     case 'meeting': return activity.title.length > 20 ? activity.title.slice(0, 19).replace(/\s+$/, '') + '…' : activity.title;
     default: return '';
   }
+}
+
+const shortName = name => {
+  const value = String(name || '').trim();
+  return value.length > 20 ? value.slice(0, 19).replace(/\s+$/, '') + '…' : value;
+};
+
+// The card under the island (IslandCard), one layout for every activity: a header with the icon, a
+// title and a quiet fact at its end (`meta`), at most two lines of text or, for several
+// notifications, one row per app ({ title, text, count }), and at most two buttons: `secondary`
+// ({ id, label }) and `primary` (the activity's own action, id 'primary', or 'reply' to open the reply
+// field). `reply` says the card can take a typed reply.
+function cardOf(activity, view, text, plural) {
+  const card = { icon: view.icon, tone: view.tone, title: String(view.title || ''), meta: '', lines: [], rows: [],
+    primary: view.action ? { id: 'primary', label: view.action } : null, secondary: null, reply: false };
+  const line = value => { if (value && card.lines.length < 2) card.lines.push(String(value)); };
+  const notifications = count => ({ id: 'notifications', label: text('Notifications {count}', { count }) });
+  switch (activity.kind) {
+    case 'game':
+      card.meta = formatTimer(activity.elapsedSeconds);
+      line(activity.waiting > 0 ? plural(activity.waiting, '{count} notification is waiting', '{count} notifications are waiting')
+        : text('In the background'));
+      if (activity.count > 1) line(text('Game {position} of {count}', { position: activity.position, count: activity.count }));
+      if (activity.waiting > 0) card.secondary = notifications(activity.waiting);
+      break;
+    case 'game-missed':
+      card.meta = activity.played >= 60 ? duration(activity.played, text) : '';
+      line(activity.apps.slice(0, 3).join(', '));
+      break;
+    case 'meeting':
+      card.meta = view.detail;
+      line(activity.service ? text('On {service}', { service: activity.service }) : '');
+      break;
+    case 'game-summary': {
+      card.title = activity.title + ' · ' + duration(activity.played, text);
+      const speed = [];
+      if (activity.fps > 0) speed.push(text('{fps} FPS', { fps: activity.fps }));
+      if (activity.low1 > 0) speed.push(text('1% low {fps}', { fps: activity.low1 }));
+      if (activity.temperature > 0) speed.push(text('GPU up to {degrees} °C', { degrees: activity.temperature }));
+      line(speed.join(', '));
+      if (activity.stutters > 0) line(causeText(activity.lagCause, activity.lagName, text));
+      if (activity.missed > 0) card.secondary = notifications(activity.missed);
+      card.primary = activity.captures > 0 ? { id: 'primary', label: text('Clips {count}', { count: activity.captures }) } : null;
+      break;
+    }
+    case 'notice':
+      card.title = activity.title && activity.app ? activity.title + ' · ' + activity.app : activity.title || activity.app;
+      line(activity.body);
+      card.secondary = { id: 'dismiss', label: text('Close') };
+      card.reply = activity.reply === true;
+      if (card.reply) Object.assign(card, { replyHint: text('Reply…'), sendLabel: text('Send') });
+      card.primary = card.reply ? { id: 'reply', label: text('Reply') } : activity.opens ? { id: 'primary', label: text('Open') } : null;
+      break;
+    case 'notices':
+      card.rows = activity.groups.slice(0, NOTICE_ROWS).map(group => ({ title: group.names.length ? group.names.join(', ') : group.app,
+        text: group.body, count: group.count }));
+      if (activity.groups.length > NOTICE_ROWS)
+        line(plural(activity.groups.length - NOTICE_ROWS, '{count} more app', '{count} more apps'));
+      card.secondary = { id: 'dismiss', label: text('Clear') };
+      card.primary = { id: 'primary', label: text('Show all') };
+      break;
+    case 'timer':
+      card.meta = activity.status === 'finished' ? '' : formatTimer(activity.remainingSeconds);
+      line(activity.status === 'paused' ? text('Paused') : '');
+      break;
+    case 'tool':
+    case 'recolor':
+      break;
+    default:
+      // Only what the capsule had to say: a charger's percent is the island's own fact already.
+      if (view.more && view.detail && view.detail !== card.title) line(view.detail);
+  }
+  return card;
 }
 
 // What the capsule under the island says: only what the island does not, or ''.
@@ -403,6 +522,8 @@ function capsuleText(activity, view, text) {
     case 'tool-result': return join([view.title, view.detail]);
     case 'tool':
     case 'recolor': return view.title;
+    case 'notice': return view.detail;
+    case 'notices': return view.detail;
     default: return '';
   }
 }
@@ -410,6 +531,17 @@ function capsuleText(activity, view, text) {
 function describe(activity, text, plural) {
   if (!activity) return null;
   switch (activity.kind) {
+    case 'notice': {
+      const view = { icon: 'activity/notifications-active', tone: 'accent', title: activity.title || activity.app,
+        detail: activity.body };
+      return activity.reply ? Object.assign(view, { hoverIcon: 'notifications/reply', hoverTitle: text('Reply') })
+        : activity.opens ? Object.assign(view, { hoverIcon: 'activity/notifications-active', hoverTitle: text('Open') }) : view;
+    }
+    case 'notices':
+      return { icon: 'activity/notifications-active', tone: 'accent',
+        title: plural(activity.count, '{count} new notification', '{count} new notifications'),
+        detail: activity.groups.map(group => group.app).join(', '),
+        hoverIcon: 'activity/notifications-active', hoverTitle: text('Show all') };
     case 'recording':
       return { icon: 'activity/radio-button-checked', tone: 'error', pulse: true, title: text('Recording'),
         detail: formatTimer(activity.elapsedSeconds), hoverIcon: 'activity/stop-circle', hoverTitle: text('Stop recording') };

@@ -552,3 +552,19 @@ test('important and critical popups show in the corner, the rest drop out of the
   assert.equal(passesDnd({ through: true }), true);
   assert.equal(passesDnd({ urgency: 'low' }), false);
 });
+
+test('an important popup shown during Do not disturb still times out, and hide keeps it in the center', () => {
+  const { controller, notify, advance } = harness();
+  controller.setDnd(true);
+  notify({ title: 'Important', rule: 'through' });
+  const key = controller.read().popups[0].key;
+  controller.setPresented(key, true);
+  advance(60000);
+  assert.equal(controller.read().popups.length, 0, 'its timer ran');
+  controller.setDnd(false);
+  notify({ title: 'Normal' });
+  const shown = controller.read().popups[0].key;
+  controller.hide(shown);
+  assert.equal(controller.read().popups.length, 0);
+  assert.ok(controller.read().history.some(record => record.key === shown), 'still in the center');
+});

@@ -15,6 +15,8 @@ PanelWindow {
     required property real anchorWidth
     required property real dropProgress
     required property var presentation
+    // A reply being typed into the card: the window takes the keyboard until it is sent or put away.
+    property bool replying: false
 
     readonly property alias hovered: dropHover.hovered
     readonly property real bodyHeight: dropCard.implicitHeight
@@ -24,7 +26,9 @@ PanelWindow {
 
     signal pressed(int button)
     signal wheelMoved(var wheel)
-    signal actionRequested()
+    signal actionRequested(string id)
+    signal replySent(string message)
+    signal replyClosed()
 
     objectName: 'island-drop-window'
     readonly property var hostWindow: root.barItem.QsWindow.window
@@ -36,7 +40,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: 'pentad-island-drop'
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.replying ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     implicitWidth: Math.ceil(root.surfaceWidth)
     implicitHeight: Math.max(1, Math.ceil(root.barHeight + root.bodyHeight))
     margins.left: Math.round(root.windowOrigin.x + root.anchorCentre - root.surfaceWidth / 2)
@@ -107,8 +111,11 @@ PanelWindow {
                 width: implicitWidth
                 height: implicitHeight
                 presentation: root.presentation
+                replying: root.replying
                 opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
-                onActionRequested: root.actionRequested()
+                onActionRequested: id => root.actionRequested(id)
+                onReplySent: message => root.replySent(message)
+                onReplyClosed: root.replyClosed()
             }
         }
     }

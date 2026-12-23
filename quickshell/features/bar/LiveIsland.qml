@@ -25,8 +25,28 @@ Item {
             || (!!root.sideActivity && root.sideActivity.kind === 'recording'))
         text: root.text
         plural: root.plural
+        takesNotices: root.takesNotices
+        noticeHeld: root.islandHovered || root.replying
         onTransientArrived: if (!Motion.reducedMotion && !root.holding) arrival.restart()
     }
+    // While it is on screen the island takes the notifications that are not important: they drop out
+    // of it, and the corner under the bar shows only important ones (services.activity.noticeOutputs,
+    // read by NotificationPopupHost).
+    // A bar that hides (for a game, or by itself) leaves them to the corner, which stays in sight.
+    readonly property bool barMayHide: (!!services.gameMode && services.gameMode.barHiddenOn === outputId)
+        || services.config.documents.layout.barAutoHide === true
+    readonly property bool takesNotices: visible && outputId !== '' && !barMayHide
+    onTakesNoticesChanged: publishNotices(takesNotices)
+    function publishNotices(taking) {
+        if (!services.activity || services.activity.noticeOutputs === undefined || !outputId) return;
+        const next = Object.assign({}, services.activity.noticeOutputs);
+        if (taking) next[outputId] = true;
+        else delete next[outputId];
+        services.activity.noticeOutputs = next;
+    }
+    // A reply typed into the card: the card takes the keyboard until it is sent or put away.
+    property bool replying: false
+    onShownDropKeyChanged: replying = false
     readonly property var unseen: activityState.unseen
     readonly property alias panelActivities: activityState.panelActivities
     onPanelActivitiesChanged: activityState.publishProcesses()
@@ -182,8 +202,10 @@ Item {
     // hovering the compact island shows the activity in it. Karaoke owns the overhang while it runs.
     // The card belongs to the main island or to the bubble: the one under the pointer, else the one with
     // a passing event.
-    readonly property bool transientShown: !!activity && activity.until !== undefined
-    readonly property bool sideTransient: !!sideActivity && sideActivity.until !== undefined
+    // A notification drops its card at once, like a passing event.
+    function passing(item) { return !!item && (item.until !== undefined || item.kind === 'notice' || item.kind === 'notices') }
+    readonly property bool transientShown: passing(activity)
+    readonly property bool sideTransient: passing(sideActivity)
     // An activity the island says in full (a device that connected) needs no card.
     // Only an activity with something new to say or do grows a capsule; the rest stay in the bar.
     readonly property bool mainDrops: !!activityView && activityView.inline !== true && activityView.drops === true
@@ -209,9 +231,11 @@ Item {
     readonly property real dropProgress: dropProgressEase.value
     PentadEasedValue { id: dropProgressEase; to: root.dropView ? 1 : 0 }
     onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = ''; shownDropOwner = '' }
-    // Where the card hangs from: the middle and width of its place in the island.
-    readonly property real dropAnchorWidth: shownDropOwner === 'side' ? sideWidth : mainWidth
-    readonly property real dropAnchorCentre: shownDropOwner === 'side' ? sideX + sideWidth / 2 : mainX + mainWidth / 2
+    // Where the card hangs from: always the middle of the island with its bubble, so a card never
+    // slides out under the bubble; the bubble it belongs to lights up instead.
+    readonly property real dropAnchorWidth: mainWidth + sideRoom
+    readonly property real dropAnchorCentre: mainX + (mainWidth + sideRoom) / 2
+    readonly property bool sideOwnsCard: shownDropOwner === 'side' && dropProgress > 0
     signal activated()
     // The island's own action, the same from the compact island and from its card's button.
     // `part` says which place was pressed: 'main' (the default) or 'side', the bubble.
@@ -345,8 +369,8 @@ Item {
     onServicesChanged: sync()
     onConsumerIdChanged: sync()
     Connections { target: Theme; function onTokensChanged() { root.sync() } }
-    Component.onCompleted: { initialized = true; sync(); activityState.publishProcesses(); }
-    Component.onDestruction: releaseAll()
+    Component.onCompleted: { initialized = true; sync(); activityState.publishProcesses(); publishNotices(takesNotices); }
+    Component.onDestruction: { releaseAll(); publishNotices(false); }
     // Karaoke lines follow the playback clock every frame; otherwise a coarse tick is enough.
     FrameAnimation {
         running: root.visible && root.playing && root.expanded && !Theme.tokens.reducedMotion
@@ -617,7 +641,7 @@ Item {
             objectName: 'island-side-capsule'
             anchors.fill: parent
             radius: Metrics.radiusPill
-            color: root.sideHovered ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
+            color: root.sideHovered || root.sideOwnsCard ? Theme.tokens.surfaceOverlay : Theme.tokens.surfaceRaised
             scale: root.sideTransient ? root.arrivalScale : 1
             Behavior on color { ColorAnimation { duration: Motion.state } }
         }
@@ -747,8 +771,25 @@ Item {
         dropProgress: root.dropProgress
         visible: root.dropProgress > 0 && root.visible
         presentation: root.shownDrop
+        replying: root.replying
         onPressed: button => root.press(button, root.shownDropOwner)
         onWheelMoved: wheel => root.handleWheel(wheel, root.shownDropOwner)
-        onActionRequested: root.press(Qt.LeftButton, root.shownDropOwner, true)
+        onActionRequested: id => root.cardAction(id)
+        onReplySent: message => root.cardAction('send', message)
+        onReplyClosed: root.replying = false
+    }
+    // The card's buttons: its own action runs like a press on the island; Reply opens the field; the
+    // rest belong to the notifications (logic/island-activities.mjs cardOf).
+    function cardAction(id, message) {
+        const part = shownDropOwner;
+        const activity = part === 'side' ? sideActivity : root.activity;
+        if (id === 'reply') { replying = true; return; }
+        if (id === 'primary') { press(Qt.LeftButton, part, true); return; }
+        if (id === 'notifications') { activityState.openMissed(); return; }
+        if (id === 'send') {
+            if (activityState.noticeAction(activity, 'send', message)) replying = false;
+            return;
+        }
+        activityState.noticeAction(activity, id);
     }
 }

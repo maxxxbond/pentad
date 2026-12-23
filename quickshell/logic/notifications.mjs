@@ -451,10 +451,14 @@ export function createNotificationController(sessionId, scheduler, effects) {
         return;
       }
       const record = state.history.find((item) => item.key === key) || ephemeral.get(key);
-      if (state.dnd || openCenters.size || (record && quietNow(record))) return;
+      if (openCenters.size || (record ? quietNow(record) : state.dnd)) return;
       presented.add(key);
       if (record && record.urgency !== 'critical' && !hovered.has(key) && remaining.has(key) && !timers.has(key))
         timeout(key, remaining.get(key));
+    },
+    // Takes a popup off the screen and leaves it in the center (the island card's Close).
+    hide: function(key) {
+      if (retirePopup(key, 2)) publish();
     },
     setHovered: function(key, isHovered) {
       if (isHovered) {

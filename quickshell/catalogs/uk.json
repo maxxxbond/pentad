@@ -3,6 +3,28 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
+    "Notifications {count}": "Сповіщення {count}",
+    "{count} notification is waiting": {
+      "one": "Чекає {count} сповіщення",
+      "few": "Чекають {count} сповіщення",
+      "many": "Чекають {count} сповіщень",
+      "other": "Чекають {count} сповіщення"
+    },
+    "Game {position} of {count}": "Гра {position} з {count}",
+    "GPU up to {degrees} °C": "GPU до {degrees} °C",
+    "Clips {count}": "Кліпи {count}",
+    "{count} more app": {
+      "one": "Ще {count} застосунок",
+      "few": "Ще {count} застосунки",
+      "many": "Ще {count} застосунків",
+      "other": "Ще {count} застосунку"
+    },
+    "{count} new notification": {
+      "one": "{count} нове сповіщення",
+      "few": "{count} нові сповіщення",
+      "many": "{count} нових сповіщень",
+      "other": "{count} нового сповіщення"
+    },
     "Response settings": "Налаштування відповіді",
     "Thinking effort": "Глибина міркування",
     "Conversation context": "Контекст розмови",

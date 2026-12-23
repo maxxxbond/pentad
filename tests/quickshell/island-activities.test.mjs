@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandProcesses, compactIslandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { noticeActivity, ACTION_MS, transientMs, kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandProcesses, compactIslandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -110,7 +110,9 @@ test('a tool at work shows a ring after a recording, and its result passes like 
   assert.deepEqual(event, { kind: 'tool-result', tone: 'error', title: 'No text found', detail: 'Try a larger area' });
   assert.equal(islandActivity({ now: 10, transient: transientFrom(event, 0), tool: 'ocr' }).kind, 'tool-result');
   assert.deepEqual(activityPresentation(event), { icon: 'activity/error', tone: 'error', title: 'No text found', detail: 'Try a larger area',
-    value: '', action: '', rim: null, more: 'No text found · Try a larger area', drops: true });
+    value: '', action: '', rim: null, more: 'No text found · Try a larger area', drops: true,
+    card: { icon: 'activity/error', tone: 'error', title: 'No text found', meta: '', lines: ['Try a larger area'], rows: [],
+      primary: null, secondary: null, reply: false } });
   assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Text copied' })).icon, 'activity/check-circle');
   assert.equal(toolResultEvent(null), null);
 });
@@ -334,4 +336,48 @@ test('each place of the island has a name for screen readers', async () => {
   assert.equal(spokenName(null, { name: 'Firefox' }), 'Firefox');
   assert.equal(spokenName(null, null), 'Activity');
   assert.equal(spokenName(null, null, source => source === 'Activity' ? 'Активність' : source), 'Активність');
+});
+
+test('notifications for the island become one activity: a single one, or one row per app', () => {
+  assert.equal(noticeActivity([]), null);
+  const one = noticeActivity([{ key: 'a', app: 'Telegram', title: 'Olia', body: 'Home yet?', reply: { placeholder: '' }, actions: [], receivedAt: 1 }]);
+  assert.deepEqual(one, { kind: 'notice', key: 'a', keys: ['a'], app: 'Telegram', title: 'Olia', body: 'Home yet?', reply: true, opens: false, count: 1 });
+  const view = activityPresentation(one);
+  assert.equal(view.value, 'Olia');
+  assert.equal(view.card.title, 'Olia · Telegram');
+  assert.deepEqual(view.card.lines, ['Home yet?']);
+  assert.deepEqual([view.card.secondary.id, view.card.primary.id, view.card.reply], ['dismiss', 'reply', true]);
+  const many = noticeActivity([
+    { key: 'a', app: 'Telegram', title: 'Olia', body: 'Home yet?', receivedAt: 1 },
+    { key: 'b', app: 'Telegram', title: 'Max', body: 'Send the log', receivedAt: 3 },
+    { key: 'c', app: 'Discord', title: '#pentad', body: 'New PR', receivedAt: 2 },
+    { key: 'd', app: 'Mail', title: 'Termin', body: 'Friday', receivedAt: 0, repeat: 2 },
+    { key: 'e', app: 'Steam', title: 'Sale', body: 'Weekend', receivedAt: -1 },
+  ]);
+  assert.equal(many.kind, 'notices');
+  assert.equal(many.count, 6);
+  assert.deepEqual(many.groups.map(group => group.app), ['Telegram', 'Discord', 'Mail', 'Steam']);
+  assert.deepEqual(many.groups[0], { app: 'Telegram', names: ['Max', 'Olia'], body: 'Send the log', count: 2 });
+  const list = activityPresentation(many);
+  assert.equal(list.value, '6');
+  assert.equal(list.card.rows.length, 3);
+  assert.deepEqual(list.card.rows[0], { title: 'Max, Olia', text: 'Send the log', count: 2 });
+  assert.deepEqual(list.card.lines, ['1 more app']);
+  assert.deepEqual([list.card.secondary.id, list.card.primary.label], ['dismiss', 'Show all']);
+  assert.equal(islandActivities({ notice: one, recording: true })[0].kind, 'notice', 'a notification comes first');
+});
+
+test('the summary after a game carries what waited during it, and the card waits longer when it has buttons', () => {
+  const summary = transientFrom(gameSummaryEvent({ kind: 'game-summary', title: 'CS2', played: 4800, captures: 3, fps: 144, low1: 48, temperature: 72 }), 0);
+  const list = islandActivities({ now: 1, transient: summary, missed: { count: 4, apps: ['Telegram'], played: 4800 } });
+  assert.deepEqual(list.map(item => item.kind), ['game-summary']);
+  const card = activityPresentation(list[0]).card;
+  assert.equal(card.title, 'CS2 · 1 h 20 min');
+  assert.deepEqual(card.lines, ['144 FPS, 1% low 48, GPU up to 72 °C']);
+  assert.deepEqual([card.secondary.label, card.primary.label], ['Notifications 4', 'Clips 3']);
+  assert.equal(transientMs({ kind: 'charging', percent: 50 }), TRANSIENT_MS);
+  assert.equal(transientMs({ kind: 'game-summary', title: 'CS2', played: 60, captures: 1 }), ACTION_MS);
+  const game = activityPresentation({ kind: 'game', title: 'CS2', elapsedSeconds: 4324, position: 1, count: 1, waiting: 2 }).card;
+  assert.deepEqual([game.title, game.meta, game.lines[0], game.secondary.label, game.primary.label],
+    ['CS2', '01:12:04', '2 notifications are waiting', 'Notifications 2', 'Resume']);
 });

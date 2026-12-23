@@ -40,8 +40,12 @@ Item {
         });
         routes = next;
     }
+    // While the island on this output is on screen it takes the popups that are not important
+    // (logic/notifications.mjs noticePlace); the corner keeps the important and critical ones in sight.
+    readonly property bool islandTakes: !!services.activity && !!services.activity.noticeOutputs
+        && services.activity.noticeOutputs[outputId] === true
     readonly property var localRecords: (services.notifications.state.popups || []).filter(function (record) {
-        return routes[record.key] === outputId;
+        return routes[record.key] === outputId && (!islandTakes || Policy.noticePlace(record) === "corner");
     }).slice(0, 3)
     property Connections notificationChanges: Connections {
         target: root.services.notifications
