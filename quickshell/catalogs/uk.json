@@ -3980,7 +3980,6 @@
     "No terminal app was found to install it in.": "Не знайдено термінала, щоб його встановити.",
     "It was not installed. Try again.": "Не встановилося. Спробуйте ще раз.",
     "Wi-Fi {name}": "Wi-Fi {name}",
-    "Connected to {name}": "Підключено до {name}",
     "Network not in range": "Мережі немає поруч",
     "WEP networks are not supported": "Мережі WEP не підтримуються",
     "Several networks have this name": "Кілька мереж мають таку назву",
