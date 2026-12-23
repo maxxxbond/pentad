@@ -23,13 +23,6 @@
     "Only important lets important apps, people and calls through, and critical alerts. Nothing keeps every popup away; all of them still wait in the notification center.": "«Тільки важливі» пропускає важливі застосунки, людей і дзвінки, а також критичні сповіщення. «Нічого» не показує жодного, але всі вони чекають у центрі сповіщень.",
     "Levels": "Рівні",
     "Always important": "Завжди важливі",
-    "Notifications {count}": "Сповіщення {count}",
-    "{count} notification is waiting": {
-      "one": "Чекає {count} сповіщення",
-      "few": "Чекають {count} сповіщення",
-      "many": "Чекають {count} сповіщень",
-      "other": "Чекають {count} сповіщення"
-    },
     "Game {position} of {count}": "Гра {position} з {count}",
     "GPU up to {degrees} °C": "GPU до {degrees} °C",
     "Clips {count}": "Кліпи {count}",
@@ -429,7 +422,7 @@
     "People": "Люди",
     "Pick from screen": "Вибрати на екрані",
     "Played most of {count} game": {"one": "Найбільше з {count} гри", "few": "Найбільше з {count} ігор", "many": "Найбільше з {count} ігор", "other": "Найбільше з {count} гри"},
-    "Popups wait while you play. When the game closes, the island says what you missed. Critical notifications still appear, and so do important ones (Notifications → Levels).": "Спливні сповіщення чекають, поки ви граєте. Після виходу з гри острів покаже, що ви пропустили. Критичні й важливі сповіщення з’являються одразу (Сповіщення → Рівні).",
+    "Popups wait while you play. When the game closes, one card in the corner says how many arrived. Critical notifications still appear, and so do important ones (Notifications → Levels).": "Спливні сповіщення чекають, поки ви граєте. Після виходу з гри одна картка справа покаже, скільки їх прийшло. Критичні й важливі сповіщення з’являються одразу (Сповіщення → Рівні).",
     "Preferred media source": "Бажане джерело медіа",
     "Preset name": "Назва набору",
     "Presets": "Набори",
@@ -3722,7 +3715,6 @@
     "Give the game its own space": "Дати грі власний простір",
     "The game moves to a Play space, so the windows it covered stay on their workspace. Closing the game brings that workspace back.": "Гра переходить в ігровий простір, тож вікна під нею лишаються на своєму. Коли гру закрито, той простір повертається.",
     "Hold notifications": "Притримувати сповіщення",
-    "Popups wait while you play. When the game closes, the island says what you missed. Critical notifications still appear.": "Спливні сповіщення чекають, поки ви граєте. Коли гра закриється, острів покаже, що ви пропустили. Критичні однаково з’являються.",
     "Keep the screen awake": "Не вимикати екран",
     "The screen does not dim or lock while you play with a gamepad.": "Екран не тьмяніє й не блокується, поки ви граєте з геймпадом.",
     "Switch night light off": "Вимикати нічне світло",
@@ -3763,7 +3755,6 @@
     "The computer does not go to sleep while a game is open or Steam is downloading one.": "Комп’ютер не засинає, поки відкрита гра або Steam її завантажує.",
     "Hold back background work": "Притримувати фонові задачі",
     "Update checks and wallpaper changes wait while a game is open or Steam is downloading.": "Перевірка оновлень і зміна шпалер чекають, поки відкрита гра або Steam щось завантажує.",
-    "Show notifications": "Показати сповіщення",
     "Time for a break?": "Час на перерву?",
     "It is getting late": "Уже пізно",
     "Playing for {time}": "Граєте вже {time}",
@@ -3816,12 +3807,6 @@
       "few": "{count} сповіщення",
       "many": "{count} сповіщень",
       "other": "{count} сповіщення"
-    },
-    "{count} waiting": {
-      "one": "{count} чекає",
-      "few": "{count} чекають",
-      "many": "{count} чекають",
-      "other": "{count} чекають"
     },
     "While playing": "Під час гри",
     "{count} notification is waiting in the notification center.": {

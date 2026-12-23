@@ -88,18 +88,9 @@ Scope {
     readonly property string language: services.i18n ? services.i18n.language : ''
     readonly property var gameActivity: gameMode && gameMode.phase !== 'playing' && gameMode.pickedGame
         ? { title: gameMode.pickedGame.title, elapsedSeconds: gameMode.pickedElapsed,
-            position: gameMode.pickedIndex + 1, count: gameMode.games.length, waiting: gameMode.waiting,
+            position: gameMode.pickedIndex + 1, count: gameMode.games.length,
             stats: gameHub && typeof gameHub.statsFor === 'function' ? AdapterLogic.statLines(gameHub.statsFor(gameMode.pickedGame), language) : [] }
-        : gameElsewhere ? { title: gameMode.title, elapsedSeconds: gameMode.elapsed, position: 1, count: 1, waiting: 0 } : null
-    // What waited while the game had the screen, until the notification center is opened.
-    readonly property var missedActivity: gameMode && gameMode.missed
-        ? Object.assign({ played: gameMode.missedPlayed }, gameMode.missed) : null
-    readonly property bool centerInView: !!services.popups && services.popups.isOpen('right', outputId)
-    onCenterInViewChanged: if (centerInView && gameMode && missedActivity) gameMode.clearMissed()
-    function openMissed() {
-        if (services.popups) services.popups.open('right', outputId);
-        if (gameMode) gameMode.clearMissed();
-    }
+        : gameElsewhere ? { title: gameMode.title, elapsedSeconds: gameMode.elapsed, position: 1, count: 1 } : null
     Connections {
         target: root.gameMode
         ignoreUnknownSignals: true
@@ -198,7 +189,7 @@ Scope {
     // and widget placement affect the compact island, not the processes published to the panel.
     readonly property var panelActivities: IslandLogic.islandProcesses({ now: recording ? activityNow : 0,
         recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking || (joiningWifi ? 'wifi-join' : ''), recoloring: recoloring, screenShare: screenShare, meeting: meeting,
-        focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
+        focus: focusActivity, game: gameActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports, longCapture: longCapture })
     readonly property var liveActivities: IslandLogic.compactIslandActivities(panelActivities, transientActivity, activityNow, kindsElsewhere)
     function publishProcesses() {
@@ -254,7 +245,6 @@ Scope {
         else if (kind === 'game' && gameMode) gameMode.resume();
         // The link was checked to be https on a known meeting host (logic/meetings.mjs).
         else if (kind === 'meeting' && meeting && meeting.link) Quickshell.execDetached(['xdg-open', meeting.link.url]);
-        else if (IslandLogic.opensNotifications(activity)) openMissed();
         else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
         else if (kind === 'game-week' && gameHub) { transientActivity = null; gameHub.showWeek(); }
         else if (kind === 'game-friends' && gameHub) { transientActivity = null; gameHub.openFriend(activity.id); }

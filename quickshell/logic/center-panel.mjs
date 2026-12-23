@@ -325,7 +325,7 @@ export const BAND_COLUMNS = 4;
 // tool, colours, downloads, file jobs). Music has its player, and passing notices (a result, a device)
 // stay on the island.
 export const PROCESS_MAX = 4;
-const PROCESS_ORDER = Object.freeze(['game-crash', 'game-lag', 'game-missed', 'recording', 'screen-share', 'game', 'focus', 'focus-break', 'timer', 'tool', 'recolor',
+const PROCESS_ORDER = Object.freeze(['game-crash', 'game-lag', 'recording', 'screen-share', 'game', 'focus', 'focus-break', 'timer', 'tool', 'recolor',
   'downloads', 'file-jobs']);
 export function centerProcesses(activities) {
   const list = Array.isArray(activities) ? activities : [];
@@ -470,10 +470,6 @@ export function sceneView(activity, can = {}, text = sceneEnglish) {
         actions.push({ id: 'copy-game-report', label: 'Copy', icon: 'screenshot/content-copy', tone: '' });
       }
       if (can.report) actions.push({ id: 'dismiss-game-report', label: 'Dismiss', icon: 'close', tone: '' });
-      break;
-    case 'game-missed':
-      hero = String(activity.count || 0);
-      if (can.notifications) actions.push({ id: 'show-notifications', label: 'Show notifications', icon: 'notifications', tone: 'primary' });
       break;
     case 'timer': {
       // The same band as focus: the time left lights it and runs down with it, the knob pauses it.

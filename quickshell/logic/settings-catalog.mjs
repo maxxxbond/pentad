@@ -629,7 +629,7 @@ export const pages = [
           help: 'The game moves to a Play space, so the windows it covered stay on their workspace. Closing the game brings that workspace back.' }),
         toggle('gameHoldNotifications', 'interface', 'gameHoldNotifications', 'Hold notifications', true, {
           keywords: ['do not disturb', 'dnd', 'popup', 'quiet'], visibleWhen: { key: 'gameMode', equals: true },
-          help: 'Popups wait while you play. When the game closes, the island says what you missed. Critical notifications still appear, and so do important ones (Notifications → Levels).' }),
+          help: 'Popups wait while you play. When the game closes, one card in the corner says how many arrived. Critical notifications still appear, and so do important ones (Notifications → Levels).' }),
         toggle('gameCallsThrough', 'interface', 'gameCallsThrough', 'Let calls through', true, {
           keywords: ['call', 'phone', 'ring', 'do not disturb', 'dnd', 'popup'], visibleWhen: { key: 'gameHoldNotifications', equals: true },
           help: 'A notification that says it is a call shows at once, also during automatic Do not disturb. Apps that do not mark their calls can be set to Important in Notifications → Levels.' }),

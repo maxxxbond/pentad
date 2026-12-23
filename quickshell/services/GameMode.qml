@@ -19,7 +19,7 @@ import "../logic/notification-focus.mjs" as NotificationFocus
 //   Play space           the game moves to a workspace of its own (9000 and up) and, when it closes,
 //                        the workspace it came from is shown again;
 //   notifications        popups are held as an automatic Do not disturb reason ("game"); when the
-//                        game closes the island says what waited (`missed`);
+//                        game closes, one card in the corner says how many waited (Notifications);
 //   keep awake           the screen does not dim or lock (an idle inhibitor for the session);
 //   night light          switched off if it was on, and back on afterwards;
 //   performance          the "performance" power profile if the machine has one, the earlier profile
@@ -87,19 +87,6 @@ QtObject {
     readonly property string barHiddenOn: playing && !reminding && applied && applied.bar ? applied.bar : ""
     // The window the mode's effects were planned for.
     property string appliedFor: ""
-    // The stretches the current game had the screen ([[start, end]]), and those of the game that just
-    // closed, whose held notifications the island lists until they are read (`missed`).
-    property var stretches: []
-    property var missedStretches: []
-    property int missedPlayed: 0
-    readonly property var missed: missedStretches.length && notifications && notifications.state
-        ? Care.missedSummary(notifications.state.history || [], missedStretches) : null
-    // Held so far while a game waits in the background, for the island's game pill.
-    readonly property int waiting: {
-        if (playing || !settings.holdNotifications || !stretches.length || !notifications || !notifications.state) return 0;
-        const summary = Care.missedSummary(notifications.state.history || [], stretches);
-        return summary ? summary.count : 0;
-    }
     // Games in the background: address → { pid, saved, paused }; and every open game's process.
     property var background: ({})
     property var pids: ({})
@@ -210,10 +197,6 @@ QtObject {
         if (JSON.stringify(games) !== JSON.stringify(root.games)) root.games = games;
         if (!root.recovered && toplevels.length) recover(toplevels);
         rememberPids(toplevels);
-        if (root.session.phase !== "idle") {
-            const stretches = Care.addStretch(root.stretches, root.playing, root.now);
-            if (stretches !== root.stretches) root.stretches = stretches;
-        }
         countPlayTime();
         planBackground(top ? address(top) : "");
     }
@@ -327,11 +310,6 @@ QtObject {
         const reader = audioReader.createObject(root, { done: done });
         if (reader) reader.running = true;
     }
-    function clearMissed() {
-        root.missedStretches = [];
-        root.missedPlayed = 0;
-    }
-
     // The island's mouse wheel: shows the next (1) or previous (-1) waiting game.
     function cycle(step) {
         if (root.games.length > 1) root.picked = Rules.stepGame(root.games, root.pickedGame ? root.pickedGame.address : "", step);
@@ -407,11 +385,7 @@ QtObject {
         root.route = null;
         if (back && root.hyprland) root.hyprland.dispatch(back.lua, back.legacy);
         const played = Math.max(0, Math.floor((Date.now() - ended.since) / 1000));
-        const stretches = Care.addStretch(root.stretches, false, Date.now());
-        root.stretches = [];
-        root.missedStretches = root.settings.holdNotifications ? stretches : [];
-        root.missedPlayed = root.settings.playTime ? played : 0;
-        if (!root.missed && root.settings.playTime && played >= 60) root.sessionEnded(ended.title, played);
+        if (root.settings.playTime && played >= 60) root.sessionEnded(ended.title, played);
     }
 
     property var lastSession: Rules.idleGame()
@@ -424,7 +398,6 @@ QtObject {
             const fresh = before.phase === "idle" || before.address !== root.session.address;
             if (fresh && before.phase !== "idle") finish(before);
             if (fresh) {
-                root.clearMissed();
                 // Another game took the screen: its own process and window get the effects.
                 if (root.applied && root.appliedFor !== root.session.address) root.leave();
             }
