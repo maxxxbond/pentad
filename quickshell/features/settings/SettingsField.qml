@@ -16,6 +16,8 @@ SettingsRow {
     required property var controller
     property var documents: ({})
     property var services: null
+    // The section heading's trailing slot (SettingsSection.accessorySlot), for a device panel's power switch.
+    property Item headerSlot: null
     objectName: "settings-field-" + (item && item.key !== undefined ? String(item.key) : "")
 
     readonly property string control: item.control || "value"
@@ -396,6 +398,7 @@ SettingsRow {
         SettingsDevicePanel {
             services: field.services
             panel: field.item.panel
+            headerSlot: field.headerSlot
         }
     }
     Component {

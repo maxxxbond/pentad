@@ -189,7 +189,7 @@ export const pages = [
     summary: 'Headphones, mice, keyboards and phones',
     keywords: ['bluetooth', 'pair', 'headphones', 'mouse', 'keyboard', 'speaker', 'devices'],
     sections: [
-      { id: 'adapter', label: 'Adapter', items: [
+      { id: 'adapter', label: 'Status', items: [
         { key: 'bluetoothPanel', kind: 'text', control: 'panel', panel: 'bluetooth', label: 'Power' },
       ] },
       { id: 'paired', label: 'My devices', items: [
@@ -227,8 +227,11 @@ export const pages = [
     keywords: ['gamepad', 'controller', 'joystick', 'keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
       'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock', 'gesture', 'gestures', 'swipe', 'three fingers'],
     sections: [
-      { id: 'keyboard', label: 'Keyboard', items: [
-        { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard' },
+      { id: 'keyboard', label: 'Keyboard layouts', items: [
+        { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard layouts' },
+      ] },
+      { id: 'typing', label: 'Typing', items: [
+        { key: 'inputTyping', kind: 'text', control: 'panel', panel: 'input-typing', label: 'Typing' },
       ] },
       { id: 'mouse', label: 'Mouse', items: [
         { key: 'inputMouse', kind: 'text', control: 'panel', panel: 'input-mouse', label: 'Mouse' },

@@ -585,6 +585,7 @@ Item {
                                     controller: root.services.settings
                                     documents: root.documents
                                     services: root.services
+                                    headerSlot: section.accessorySlot
                                 }
                             }
                             // Rare rows wait under one quiet row that names what it holds.
