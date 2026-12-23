@@ -204,7 +204,15 @@ ShellRoot {
         interval: 500
         running: true
         repeat: true
+        property int ticks: 0
         onTriggered: {
+            if (++ticks > 200) {
+                console.log("PENTAD_TEST " + JSON.stringify({ status: "fail", checks: root.checks.concat([{ name: "captures-finished", passed: false, detail: String(root.pending) }]) }));
+                Qt.quit();
+                return;
+            }
+            if (root.pending > 0)
+                return;
             root.step++;
             if (root.step === 1) {
                 for (const id of root.ids)
