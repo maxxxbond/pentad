@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
-import { batterySummary, bluetoothAction, bluetoothError, bluetoothKindIcon, brightnessOutputs, profileOptions } from '../../quickshell/logic/settings-devices.mjs';
+import { batterySummary, bluetoothAction, bluetoothDeviceSubtitle, bluetoothError, bluetoothKindIcon, bluetoothOverview, brightnessOutputs, profileOptions } from '../../quickshell/logic/settings-devices.mjs';
 import { markedText } from './i18n-helpers.mjs';
 
 const en = source => source;
@@ -58,4 +58,31 @@ test('a Bluetooth device row offers one main action that fits its state', () => 
     assert.ok(existsSync(new URL(devicesPack + bluetoothAction(state).icon)));
   assert.equal(action.label(en), 'Connect');
   assert.equal(action.label(markedText), '[Connect]');
+});
+
+test('the Bluetooth status card names the adapter state and who is connected', () => {
+  assert.deepEqual(bluetoothOverview({ bluetoothAvailable: false }, en),
+    { tone: 'none', icon: 'bluetooth-symbolic.svg', title: 'Bluetooth', subtitle: 'No Bluetooth adapter' });
+  assert.equal(bluetoothOverview(undefined, en).tone, 'none');
+  assert.equal(bluetoothOverview({ bluetoothAvailable: true, bluetooth: false }, markedText).subtitle, '[Off]');
+  const on = { bluetoothAvailable: true, bluetooth: true };
+  assert.equal(bluetoothOverview(on, en).subtitle, 'On · Nothing connected');
+  assert.equal(bluetoothOverview({ ...on, bluetoothDiscovering: true }, en).subtitle, 'On · Searching for devices…');
+  const pad = { label: 'Pad', connected: true };
+  const buds = { label: 'Buds', connected: true };
+  assert.equal(bluetoothOverview({ ...on, bluetoothDevices: [{ label: 'Mouse', connected: false }, pad] }, markedText).subtitle,
+    '[Connected to Pad]');
+  assert.equal(bluetoothOverview({ ...on, bluetoothDevices: [pad, buds, { ...buds, label: 'Car' }] }, markedText).subtitle,
+    '[Connected to Pad and 2 more]');
+  assert.equal(bluetoothOverview(on, en).tone, 'on');
+  assert.ok(existsSync(new URL(devicesPack + bluetoothOverview(on, en).icon)));
+});
+
+test('a Bluetooth device row says whether it is connected and how full its battery is', () => {
+  assert.equal(bluetoothDeviceSubtitle({ connected: true, battery: 79.6 }, en), 'Connected · 80 %');
+  assert.equal(bluetoothDeviceSubtitle({ connected: true, battery: null }, markedText), '[Connected]');
+  assert.equal(bluetoothDeviceSubtitle({ connected: false, battery: 40 }, en), '40 %');
+  assert.equal(bluetoothDeviceSubtitle({ paired: true, connected: false }, en), '');
+  assert.equal(bluetoothDeviceSubtitle({ pairing: true, connected: false }, markedText), '[Pairing…]');
+  assert.equal(bluetoothDeviceSubtitle(null, en), '');
 });
