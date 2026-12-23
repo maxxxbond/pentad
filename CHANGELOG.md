@@ -2,80 +2,53 @@
 
 ## [0.4.2](https://github.com/maxxxbond/pentad/compare/v0.4.1...v0.4.2) (2026-12-23)
 
+### Highlights
 
-### Features
+* **Arrange the whole desktop your way.** Settings → Widgets → Layout lists the five sections: pick a widget to move it, change its size, settings and frame, or add another one. The pinned tiles, the tray and the status icons are widgets now too, so they can move or go. The same card opens in Edit layout, `pentad layout` does it from a terminal, and all three share one Undo.
+* **Share a layout.** `pentad layout export` writes your arrangement to `pentad-layout.json` without passwords or keys, and `pentad layout import FILE` applies one. A layout in a repository also shows in Settings → Widgets → From a link.
+* **One page for the look.** Settings → Wallpaper & appearance holds the wallpaper, the theme, the colors, the font and the motion. Take the interface color from the image or choose your own, press a screen to give it its own wallpaper, and hold the eye to see the desktop.
+* **Live wallpapers.** Videos and GIFs work as wallpapers from the same gallery. They play muted, pause under a window that covers the screen and during games, and stay still with reduced motion.
+* **Decide who may interrupt you.** Settings → Notifications → Levels sorts apps into Important, Normal, Quiet and Off. Important ones still reach you in Do not disturb, or choose Nothing to silence everything. After a game, a film or a focus session, one card says how many notifications waited.
 
-* **bar:** hide a window from screen sharing from its menu ([9a88a01](https://github.com/maxxxbond/pentad/commit/9a88a010c6e80a9e30d05f408a9ff71fa6afa50f))
-* **bar:** turn the pinned tiles, tray and status icons into widgets ([f037c39](https://github.com/maxxxbond/pentad/commit/f037c39046825219c54b291bf5351c74a0e80d69))
-* **bar:** turn the pinned tiles, tray and status icons into widgets ([1bc1113](https://github.com/maxxxbond/pentad/commit/1bc111392e3c3fdf55cb763b42c21d661d01b95e))
-* **calendar:** open a desktop calendar from the panel ([c90bd46](https://github.com/maxxxbond/pentad/commit/c90bd463f8b771266ed823fd09558710172d838f))
-* **capture:** add a long screenshot that stitches a scrolled area ([a73752b](https://github.com/maxxxbond/pentad/commit/a73752b7d4439c920314147b4eb81219ab1a4852))
-* **capture:** join the Wi-Fi network of a scanned QR code ([93661b2](https://github.com/maxxxbond/pentad/commit/93661b2a1e96fc3b5720b2a372c58edfc1e1f389))
-* **capture:** long screenshot, hide windows from sharing, Wi-Fi from QR ([3cc2d3a](https://github.com/maxxxbond/pentad/commit/3cc2d3adb1a005f22543f159d76b1452855fe005))
-* **capture:** show a translation over the area it was read from ([1d6ba4f](https://github.com/maxxxbond/pentad/commit/1d6ba4f666125dd8267b3fb5fa2e4a15ad0066c3))
-* **game-adapters:** stats and card, an adapter's own numbers on the game card ([c35fc7b](https://github.com/maxxxbond/pentad/commit/c35fc7b09d31b1100fad62fa6003b96e518b70b5))
-* **game-adapters:** stats and card, an adapter's own numbers on the game card ([604ccfd](https://github.com/maxxxbond/pentad/commit/604ccfd64ba282e3c9a4cf36addaa729b20415ba))
-* **island:** one card layout, and notifications that drop out of the island ([8028d59](https://github.com/maxxxbond/pentad/commit/8028d59ee3cce729863a4a06572475c98c069645))
-* **layout:** add pentad layout and one set of layout operations ([7614846](https://github.com/maxxxbond/pentad/commit/7614846d014a1d7293b6f96cd445695a18c1cb6e))
-* **layout:** add pentad layout and one set of layout operations ([4a99e34](https://github.com/maxxxbond/pentad/commit/4a99e34d84c689d9a207b9e0ca0e186211ba0f16))
-* **layout:** edit a widget's settings and frame in Edit layout ([74913c3](https://github.com/maxxxbond/pentad/commit/74913c305e4ab83c8a517d935835dc5bd965d121))
-* **layout:** edit a widget's settings and frame in Edit layout ([c65596e](https://github.com/maxxxbond/pentad/commit/c65596e5f28120511f852cff3afbff03918bb1fb))
-* **layout:** share a layout as pentad-layout.json ([4c686c1](https://github.com/maxxxbond/pentad/commit/4c686c1887a8d05eeca1f94bde126e14d60c2134))
-* **layout:** share a layout as pentad-layout.json ([e4b4239](https://github.com/maxxxbond/pentad/commit/e4b423958a692b1774f3c78192322063eecf1d13))
-* **notifications:** four levels and a Do not disturb that lets important through ([0a112c3](https://github.com/maxxxbond/pentad/commit/0a112c342bf9a61fac589b096232e44874cf1708))
-* **notifications:** island cards, four notification levels and a Do not disturb mode ([2a23ab2](https://github.com/maxxxbond/pentad/commit/2a23ab28b92b6c41cf1183af3c8f54d67af885c6))
-* **notifications:** one summary card after automatic Do not disturb ([5cd93f9](https://github.com/maxxxbond/pentad/commit/5cd93f9c058626c7e4f9a654f493535dddc8ebf5))
-* recommended apps, going back after an update, moving to a new computer ([620ae16](https://github.com/maxxxbond/pentad/commit/620ae16182cc9178866553ad7bddc662870edb0a))
-* **settings:** add a layout studio on the Widgets page ([b8c3123](https://github.com/maxxxbond/pentad/commit/b8c312352557b1edc5cc844681bbf2ec5b968c5f))
-* **settings:** add a layout studio on the Widgets page ([6422a10](https://github.com/maxxxbond/pentad/commit/6422a1012c07598b9885ea9b298528af6114024a))
-* **settings:** language picker that holds any number of languages ([edaed60](https://github.com/maxxxbond/pentad/commit/edaed6027103de9469acb77b27050534c9eb75a7))
-* **settings:** language picker that holds any number of languages ([fa728ef](https://github.com/maxxxbond/pentad/commit/fa728efcb22ceec358beb82513bfec1b3e79a0ce))
-* **settings:** move Pentad to a new computer with one file ([2a9f4da](https://github.com/maxxxbond/pentad/commit/2a9f4da91283f73f6b2fb15f89ad8941523bacbd)), closes [#80](https://github.com/maxxxbond/pentad/issues/80)
-* **settings:** notification levels screen and the Do not disturb mode ([cba9662](https://github.com/maxxxbond/pentad/commit/cba9662def933f8061fc5eaf719ade118167b359))
-* **settings:** put the Wi-Fi and Bluetooth switches on the card heading ([4011d41](https://github.com/maxxxbond/pentad/commit/4011d41647b2c9b234e0f53f38e32be485e72f67))
-* **settings:** put the Wi-Fi and Bluetooth switches on the card heading ([f418b29](https://github.com/maxxxbond/pentad/commit/f418b294211e61a46194ba4b47f1d9d4fffca3e3))
-* **settings:** put wallpaper and appearance on one page ([9ab2c35](https://github.com/maxxxbond/pentad/commit/9ab2c35caf649f83ecc418c60d99772f49856ac5))
-* **settings:** split the keyboard card and pick layouts with chips ([80573c4](https://github.com/maxxxbond/pentad/commit/80573c43e0018acd5fb8116d342411b6bd65b76c))
-* **settings:** split the keyboard card and pick layouts with chips ([31d7247](https://github.com/maxxxbond/pentad/commit/31d7247f8409b4daef2b63c27e2c99222909a4ee))
-* **system:** warn when memory or heat stays too high ([9fcc9b8](https://github.com/maxxxbond/pentad/commit/9fcc9b864a9562fe4999d70359782d4fe3b1b370))
-* **updates:** take a snapshot before an update and offer to go back ([3a9d2e6](https://github.com/maxxxbond/pentad/commit/3a9d2e62ce45e3c574a4062bccc528d2a56097ab)), closes [#79](https://github.com/maxxxbond/pentad/issues/79)
-* **wallpaper:** videos and GIFs as live wallpapers ([9fe68ad](https://github.com/maxxxbond/pentad/commit/9fe68ad19d13c79ca58f548d9fbc3c0169714fed))
-* **welcome:** offer recommended apps on the first run ([1c3685d](https://github.com/maxxxbond/pentad/commit/1c3685d273c378e2f06fbd4ef086351df4153450)), closes [#78](https://github.com/maxxxbond/pentad/issues/78)
-* **widgets:** let a manifest name the programs it needs ([f707373](https://github.com/maxxxbond/pentad/commit/f7073737f6a852ff7785fe4f7c73e260c40f828f))
-* **widgets:** let a manifest name the programs it needs ([2c69fb0](https://github.com/maxxxbond/pentad/commit/2c69fb05a8fc3da7e1be64fb6cab2ddc79e6ecd9))
+### New
 
+**Capture**
+
+* Long screenshot: choose Long in Capture, mark the area and scroll. Pentad joins it into one tall picture and opens it in the editor.
+* Translate from the Capture menu shows the translation right over the text it read, and copies it.
+* Scan a Wi-Fi QR code and press Connect on the island to join the network.
+* Hide a window from screen sharing: open the menu on the window title in the bar (Hyprland).
+
+**Setup, updates and moving**
+
+* The welcome tour offers a command shell, terminal, browser, file manager and media player. Nothing changes unless you choose it.
+* Go back after an update: on btrfs with snapper and a separate home subvolume, Pentad takes a snapshot first, and the updates menu offers Go back.
+* Settings → System → Move to a new computer saves your settings, wallpapers and app list to one file. Passwords stay out of it.
+* Widgets can name the programs they need, and Settings → Widgets → From a link installs them with one button.
+
+**Calendar, system and games**
+
+* A desktop calendar with month and week views: select an event in the control center to open it. You can create and edit local events; subscribed calendars stay read-only.
+* A warning when memory, video memory or temperature stays too high for a minute. Turn it off in Settings → System → Warnings.
+* Game adapters can show their own numbers on the game card, in the summary after a game and in the overlay.
+
+**Settings**
+
+* The language picker shows every translation by its own name and links to the guide for translators.
+* Keyboard layouts are chips with a search, and the Wi-Fi and Bluetooth switches sit on the card heading.
+
+### Faster
+
+* Settings prepares the layout editor only when you first open it.
 
 ### Fixes
 
-* **bar:** keep the island card's text inside its capsule while it grows ([2855f3a](https://github.com/maxxxbond/pentad/commit/2855f3addeebe2dc81600101b4e69c2b8cfff1cf))
-* **bar:** let tray icons outlive their services while the tray widget is rebuilt ([fd9a401](https://github.com/maxxxbond/pentad/commit/fd9a401043dbd8e83fd6fc0bbff0efa7c1301f63))
-* **center:** no flat ledge under the bar while the notch opens or closes ([f26f119](https://github.com/maxxxbond/pentad/commit/f26f1198ddfd8556615d8969bb22ecc2bb5e6174))
-* **center:** read and keep the notch's song text in the cache on disk ([c46f593](https://github.com/maxxxbond/pentad/commit/c46f59322a608d00fa12278810d5f5b50160dcee))
-* **control-center:** keep both sliders visible ([e502b18](https://github.com/maxxxbond/pentad/commit/e502b18270cb088c182e11277e1abadc60c7debb))
-* **i18n:** drop a duplicate key from the Ukrainian catalog ([86490da](https://github.com/maxxxbond/pentad/commit/86490da713d6d26130333c07688cc5e6024ae348))
-* **i18n:** keep one Ukrainian line for Connected to {name} ([1f244f6](https://github.com/maxxxbond/pentad/commit/1f244f6d00c97cac627433b647dfd9c2608861f3))
-* **island:** a reply being typed keeps the card, and new notifications wait while held ([808c463](https://github.com/maxxxbond/pentad/commit/808c463f6952f77d56fb906f93de04016d7b19fa))
-* **island:** the island shows events only, never notifications ([a78b653](https://github.com/maxxxbond/pentad/commit/a78b6537f05fde3bcc1ffa40242458f9fa79e5f1))
-* **island:** the island shows events only, never notifications ([6b3173b](https://github.com/maxxxbond/pentad/commit/6b3173b2a8c1e4e5e43e3ee900f33cd1bbe45d30))
-* **layout:** fit the card's frame choices to their labels ([b807513](https://github.com/maxxxbond/pentad/commit/b8075132e425628f6b01061749341327ec3f2e22))
-* **network:** streamline Wi-Fi in the control center ([03f80e4](https://github.com/maxxxbond/pentad/commit/03f80e44306c92507e26a0564be72cc43ba24480))
-* **notifications:** popups stay in the corner on the right, the island shows none ([30d55f2](https://github.com/maxxxbond/pentad/commit/30d55f239468d3f75da858e7ce735cc954251e5e))
-* **settings:** enable the studio's Move up and Move down by the widget's id ([c527373](https://github.com/maxxxbond/pentad/commit/c52737352ca34d4d45b953255d85d7d91b0fd663))
-* **settings:** level tiles share one height ([563a96a](https://github.com/maxxxbond/pentad/commit/563a96ada514d7d1cabaa5947077851ecf5446b6))
-* **settings:** set the studio's card on the desktop surface ([d58186d](https://github.com/maxxxbond/pentad/commit/d58186d59d181d240fdceca78daaebb9ba5fcbe4))
-* **sidebar:** read a tool result's preview again for each new result ([ad531df](https://github.com/maxxxbond/pentad/commit/ad531df26a8eccb744708c15241d1c28c8725825))
-* **theme:** preserve the saved accent at startup ([d9baebe](https://github.com/maxxxbond/pentad/commit/d9baebe8c9629046590f2892761f6ff068257d54))
-* **ui:** refine shell interfaces and interaction states ([fcea82a](https://github.com/maxxxbond/pentad/commit/fcea82a9de769675e105da1e544e64387cc0bf2e))
-
-
-### Performance
-
-* **settings:** defer the layout editor session until first open ([64f8202](https://github.com/maxxxbond/pentad/commit/64f82023e5df94430e97c1bee58dbe3d8946bc11)), closes [#74](https://github.com/maxxxbond/pentad/issues/74)
-
-
-### Chores
-
-* release 0.4.2 ([843e8de](https://github.com/maxxxbond/pentad/commit/843e8dee692f10431f2bbf4ee5ce8fd6aab20c8c))
+* The accent color you saved survives a restart.
+* The control center keeps both sliders visible on short screens, and its Wi-Fi page has a separate place for passwords and clearer retries.
+* The island shows events only; notifications stay in the corner. Its text no longer spills out of the card while it opens and closes.
+* The notch opens and closes without a flat ledge under the bar, and it remembers song lyrics between starts.
+* A tool result shows its own preview instead of an older one.
+* Many controls in Settings, capture, media and the network pages fit narrow layouts and work better from the keyboard.
 
 ## [0.4.1](https://github.com/maxxxbond/pentad/compare/v0.4.0...v0.4.1) (2026-12-21)
 
