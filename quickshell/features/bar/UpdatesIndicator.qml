@@ -7,7 +7,8 @@ import "../../logic/updates.mjs" as UpdatesLogic
 // Pending system updates as a bar status icon: hidden while the system is up to date (or is not Arch),
 // tinted as a warning while Arch news since the last upgrade waits to be read. A click opens the list:
 // that news first, then the packages, and a button that upgrades in a terminal. Pentad never upgrades
-// on its own.
+// on its own. Where the system can undo an update (btrfs and snapper), the upgrade takes a snapshot
+// first, the icon stays for two days after it, and "Go back" returns to it after a confirmation.
 Item {
     id: root
     objectName: "bar-updates-indicator"
@@ -17,6 +18,9 @@ Item {
     readonly property var counts: UpdatesLogic.counts(updatesState)
     readonly property string tone: UpdatesLogic.indicatorTone(updatesState)
     readonly property var listed: UpdatesLogic.visiblePackages(updatesState)
+    readonly property var snapshot: UpdatesLogic.rollbackSnapshot(updatesState)
+    readonly property bool canSnapshot: !!updatesState && updatesState.kind === "ready" && !!updatesState.rollback && updatesState.rollback.supported
+    property bool confirmingRollback: false
     property string feedback: ""
     readonly property Item barItem: {
         let item = parent;
@@ -27,7 +31,8 @@ Item {
         return null;
     }
     readonly property string hint: counts.total > 0
-        ? plural(counts.total, "{count} update", "{count} updates") : text("Arch news")
+        ? plural(counts.total, "{count} update", "{count} updates")
+        : counts.news > 0 ? text("Arch news") : text("Updated. You can go back if something broke.")
 
     function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }
     function plural(count, one, other) {
@@ -41,13 +46,27 @@ Item {
         if (counts.flatpak > 0) parts.push(text("{count} Flatpak", { count: counts.flatpak }));
         return parts.join(" · ");
     }
+    function terminalProblem(reply) {
+        return reply.reason === "no-terminal" ? text("No terminal found. Set $TERMINAL or install one.")
+            : reply.reason === "no-snapshot" ? text("That snapshot is gone, so this update cannot be undone.")
+            : text("Could not open a terminal.");
+    }
     function upgrade() {
         feedback = "";
         updates.upgrade(function(reply) {
             if (reply.ok === true) { menu.close(); return; }
-            feedback = reply.reason === "no-terminal" ? text("No terminal found. Set $TERMINAL or install one.")
-                : text("Could not open a terminal.");
+            feedback = terminalProblem(reply);
         });
+    }
+    function rollback() {
+        feedback = "";
+        updates.rollback(snapshot.number, function(reply) {
+            if (reply.ok === true) { confirmingRollback = false; menu.close(); return; }
+            feedback = terminalProblem(reply);
+        });
+    }
+    function snapshotDate() {
+        return snapshot ? new Date(snapshot.date).toLocaleDateString(Qt.locale(), "d MMMM") : "";
     }
 
     implicitWidth: Metrics.statusIcon
@@ -68,14 +87,14 @@ Item {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
-        onClicked: { root.feedback = ""; menu.toggle(); }
+        onClicked: { root.feedback = ""; root.confirmingRollback = false; menu.toggle(); }
     }
     PentadToolTip {
         objectName: "updates-tooltip"
         visible: pointer.containsMouse && !menu.opened
         sizeMode: "status"
         text: root.hint
-        detail: root.counts.news > 0 ? root.text("Read the Arch news before upgrading") : root.sourceLine()
+        detail: root.counts.news > 0 ? root.text("Read the Arch news before upgrading") : root.counts.total > 0 ? root.sourceLine() : ""
     }
     AttachedPopover {
         id: menu
@@ -186,6 +205,45 @@ Item {
                     color: Theme.tokens.textMuted
                     text: root.plural(root.listed.more, "and {count} more", "and {count} more")
                 }
+                // Going back to the snapshot taken before the last update: the button first, then what
+                // it does and a second button, and only then the terminal (which asks once more).
+                PentadText {
+                    width: parent.width
+                    topPadding: Metrics.space2
+                    visible: !!root.snapshot
+                    role: "caption"
+                    solid: true
+                    color: Theme.tokens.textMuted
+                    text: root.text("Something broke after an update?")
+                }
+                PentadText {
+                    objectName: "updates-rollback-text"
+                    width: parent.width
+                    visible: root.confirmingRollback && !!root.snapshot
+                    lineHeight: 1.3
+                    text: UpdatesLogic.rollbackText(root.updatesState, root.text, function(date) {
+                        return new Date(date).toLocaleDateString(Qt.locale(), "d MMMM");
+                    })
+                }
+                Row {
+                    visible: !!root.snapshot
+                    spacing: Metrics.space2
+                    PentadButton {
+                        objectName: "updates-rollback"
+                        controlHeight: Metrics.controlSmall
+                        variant: root.confirmingRollback ? "danger" : "secondary"
+                        text: root.confirmingRollback ? root.text("Go back") : root.text("Go back to {date}", { date: root.snapshotDate() })
+                        onClicked: root.confirmingRollback ? root.rollback() : root.confirmingRollback = true
+                    }
+                    PentadButton {
+                        objectName: "updates-rollback-cancel"
+                        visible: root.confirmingRollback
+                        controlHeight: Metrics.controlSmall
+                        restFill: "transparent"; ink: Theme.tokens.textMuted
+                        text: root.text("Cancel")
+                        onClicked: root.confirmingRollback = false
+                    }
+                }
                 PentadText {
                     width: parent.width
                     topPadding: Metrics.space2
@@ -193,6 +251,14 @@ Item {
                     role: "caption"
                     color: Theme.tokens.error
                     text: root.feedback || root.text("Could not check for updates. This list may be out of date.")
+                }
+                PentadText {
+                    width: parent.width
+                    topPadding: Metrics.space2
+                    visible: root.counts.total > 0 && root.canSnapshot
+                    role: "caption"
+                    color: Theme.tokens.textMuted
+                    text: root.text("A snapshot is taken first, so you can go back if something breaks.")
                 }
                 Item { width: 1; height: Metrics.space2 }
                 Row {

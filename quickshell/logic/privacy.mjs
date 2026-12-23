@@ -50,8 +50,9 @@ function names(entry) {
   return entry.apps.map(app => app.label).join(', ');
 }
 
-// The tooltip: one line per thing in use, with who uses it.
-export function privacyHint(usage, text) {
+// The tooltip: one line per thing in use, with who uses it. `hidden` lists the windows kept out of
+// screen sharing ([{ address, label }], logic/app-menu.mjs); they are named while the screen is shared.
+export function privacyHint(usage, text, hidden = []) {
   const t = translate(text);
   const value = usage || {};
   const lines = [];
@@ -61,14 +62,20 @@ export function privacyHint(usage, text) {
     const who = names(entry);
     if (kind === 'camera') lines.push(who ? t('Camera: {apps}', { apps: who }) : t('Camera in use'));
     else if (kind === 'microphone') lines.push(entry.muted ? t('Microphone muted: {apps}', { apps: who }) : t('Microphone: {apps}', { apps: who }));
-    else lines.push(who ? t('Screen shared with {apps}', { apps: who }) : t('Screen is being shared'));
+    else {
+      lines.push(who ? t('Screen shared with {apps}', { apps: who }) : t('Screen is being shared'));
+      const kept = list(hidden).filter(item => item && item.address);
+      if (kept.length) lines.push(t('Hidden from sharing: {windows}', { windows: kept.map(item => item.label || item.address).join(', ') }));
+    }
   }
   return lines.join('\n');
 }
 
 // The press menu, as rows the tray menu draws: a caption per thing in use, its apps (a press shows the
-// app's window), then what can be done about it. Texts are English sources; the view translates them.
-export function privacyMenu(usage) {
+// app's window), then what can be done about it. While the screen is shared, the windows kept out of it
+// (`hidden`, as for privacyHint) follow; a press shows one in the share again. Texts are English
+// sources; the view translates them.
+export function privacyMenu(usage, hidden = []) {
   const value = usage || {};
   const rows = [];
   for (const kind of KINDS) {
@@ -85,6 +92,14 @@ export function privacyMenu(usage) {
         ? { text: 'Unmute microphone', icon: 'mic', action: { kind: 'mute', muted: false } }
         : { text: 'Mute microphone', icon: 'mic-off', action: { kind: 'mute', muted: true } });
     if (kind === 'screen') rows.push({ text: 'Stop sharing', icon: 'stop', danger: true, action: { kind: 'stop-sharing' } });
+    const kept = kind === 'screen' ? list(hidden).filter(item => item && item.address) : [];
+    if (kept.length) {
+      rows.push({ isSeparator: true });
+      rows.push({ isSection: true, text: 'Hidden from sharing' });
+      for (const item of kept)
+        rows.push({ text: item.label || item.address, translate: false, icon: 'hidden',
+          action: { kind: 'share-show', address: item.address } });
+    }
   }
   return rows;
 }

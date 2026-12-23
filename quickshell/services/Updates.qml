@@ -9,7 +9,8 @@ import "../logic/updates.mjs" as Rules
 // copy of the package databases, so checking never changes the system. `upgrade` opens a terminal with
 // the AUR helper or pacman, where the person confirms; the next check runs once that window could have
 // finished. Off Arch (no checkupdates) the state stays unavailable and the timer stops. Preview mode
-// shows sample updates and never starts a process.
+// shows sample updates and never starts a process. On btrfs with snapper the upgrade takes a snapshot
+// first, and `rollback` opens a terminal that goes back to it (the helper's docstring has the rules).
 QtObject {
     id: root
     property var config
@@ -20,7 +21,7 @@ QtObject {
     property bool held: false
     property bool checkWaiting: false
 
-    property var state: preview ? Rules.sampleState(Date.now()) : ({ kind: 'unavailable', reason: 'starting', packages: [], news: [], checkedAt: 0, upgrader: 'pacman', error: '' })
+    property var state: preview ? Rules.sampleState(Date.now()) : ({ kind: 'unavailable', reason: 'starting', packages: [], news: [], checkedAt: 0, upgrader: 'pacman', error: '', rollback: { supported: false, snapshot: null } })
     readonly property var counts: Rules.counts(state)
     readonly property bool attention: Rules.hasAttention(state)
     property bool checking: false
@@ -68,6 +69,14 @@ QtObject {
             if (reply.ok === true) afterUpgrade.restart();
             finish(reply);
         });
+    }
+
+    // Opens the terminal that goes back to the snapshot taken before the last update; it asks once
+    // more there. done(result) as for upgrade, plus 'no-snapshot' or 'rollback-unavailable'.
+    function rollback(number, done) {
+        const finish = typeof done === 'function' ? done : function () {};
+        if (root.preview) { Qt.callLater(() => finish({ ok: false, reason: 'preview' })); return; }
+        root.request({ operation: 'rollback', number: number }, 10000, finish);
     }
 
     onHeldChanged: if (!held && checkWaiting) afterHold.restart()

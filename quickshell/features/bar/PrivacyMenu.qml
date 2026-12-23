@@ -3,7 +3,7 @@ import QtQuick
 import '../../logic/privacy.mjs' as PrivacyLogic
 
 // The menu behind the bar's privacy dots: who uses the camera, the microphone and the screen, with
-// muting the microphone and stopping the share. The tray's menu with rows of its own, built when it
+// muting the microphone, stopping the share and the windows kept out of it. The tray's menu with rows of its own, built when it
 // opens, so an app that stops meanwhile does not reshuffle the rows under the pointer.
 Item {
     id: root
@@ -19,7 +19,7 @@ Item {
     readonly property string iconRoot: Qt.resolvedUrl('../../assets/icons/material/')
     readonly property var icons: ({
         camera: 'videocam', microphone: 'media/mic', mic: 'media/mic', 'mic-off': 'media/mic-off',
-        screen: 'activity/screen-share', stop: 'activity/stop-circle'
+        screen: 'activity/screen-share', stop: 'activity/stop-circle', hidden: 'visibility-off'
     })
 
     function tr(source, args) {
@@ -47,6 +47,7 @@ Item {
         if (action.kind === 'focus') root.focusApp(String(action.app || ''), Number(action.pid) || 0);
         else if (action.kind === 'mute' && root.services.audio) root.services.audio.setMuted('input', action.muted === true);
         else if (action.kind === 'stop-sharing' && root.services.privacy) root.services.privacy.stopSharing();
+        else if (action.kind === 'share-show' && root.services.hyprland) root.services.hyprland.windowAction({ kind: 'share-hidden', on: false }, action.address);
     }
 
     function rows(list) {
@@ -68,7 +69,7 @@ Item {
         const services = root.services;
         if (!services) return;
         const usage = PrivacyLogic.privacyUsage(services.privacy ? services.privacy.state : null, services.audio ? services.audio.state : null);
-        root.entries = root.rows(PrivacyLogic.privacyMenu(usage));
+        root.entries = root.rows(PrivacyLogic.privacyMenu(usage, services.hyprland ? services.hyprland.shareHiddenWindows || [] : []));
         if (root.entries.length) menu.open(viaKeyboard === true);
     }
 

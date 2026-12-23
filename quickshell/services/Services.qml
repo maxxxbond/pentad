@@ -117,6 +117,7 @@ QtObject {
     // The shell driven by a gamepad outside games (logic/gamepad.mjs).
     readonly property Gamepad gamepad: Gamepad { services: container }
     readonly property Screenshot screenshot: Screenshot { services: container }
+    readonly property LongCapture longCapture: LongCapture { services: container }
     readonly property CaptureHistory captureHistory: CaptureHistory { services: container }
     readonly property CapturePins capturePins: CapturePins { services: container }
     property bool workspaceHeld: false
@@ -201,6 +202,12 @@ QtObject {
     readonly property Updates updates: Updates {
         config: container.config
         held: container.gameMode.holdBackground
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property Backup backup: Backup {
+        config: container.config
+        filePicker: container.filePicker
         preview: container.preview
         safeMode: container.safeMode
     }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNotificationController, parseNotificationArchive, groupNotifications, routeNotifications,
   notificationButtons, hasDefaultAction, findNotificationWindow, formatNotificationTime, popupPolicy,
-  notificationPopupFrame, notificationText, isNotice, offersOpen, heldSummary } from '../../quickshell/logic/notifications.mjs';
+  notificationPopupFrame, notificationText, isNotice, offersOpen, heldSummary, passesDnd } from '../../quickshell/logic/notifications.mjs';
 
 function harness() {
   let wall = 1000, mono = 0, next = 1;
@@ -528,4 +528,33 @@ test('held marks never reach the saved archive', () => {
   controller.setFocus(true, 'game');
   notify({ app: 'Telegram', title: 'One' });
   assert.equal(controller.archive().records[0].held, undefined);
+});
+
+test('Do not disturb lets important and critical popups through, or nothing in its "all" mode', () => {
+  const { controller, notify } = harness();
+  controller.setDnd(true);
+  notify({ title: 'Normal' });
+  notify({ title: 'Important', rule: 'through' });
+  notify({ title: 'Critical', hints: { urgency: 2 } });
+  assert.deepEqual(controller.read().popups.map(record => record.title).sort(), ['Critical', 'Important']);
+  controller.setDndMode('all');
+  assert.equal(controller.read().popups.length, 0, 'turning to all clears what was shown');
+  notify({ title: 'Later important', rule: 'through' });
+  assert.equal(controller.read().popups.length, 0);
+  assert.ok(controller.read().history.some(record => record.title === 'Later important'), 'it still reaches the center');
+});
+
+test('important and critical popups pass Do not disturb', () => {
+  assert.equal(passesDnd({ through: true }), true);
+  assert.equal(passesDnd({ urgency: 'low' }), false);
+});
+
+test('an important popup shown during Do not disturb still times out', () => {
+  const { controller, notify, advance } = harness();
+  controller.setDnd(true);
+  notify({ title: 'Important', rule: 'through' });
+  const key = controller.read().popups[0].key;
+  controller.setPresented(key, true);
+  advance(60000);
+  assert.equal(controller.read().popups.length, 0, 'its timer ran');
 });

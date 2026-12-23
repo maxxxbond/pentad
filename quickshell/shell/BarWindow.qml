@@ -260,6 +260,7 @@ PanelWindow {
             if (BarEffects.dispatchSharedToggle(action, window.services)) return;
             if (action === "screenshot") window.services.screenshot.open('capture', window.outputId);
             else if (action === "screenshot-copy") window.services.screenshot.open('copy', window.outputId);
+            else if (action === "long-screenshot") window.services.screenshot.openInMode('long', window.outputId);
             else if (action === "screenshot-settings") window.services.screenshot.openSettings();
             else if (action.startsWith("overnight:")) window.services.overnight.start(action.slice("overnight:".length));
             else window.services.desktop.command(action);

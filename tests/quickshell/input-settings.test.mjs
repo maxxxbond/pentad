@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  commands, devicesFrom, layoutCatalog, layoutValues, layoutsFrom, parseOption, switchOf, validOverrides, valueOf,
+  commands, devicesFrom, layoutCatalog, layoutValues, layoutsFrom, matchLayouts, options, parseOption, switchOf, validOverrides, valueOf,
   variantsOf, withOverride, withSwitch,
 } from '../../quickshell/logic/input-settings.mjs';
 
@@ -57,6 +57,25 @@ test('the layout catalog and variants come from the XKB names', () => {
   assert.deepEqual(layoutCatalog(names).map(item => item.code), ['us', 'ua']);
   assert.deepEqual(variantsOf('ua', names).map(item => item.variant), ['phonetic', 'winkeys']);
   assert.deepEqual(variantsOf('us', names), []);
+});
+
+test('the layout search puts names that start with the query first', () => {
+  const items = [
+    { code: 'gb', name: 'English (UK)' }, { code: 'ua', name: 'Ukrainian' }, { code: 'us', name: 'English (US)' },
+    { code: 'ru', name: 'Russian' }, { code: 'by', name: 'Belarusian' },
+  ];
+  assert.deepEqual(matchLayouts(items, 'u', 10).map(item => item.code), ['ua', 'gb', 'us', 'ru', 'by']);
+  assert.deepEqual(matchLayouts(items, 'US', 10).map(item => item.code), ['us', 'ru', 'by']);
+  assert.deepEqual(matchLayouts(items, 'rus', 10).map(item => item.code), ['ru', 'by']);
+  assert.deepEqual(matchLayouts(items, '', 2).map(item => item.code), ['gb', 'ua']);
+  assert.deepEqual(matchLayouts(items, 'xyz', 10), []);
+  assert.deepEqual(matchLayouts(null, 'u', 10), []);
+});
+
+test('key repeat and Num Lock sit on their own Typing card, apart from the layouts', () => {
+  const section = key => options.find(item => item.key === key).section;
+  assert.deepEqual(['kb_layout', 'kb_variant', 'kb_options'].map(section), ['keyboard', 'keyboard', 'keyboard']);
+  assert.deepEqual(['repeat_delay', 'repeat_rate', 'numlock_by_default'].map(section), ['typing', 'typing', 'typing']);
 });
 
 test('the switch shortcut replaces only the grp option', () => {

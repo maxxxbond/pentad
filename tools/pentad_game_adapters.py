@@ -813,6 +813,9 @@ def run(adapter_id: str, record: str = "", env=os.environ, stdout=sys.stdout, st
                 events += engine.feed(source_id, payload, at, catch_up=catch_up)
             for found in events:
                 emit({"event": dict(found, adapter=adapter_id)}, stdout)
+            numbers = engine.take_stats()
+            if numbers is not None:
+                emit({"stats": dict(numbers, adapter=adapter_id)}, stdout)
     except KeyboardInterrupt:
         pass
     finally:
@@ -848,10 +851,15 @@ def check(directory: Path, stdout=sys.stdout) -> int:
     for item in rules.permissions(checked):
         print(f"  - {permission_text(item)}", file=stdout)
     print("  - No network, no other files and no programs", file=stdout)
+    if checked["stats"]:
+        labels = {stat["id"]: stat["label"] for stat in checked["stats"]}
+        print(f"Stats: {', '.join(stat['label'] for stat in checked['stats'])}", file=stdout)
+        print(f"On the card: {', '.join(labels[item] for item in checked['card'])}", file=stdout)
     return 0
 
 
-def replay_fixture(raw: dict, lines: list) -> list:
+def replay_fixture(raw: dict, lines: list, with_stats: bool = False):
+    """The moments a sample gives; with `with_stats`, also the stats at its end ({id: value})."""
     engine = rules.Engine(raw)
     events, now = [], 0.0
     for line in lines:
@@ -860,7 +868,10 @@ def replay_fixture(raw: dict, lines: list) -> list:
         payload = line.get("line") if "line" in line else line.get("data")
         events += engine.feed(str(line.get("source", "")), payload, now, catch_up=line.get("catchUp") is True)
     events += engine.tick(now + 3600)
-    return events
+    if not with_stats:
+        return events
+    numbers = engine.take_stats() or {"items": []}
+    return events, {item["id"]: item["value"] for item in numbers["items"]}
 
 
 def test(directory: Path, stdout=sys.stdout) -> int:
@@ -884,7 +895,21 @@ def test(directory: Path, stdout=sys.stdout) -> int:
             print(f"FAIL {sample.name}: {error}", file=stdout)
             failed += 1
             continue
-        found = replay_fixture(raw, lines)
+        found, numbers = replay_fixture(raw, lines, with_stats=True)
+        # A sample may also say what the stats are at its end: fixtures/<name>.stats.json, {"kills": 12}.
+        stats_path = sample.with_name(sample.name[:-len(".jsonl")] + ".stats.json")
+        if stats_path.is_file():
+            try:
+                wanted_stats = json.loads(stats_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as error:
+                print(f"FAIL {stats_path.name}: {error}", file=stdout)
+                failed += 1
+                continue
+            if wanted_stats != numbers:
+                failed += 1
+                print(f"FAIL {stats_path.name}\n  expected {json.dumps(wanted_stats)}\n  got      {json.dumps(numbers)}",
+                      file=stdout)
+                continue
         # A sample's expected moment names its rule, kind and label, and its clip length when that matters.
         wanted = [item if isinstance(item, dict) else {} for item in expected] if isinstance(expected, list) else []
         got = [{key: item[key] for key in ("rule", "kind", "label", "seconds") if key in want or key != "seconds"}

@@ -689,6 +689,31 @@ ShellRoot {
                 root.settle(saved.requestId);
                 wait(50);
 
+                // The interface language is a picker that holds any number of catalogs: the button
+                // says what Auto resolves to, the list opens with Auto and English, a pick saves.
+                const languageField = root.findNamed(page, "settings-field-language");
+                const languagePicker = languageField ? languageField.controlItem : null;
+                root.check("language-picker-shows-auto", languagePicker !== null && languagePicker.faceLabel === "Auto · English",
+                    languagePicker ? languagePicker.faceLabel : "no picker");
+                if (languagePicker) languagePicker.toggle();
+                wait(200);
+                root.check("language-picker-lists-choices", languagePicker !== null && languagePicker.popup.opened === true
+                    && languagePicker.shown.length === 2 && languagePicker.shown[0].value === "auto" && languagePicker.shown[1].value === "en",
+                    languagePicker ? languagePicker.popup.opened + "/" + languagePicker.shown.length : "no picker");
+                if (languagePicker) languagePicker.choose("en");
+                wait(100);
+                saved = root.lastSave();
+                root.check("language-pick-saves-interface", languagePicker !== null && languagePicker.popup.opened === false
+                    && saved !== null && saved.name === "interface" && saved.document.language === "en",
+                    saved ? JSON.stringify(saved.document.language) : "no save");
+                if (saved) root.settle(saved.requestId);
+                wait(50);
+                if (languageField) languageField.change("auto");
+                saved = root.lastSave();
+                if (saved) root.settle(saved.requestId);
+                wait(50);
+                root.check("help-translate-row-renders", root.findNamed(page, "settings-action-helpTranslate") !== null);
+
                 // Notification popups save into the interface document.
                 controller.openPage("notifications");
                 wait(200);
