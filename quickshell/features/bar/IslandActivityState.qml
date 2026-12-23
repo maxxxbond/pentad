@@ -5,6 +5,7 @@ import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/island-activities.mjs' as IslandLogic
 import '../../logic/tool-feedback.mjs' as Feedback
 import '../../logic/jobs.mjs' as JobsLogic
+import '../../logic/wifi-code.mjs' as WifiCode
 
 Scope {
     id: root
@@ -144,6 +145,8 @@ Scope {
     }
     // A capture tool at work after its area was chosen, then its result for a moment (logic/tool-feedback.mjs).
     readonly property string toolWorking: !!desktopState && desktopState.kind === 'ready' ? desktopState.value.toolWorking || '' : ''
+    // A network from a scanned Wi-Fi code being joined after the island was pressed.
+    property string joiningWifi: ''
     // New colours on their way: a wallpaper sampled for its accent, the theme being saved, a recoloured
     // wallpaper being made, the surfaces taking their pictures before the fade. A fast machine is done
     // before the island would move, so only a change that lasts shows.
@@ -166,6 +169,16 @@ Scope {
             root.showTransient(IslandLogic.toolResultEvent(Feedback.feedbackFor(kind, result, root.text, root.plural)));
         }
     }
+    // A long screenshot while it is taken; its failures come back as a passing result.
+    readonly property var longCapture: services.longCapture && services.longCapture.busy
+        ? { phase: services.longCapture.phase, height: services.longCapture.pictureHeight, misses: services.longCapture.misses } : null
+    Connections {
+        target: root.services.longCapture || null
+        ignoreUnknownSignals: true
+        function onFinished(result) {
+            root.showTransient(IslandLogic.toolResultEvent(Feedback.feedbackFor('long', result, root.text, root.plural)));
+        }
+    }
     Connections {
         target: root.services.screenshot || null
         ignoreUnknownSignals: true
@@ -178,9 +191,9 @@ Scope {
     // Build the processes once per island. Only a recording needs the clock here; passing notices
     // and widget placement affect the compact island, not the processes published to the panel.
     readonly property var panelActivities: IslandLogic.islandProcesses({ now: recording ? activityNow : 0,
-        recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
+        recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking || (joiningWifi ? 'wifi-join' : ''), recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
-        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports })
+        downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports, longCapture: longCapture })
     readonly property var liveActivities: IslandLogic.compactIslandActivities(panelActivities, transientActivity, activityNow, kindsElsewhere)
     function publishProcesses() {
         if (services.activity && services.activity.processes !== undefined)
@@ -211,6 +224,17 @@ Scope {
         onTriggered: root.activityNow = Date.now()
     }
 
+    function joinWifi(code) {
+        transientActivity = null;
+        joiningWifi = code.ssid;
+        services.network.connectCode(code, function(result) {
+            root.joiningWifi = '';
+            root.showTransient(IslandLogic.toolResultEvent(result.ok
+                ? { tone: 'success', title: root.text('Connected to {name}', { name: code.ssid }), detail: '' }
+                : { tone: 'error', title: root.text(WifiCode.wifiConnectProblem(result.reason)), detail: code.ssid }));
+        });
+    }
+
     function cycleGames(offset) {
         gameMode.cycle(offset);
     }
@@ -219,6 +243,7 @@ Scope {
         const kind = activity ? activity.kind : '';
         if (kind === 'recording' && gameRecording && !areaRecording) gameCapture.toggleRecording();
         else if (kind === 'recording' && services.desktop) services.desktop.command('record');
+        else if (kind === 'long-capture' && services.longCapture) services.longCapture.finish();
         else if ((kind === 'focus' || kind === 'focus-break') && focusSessions) focusSessions.stop();
         else if (kind === 'game' && gameMode) gameMode.resume();
         // The link was checked to be https on a known meeting host (logic/meetings.mjs).
@@ -227,6 +252,7 @@ Scope {
         else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
         else if (kind === 'game-week' && gameHub) { transientActivity = null; gameHub.showWeek(); }
         else if (kind === 'game-friends' && gameHub) { transientActivity = null; gameHub.openFriend(activity.id); }
+        else if (IslandLogic.joinableWifi(activity) && services.network && !joiningWifi) joinWifi(IslandLogic.joinableWifi(activity));
         else if (IslandLogic.editablePath(activity) && gameCapture) editClip(IslandLogic.editablePath(activity));
         else if (IslandLogic.openablePath(activity)) openFile(IslandLogic.openablePath(activity));
         else if (IslandLogic.opensActivity(activity)) openActivity();

@@ -16,7 +16,8 @@ Item {
         services.audio ? services.audio.state : null)
     readonly property var dots: PrivacyLogic.privacyDots(usage)
     readonly property bool active: dots.length > 0
-    readonly property string hint: PrivacyLogic.privacyHint(usage, root.text)
+    readonly property string hint: PrivacyLogic.privacyHint(usage, root.text,
+        services.hyprland ? services.hyprland.shareHiddenWindows || [] : [])
     signal menuRequested(Item anchor)
 
     function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }

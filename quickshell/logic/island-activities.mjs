@@ -77,7 +77,7 @@ export function transientMs(event) {
   if (event && event.kind === 'game-reminder') return REMINDER_MS;
   if (event && (event.kind === 'game-summary' || event.kind === 'game-week')) return SUMMARY_MS;
   if (event && event.kind === 'game-friends') return REMINDER_MS;
-  return event && event.kind === 'tool-result' && event.path ? FILE_RESULT_MS : TRANSIENT_MS;
+  return event && event.kind === 'tool-result' && (event.path || event.wifi) ? FILE_RESULT_MS : TRANSIENT_MS;
 }
 
 // Game mode's play time reminder ('break' or 'late') after `played` seconds of play.
@@ -135,6 +135,12 @@ export function toolResultEvent(feedback, source = '') {
     event.path = String(feedback.path);
     if (feedback.edit === true) event.edit = true;
   }
+  // A scanned Wi-Fi code (logic/wifi-code.mjs): pressing the island joins that network.
+  if (feedback.wifi && event.tone === 'success' && typeof feedback.wifi.ssid === 'string') {
+    const wifi = feedback.wifi;
+    event.wifi = { ssid: wifi.ssid, security: String(wifi.security || ''), password: String(wifi.password || ''),
+      hidden: wifi.hidden === true };
+  }
   return source ? Object.assign(event, { source: String(source) }) : event;
 }
 
@@ -146,6 +152,11 @@ export function openablePath(activity) {
 // A saved clip or game recording, which the island opens in the clip editor rather than a player.
 export function editablePath(activity) {
   return openablePath(activity) && activity.edit === true ? activity.path : '';
+}
+
+// The Wi-Fi network a pressed result joins ({ ssid, security, password, hidden }), or null.
+export function joinableWifi(activity) {
+  return !!activity && activity.kind === 'tool-result' && activity.wifi && activity.wifi.ssid ? activity.wifi : null;
 }
 
 // Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity feed.
@@ -163,7 +174,7 @@ export function opensActivity(activity) {
 // leaves the island to the player or the idle logo.
 export function islandProcesses({ now = 0, recording = false, recordingSince = 0, recordingSource = 'screen', recordingAudio = '', tool = '',
   recoloring = false, screenShare = false, meeting = null, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
-  downloads = null, reports = [] } = {}) {
+  downloads = null, reports = [], longCapture = null } = {}) {
   const list = [];
   // A game that crashed or stuttered (logic/game-diagnostics.mjs reportCards), until it is dismissed.
   for (const card of Array.isArray(reports) ? reports : [])
@@ -174,6 +185,10 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
     list.push({ kind: 'recording', elapsedSeconds: elapsed, source: recordingSource === 'game' ? 'game' : 'screen',
       audio: ['system', 'microphone', 'both', 'none'].includes(recordingAudio) ? recordingAudio : '' });
   }
+  // A long screenshot being taken while the area scrolls, or stitched (services/LongCapture.qml).
+  if (longCapture && (longCapture.phase === 'capturing' || longCapture.phase === 'stitching'))
+    list.push({ kind: 'long-capture', stitching: longCapture.phase === 'stitching',
+      height: Math.max(0, Math.floor(Number(longCapture.height) || 0)), misses: Math.max(0, Math.floor(Number(longCapture.misses) || 0)) });
   if (tool) list.push({ kind: 'tool', tool: String(tool) });
   if (recoloring) list.push({ kind: 'recolor' });
   if (screenShare) list.push({ kind: 'screen-share' });
@@ -401,6 +416,7 @@ function capsuleText(activity, view, text) {
     case 'downloads':
     case 'file-jobs':
     case 'tool-result': return join([view.title, view.detail]);
+    case 'long-capture': return view.detail;
     case 'tool':
     case 'recolor': return view.title;
     default: return '';
@@ -513,11 +529,18 @@ function describe(activity, text, plural) {
       return { icon: deviceIcon(activity.deviceKind, activity.label), tone: 'text',
         title: activity.label || text('Bluetooth device'),
         detail: activity.battery === null ? text('Connected') : `${activity.battery}%` };
+    case 'long-capture':
+      if (activity.stitching) return { icon: 'activity/sync', tone: 'text', busy: true, title: text('Stitching…'), detail: '' };
+      return { icon: 'swap-vert', tone: 'accent', title: text('Scroll to capture'),
+        detail: activity.misses > 0 ? text('Scroll slower') : activity.height > 0 ? text('{height} px', { height: activity.height }) : text('Scroll down slowly'),
+        hoverIcon: 'activity/stop-circle', hoverTitle: text('Finish') };
     case 'tool':
       return { icon: 'activity/sync', tone: 'text', busy: true, title: workingTitle(activity.tool, text), detail: '' };
     case 'recolor':
       return { icon: 'tools/palette', tone: 'text', busy: true, title: text('Applying colors'), detail: '' };
     case 'tool-result':
+      if (activity.wifi) return { icon: 'wifi', tone: activity.tone, title: activity.title, detail: activity.detail,
+        hoverIcon: 'wifi', hoverTitle: text('Connect') };
       return activity.path
         ? { icon: 'activity/check-circle', tone: activity.tone, title: activity.title, detail: activity.detail,
           hoverIcon: activity.edit ? 'tools/content-cut' : 'media/play-arrow', hoverTitle: activity.edit ? text('Edit') : /\.(png|jpe?g|webp)$/i.test(activity.path) ? text('Open') : text('Play') }
