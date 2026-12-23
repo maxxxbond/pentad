@@ -1,0 +1,47 @@
+# Temporary: renders the layout fixtures headless and keeps their pictures. Not for merging.
+name: Screens
+on:
+  push:
+    branches: [ci/screens-layout]
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 20
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa ttf-dejavu papirus-icon-theme
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install Pentad Quickshell
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          sh packaging/pacman/install.sh --yes
+      - name: Render fixtures
+        shell: bash
+        run: |
+          set +e
+          out="$PWD/out"; install -d -m 777 "$out"
+          scratch=$(mktemp -d); chmod 755 "$scratch"; install -d -m 755 "$scratch/bin"
+          install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
+          chmod -R a+rX "$PWD"
+          for s in layout-edit settings-window; do
+            for a in dark light; do
+              timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+                node scripts/test-quickshell-headless.mjs --scenario $s --report "$out/$s-$a.json" --appearance $a
+              echo "$s $a exit $?"
+            done
+          done
+          ls -la "$out"
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: out/

@@ -450,6 +450,11 @@ ShellRoot {
                     studioEntry.activated();
                 wait(100);
                 root.check("layout-studio-choice-shows-card", studio !== null && root.findNamed(studio, "layout-studio-card") !== null);
+                if (studio && root.captureBase !== "")
+                    studio.grabToImage(function (result) { result.saveToFile(root.captureBase + ".studio.png"); });
+                wait(300);
+                root.grab(".widgets-page.png");
+                wait(300);
                 if (studioEntry)
                     studioEntry.activated();
                 wait(50);

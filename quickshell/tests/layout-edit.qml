@@ -242,6 +242,11 @@ ShellRoot {
                 root.check("tap-chooses-the-widget", !!view.selected && view.selected.instanceId === "a", JSON.stringify(view.selected));
                 const card = root.findNamed(view, "layout-edit-card");
                 root.check("chosen-widget-shows-its-card", !!card && card.visible && card.instanceId === "a", card ? card.instanceId : "none");
+                view.grabToImage(function (result) {
+                    const artifact = Quickshell.env("PENTAD_ARTIFACT_PATH");
+                    if (artifact)
+                        result.saveToFile(artifact + ".card.png");
+                });
                 // Keep one save in flight, then queue a second edit and destroy the view with Done.
                 fake.config.delayed = true;
                 view.store(Presets.savePreset(view.layout, view.catalog, "First"));
