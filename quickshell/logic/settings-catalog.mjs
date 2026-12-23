@@ -223,8 +223,11 @@ export const pages = [
     keywords: ['gamepad', 'controller', 'joystick', 'keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
       'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock', 'gesture', 'gestures', 'swipe', 'three fingers'],
     sections: [
-      { id: 'keyboard', label: 'Keyboard', items: [
-        { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard' },
+      { id: 'keyboard', label: 'Keyboard layouts', items: [
+        { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard layouts' },
+      ] },
+      { id: 'typing', label: 'Typing', items: [
+        { key: 'inputTyping', kind: 'text', control: 'panel', panel: 'input-typing', label: 'Typing' },
       ] },
       { id: 'mouse', label: 'Mouse', items: [
         { key: 'inputMouse', kind: 'text', control: 'panel', panel: 'input-mouse', label: 'Mouse' },
