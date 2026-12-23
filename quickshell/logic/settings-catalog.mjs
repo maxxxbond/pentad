@@ -551,6 +551,10 @@ export const pages = [
     sections: [
       { id: 'general', label: 'General', items: [
         toggle('dnd', 'notifications', 'dnd', 'Do not disturb', false),
+        { key: 'dndMode', kind: 'select', control: 'segmented', document: 'interface', path: 'dndMode', default: 'important',
+          label: 'While Do not disturb is on', keywords: ['do not disturb', 'dnd', 'important', 'silence', 'off', 'mute all'],
+          options: [opt('important', 'Only important'), opt('all', 'Nothing')],
+          help: 'Only important lets important apps, people and calls through, and critical alerts. Nothing keeps every popup away; all of them still wait in the notification center.' },
       ] },
       { id: 'popups', label: 'Popups', items: [
         { key: 'notificationStyle', kind: 'select', control: 'cards', document: 'interface', path: 'notificationStyle', default: 'toast',
@@ -592,12 +596,13 @@ export const pages = [
           keywords: ['screen time', 'usage', 'wellbeing', 'statistics', 'apps'],
           help: 'How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.' }),
       ] },
-      { id: 'important', label: 'Important', items: [
+      { id: 'apps', label: 'Levels', items: [
+        { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Apps',
+          keywords: ['level', 'levels', 'important', 'normal', 'quiet', 'off', 'app', 'apps'] },
+      ] },
+      { id: 'important', label: 'Always important', items: [
         { key: 'importantNotifications', kind: 'text', control: 'panel', panel: 'important-notifications', label: 'Important',
           keywords: ['important', 'priority', 'people', 'favourite', 'words', 'keywords', 'light', 'notch', 'calls', 'urgent'] },
-      ] },
-      { id: 'apps', label: 'Apps', items: [
-        { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Apps' },
       ] },
     ],
   },
@@ -619,10 +624,10 @@ export const pages = [
           help: 'The game moves to a Play space, so the windows it covered stay on their workspace. Closing the game brings that workspace back.' }),
         toggle('gameHoldNotifications', 'interface', 'gameHoldNotifications', 'Hold notifications', true, {
           keywords: ['do not disturb', 'dnd', 'popup', 'quiet'], visibleWhen: { key: 'gameMode', equals: true },
-          help: 'Popups wait while you play. When the game closes, the island says what you missed. Critical notifications still appear, and so do apps set to Always show in Notifications.' }),
+          help: 'Popups wait while you play. When the game closes, the island says what you missed. Critical notifications still appear, and so do important ones (Notifications → Levels).' }),
         toggle('gameCallsThrough', 'interface', 'gameCallsThrough', 'Let calls through', true, {
           keywords: ['call', 'phone', 'ring', 'do not disturb', 'dnd', 'popup'], visibleWhen: { key: 'gameHoldNotifications', equals: true },
-          help: 'A notification that says it is a call shows at once, also during automatic Do not disturb. Apps that do not mark their calls can be set to Always show in Notifications.' }),
+          help: 'A notification that says it is a call shows at once, also during automatic Do not disturb. Apps that do not mark their calls can be set to Important in Notifications → Levels.' }),
         toggle('gameKeepAwake', 'interface', 'gameKeepAwake', 'Keep the screen awake', true, {
           keywords: ['idle', 'sleep', 'lock', 'dim', 'gamepad'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'The screen does not dim or lock while you play with a gamepad.' }),

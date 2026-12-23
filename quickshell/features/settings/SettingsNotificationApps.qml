@@ -6,9 +6,10 @@ import qs.theme
 import "../../logic/notification-focus.mjs" as Focus
 import "../../logic/important.mjs" as Important
 
-// Settings → Notifications → Applications: one row per app that has sent a notification (or has a
-// rule), each with Show, Always show (also during games and automatic Do not disturb), Quiet (center
-// only, no popup) or Off (dropped). A choice is stored in
+// Settings → Notifications → Apps: the four levels as tiles on top, each with how many apps sit there
+// (a press shows only those apps), and one face per app that has sent a notification (or has a rule),
+// each at Important (in the corner, also during games and Do not disturb), Normal (drops out of the
+// island when the screen allows), Quiet (center only, no popup) or Off (dropped). A choice is stored in
 // interface.notificationRules through the settings controller, so it is validated and can be undone
 // like any other setting. The same menu puts the app on the important list
 // (interface.importantNotifications), so its notifications light the notch until seen.
@@ -18,25 +19,37 @@ Item {
     readonly property var documents: services.config ? services.config.documents : ({})
     readonly property var rules: documents.interface && documents.interface.notificationRules ? documents.interface.notificationRules : ({})
     readonly property var history: services.notifications && services.notifications.state ? services.notifications.state.history || [] : []
-    readonly property var apps: Focus.knownApps(history, rules)
+    readonly property var allApps: Focus.knownApps(history, rules)
+    readonly property var counts: Focus.levelCounts(allApps)
+    // The level whose tile is pressed, or '' for every app.
+    property string levelFilter: ""
+    readonly property var apps: levelFilter === "" ? allApps : allApps.filter(function (app) {
+        return Focus.levelOfRule(app.rule) === root.levelFilter;
+    })
+    readonly property var levelTiles: [
+        { level: "important", label: t("Important", { context: "notification level" }), hint: t("In the corner, also during games and Do not disturb") },
+        { level: "normal", label: t("Normal", { context: "notification level" }), hint: t("Drop out of the island when nothing keeps them quiet") },
+        { level: "quiet", label: t("Quiet", { context: "notification level" }), hint: t("Only in the notification center") },
+        { level: "off", label: t("Off", { context: "notification level" }), hint: t("Never arrive") }
+    ]
     readonly property var importantStored: documents.interface ? documents.interface.importantNotifications : undefined
     readonly property var important: Important.importantSettings(documents.interface || ({}))
     readonly property var choices: [
         {
-            value: "show",
-            label: t("Show")
+            value: "through",
+            label: t("Important", { context: "notification level" })
         },
         {
-            value: "through",
-            label: t("Always show")
+            value: "show",
+            label: t("Normal", { context: "notification level" })
         },
         {
             value: "quiet",
-            label: t("Quiet")
+            label: t("Quiet", { context: "notification level" })
         },
         {
             value: "off",
-            label: t("Off")
+            label: t("Off", { context: "notification level" })
         }
     ]
     readonly property var item: ({
@@ -72,7 +85,7 @@ Item {
 
     // What each rule does, in a few words under the app's name.
     function statusText(rule) {
-        return rule === "through" ? t("Always shows") : rule === "quiet" ? t("Center only") : rule === "off" ? t("Off") : t("Shows popups");
+        return rule === "through" ? t("In the corner, always") : rule === "quiet" ? t("Center only") : rule === "off" ? t("Off") : t("From the island");
     }
     function statusIcon(rule) {
         const path = rule === "through" ? "material/activity/notifications-active" : rule === "quiet" ? "material/visibility-off"
@@ -243,11 +256,86 @@ Item {
         id: rows
         objectName: "settings-section-fields"
         width: parent.width
+        // The four levels: how many apps sit at each, and what the level does. A press shows only its
+        // apps; a second press shows them all again.
+        Item {
+            objectName: "settings-notification-levels"
+            visible: root.allApps.length > 0
+            width: rows.width
+            height: levelGrid.implicitHeight + Metrics.space3
+            Grid {
+                id: levelGrid
+                readonly property real tileWidth: (width - spacing * (columns - 1)) / columns
+                x: Metrics.space5
+                y: Metrics.space3
+                width: parent.width - 2 * Metrics.space5
+                columns: width >= Metrics.space6 * 16 ? 4 : 2
+                spacing: Metrics.space2
+                layoutDirection: LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
+                Repeater {
+                    model: root.levelTiles
+                    delegate: AbstractButton {
+                        id: tile
+                        required property var modelData
+                        readonly property bool chosen: root.levelFilter === modelData.level
+                        objectName: "settings-notification-level-" + modelData.level
+                        width: levelGrid.tileWidth
+                        height: tileColumn.implicitHeight + 2 * Metrics.space3
+                        checkable: false
+                        Accessible.role: Accessible.Button
+                        Accessible.name: root.t("{level}: {count}", { level: modelData.label, count: root.counts[modelData.level] })
+                        Accessible.description: modelData.hint
+                        Accessible.checkable: true
+                        Accessible.checked: chosen
+                        onClicked: root.levelFilter = chosen ? "" : modelData.level
+                        background: ContinuousSurface {
+                            extent: Metrics.radiusCard
+                            fill: tile.chosen ? Theme.tokens.layerSelected : tile.hovered ? Theme.tokens.layerHover : Theme.tokens.layerWash
+                            edge: tile.visualFocus ? Theme.tokens.accent : "transparent"
+                            edgeWidth: Metrics.focusRing
+                        }
+                        contentItem: Item {
+                            Column {
+                                id: tileColumn
+                                x: Metrics.space3
+                                y: Metrics.space3
+                                width: tile.width - 2 * Metrics.space3
+                                spacing: Metrics.space1
+                                PentadText {
+                                    text: String(root.counts[tile.modelData.level])
+                                    textFormat: Text.PlainText
+                                    role: "title"
+                                    font.weight: Font.DemiBold
+                                    font.features: { "tnum": 1 }
+                                    color: tile.modelData.level === "important" ? Theme.tokens.accent : Theme.tokens.text
+                                }
+                                PentadText {
+                                    width: parent.width
+                                    text: tile.modelData.label
+                                    textFormat: Text.PlainText
+                                    font.weight: Font.Medium
+                                    color: Theme.tokens.text
+                                    elide: Text.ElideRight
+                                }
+                                PentadText {
+                                    width: parent.width
+                                    text: tile.modelData.hint
+                                    textFormat: Text.PlainText
+                                    role: "caption"
+                                    color: Theme.tokens.textMuted
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         SettingsRow {
             visible: root.apps.length === 0
             width: rows.width
-            label: root.t("No apps yet")
-            helpText: root.t("Apps appear here after they send a notification.")
+            label: root.levelFilter === "" ? root.t("No apps yet") : root.t("No apps at this level")
+            helpText: root.levelFilter === "" ? root.t("Apps appear here after they send a notification.") : root.t("Press the tile again to see every app.")
         }
         // One face per app: its icon, its name and what its notifications do. Press a face to change it.
         Item {
@@ -366,7 +454,7 @@ Item {
                                 }
                                 MenuChoice {
                                     objectName: "settings-notification-choice-important"
-                                    text: root.t("Important")
+                                    text: root.t("Light the notch")
                                     textX: face.disc + 2 * Metrics.space2
                                     glyphCentre: Metrics.space2 + face.disc / 2
                                     hint: root.t("Lights the notch until seen")
