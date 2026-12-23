@@ -120,14 +120,6 @@ export function passesDnd(record) {
   return isObject(record) && (record.through === true || record.urgency === 'critical');
 }
 
-// Where a popup shows: important and critical ones in the corner under the bar, where they stay in
-// sight; every other one drops out of the island (logic/island-activities.mjs noticeActivity). The
-// shell's own summary card is not a notification of an app and goes to the island too.
-export function noticePlace(record) {
-  if (!isObject(record)) return 'corner';
-  return passesDnd(record) ? 'corner' : 'island';
-}
-
 export function createNotificationController(sessionId, scheduler, effects) {
   let state = Object.assign({}, EMPTY_STATE);
   let summaryEnabled = true;
@@ -455,10 +447,6 @@ export function createNotificationController(sessionId, scheduler, effects) {
       presented.add(key);
       if (record && record.urgency !== 'critical' && !hovered.has(key) && remaining.has(key) && !timers.has(key))
         timeout(key, remaining.get(key));
-    },
-    // Takes a popup off the screen and leaves it in the center (the island card's Close).
-    hide: function(key) {
-      if (retirePopup(key, 2)) publish();
     },
     setHovered: function(key, isHovered) {
       if (isHovered) {

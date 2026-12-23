@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNotificationController, parseNotificationArchive, groupNotifications, routeNotifications,
   notificationButtons, hasDefaultAction, findNotificationWindow, formatNotificationTime, popupPolicy,
-  notificationPopupFrame, notificationText, isNotice, offersOpen, heldSummary, noticePlace, passesDnd } from '../../quickshell/logic/notifications.mjs';
+  notificationPopupFrame, notificationText, isNotice, offersOpen, heldSummary, passesDnd } from '../../quickshell/logic/notifications.mjs';
 
 function harness() {
   let wall = 1000, mono = 0, next = 1;
@@ -544,16 +544,12 @@ test('Do not disturb lets important and critical popups through, or nothing in i
   assert.ok(controller.read().history.some(record => record.title === 'Later important'), 'it still reaches the center');
 });
 
-test('important and critical popups show in the corner, the rest drop out of the island', () => {
-  assert.equal(noticePlace({ through: true }), 'corner');
-  assert.equal(noticePlace({ urgency: 'critical' }), 'corner');
-  assert.equal(noticePlace({ urgency: 'normal' }), 'island');
-  assert.equal(noticePlace(null), 'corner');
+test('important and critical popups pass Do not disturb', () => {
   assert.equal(passesDnd({ through: true }), true);
   assert.equal(passesDnd({ urgency: 'low' }), false);
 });
 
-test('an important popup shown during Do not disturb still times out, and hide keeps it in the center', () => {
+test('an important popup shown during Do not disturb still times out', () => {
   const { controller, notify, advance } = harness();
   controller.setDnd(true);
   notify({ title: 'Important', rule: 'through' });
@@ -561,10 +557,4 @@ test('an important popup shown during Do not disturb still times out, and hide k
   controller.setPresented(key, true);
   advance(60000);
   assert.equal(controller.read().popups.length, 0, 'its timer ran');
-  controller.setDnd(false);
-  notify({ title: 'Normal' });
-  const shown = controller.read().popups[0].key;
-  controller.hide(shown);
-  assert.equal(controller.read().popups.length, 0);
-  assert.ok(controller.read().history.some(record => record.key === shown), 'still in the center');
 });

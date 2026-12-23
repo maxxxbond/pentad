@@ -186,7 +186,6 @@ QtObject {
     }
     function dismiss(key) { if (controller) controller.dismiss(key); }
     // Off the screen, still in the center.
-    function hide(key) { if (controller) controller.hide(key); }
     function clearGroup(groupKey) { if (controller) controller.clearGroup(groupKey); }
     function clearAll() { if (controller) controller.clearAll(); }
     function invoke(key, actionKey) { return controller ? controller.invoke(key, actionKey) : false; }

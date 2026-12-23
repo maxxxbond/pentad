@@ -5,8 +5,6 @@ import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/island-activities.mjs' as IslandLogic
 import '../../logic/tool-feedback.mjs' as Feedback
 import '../../logic/jobs.mjs' as JobsLogic
-import '../../logic/notifications.mjs' as NoticeLogic
-import '../../logic/workspaces.mjs' as Workspaces
 
 Scope {
     id: root
@@ -183,71 +181,7 @@ Scope {
         recording: recording, recordingSince: recordingSince, recordingSource: recordingSource, recordingAudio: recordingAudio, tool: toolWorking, recoloring: recoloring, screenShare: screenShare, meeting: meeting,
         focus: focusActivity, game: gameActivity, missed: missedActivity, timerVisible: timerRunning, timer: timerState, fileJobs: fileJobs, jobs: jobsActivity,
         downloads: gameHub ? gameHub.downloadActivity : null, reports: gameReports })
-    readonly property var liveActivities: IslandLogic.compactIslandActivities(panelActivities, transientActivity, activityNow, kindsElsewhere, noticeActivity)
-
-    // Notifications that drop out of the island (logic/notifications.mjs noticePlace), on the output the
-    // corner would have shown them on. While this island takes them (`takesNotices`, set by LiveIsland
-    // while it is on screen) the corner leaves them out (NotificationPopupHost).
-    property bool takesNotices: false
-    readonly property var notifications: services.notifications || null
-    readonly property var noticeOutputs: services.hyprland && services.hyprland.state.kind === 'ready'
-        ? services.hyprland.state.value.outputs.map(function (output) { return { id: output.name, name: output.name }; }) : []
-    readonly property string noticeFocus: {
-        const focused = services.hyprland ? Workspaces.focusedOutput(services.hyprland.state) : null;
-        return focused ? focused.name : '';
-    }
-    property var noticeRoutes: ({})
-    function refreshNoticeRoutes() {
-        if (!notifications) return;
-        const records = (notifications.state.popups || []).filter(function (record) { return NoticeLogic.noticePlace(record) === 'island'; });
-        const previous = new Map(Object.keys(noticeRoutes).map(function (key) { return [key, noticeRoutes[key]]; }));
-        const next = {};
-        NoticeLogic.routeNotifications(records, noticeOutputs, noticeFocus, previous).forEach(function (output, key) { next[key] = output; });
-        noticeRoutes = next;
-    }
-    Connections {
-        target: root.notifications
-        ignoreUnknownSignals: true
-        function onStateChanged() { root.refreshNoticeRoutes(); }
-    }
-    onNoticeOutputsChanged: refreshNoticeRoutes()
-    Component.onCompleted: refreshNoticeRoutes()
-    readonly property var noticeRecords: takesNotices && notifications ? (notifications.state.popups || []).filter(function (record) {
-        return NoticeLogic.noticePlace(record) === 'island' && root.noticeRoutes[record.key] === root.outputId;
-    }) : []
-    readonly property var noticeActivity: IslandLogic.noticeActivity(noticeRecords)
-    // A popup's timer starts once it is on screen; the island shows what it takes at once.
-    onNoticeActivityChanged: {
-        if (!notifications || !noticeActivity) return;
-        for (const key of noticeActivity.keys) notifications.setPresented(key, true);
-        if (noticeHeld) holdNotices();
-    }
-    // The pointer on the island or its card, or a reply being typed, holds the notifications shown.
-    property bool noticeHeld: false
-    property var heldKeys: []
-    onNoticeHeldChanged: holdNotices()
-    function holdNotices() {
-        if (!notifications) return;
-        const keys = noticeHeld && noticeActivity ? noticeActivity.keys : [];
-        for (const key of heldKeys) if (keys.indexOf(key) < 0) notifications.setHovered(key, false);
-        for (const key of keys) notifications.setHovered(key, true);
-        heldKeys = keys;
-    }
-    function noticeAction(activity, id, reply) {
-        if (!notifications || !activity) return false;
-        if (id === 'dismiss') {
-            for (const key of activity.keys) notifications.hide(key);
-            return true;
-        }
-        if (id === 'send' && activity.kind === 'notice') return notifications.reply(activity.key, reply);
-        if (id === 'primary' && activity.kind === 'notice') {
-            const record = (notifications.state.popups || []).find(function (item) { return item.key === activity.key; });
-            if (record && activity.opens && notifications.invoke(activity.key, 'default')) return true;
-            if (services.popups) services.popups.open('right', outputId);
-            return true;
-        }
-        return false;
-    }
+    readonly property var liveActivities: IslandLogic.compactIslandActivities(panelActivities, transientActivity, activityNow, kindsElsewhere)
     function publishProcesses() {
         if (services.activity && services.activity.processes !== undefined)
             services.activity.processes = panelActivities;
@@ -268,12 +202,7 @@ Scope {
     Timer {
         id: transientEnd
         interval: IslandLogic.TRANSIENT_MS
-        onTriggered: {
-            // A card under the pointer stays; it goes a moment after the pointer leaves.
-            if (root.noticeHeld) { interval = IslandLogic.TRANSIENT_MS / 2; restart(); return; }
-            root.transientActivity = null;
-            root.activityNow = Date.now();
-        }
+        onTriggered: { root.transientActivity = null; root.activityNow = Date.now() }
     }
     Timer {
         interval: 1000
@@ -294,7 +223,6 @@ Scope {
         else if (kind === 'game' && gameMode) gameMode.resume();
         // The link was checked to be https on a known meeting host (logic/meetings.mjs).
         else if (kind === 'meeting' && meeting && meeting.link) Quickshell.execDetached(['xdg-open', meeting.link.url]);
-        else if (kind === 'notice' || kind === 'notices') { if (!noticeAction(activity, 'primary')) openMissed(); }
         else if (IslandLogic.opensNotifications(activity)) openMissed();
         else if (IslandLogic.opensCaptures(activity) && gameCapture) { transientActivity = null; gameCapture.openOverlay(''); }
         else if (kind === 'game-week' && gameHub) { transientActivity = null; gameHub.showWeek(); }

@@ -25,34 +25,7 @@ Item {
             || (!!root.sideActivity && root.sideActivity.kind === 'recording'))
         text: root.text
         plural: root.plural
-        takesNotices: root.takesNotices
-        noticeHeld: root.islandHovered || root.replying
         onTransientArrived: if (!Motion.reducedMotion && !root.holding) arrival.restart()
-    }
-    // While it is on screen the island takes the notifications that are not important: they drop out
-    // of it, and the corner under the bar shows only important ones (services.activity.noticeOutputs,
-    // read by NotificationPopupHost).
-    // A bar that hides (for a game, or by itself) leaves them to the corner, which stays in sight.
-    readonly property bool barMayHide: (!!services.gameMode && services.gameMode.barHiddenOn === outputId)
-        || services.config.documents.layout.barAutoHide === true
-    readonly property bool takesNotices: visible && outputId !== '' && !barMayHide
-    onTakesNoticesChanged: publishNotices(takesNotices)
-    function publishNotices(taking) {
-        if (!services.activity || services.activity.noticeOutputs === undefined || !outputId) return;
-        const next = Object.assign({}, services.activity.noticeOutputs);
-        if (taking) next[outputId] = true;
-        else delete next[outputId];
-        services.activity.noticeOutputs = next;
-    }
-    // A reply typed into the card: the card takes the keyboard until it is sent or put away.
-    property bool replying: false
-    onReplyingChanged: {
-        if (replying) {
-            if (!holding) { holding = true; heldSlots = liveSlots; }
-        } else if (!islandHovered) {
-            holding = false;
-            heldSlots = null;
-        }
     }
     readonly property var unseen: activityState.unseen
     readonly property alias panelActivities: activityState.panelActivities
@@ -72,11 +45,9 @@ Item {
     property var heldSlots: null
     property bool holding: false
     onIslandHoveredChanged: {
-        if (!islandHovered) hoverPart = '';
-        // A reply being typed keeps what the card shows, wherever the pointer goes.
-        if (replying) return;
         holding = islandHovered;
         heldSlots = islandHovered ? liveSlots : null;
+        if (!islandHovered) hoverPart = '';
     }
     // Nothing is held until heldSlots is set: between the two assignments above, holding is already true.
     readonly property bool changeWaiting: holding && heldSlots !== null && IslandLogic.slotsKey(liveSlots) !== IslandLogic.slotsKey(heldSlots)
@@ -211,10 +182,8 @@ Item {
     // hovering the compact island shows the activity in it. Karaoke owns the overhang while it runs.
     // The card belongs to the main island or to the bubble: the one under the pointer, else the one with
     // a passing event.
-    // A notification drops its card at once, like a passing event.
-    function passing(item) { return !!item && (item.until !== undefined || item.kind === 'notice' || item.kind === 'notices') }
-    readonly property bool transientShown: passing(activity)
-    readonly property bool sideTransient: passing(sideActivity)
+    readonly property bool transientShown: !!activity && activity.until !== undefined
+    readonly property bool sideTransient: !!sideActivity && sideActivity.until !== undefined
     // An activity the island says in full (a device that connected) needs no card.
     // Only an activity with something new to say or do grows a capsule; the rest stay in the bar.
     readonly property bool mainDrops: !!activityView && activityView.inline !== true && activityView.drops === true
@@ -237,7 +206,6 @@ Item {
         }
     }
     property string shownDropKey: ''
-    onShownDropChanged: if (!shownDrop) replying = false
     readonly property real dropProgress: dropProgressEase.value
     PentadEasedValue { id: dropProgressEase; to: root.dropView ? 1 : 0 }
     onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = ''; shownDropOwner = '' }
@@ -379,8 +347,8 @@ Item {
     onServicesChanged: sync()
     onConsumerIdChanged: sync()
     Connections { target: Theme; function onTokensChanged() { root.sync() } }
-    Component.onCompleted: { initialized = true; sync(); activityState.publishProcesses(); publishNotices(takesNotices); }
-    Component.onDestruction: { releaseAll(); publishNotices(false); }
+    Component.onCompleted: { initialized = true; sync(); activityState.publishProcesses(); }
+    Component.onDestruction: releaseAll()
     // Karaoke lines follow the playback clock every frame; otherwise a coarse tick is enough.
     FrameAnimation {
         running: root.visible && root.playing && root.expanded && !Theme.tokens.reducedMotion
@@ -781,25 +749,14 @@ Item {
         dropProgress: root.dropProgress
         visible: root.dropProgress > 0 && root.visible
         presentation: root.shownDrop
-        replying: root.replying
         onPressed: button => root.press(button, root.shownDropOwner)
         onWheelMoved: wheel => root.handleWheel(wheel, root.shownDropOwner)
         onActionRequested: id => root.cardAction(id)
-        onReplySent: message => root.cardAction('send', message)
-        onReplyClosed: root.replying = false
     }
-    // The card's buttons: its own action runs like a press on the island; Reply opens the field; the
-    // rest belong to the notifications (logic/island-activities.mjs cardOf).
-    function cardAction(id, message) {
-        const part = shownDropOwner;
-        const activity = part === 'side' ? sideActivity : root.activity;
-        if (id === 'reply') { replying = true; return; }
-        if (id === 'primary') { press(Qt.LeftButton, part, true); return; }
-        if (id === 'notifications') { activityState.openMissed(); return; }
-        if (id === 'send') {
-            if (activityState.noticeAction(activity, 'send', message)) replying = false;
-            return;
-        }
-        activityState.noticeAction(activity, id);
+    // The card's buttons: its own action runs like a press on the island; Notifications opens what
+    // waited (logic/island-activities.mjs cardOf).
+    function cardAction(id) {
+        if (id === 'notifications') activityState.openMissed();
+        else press(Qt.LeftButton, shownDropOwner, true);
     }
 }

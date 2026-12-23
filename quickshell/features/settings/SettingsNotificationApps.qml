@@ -27,9 +27,9 @@ Item {
         return Focus.levelOfRule(app.rule) === root.levelFilter;
     })
     readonly property var levelTiles: [
-        { level: "important", label: t("Important", { context: "notification level" }), hint: t("In the corner, also during games and Do not disturb") },
-        { level: "normal", label: t("Normal", { context: "notification level" }), hint: t("Drop out of the island when nothing keeps them quiet") },
-        { level: "quiet", label: t("Quiet", { context: "notification level" }), hint: t("Only in the notification center") },
+        { level: "important", label: t("Important", { context: "notification level" }), hint: t("Always pop up, also during games and Do not disturb") },
+        { level: "normal", label: t("Normal", { context: "notification level" }), hint: t("Pop up when nothing keeps them quiet") },
+        { level: "quiet", label: t("Quiet", { context: "notification level" }), hint: t("No popup, only in the notification list") },
         { level: "off", label: t("Off", { context: "notification level" }), hint: t("Never arrive") }
     ]
     readonly property var importantStored: documents.interface ? documents.interface.importantNotifications : undefined
@@ -85,7 +85,7 @@ Item {
 
     // What each rule does, in a few words under the app's name.
     function statusText(rule) {
-        return rule === "through" ? t("In the corner, always") : rule === "quiet" ? t("Center only") : rule === "off" ? t("Off") : t("From the island");
+        return rule === "through" ? t("Always") : rule === "quiet" ? t("List only") : rule === "off" ? t("Off") : t("Pop up");
     }
     function statusIcon(rule) {
         const path = rule === "through" ? "material/activity/notifications-active" : rule === "quiet" ? "material/visibility-off"

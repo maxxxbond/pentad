@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { noticeActivity, ACTION_MS, transientMs, kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandProcesses, compactIslandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { ACTION_MS, transientMs, kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandProcesses, compactIslandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -111,8 +111,8 @@ test('a tool at work shows a ring after a recording, and its result passes like 
   assert.equal(islandActivity({ now: 10, transient: transientFrom(event, 0), tool: 'ocr' }).kind, 'tool-result');
   assert.deepEqual(activityPresentation(event), { icon: 'activity/error', tone: 'error', title: 'No text found', detail: 'Try a larger area',
     value: '', action: '', rim: null, more: 'No text found · Try a larger area', drops: true,
-    card: { icon: 'activity/error', tone: 'error', title: 'No text found', meta: '', lines: ['Try a larger area'], rows: [],
-      primary: null, secondary: null, reply: false } });
+    card: { icon: 'activity/error', tone: 'error', title: 'No text found', meta: '', lines: ['Try a larger area'],
+      primary: null, secondary: null } });
   assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Text copied' })).icon, 'activity/check-circle');
   assert.equal(toolResultEvent(null), null);
 });
@@ -336,35 +336,6 @@ test('each place of the island has a name for screen readers', async () => {
   assert.equal(spokenName(null, { name: 'Firefox' }), 'Firefox');
   assert.equal(spokenName(null, null), 'Activity');
   assert.equal(spokenName(null, null, source => source === 'Activity' ? 'Активність' : source), 'Активність');
-});
-
-test('notifications for the island become one activity: a single one, or one row per app', () => {
-  assert.equal(noticeActivity([]), null);
-  const one = noticeActivity([{ key: 'a', app: 'Telegram', title: 'Olia', body: 'Home yet?', reply: { placeholder: '' }, actions: [], receivedAt: 1 }]);
-  assert.deepEqual(one, { kind: 'notice', key: 'a', keys: ['a'], app: 'Telegram', title: 'Olia', body: 'Home yet?', reply: true, opens: false, count: 1 });
-  const view = activityPresentation(one);
-  assert.equal(view.value, 'Olia');
-  assert.equal(view.card.title, 'Olia · Telegram');
-  assert.deepEqual(view.card.lines, ['Home yet?']);
-  assert.deepEqual([view.card.secondary.id, view.card.primary.id, view.card.reply], ['dismiss', 'reply', true]);
-  const many = noticeActivity([
-    { key: 'a', app: 'Telegram', title: 'Olia', body: 'Home yet?', receivedAt: 1 },
-    { key: 'b', app: 'Telegram', title: 'Max', body: 'Send the log', receivedAt: 3 },
-    { key: 'c', app: 'Discord', title: '#pentad', body: 'New PR', receivedAt: 2 },
-    { key: 'd', app: 'Mail', title: 'Termin', body: 'Friday', receivedAt: 0, repeat: 2 },
-    { key: 'e', app: 'Steam', title: 'Sale', body: 'Weekend', receivedAt: -1 },
-  ]);
-  assert.equal(many.kind, 'notices');
-  assert.equal(many.count, 6);
-  assert.deepEqual(many.groups.map(group => group.app), ['Telegram', 'Discord', 'Mail', 'Steam']);
-  assert.deepEqual(many.groups[0], { app: 'Telegram', names: ['Max', 'Olia'], body: 'Send the log', count: 2 });
-  const list = activityPresentation(many);
-  assert.equal(list.value, '6');
-  assert.equal(list.card.rows.length, 3);
-  assert.deepEqual(list.card.rows[0], { title: 'Max, Olia', text: 'Send the log', count: 2 });
-  assert.deepEqual(list.card.lines, ['1 more app']);
-  assert.deepEqual([list.card.secondary.id, list.card.primary.label], ['dismiss', 'Show all']);
-  assert.equal(islandActivities({ notice: one, recording: true })[0].kind, 'notice', 'a notification comes first');
 });
 
 test('the summary after a game carries what waited during it, and the card waits longer when it has buttons', () => {
