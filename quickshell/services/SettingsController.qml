@@ -171,11 +171,16 @@ QtObject {
         open = false;
     }
 
-    // Opens the layout editor on the focused screen; the Settings window steps aside for it.
-    function openLayoutEdit() {
+    // The layout's write queue and Undo, made on first use (the editor or `pentad layout`).
+    function layoutSession() {
         if (!_layoutEditSession)
             _layoutEditSession = layoutSessionFactory.createObject(root);
-        if (!_layoutEditSession)
+        return _layoutEditSession;
+    }
+
+    // Opens the layout editor on the focused screen; the Settings window steps aside for it.
+    function openLayoutEdit() {
+        if (!layoutSession())
             return false;
         close();
         layoutEditOpen = true;

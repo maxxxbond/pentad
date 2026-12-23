@@ -3,6 +3,7 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 import "../services"
+import '../logic/layout-ops.mjs' as LayoutOps
 import '../logic/organizer.mjs' as OrganizerLogic
 import '../logic/workspace-super.mjs' as WorkspaceSuper
 import '../logic/workspaces.mjs' as Workspaces
@@ -57,6 +58,7 @@ QtObject {
                 return JSON.stringify({ ok: false, reason: 'invalid-payload' });
             return JSON.stringify({ ok: services.settings.openPage(data.page) });
         }
+        if (command === 'layout') return JSON.stringify(layoutRequest(data));
         if (command === 'stash') {
             const action = data.action === undefined ? 'toggle' : data.action;
             if (!['toggle', 'open', 'close'].includes(action))
@@ -123,6 +125,34 @@ QtObject {
             return JSON.stringify({ ok: true, accepted: true, requestId: services.hyprland.focusWorkspace(choice.id) });
         }
         return JSON.stringify({ ok: false, reason: "unsupported", command: command });
+    }
+    // `pentad layout`: lists the five sections, applies operations (logic/layout-ops.mjs) through the
+    // layout editor's session, so the editor and the command share one write queue and one Undo.
+    function layoutRequest(data) {
+        if (!['list', 'apply', 'undo'].includes(data.action))
+            return { ok: false, reason: 'invalid-payload' };
+        const session = services.settings.layoutSession();
+        const catalog = services.plugins && services.plugins.catalog ? services.plugins.catalog : ({});
+        if (!session || !session.layout)
+            return { ok: false, reason: 'unavailable' };
+        const listing = function() { return LayoutOps.describeLayout(session.layout.widgets, catalog); };
+        if (data.action === 'list')
+            return { ok: true, layout: listing() };
+        if (!session.writable)
+            return { ok: false, reason: services.preview || services.safeMode ? 'denied' : 'unavailable' };
+        if (data.action === 'undo') {
+            const undone = session.undo();
+            return { ok: undone, reason: undone ? 'accepted' : 'nothing-to-undo', layout: listing() };
+        }
+        if (!Array.isArray(data.operations))
+            return { ok: false, reason: 'invalid-payload' };
+        const result = LayoutOps.applyOperations(session.layout.widgets, catalog, data.operations);
+        if (!result.ok)
+            return { ok: false, reason: result.reason, detail: result.detail, index: result.index };
+        if (result.widgets === session.layout.widgets)
+            return { ok: true, reason: 'unchanged', layout: listing() };
+        const saved = session.apply(result.widgets);
+        return { ok: saved, reason: saved ? 'accepted' : 'unavailable', layout: listing() };
     }
     function selectedOutput(requested) {
         var state = services.hyprland.state;

@@ -11,6 +11,8 @@ QtObject {
     readonly property bool writable: !!stored && !readOnly && !config.preview && reloadId === ''
         && (pendingId !== '' || !config.documentStates?.layout || config.documentStates.layout.kind === 'ready')
     property var draft: null
+    // The widgets lists before each change, newest last, for Undo. The editor and `pentad layout` share it.
+    property var history: []
     property bool queued: false
     property string pendingId: ''
     property string reloadId: ''
@@ -25,6 +27,28 @@ QtObject {
             return true;
         }
         return write(document);
+    }
+
+    // Saves a new widgets list and remembers the old one for Undo.
+    function apply(widgets) {
+        const current = layout;
+        if (!current || widgets === current.widgets)
+            return false;
+        if (!submit(Object.assign({}, current, { widgets: widgets })))
+            return false;
+        history = history.concat([current.widgets]);
+        return true;
+    }
+
+    // Walks back one change. Returns false when there is nothing to undo or the layout cannot be written.
+    function undo() {
+        const current = layout;
+        if (!history.length || !current)
+            return false;
+        if (!submit(Object.assign({}, current, { widgets: history[history.length - 1] })))
+            return false;
+        history = history.slice(0, -1);
+        return true;
     }
 
     function write(document, revision) {
@@ -43,6 +67,7 @@ QtObject {
         pendingId = '';
         queued = false;
         draft = null;
+        history = [];
         saveFailed();
     }
 
