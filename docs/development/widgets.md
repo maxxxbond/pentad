@@ -73,6 +73,27 @@ Settings → Widgets → From a link installs an external widget from a public g
 - Install copies the widget's folder to `$XDG_CONFIG_HOME/pentad/plugins/<id>/` through a temporary folder and a rename, with `.pentad-source.json` recording the link, the folder and the commit. Files over 5 MB, trees over 20 MB and symbolic links are refused.
 - Update fetches the newest commit of the same link and replaces the folder when it changed; the new QML loads after the shell restarts. Remove deletes only widgets installed this way. A widget folder you made by hand is never replaced or removed.
 - External widgets run with your user's rights and no sandbox, so the page says to install only from people you trust. Safe mode neither loads nor installs them.
+- A repository may also hold a shared layout, `pentad-layout.json` (see below), at the root or one or two folders down. Look up lists it beside the widgets; its Apply button waits until every widget it names is installed and says which ones, with their links, are still missing.
+
+## Share a layout
+
+A shared layout is the file `pentad-layout.json`: the widgets of each section in order, the sizes and frames chosen for them, optionally their settings, and where to install the widgets that do not ship with Pentad.
+
+```json
+{
+  "format": "pentad-layout", "version": 1, "name": "Desk",
+  "zones": {
+    "left-menu": [{ "moduleId": "pentad.workspaces" }],
+    "right": [{ "moduleId": "someone.rates", "size": "label", "frame": { "margin": 4, "background": "subtle" } }, { "moduleId": "pentad.clock" }]
+  },
+  "sources": { "someone.rates": { "url": "https://github.com/someone/widgets", "path": "rates" } }
+}
+```
+
+- `pentad layout export [--name NAME] [--with-settings] > pentad-layout.json` writes the current layout. Widget settings stay out unless `--with-settings` is given, and even then a manifest's credentials, secret references and keys named like a password, token or API key stay out. Widgets installed from a link get their `sources` from `.pentad-source.json`. Sidebar tools are not part of a layout.
+- `pentad layout import FILE` applies it, or names the missing widgets with their links (`--skip-missing` applies the rest). Settings → Widgets → From a link does the same for a repository that holds the file.
+- Applying works like a preset: widgets the file does not name leave their sections, the named ones take their places in order, and a frame or setting a widget refuses is left out without failing the rest. The change goes through the layout session, so Edit layout's Undo walks it back.
+- `logic/layout-share.mjs` (`exportLayout`, `parseLayout`, `missingWidgets`, `applyLayout`) holds the format; `tools/pentad_widgets.py` only finds the file (`layouts` in the inspect reply) and never applies it.
 
 ## Edit a widget in Edit layout
 
@@ -91,6 +112,8 @@ pentad layout set pentad.weather units=fahrenheit   # any setting the manifest d
 pentad layout frame clock-main --margin 4 --background subtle
 pentad layout remove weather-1                      # --from SECTION; with none left the placement is off
 pentad layout undo
+pentad layout export --name Desk > pentad-layout.json   # see Share a layout
+pentad layout import pentad-layout.json
 ```
 
 A widget is named by its instance id or, while one placement of it is on, by its module id. Sections are `left-menu`, `left`, `center`, `right` and `right-menu`. Add `--json` for the shell's reply as JSON; a refusal exits with status 1 and one sentence on stderr, a usage error with status 2.

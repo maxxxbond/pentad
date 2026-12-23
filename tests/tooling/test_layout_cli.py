@@ -58,6 +58,24 @@ class PayloadTests(unittest.TestCase):
         self.assertEqual([(item["key"], item["value"]) for item in operations],
                          [("units", "fahrenheit"), ("city", "Bad Urach"), ("note", "a=b")])
 
+    def test_export_and_import_carry_the_file(self):
+        self.assertEqual(LAYOUT.payload(["export", "--name", "My desk", "--with-settings"]),
+                         {"action": "export", "withSettings": True, "name": "My desk"})
+        self.assertEqual(LAYOUT.payload(["export"]), {"action": "export", "withSettings": False})
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "pentad-layout.json"
+            path.write_text('{"format": "pentad-layout", "version": 1}', encoding="utf-8")
+            self.assertEqual(LAYOUT.payload(["import", str(path), "--skip-missing"]),
+                             {"action": "import", "file": {"format": "pentad-layout", "version": 1}, "skipMissing": True})
+            path.write_text("not json", encoding="utf-8")
+            with self.assertRaises(LAYOUT.UsageError):
+                LAYOUT.payload(["import", str(path)])
+            path.write_bytes(b"{" + b" " * (LAYOUT.MAX_LAYOUT_FILE + 1) + b"}")
+            with self.assertRaises(LAYOUT.UsageError):
+                LAYOUT.payload(["import", str(path)])
+            with self.assertRaises(LAYOUT.UsageError):
+                LAYOUT.payload(["import", str(Path(temp) / "missing.json")])
+
     def test_bad_input_is_a_usage_error(self):
         for args in ([], ["paint"], ["add", "pentad.weather"], ["add", "pentad.weather", "--to", "top"],
                      ["move", "a", "b", "--to", "left"], ["size", "a"], ["set", "a"], ["set", "a", "noequals"],
@@ -90,6 +108,20 @@ class ShowTests(unittest.TestCase):
         self.assertEqual(err.strip(), "That widget cannot go into this section.")
         status, _, err = self.run_show({"ok": False, "reason": "something-new"})
         self.assertEqual((status, err.strip()), (1, "The shell refused the change (something-new)."))
+
+    def test_missing_widgets_are_listed_with_their_links(self):
+        status, _, err = self.run_show({"ok": False, "reason": "missing-widgets", "missing": [
+            {"moduleId": "someone.rates", "source": {"url": "https://github.com/someone/widgets", "path": "rates"}},
+            {"moduleId": "someone.other", "source": None}]})
+        self.assertEqual(status, 1)
+        self.assertIn("someone.rates: https://github.com/someone/widgets (folder rates)", err)
+        self.assertIn("someone.other: no link given", err)
+
+    def test_an_export_prints_the_file_and_an_import_names_what_it_left_out(self):
+        status, out, _ = self.run_show({"ok": True, "file": {"format": "pentad-layout", "version": 1, "name": "Desk"}})
+        self.assertEqual((status, json.loads(out)["name"]), (0, "Desk"))
+        status, out, _ = self.run_show(dict(LISTING, skipped=["someone.rates"]))
+        self.assertTrue(out.startswith("Not installed, left out: someone.rates\n"))
 
     def test_json_passes_the_reply_through(self):
         status, out, _ = self.run_show(LISTING, as_json=True)

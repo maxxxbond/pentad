@@ -30,6 +30,8 @@ USAGE = """Usage:
   pentad layout set WIDGET KEY=VALUE...
   pentad layout frame WIDGET [--margin 0|4|8|12|16] [--padding 0|4|8|12] [--background none|subtle|solid]
   pentad layout undo
+  pentad layout export [--name NAME] [--with-settings] > pentad-layout.json
+  pentad layout import FILE [--skip-missing]
 
 SECTION is one of: left-menu, left, center, right, right-menu.
 WIDGET is an instance id from `pentad layout list`, or a module id while one copy of it is on.
@@ -56,11 +58,17 @@ REASONS = {
     "invalid-setting": "That widget has no such setting: {detail}",
     "invalid-value": "That value does not fit the setting: {detail}",
     "invalid-frame": "That frame value is not allowed: {detail}",
+    "invalid-layout": "That is not a Pentad layout file: {detail}",
+    "missing-widgets": "The layout needs widgets that are not installed. Install them from Settings, Widgets, From a link, or add --skip-missing.",
 }
 
 
 class UsageError(Exception):
     pass
+
+
+MAX_LAYOUT_FILE = 256 * 1024
+FLAGS = ("--json", "--with-settings", "--skip-missing")
 
 
 def _options(args: list[str], allowed: tuple[str, ...]) -> tuple[list[str], dict[str, str]]:
@@ -70,7 +78,7 @@ def _options(args: list[str], allowed: tuple[str, ...]) -> tuple[list[str], dict
     index = 0
     while index < len(args):
         arg = args[index]
-        if arg == "--json":
+        if arg in FLAGS:
             index += 1
             continue
         if arg.startswith("--"):
@@ -157,6 +165,28 @@ def payload(args: list[str]) -> dict:
         operation = {"op": "frame", "widget": words[0]}
         operation.update(options)
         return {"action": "apply", "operations": [operation]}
+    if action == "export":
+        words, options = _options(rest, ("name",))
+        _expect(words, 0, "no other words after export")
+        request = {"action": "export", "withSettings": "--with-settings" in rest}
+        if "name" in options:
+            request["name"] = options["name"]
+        return request
+    if action == "import":
+        words, _ = _options(rest, ())
+        _expect(words, 1, "one layout file")
+        try:
+            with open(words[0], "rb") as handle:
+                raw = handle.read(MAX_LAYOUT_FILE + 1)
+        except OSError as error:
+            raise UsageError(f"Cannot read {words[0]}: {error.strerror}") from None
+        if len(raw) > MAX_LAYOUT_FILE:
+            raise UsageError("That file is too large for a layout")
+        try:
+            layout = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise UsageError(f"{words[0]} is not JSON") from None
+        return {"action": "import", "file": layout, "skipMissing": "--skip-missing" in rest}
     raise UsageError(f"Unknown action: {action}")
 
 
@@ -198,7 +228,18 @@ def show(raw: str, as_json: bool) -> int:
         detail = str(reply.get("detail") or "")
         text = message.format(detail=detail)
         print(text if detail else text.replace(": ", "").rstrip(), file=sys.stderr)
+        for item in reply.get("missing") or []:
+            if isinstance(item, dict):
+                source = item.get("source") if isinstance(item.get("source"), dict) else None
+                where = source.get("url", "") + (f" (folder {source['path']})" if source and source.get("path") else "") if source else "no link given"
+                print(f"  {item.get('moduleId', '')}: {where}", file=sys.stderr)
         return 1
+    if isinstance(reply.get("file"), dict):
+        print(json.dumps(reply["file"], ensure_ascii=False, indent=2))
+        return 0
+    skipped = [str(item) for item in reply.get("skipped") or []]
+    if skipped:
+        print("Not installed, left out: " + ", ".join(skipped))
     if reply.get("reason") == "unchanged":
         print("Nothing changed.")
     text = describe(reply.get("layout", {}))

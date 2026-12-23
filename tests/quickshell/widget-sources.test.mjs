@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { candidatesFrom, parseLink, reasonText, shortCommit, validLink } from '../../quickshell/logic/widget-sources.mjs';
+import { candidatesFrom, layoutsFrom, parseLink, reasonText, shortCommit, validLink } from '../../quickshell/logic/widget-sources.mjs';
 
 const manifest = { id: 'example.greeting', name: 'Greeting', version: '1.0.0', apiVersion: 1, entry: 'View.qml', allowedSlots: ['sidebar-left'] };
 
@@ -26,6 +26,20 @@ test('candidates are checked with the registry rules before installing', () => {
   assert.ok(found[1].errors.length > 0);
   assert.deepEqual(candidatesFrom(reply, catalog, 'clock').map(item => item.id), ['pentad.clock']);
   assert.deepEqual(candidatesFrom({ ok: false }, catalog), []);
+});
+
+test('shared layouts in a lookup are checked before the page offers them', () => {
+  const reply = { ok: true, widgets: [], layouts: [
+    { path: '', layout: { format: 'pentad-layout', version: 1, name: 'Desk', zones: { right: [{ moduleId: 'pentad.clock' }] } } },
+    { path: 'old', layout: { format: 'pentad-layout', version: 9, name: 'Future' } },
+    { path: 7, layout: {} },
+  ] };
+  const found = layoutsFrom(reply);
+  assert.deepEqual(found.map(item => [item.path, item.name, item.ok]), [['', 'Desk', true], ['old', 'Future', false]]);
+  assert.deepEqual(found[0].layout.zones.right, [{ moduleId: 'pentad.clock' }]);
+  assert.equal(found[1].layout, null);
+  assert.ok(found[1].errors.length > 0);
+  assert.deepEqual(layoutsFrom({ ok: true, widgets: [] }), [], 'an older helper sends no layouts');
 });
 
 test('reasons have words and commits are shortened', () => {
@@ -73,7 +87,7 @@ test('changing a link or expiring a lookup retires its selection until a fresh l
       installSource(token, path, replace, done) { attempts.push({ token, path, replace }); done({ ok: false, reason: 'expired' }); },
     },
   };
-  const ctx = vm.createContext({ root, linkField, Sources: { candidatesFrom, parseLink, validLink } });
+  const ctx = vm.createContext({ root, linkField, Sources: { candidatesFrom, layoutsFrom, parseLink, validLink } });
   vm.runInContext(methods.join('\n'), ctx, { timeout: 1000 });
   Object.assign(root, ctx);
   root.lookUp();
