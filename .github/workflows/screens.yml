@@ -1,0 +1,49 @@
+# Temporary: renders the bar fixtures offscreen, before and after, and prints their pictures. Not for merging.
+name: Screens
+on:
+  push:
+    branches: [ci/screens-bar]
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 25
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa ttf-dejavu papirus-icon-theme
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install Pentad Quickshell
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          sh packaging/pacman/install.sh --yes
+      - name: Render
+        shell: bash
+        run: |
+          set +e
+          out="$PWD/out"; install -d -m 777 "$out"
+          scratch=$(mktemp -d); chmod 755 "$scratch"; install -d -m 755 "$scratch/bin"
+          install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
+          git worktree add "$scratch/base" origin/feat/layout-studio >/dev/null 2>&1
+          cp scripts/test-quickshell.mjs "$scratch/base/scripts/test-quickshell.mjs"
+          chmod -R a+rX "$PWD" "$scratch/base"
+          for s in bar-visual bar; do
+            for tree in "$PWD" "$scratch/base"; do
+              tag=$([ "$tree" = "$PWD" ] && echo head || echo base)
+              (cd "$tree" && timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+                node scripts/test-quickshell-headless.mjs --scenario $s --report "$out/$s-$tag.json")
+              echo "$s $tag exit $?"
+            done
+          done
+          for f in "$out"/*.json; do echo "=== $f"; cat "$f"; done
+          for f in "$out"/*.log; do echo "=== $f"; grep -v "Unable to assign double" "$f" | tail -40; done
+          for f in "$out"/*.png; do [ -f "$f" ] || continue; echo "PNGBEGIN $(basename "$f")"; base64 -w0 "$f"; echo; echo "PNGEND"; done
+          exit 0
