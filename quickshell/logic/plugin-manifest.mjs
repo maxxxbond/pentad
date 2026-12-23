@@ -1,5 +1,6 @@
 import { cardSizes, cellSlots, pentadErrors, pentadSlotErrors, isReservedKey, validatePlacementSettings, zonesForSlots } from './pentads.mjs';
 import { capabilityErrors, manifestCapabilityErrors } from './capabilities.mjs';
+import { requiresErrors } from './widget-requires.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -121,6 +122,7 @@ export function validateManifest(manifest, { slot, requirePentads = false } = {}
   if (manifest.apiVersion !== 1) errors.push('manifest.apiVersion must be 1');
   if (own(manifest, 'tool')) errors.push(...toolErrors(manifest.tool));
   if (own(manifest, 'spotlight')) errors.push(...spotlightErrors(manifest.spotlight));
+  if (own(manifest, 'requires')) errors.push(...requiresErrors(manifest.requires));
   if (own(manifest, 'capabilities')) {
     for (const error of capabilityErrors(manifest.capabilities)) errors.push(error);
     for (const error of manifestCapabilityErrors(manifest)) errors.push(error);

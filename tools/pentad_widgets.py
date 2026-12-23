@@ -8,6 +8,8 @@ One JSON request line on stdin, one JSON reply line on stdout:
   {"operation": "update", "id": "<widget id>"}                 install the newest commit again
   {"operation": "remove", "id": "<widget id>"}                 only widgets installed from a link
   {"operation": "list"}                                         widgets installed from a link
+  {"operation": "commands", "commands": ["yt-dlp", …]}         which programs are on PATH
+  {"operation": "install-packages", "packages": ["gallery-dl"]}  pacman -S through pkexec
 
 `inspect` makes a shallow clone into the cache (no submodules, no hooks, no password prompt) and
 returns each manifest.json at the repository root or one or two directories down, with its raw
@@ -15,6 +17,12 @@ JSON for the shell to validate. `install` copies that directory into
 $XDG_CONFIG_HOME/pentad/plugins/<manifest id>/ through a temporary directory and a rename, with a
 .pentad-source.json that records the link, the subdirectory and the commit. Symbolic links, files
 over 5 MB and trees over 20 MB are refused. Only https:// links are accepted.
+
+`commands` and `install-packages` serve a manifest's `requires`: the first looks program names up on
+PATH and never asks for anything; the second runs only after the user pressed Install, checks that
+every package is in the configured repositories (`pacman -Si`), then runs one fixed root script
+through pkexec, so Pentad's polkit dialog asks for the password once. The script itself refuses
+anything that is not a plain package name, whoever calls it, and AUR packages are not offered.
 """
 
 from __future__ import annotations
@@ -39,6 +47,21 @@ MAX_FILES = 2000
 MAX_MANIFEST = 256 * 1024
 CLONE_TIMEOUT = 60
 KEEP_CLONES = 3600  # seconds
+COMMAND_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
+PACKAGE_PATTERN = re.compile(r"^[a-z0-9@_+][a-z0-9@._+-]{0,127}$")
+MAX_COMMANDS = 64
+MAX_PACKAGES = 16
+QUERY_TIMEOUT = 30
+# The password dialog, a download and the install itself.
+INSTALL_TIMEOUT = 600
+# Runs as root; the package names are its arguments.
+PACKAGES_SCRIPT = r"""set -u
+[ "$#" -ge 1 ] || exit 64
+for name in "$@"; do
+  case "$name" in ''|-*|*[!a-z0-9@._+-]*) exit 64 ;; esac
+done
+exec pacman -S --needed --noconfirm -- "$@"
+"""
 ALLOWED_PROTOCOL = "https"  # tests clone local repositories over file
 
 
@@ -280,8 +303,51 @@ def remove(request: dict, env=os.environ) -> dict:
     return {"ok": True, "id": widget_id}
 
 
+def commands(request: dict, env=os.environ) -> dict:
+    names = request.get("commands")
+    if not isinstance(names, list) or len(names) > MAX_COMMANDS \
+            or any(not isinstance(name, str) or not COMMAND_PATTERN.match(name) for name in names):
+        raise WidgetError("invalid")
+    path = env.get("PATH", os.defpath)
+    return {"ok": True, "present": {name: shutil.which(name, path=path) is not None for name in names}}
+
+
+def install_packages(request: dict, env=os.environ) -> dict:
+    packages = request.get("packages")
+    if not isinstance(packages, list) or not 0 < len(packages) <= MAX_PACKAGES or len(set(packages)) != len(packages) \
+            or any(not isinstance(name, str) or not PACKAGE_PATTERN.match(name) for name in packages):
+        raise WidgetError("invalid-package")
+    path = env.get("PATH", os.defpath)
+    pacman = shutil.which("pacman", path=path)
+    if pacman is None:
+        raise WidgetError("no-pacman")
+    pkexec = shutil.which("pkexec", path=path)
+    if pkexec is None:
+        raise WidgetError("no-pkexec")
+    try:
+        known = subprocess.run([pacman, "-Si", "--", *packages], capture_output=True, text=True,
+                               timeout=QUERY_TIMEOUT, env=dict(env, LC_ALL="C"))
+        if known.returncode != 0:
+            raise WidgetError("not-found", (known.stderr or "").strip().splitlines()[-1][:200] if known.stderr.strip() else "")
+        done = subprocess.run([pkexec, "sh", "-c", PACKAGES_SCRIPT, "pentad-packages", *packages],
+                              capture_output=True, text=True, timeout=INSTALL_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise WidgetError("timeout") from None
+    except OSError as error:
+        raise WidgetError("failed", str(error)) from None
+    if done.returncode in (126, 127):
+        raise WidgetError("denied")
+    if done.returncode == 64:
+        raise WidgetError("invalid-package")
+    if done.returncode != 0:
+        text = (done.stderr or done.stdout or "").strip()
+        raise WidgetError("failed", text.splitlines()[-1][:200] if text else "")
+    return {"ok": True, "packages": packages}
+
+
 OPERATIONS = {"inspect": inspect, "install": install, "update": update, "remove": remove,
-              "list": lambda request, env=os.environ: {"ok": True, "widgets": installed(env)}}
+              "list": lambda request, env=os.environ: {"ok": True, "widgets": installed(env)},
+              "commands": commands, "install-packages": install_packages}
 
 
 def main(stdin=sys.stdin, stdout=sys.stdout, env=os.environ) -> int:
