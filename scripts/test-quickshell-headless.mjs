@@ -57,7 +57,7 @@ async function main() {
   const compositor = spawn('kwin_wayland', ['--virtual', '--no-global-shortcuts', '--no-kactivities',
     '--no-lockscreen', '--width', String(Math.round(1280 * scale)), '--height', String(Math.round(1080 * scale)),
     '--scale', '1', '--output-count', '2', '--socket', socketName],
-  { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  { env: { ...process.env, KWIN_WAYLAND_NO_PERMISSION_CHECKS: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   compositor.stdout.on('data', (chunk) => { compositorLog = (compositorLog + chunk).slice(-4000); });
   compositor.stderr.on('data', (chunk) => { compositorLog = (compositorLog + chunk).slice(-4000); });
   let compositorError;

@@ -3,6 +3,7 @@ import QtQuick
 import QtQml
 import QtTest
 import Quickshell
+import Quickshell.Io
 import qs.services
 import qs.plugins
 import qs.features.layout
@@ -172,15 +173,31 @@ ShellRoot {
     }
     readonly property var view: editor.item
     property int pending: 0
+    // grabToImage never returns under the private KWin, so the whole screen is taken with spectacle.
+    property var shots: []
+    Process {
+        id: shooter
+        property string target: ""
+        onExited: function (code) {
+            root.check("capture" + target.slice(target.lastIndexOf(".", target.length - 5)), code === 0, target);
+            root.pending--;
+            root.nextShot();
+        }
+    }
+    function nextShot() {
+        if (shooter.running || root.shots.length === 0) return;
+        const target = root.shots[0];
+        root.shots = root.shots.slice(1);
+        shooter.target = target;
+        shooter.command = ["spectacle", "-b", "-n", "-f", "-o", target];
+        shooter.running = true;
+    }
     function shoot(item, suffix) {
         const artifact = Quickshell.env("PENTAD_ARTIFACT_PATH");
         if (!artifact) return;
         pending++;
-        fixtureWindow.contentItem.update();
-        item.grabToImage(function (result) {
-            root.check("capture" + suffix, result.saveToFile(artifact + suffix), artifact + suffix);
-            pending--;
-        });
+        shots = shots.concat([artifact + suffix]);
+        nextShot();
     }
     property int step: 0
     Timer {
@@ -223,7 +240,7 @@ ShellRoot {
                     checks: root.checks
                 }));
                 Qt.quit();
-            } else if (root.step > 40) {
+            } else if (root.step > 100) {
                 console.log("PENTAD_TEST " + JSON.stringify({ status: "fail", checks: root.checks.concat([{ name: "captures-finished", passed: false, detail: String(root.pending) }]) }));
                 Qt.quit();
             }

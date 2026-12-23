@@ -350,6 +350,7 @@ export async function main(args = process.argv.slice(2)) {
           env.PENTAD_PRIVATE_DBUS_SOCKET = process.env.PENTAD_PRIVATE_DBUS_SOCKET;
         }
         env.QT_SCALE_FACTOR = gallery.scale;
+        if (scenario === 'layout-screens') env.DBUS_SESSION_BUS_ADDRESS = process.env.DBUS_SESSION_BUS_ADDRESS;
         report.environment.displayKind = 'private-virtual';
       }
       if (process.env.DISPLAY) env.DISPLAY = process.env.DISPLAY;
@@ -442,7 +443,7 @@ export async function main(args = process.argv.slice(2)) {
       let timedOut = false;
       // The showcase renders many scenes; bar-tools-ui walks every bar tool through the overlay and ends
       // itself after 170 s (its own watchdog), so the runner waits a little longer than that.
-      const limitSeconds = scenario === 'showcase' ? 120 : scenario === 'bar-tools-ui' ? 180 : 30;
+      const limitSeconds = scenario === 'showcase' || scenario === 'layout-screens' ? 120 : scenario === 'bar-tools-ui' ? 180 : 30;
       const timer = setTimeout(() => {
         timedOut = true;
         child.kill('SIGTERM');
