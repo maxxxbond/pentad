@@ -49,6 +49,8 @@ QtObject {
     }
     readonly property Adapters.Lyrics lyrics: Adapters.Lyrics {
         media: root.media
+        // Without the helper the notch's lyrics never read or keep the cache on disk.
+        helperPath: root.services.config && root.services.config.helperPath ? root.services.config.helperPath : ''
         preview: root.services.preview
         safeMode: root.services.safeMode
     }
