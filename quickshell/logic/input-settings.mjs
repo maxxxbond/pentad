@@ -13,11 +13,11 @@ export const options = Object.freeze([
   { key: 'kb_layout', section: 'keyboard', kind: 'text', fallback: 'us' },
   { key: 'kb_variant', section: 'keyboard', kind: 'text', fallback: '' },
   { key: 'kb_options', section: 'keyboard', kind: 'text', fallback: '' },
-  { key: 'repeat_delay', section: 'keyboard', kind: 'integer', min: 150, max: 1000, step: 10, unit: 'ms', fallback: 600,
+  { key: 'repeat_delay', section: 'typing', kind: 'integer', min: 150, max: 1000, step: 10, unit: 'ms', fallback: 600,
     label: 'Repeat delay', help: 'How long a key is held before it starts repeating.' },
-  { key: 'repeat_rate', section: 'keyboard', kind: 'integer', min: 10, max: 80, step: 1, unit: '/s', fallback: 25,
+  { key: 'repeat_rate', section: 'typing', kind: 'integer', min: 10, max: 80, step: 1, unit: '/s', fallback: 25,
     label: 'Repeat rate', help: 'Characters per second while a key repeats.' },
-  { key: 'numlock_by_default', section: 'keyboard', kind: 'boolean', fallback: false, label: 'Num Lock on at start' },
+  { key: 'numlock_by_default', section: 'typing', kind: 'boolean', fallback: false, label: 'Num Lock on at start' },
   { key: 'sensitivity', section: 'mouse', kind: 'number', min: -1, max: 1, step: 0.05, fallback: 0,
     label: 'Pointer speed', help: 'From -1 (slowest) to 1 (fastest); 0 is the device default.' },
   { key: 'accel_profile', section: 'mouse', kind: 'select', fallback: '',
@@ -149,6 +149,25 @@ export function layoutCatalog(names) {
   return Object.keys(table).filter(key => !key.includes('('))
     .map(code => ({ code, name: table[code] }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
+}
+
+// Layouts from `items` ({ code, name }) whose name or code matches `query`: names that start with it
+// first, then names with a word that starts with it, then any other match; at most `limit`.
+export function matchLayouts(items, query, limit) {
+  const list = Array.isArray(items) ? items : [];
+  const max = Number.isInteger(limit) && limit > 0 ? limit : list.length;
+  const needle = String(query || '').trim().toLocaleLowerCase('en');
+  if (needle === '') return list.slice(0, max);
+  const rank = item => {
+    const name = String(item.name || '').toLocaleLowerCase('en');
+    const code = String(item.code || '').toLocaleLowerCase('en');
+    if (name.startsWith(needle) || code === needle) return 0;
+    if (name.split(/[\s(),-]+/).some(word => word.startsWith(needle))) return 1;
+    if (name.includes(needle) || code.startsWith(needle)) return 2;
+    return -1;
+  };
+  return list.map(item => ({ item, score: rank(item) })).filter(entry => entry.score >= 0)
+    .sort((a, b) => a.score - b.score).slice(0, max).map(entry => entry.item);
 }
 
 export function variantsOf(code, names) {
