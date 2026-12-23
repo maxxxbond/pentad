@@ -45,6 +45,8 @@ export function resultName(actionId, options, item) {
   case 'media.trim': return `${stem}-trimmed${ext}`;
   case 'media.vertical': return `${stem}-vertical.mp4`;
   case 'media.fit': return `${stem}-${opts.size || '10'}mb.mp4`;
+  case 'media.subtitles': return opts.burn === 'yes' ? `${stem}-subtitled.mp4` : `${stem}.${opts.format || 'srt'}`;
+  case 'media.silence': return `${stem}-cut${ext}`;
   case 'archive.extract': return stem;
   case 'archive.create': return `${stem}.${opts.format || 'zip'}`;
   default: return '';

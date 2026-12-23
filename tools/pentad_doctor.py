@@ -103,6 +103,9 @@ FEATURES = (
     Feature("Stash clipboard", (program("wl-copy", "wl-clipboard"), program("wl-paste", "wl-clipboard"))),
     Feature("Image tools and wallpaper colors", (program("magick", "imagemagick"),)),
     Feature("Audio and video tools", (program("ffmpeg"),)),
+    # Not in the Arch repositories: both install with pipx (pipx install whisper-ctranslate2 auto-editor).
+    Feature("Subtitles", (Need("program", "whisper-ctranslate2"), program("ffmpeg"))),
+    Feature("Trim silence", (Need("program", "whisper-ctranslate2"), Need("program", "auto-editor"), program("ffmpeg"))),
     Feature("PDF tools",
             (program("qpdf"), program("gs", "ghostscript"), program("pdftoppm", "poppler"),
              program("pdftotext", "poppler"))),

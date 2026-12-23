@@ -237,3 +237,9 @@ test('a helper error reads as words, not a Python errno', async () => {
   assert.equal(readableReason('[Errno 5] Input/output error: \'/dev/x\''), 'Input/output error');
   assert.equal(readableReason('Wrong password'), 'Wrong password');
 });
+
+test('transcribing speech takes every core like encoding, so it runs one at a time', async () => {
+  const { isHeavy } = await import('../../quickshell/logic/jobs.mjs');
+  for (const actionId of ['media.video', 'media.gif', 'media.subtitles', 'media.silence']) assert.equal(isHeavy({ actionId }), true, actionId);
+  assert.equal(isHeavy({ actionId: 'media.audio' }), false);
+});

@@ -28,6 +28,7 @@ from pentad_tool_core import (MAX_INPUTS, MAX_REQUEST, MAX_TEXT, Cancelled, Job,
 from pentad_tool_image import (image_barcode, image_compress, image_convert, image_ocr, image_pdf, image_resize,
                                image_rotate, image_strip, ocr_languages)
 from pentad_tool_media import media_audio, media_fit, media_gif, media_reel, media_trim, media_vertical, media_video
+from pentad_tool_speech import media_silence, media_subtitles
 from pentad_tool_pdf import (pdf_compress, pdf_delete, pdf_extract, pdf_images, pdf_lock, pdf_merge, pdf_rotate,
                              pdf_split, pdf_text, pdf_unlock)
 
@@ -62,6 +63,7 @@ OPERATIONS = {
     'media.vertical': (media_vertical, 1, 10),
     'media.fit': (media_fit, 1, 10),
     'media.reel': (media_reel, 2, 40),
+    'media.subtitles': (media_subtitles, 1, 5), 'media.silence': (media_silence, 1, 1),
     'archive.extract': (archive_extract, 1, 20), 'archive.create': (archive_create, 1, MAX_INPUTS),
     'checksum': (checksum, 0, MAX_INPUTS),
 }

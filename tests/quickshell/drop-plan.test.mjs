@@ -22,6 +22,10 @@ test('result names follow the file helpers', () => {
   assert.equal(resultName('media.video', {}, files('clip.mov')[0]), 'clip.mp4');
   assert.equal(resultName('archive.extract', {}, files('backup.tar.gz')[0]), 'backup');
   assert.equal(resultName('image.ocr', {}, png), '');
+  assert.equal(resultName('media.subtitles', {}, files('talk.mp4')[0]), 'talk.srt');
+  assert.equal(resultName('media.subtitles', { format: 'vtt' }, files('talk.mp4')[0]), 'talk.vtt');
+  assert.equal(resultName('media.subtitles', { burn: 'yes' }, files('talk.mov')[0]), 'talk-subtitled.mp4');
+  assert.equal(resultName('media.silence', {}, files('talk.mov')[0]), 'talk-cut.mov');
 });
 
 test('an image keeps only the tools that take it and gets one-step targets with their result', () => {
