@@ -40,6 +40,8 @@ jobs:
             done
           done
           ls -la "$out"
+          for f in "$out"/*.json "$out"/*.log; do echo "=== $f"; cat "$f"; done
+          for f in "$out"/*.png; do [ -f "$f" ] || continue; echo "PNGBEGIN $(basename "$f")"; base64 -w0 "$f"; echo; echo "PNGEND"; done
           exit 0
       - uses: actions/upload-artifact@v4
         with:
