@@ -2,7 +2,8 @@
 """The rules half of Pentad's game adapters (packages/game-adapters/v1/README.md).
 
 A game adapter is a manifest.json without code: where a game's data comes from (`sources`), what a
-round or a match is (`scopes`) and which moments are worth a clip (`rules`). This module checks a
+round or a match is (`scopes`), which moments are worth a clip (`rules`) and which numbers the game
+card shows (`stats` and `card`). This module checks a
 manifest, works out the permissions it needs from its sources, and runs its rules over the data the
 game sends. tools/pentad_game_adapters.py does everything that touches the system: installing,
 writing the game's config, listening and reading files.
@@ -60,6 +61,14 @@ LEAD_SECONDS = 6
 DEFAULT_QUIET = 6
 DEFAULT_SECONDS = 15
 MAX_SECONDS = 120
+MAX_STATS = 6
+MAX_CARD = 3
+MAX_STAT_LABEL = 24
+MAX_LABEL_LANGUAGES = 20
+STAT_KEEPS = ("last", "max", "min", "sum", "count")
+LANGUAGE_PATTERN = re.compile(r"^[a-z]{2,3}(?:_[A-Z]{2})?$")
+# A number the card shows: big enough for any score, small enough to stay one short word.
+MAX_STAT_VALUE = 10 ** 9
 
 
 class ManifestError(ValueError):
@@ -464,7 +473,8 @@ def check_match(entry, source, where):
 def validate(manifest) -> dict:
     """The manifest checked and normalised, or ManifestError with the first problem."""
     only_keys(manifest, ("$schema", "adapterApi", "id", "name", "description", "version", "minPentad", "author",
-                         "games", "docs", "sources", "own", "remember", "scopes", "rules", "fixtures"), "manifest")
+                         "games", "docs", "sources", "own", "remember", "scopes", "rules", "stats", "card", "fixtures"),
+              "manifest")
     if manifest.get("adapterApi") != ADAPTER_API:
         raise ManifestError(f"adapterApi: this Pentad reads version {ADAPTER_API}")
     adapter_id = manifest.get("id")
@@ -551,12 +561,76 @@ def validate(manifest) -> dict:
         if "when" in rule:
             compile_condition(rule["when"])
         check_emit(rule.get("emit"), f"{where}.emit", "scope" in rule)
+    stats = check_stats(manifest.get("stats", []), sources)
+    card = check_card(manifest.get("card"), stats)
     fixtures = manifest.get("fixtures", "fixtures")
     if not isinstance(fixtures, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}/?", fixtures):
         raise ManifestError("fixtures: a folder name like fixtures")
     return {"id": adapter_id, "name": name, "description": description, "author": author, "version": version,
             "minPentad": minimum, "docs": docs, "games": list(games), "sources": sources,
-            "fixtures": fixtures.rstrip("/")}
+            "stats": stats, "card": card, "fixtures": fixtures.rstrip("/")}
+
+
+def stat_label(value, where):
+    if (not isinstance(value, str) or not value.strip() or len(value) > MAX_STAT_LABEL
+            or any(not char.isprintable() for char in value)):
+        raise ManifestError(f"{where}: plain text up to {MAX_STAT_LABEL} characters")
+    return value.strip()
+
+
+def check_stats(stats, sources):
+    """The numbers an adapter keeps while the game runs, in the shape the island and the overlay read:
+    [{id, label, labels, source, match, when, value, keep}]."""
+    if not isinstance(stats, list) or len(stats) > MAX_STATS:
+        raise ManifestError(f"stats: up to {MAX_STATS} numbers")
+    checked, seen = [], set()
+    for index, stat in enumerate(stats):
+        where = f"stats[{index}]"
+        only_keys(stat, ("id", "label", "labels", "source", "match", "when", "value", "keep"), where)
+        if not isinstance(stat.get("id"), str) or not NAME_PATTERN.match(stat["id"]) or stat["id"] in seen:
+            raise ManifestError(f"{where}.id: a short unique name like kills")
+        seen.add(stat["id"])
+        label = stat_label(stat.get("label"), f"{where}.label")
+        labels = stat.get("labels", {})
+        if not isinstance(labels, dict) or len(labels) > MAX_LABEL_LANGUAGES:
+            raise ManifestError(f"{where}.labels: up to {MAX_LABEL_LANGUAGES} languages, like {{\"uk\": \"Вбивства\"}}")
+        translated = {}
+        for code, text in labels.items():
+            if not isinstance(code, str) or not LANGUAGE_PATTERN.match(code):
+                raise ManifestError(f"{where}.labels: {code!r} is not a language code like uk or pt_BR")
+            translated[code] = stat_label(text, f"{where}.labels.{code}")
+        source = source_of(stat, sources, where)
+        check_match(stat, source, where)
+        if "when" in stat:
+            compile_condition(stat["when"])
+        keep = stat.get("keep", "last")
+        if keep not in STAT_KEEPS:
+            raise ManifestError(f"{where}.keep: one of {', '.join(STAT_KEEPS)}")
+        if keep == "count":
+            if "value" in stat:
+                raise ManifestError(f"{where}.value: count counts the payloads that match, it takes no value")
+            if "when" not in stat and "match" not in stat:
+                raise ManifestError(f"{where}: count needs when, match or both")
+        elif "value" not in stat:
+            raise ManifestError(f"{where}.value: the number to keep, like player.match_stats.kills")
+        else:
+            compile_condition(stat["value"])
+        checked.append({"id": stat["id"], "label": label, "labels": translated, "source": source["id"],
+                        "keep": keep})
+    return checked
+
+
+def check_card(card, stats):
+    if card is None:
+        return [stat["id"] for stat in stats[:MAX_CARD]]
+    ids = [stat["id"] for stat in stats]
+    if (not isinstance(card, list) or len(card) > MAX_CARD or len(set(map(str, card))) != len(card)
+            or not all(isinstance(item, str) for item in card)):
+        raise ManifestError(f"card: up to {MAX_CARD} different stat ids")
+    for item in card:
+        if item not in ids:
+            raise ManifestError(f"card: no stat named {item!r}")
+    return list(card)
 
 
 def permissions(manifest: dict) -> list[dict]:
@@ -629,6 +703,22 @@ class Engine:
                 "rises": rises_nodes(when) if when else [],
                 "emit": check_emit(rule["emit"], rule["id"], "scope" in rule),
             })
+        self.stat_shape = checked["stats"]
+        self.card = checked["card"]
+        self.stats = []
+        for stat in manifest.get("stats", []):
+            when = compile_condition(stat["when"]) if "when" in stat else None
+            self.stats.append({
+                "id": stat["id"],
+                "source": stat.get("source", first),
+                "match": compile_pattern(stat["match"]) if "match" in stat else None,
+                "when": when,
+                "rises": rises_nodes(when) if when else [],
+                "value": compile_condition(stat["value"]) if "value" in stat else None,
+                "keep": stat.get("keep", "last"),
+            })
+        self.values: dict = {}
+        self.stats_dirty = False
         self.variables: dict = {}
         self.last: dict = {}
 
@@ -681,8 +771,23 @@ class Engine:
                 elif value is not None:
                     risen[id(tree)] = own and key in self.last and self.last[key] != value
                     self.last[key] = value
+        for stat in self.stats:
+            if stat["source"] != source_id:
+                continue
+            for tree in stat["rises"]:
+                value = evaluate(tree[2], scope)
+                key = ("stat:" + stat["id"], id(tree))
+                if tree[1] == "rises":
+                    previous = self.last.get(key)
+                    if number(value):
+                        risen[id(tree)] = own and number(previous) and value > previous
+                        self.last[key] = value
+                elif value is not None:
+                    risen[id(tree)] = own and key in self.last and self.last[key] != value
+                    self.last[key] = value
         if not own or catch_up:
             return events
+        self.count_stats(source_id, scope, payload, risen)
         for name, scope_rule in self.scopes.items():
             if scope_rule["source"] == source_id:
                 events += self.step_scope(name, scope_rule, scope, payload, risen, now)
@@ -697,6 +802,48 @@ class Engine:
         if best is not None:
             events.append(event(best[0], best[1], best[0]["emit"].get("seconds", DEFAULT_SECONDS)))
         return events
+
+    def count_stats(self, source_id, scope, payload, risen):
+        for stat in self.stats:
+            if stat["source"] != source_id:
+                continue
+            local = matches(stat, scope, payload, risen)
+            if local is None:
+                continue
+            if stat["keep"] == "count":
+                value = 1
+            else:
+                value = evaluate(stat["value"], local)
+                if not number(value) or not math.isfinite(value):
+                    continue
+            before = self.values.get(stat["id"])
+            if stat["keep"] in ("sum", "count"):
+                after = (before or 0) + value
+            elif stat["keep"] == "max":
+                after = value if before is None else max(before, value)
+            elif stat["keep"] == "min":
+                after = value if before is None else min(before, value)
+            else:
+                after = value
+            after = max(-MAX_STAT_VALUE, min(MAX_STAT_VALUE, after))
+            if after != before:
+                self.values[stat["id"]] = after
+                self.stats_dirty = True
+
+    def take_stats(self):
+        """The stats once they changed since the last call, else None: [{id, label, labels, value}]
+        in manifest order, only those with a value yet, and `card`, the ids the island shows."""
+        if not self.stats_dirty:
+            return None
+        self.stats_dirty = False
+        items = []
+        for stat in self.stat_shape:
+            if stat["id"] not in self.values:
+                continue
+            value = self.values[stat["id"]]
+            value = int(value) if float(value).is_integer() else round(float(value), 1)
+            items.append({"id": stat["id"], "label": stat["label"], "labels": stat["labels"], "value": value})
+        return {"items": items, "card": [item for item in self.card if item in self.values]}
 
     def step_scope(self, name, scope_rule, scope, payload, risen, now):
         events = []

@@ -22,7 +22,8 @@ Item {
     readonly property string iconRoot: Qt.resolvedUrl('../../assets/icons/material/window/')
     readonly property var icons: ({
         add: 'add', 'desktop-action': 'bolt', float: 'picture-in-picture', tile: 'grid-view',
-        pin: 'push-pin', move: 'arrow-forward', keyboard: 'keyboard', close: 'close', power: 'power-settings-new'
+        pin: 'push-pin', move: 'arrow-forward', keyboard: 'keyboard', close: 'close', power: 'power-settings-new',
+        'share-hide': 'visibility-off', 'share-show': 'visibility'
     })
 
     function tr(source, args) {
@@ -55,7 +56,10 @@ Item {
             hasEntry: !!entry,
             desktopEntry: entry,
             desktopActions: entry ? Array.from(entry.actions || []).map(function(action) { return { name: String(action.name || '') }; }) : [],
+            shareHiding: !!root.services && !!root.services.hyprland && root.services.hyprland.canHideFromSharing === true,
             window: { address: root.address(active.address), floating: ipc.floating === true, pinned: ipc.pinned === true,
+                shareHidden: !!root.services && !!root.services.hyprland && typeof root.services.hyprland.isShareHidden === 'function'
+                    && root.services.hyprland.isShareHidden(active.address),
                 workspaceId: active.workspace ? active.workspace.id : (ipc.workspace ? ipc.workspace.id : null) },
             appWindows: appWindows,
             workspaceIds: Array.from(root.compositor.workspaces.values).map(function(workspace) { return workspace.id; }),

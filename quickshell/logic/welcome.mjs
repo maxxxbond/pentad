@@ -1,6 +1,7 @@
 // The welcome tour: a short sequence of cards on the first start that sets the language, the look,
 // the widgets of the five sections, the keyboard and the clock, and shows the few shortcuts worth
-// knowing, and recommends how bar menus are built for this computer. Each card edits the same settings as the Settings window (through the settings
+// knowing, recommends how bar menus are built for this computer, and offers a shell, terminal,
+// browser, file manager and media player (welcome-apps.mjs; nothing installs without a confirmation). Each card edits the same settings as the Settings window (through the settings
 // controller or the layout document), so nothing here is new state except interface.welcomed,
 // written when the tour ends or is skipped.
 
@@ -15,6 +16,7 @@ export const steps = Object.freeze([
   { id: 'widgets', title: 'Choose your widgets', items: [] },
   { id: 'keyboard', title: 'Keyboard and clock', items: ['clockFormat', 'firstDayOfWeek'], panel: 'input-keyboard' },
   { id: 'performance', title: 'Speed or memory', items: ['barMenus'] },
+  { id: 'apps', title: 'Your apps', items: [] },
   { id: 'keys', title: 'A few keys to know', items: [] },
   { id: 'done', title: 'Pentad is ready', items: [] },
 ]);

@@ -18,6 +18,7 @@ SettingsPentadPicker 1.0 SettingsPentadPicker.qml
 SettingsFramePreview 1.0 SettingsFramePreview.qml
 WidgetSettings 1.0 WidgetSettings.qml
 SettingsFontField 1.0 SettingsFontField.qml
+SettingsLanguageField 1.0 SettingsLanguageField.qml
 SettingsChipSet 1.0 SettingsChipSet.qml
 SettingsPlacementArt 1.0 SettingsPlacementArt.qml
 SettingsWidgetCatalog 1.0 SettingsWidgetCatalog.qml
@@ -75,3 +76,4 @@ SettingsMusicSources 1.0 SettingsMusicSources.qml
 SettingsWidgetStand 1.0 SettingsWidgetStand.qml
 SettingsRing 1.0 SettingsRing.qml
 SettingsRingPiece 1.0 SettingsRingPiece.qml
+SettingsMovePanel 1.0 SettingsMovePanel.qml

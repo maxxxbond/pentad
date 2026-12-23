@@ -26,8 +26,8 @@ export function workspaceTargets(workspaceIds, currentId) {
 }
 
 // facts: { entryName, appClass, hasEntry, desktopActions: [{ name, icon }], window: { address,
-//   floating, pinned, workspaceId }, appWindows: [address], workspaceIds: [id], hasSheet,
-//   hints: { close, float } }
+//   floating, pinned, workspaceId, shareHidden }, appWindows: [address], workspaceIds: [id], hasSheet,
+//   shareHiding (the compositor can keep a window out of screen sharing), hints: { close, float } }
 // Returns rows for TrayMenuLevel: { id, text, args, translate, icon, hint, danger, isSection, isSeparator, enabled, action, children }.
 export function menuEntries(facts) {
   const f = facts || {};
@@ -55,6 +55,12 @@ export function menuEntries(facts) {
   entries.push({ id: 'pin', text: pinned ? 'Show on this workspace only' : 'Show on every workspace', icon: 'pin',
     enabled: floating || pinned,
     action: { kind: 'pin', on: window.pinned !== true } });
+  // Screen sharing draws the window black (Hyprland's no_screen_share); the privacy menu lists it.
+  if (f.shareHiding === true) {
+    const hidden = window.shareHidden === true;
+    entries.push({ id: 'share-hidden', text: hidden ? 'Show in screen sharing' : 'Hide from screen sharing',
+      icon: hidden ? 'share-show' : 'share-hide', action: { kind: 'share-hidden', on: !hidden } });
+  }
   entries.push({ id: 'move', text: 'Move to workspace', icon: 'move', hasChildren: true,
     children: workspaceTargets(f.workspaceIds, window.workspaceId) });
   if (f.hasSheet) entries.push({ id: 'shortcuts', text: '{app} shortcuts', args: { app: name }, icon: 'keyboard',
@@ -91,6 +97,11 @@ export function windowDispatch(action, address) {
   }
   case 'close':
     return ['hl.dsp.window.close({ window = ' + selector + ' })', 'closewindow ' + legacy];
+  case 'share-hidden': {
+    const value = action.on ? '1' : '0';
+    return ['hl.dsp.window.set_prop({ prop = "no_screen_share", value = "' + value + '", window = ' + selector + ' })',
+      'setprop ' + legacy + ' no_screen_share ' + value];
+  }
   default:
     return null;
   }
@@ -108,4 +119,18 @@ export function shortcutHint(groups, dispatchers) {
     }
   }
   return '';
+}
+
+// The windows kept out of screen sharing that still exist, in the order they were hidden. `hidden` is
+// the list of addresses the shell hid, `present` the addresses of the open windows.
+export function liveShareHidden(hidden, present) {
+  const open = new Set((Array.isArray(present) ? present : []).map(address => String(address).toLowerCase()));
+  return [...new Set((Array.isArray(hidden) ? hidden : []).map(String))]
+    .filter(address => addressPattern.test(address) && open.has(address.toLowerCase()));
+}
+
+// The list after hiding (`on`) or showing one window again.
+export function updateShareHidden(hidden, address, on) {
+  const list = (Array.isArray(hidden) ? hidden : []).map(String).filter(item => item.toLowerCase() !== String(address).toLowerCase());
+  return on && addressPattern.test(String(address)) ? list.concat([String(address)]) : list;
 }

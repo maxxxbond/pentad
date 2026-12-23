@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Networking
 import qs.components
 import "../logic/network.mjs" as NetworkLogic
+import "../logic/wifi-code.mjs" as WifiCode
 
 QtObject {
     id: root
@@ -48,7 +49,10 @@ QtObject {
     // times a second; the live network handles are not compared (logic/live-lists.mjs).
     readonly property var state: settledState.value || liveState
     property SettledValue settledState: SettledValue { source: root.liveState; skip: ["network"] }
-    onCommandFinished: settledState.flush()
+    onCommandFinished: function(requestId, result) {
+        settledState.flush();
+        root.settleCode(requestId, result);
+    }
     readonly property var liveState: {
         if (!backendReady) {
             let reason = preview ? "preview" : "service-missing";
@@ -536,6 +540,67 @@ QtObject {
         const requestId = begin("connect", network);
         if (isCurrentOperation(requestId)) network.connect();
         return requestId;
+    }
+    // Join the network of a scanned Wi-Fi code (logic/wifi-code.mjs parseWifiCode). A network that is
+    // not in the list yet gets one scan first. `done` receives { ok, reason }. The password goes to
+    // NetworkManager only; nothing here keeps or logs it.
+    property var pendingCode: null
+    property var codeCallbacks: ({})
+    property Timer codeScanTimer: Timer {
+        interval: 4000
+        onTriggered: root.retryCode()
+    }
+    function wifiCandidates() {
+        const list = [];
+        if (!backendReady || !nativeBackend.devices) return list;
+        nativeBackend.devices.values.forEach(function(device) {
+            if (device.type !== DeviceType.Wifi) return;
+            device.networks.values.forEach(function(network) {
+                list.push({ name: network.name, security: network.security, known: network.known === true,
+                    device: device.name });
+            });
+        });
+        return list;
+    }
+    function connectCode(code, done) {
+        const callback = typeof done === "function" ? done : function() {};
+        const finish = function(reason) { Qt.callLater(function() { callback({ ok: false, reason: reason }); }); };
+        if (!backendReady || safeMode) { finish("network-unavailable"); return; }
+        if (actualWifiEnabled !== true) { finish("wifi-off"); return; }
+        if (pendingCode) { finish("busy"); return; }
+        const target = WifiCode.wifiCodeTarget(wifiCandidates(), code);
+        if (target.network) { joinCode(code, target.network, callback); return; }
+        if (target.problem !== "not-found") { finish(target.problem); return; }
+        // Not seen yet: scan once on every radio, then look again.
+        const radios = nativeBackend.devices.values.filter(function(device) { return device.type === DeviceType.Wifi; });
+        if (!radios.length) { finish("not-found"); return; }
+        pendingCode = { code: code, callback: callback, radios: radios.filter(function(device) { return !device.scannerEnabled; }) };
+        pendingCode.radios.forEach(function(device) { device.scannerEnabled = true; });
+        codeScanTimer.restart();
+    }
+    function retryCode() {
+        const pending = pendingCode;
+        pendingCode = null;
+        if (!pending) return;
+        pending.radios.forEach(function(device) { if (devicePresent(device)) device.scannerEnabled = false; });
+        const target = backendReady ? WifiCode.wifiCodeTarget(wifiCandidates(), pending.code) : { problem: "network-unavailable" };
+        if (target.network) joinCode(pending.code, target.network, pending.callback);
+        else pending.callback({ ok: false, reason: target.problem });
+    }
+    function joinCode(code, target, callback) {
+        const requestId = connectNetwork(target.name, target.device, code.security === "wpa" ? code.password : "",
+            NetworkLogic.securityName(target.security));
+        const next = Object.assign({}, codeCallbacks);
+        next[requestId] = callback;
+        codeCallbacks = next;
+    }
+    function settleCode(requestId, result) {
+        const callback = codeCallbacks[requestId];
+        if (!callback) return;
+        const next = Object.assign({}, codeCallbacks);
+        delete next[requestId];
+        codeCallbacks = next;
+        callback(result && result.ok ? { ok: true } : { ok: false, reason: result && result.reason ? String(result.reason) : "connection-failed" });
     }
     function disconnectNetwork(name, deviceName, securityLabel) {
         if (!backendReady || safeMode) return unavailable("network-unavailable");

@@ -627,8 +627,39 @@ QtObject {
 
     // One action of the bar's app menu on one window (logic/app-menu.mjs windowDispatch): float, pin,
     // move or close. Nothing happens in preview or safe mode, or for an unknown action or address.
+    // Windows the shell kept out of screen sharing (Hyprland's no_screen_share, set from the app menu),
+    // by address. The compositor does not report the property back, so the shell keeps the list; a
+    // closed window drops out of `shareHiddenWindows`. Only Hyprland can do this at run time.
+    readonly property bool canHideFromSharing: !preview && !safeMode && !foreign
+    property var shareHidden: []
+    readonly property var shareHiddenWindows: {
+        if (!canHideFromSharing || !shareHidden.length) return [];
+        const windows = Array.from(compositor.toplevels.values).filter(function(item) { return !!item; });
+        const byAddress = ({});
+        windows.forEach(function(item) {
+            const address = canonicalAddress(item.address);
+            if (address) byAddress[address] = String(item.title || (item.lastIpcObject && item.lastIpcObject.class) || '');
+        });
+        return AppMenuLogic.liveShareHidden(shareHidden, Object.keys(byAddress)).map(function(address) {
+            return { address: address, label: byAddress[address] || address };
+        });
+    }
+    function isShareHidden(address) {
+        const target = canonicalAddress(address);
+        return !!target && shareHiddenWindows.some(function(item) { return item.address === target; });
+    }
+
     function windowAction(action, address) {
         if (preview || safeMode) return false;
+        if (action && action.kind === 'share-hidden') {
+            const target = canonicalAddress(address);
+            const command = canHideFromSharing ? AppMenuLogic.windowDispatch(action, target) : null;
+            if (!command) return false;
+            dispatch(command[0], command[1]);
+            shareHidden = AppMenuLogic.updateShareHidden(shareHiddenWindows.map(function(item) { return item.address; }),
+                target, action.on === true);
+            return true;
+        }
         if (root.foreign) return compositor.windowAction(action, canonicalAddress(address));
         var command = AppMenuLogic.windowDispatch(action, canonicalAddress(address));
         if (!command) return false;

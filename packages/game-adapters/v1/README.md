@@ -1,7 +1,7 @@
 # Game adapters, version 1
 
-A game adapter teaches Pentad about one game: where the game's data comes from and which moments
-are worth a clip. It is a git repository with a `manifest.json` and sample data, and **no code**.
+A game adapter teaches Pentad about one game: where the game's data comes from, which moments
+are worth a clip and which numbers are worth showing. It is a git repository with a `manifest.json` and sample data, and **no code**.
 Pentad does every read, write and listen itself and runs the adapter's rules; the adapter cannot
 run programs, reach the network or open any file its manifest does not name.
 
@@ -10,6 +10,7 @@ else's: [maxxxbond/pentad-cs2](https://github.com/maxxxbond/pentad-cs2) and
 [maxxxbond/pentad-minecraft](https://github.com/maxxxbond/pentad-minecraft) are good places to start.
 
 - [What a moment is](#moments)
+- [Your numbers on the game card](#stats)
 - [The manifest](#the-manifest)
 - [Sources](#sources)
 - [Conditions](#conditions)
@@ -41,6 +42,37 @@ before it. Give it a low weight so it does not save a clip on its own.
 A `round` moment says a round or a match just ended. It saves no clip and leaves no mark: a break
 reminder that comes due mid-round waits for it, for up to five minutes, so the reminder never lands
 in the middle of a fight. Give it weight 0.
+
+## Stats
+
+`stats` are up to 6 numbers Pentad keeps while the game runs, from the same data the rules read:
+
+```json
+"stats": [
+  { "id": "kills", "label": "Kills", "labels": { "uk": "Вбивства" }, "value": "player.match_stats.kills" },
+  { "id": "deaths", "label": "Deaths", "labels": { "uk": "Смерті" }, "value": "player.match_stats.deaths" },
+  { "id": "best", "label": "Best round", "value": "player.state.round_kills", "keep": "max" },
+  { "id": "aces", "label": "Aces", "when": "rises(player.state.round_kills) && player.state.round_kills == 5", "keep": "count" }
+],
+"card": ["kills", "deaths", "aces"]
+```
+
+- `label` is plain text, at most 24 characters. `labels` gives it in other languages by code (`uk`,
+  `de`, `pt_BR`); Pentad shows the one for the interface language, then the language without its
+  region, then `label`.
+- `value` is a condition that gives a number. `keep` says what to do with it: `last` (the default,
+  for numbers the game already adds up, like match stats), `max`, `min` or `sum`. `count` takes no
+  `value`: it counts the payloads that match `when`, `match` or both, like log lines.
+- `source`, `match` and `when` work as in rules, and only data about the person playing counts
+  (`own`). What was already in a log when Pentad started listening counts for nothing.
+- `card` names up to 3 stats, in order, for the island: the card of a game left in the background
+  shows them in one line ("Kills 23 · Deaths 11 · Aces 1"), and so does the summary after the game.
+  Without `card` the first three are shown. All stats show in the overlay's Now tab (Alt+Z).
+
+Numbers start again with every game session and stay until the next one, so the summary still has
+them after the game closes. Stats ask for no permission of their own: they read only what the
+sources already give. They came in Pentad 0.5, so an adapter with them sets `"minPentad": "0.5"`;
+an older Pentad refuses the unknown keys.
 
 ## The manifest
 
@@ -86,6 +118,7 @@ in the middle of a fight. Give it weight 0.
 | `remember` | Values to keep between payloads, like the player's name from a log: `{ "match": "Setting user: (?P<name>\\w+)$", "set": { "player": "m.name" } }`, then `vars.player` in conditions. |
 | `scopes` | What a round or a match is: `key` (a new value starts a new one), `start` (when the clip should begin; else the first matching rule), `ends`, and `quietSeconds` (a scope with a moment ends after this long without a bigger one). |
 | `rules` | `id`, `source` (default the first), `scope` (optional), `match` (log sources: a pattern; its named groups are `m.<name>`), `when` (a condition), `emit` (the moment). |
+| `stats`, `card` | The numbers the game card shows, [above](#stats). |
 | `fixtures` | The folder with samples (default `fixtures`). |
 
 Inside a scope only the weightiest moment is kept, and only once: three kills, then four, then five
@@ -166,7 +199,7 @@ update, rollback, switch and removal is written to `~/.local/state/pentad/adapte
 - A clip at most every 20 seconds and 20 an hour from one adapter; the same kind of moment from two
   adapters within 10 seconds counts once.
 - An adapter that reports more than 30 moments a minute is stopped until the game is started again.
-- Up to 4 sources, 60 rules, 4 scopes and 10 `remember` entries.
+- Up to 4 sources, 60 rules, 4 scopes, 10 `remember` entries, 6 stats and 3 on the card.
 
 ## Samples and testing
 
@@ -185,6 +218,12 @@ Put recorded data in `fixtures/<name>.jsonl`, one payload per line, and the mome
 
 `t` is seconds since the start; `catchUp` marks what was already in the log when Pentad started
 listening. `seconds` in the expected moments is compared only where you give it.
+
+A sample can also say what the stats are at its end, in `fixtures/<name>.stats.json`:
+
+```json
+{ "kills": 12, "deaths": 4, "best": 3 }
+```
 
 ```sh
 pentad adapter check .          # is the manifest valid, and what may it do

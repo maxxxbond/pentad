@@ -226,6 +226,10 @@ QtObject {
             root.takeMoment(event);
         }
     }
+    // The numbers the adapter for a game keeps ({ items, card }), or null.
+    function statsFor(game) {
+        return game && adapters && typeof adapters.statsFor === "function" ? adapters.statsFor(keyOf(game), String(game.key || "")) : null;
+    }
     // The last death an adapter reported ({ t, label }), for the killcam in the overlay's Now tab.
     property var lastDeath: null
     // Saves the moments before the last death and plays them from just before it (Timeline.killcam()).
@@ -273,7 +277,7 @@ QtObject {
         let changed = false;
         for (const game of games) {
             if (next[game.address]) continue;
-            next[game.address] = { title: game.title, key: keyOf(game), since: Number(game.since) || now, captures: 0, highlights: 0, temperatures: [] };
+            next[game.address] = { title: game.title, key: keyOf(game), windowClass: String(game.key || ""), since: Number(game.since) || now, captures: 0, highlights: 0, temperatures: [] };
             changed = true;
             if (live && gameMode && gameMode.hyprland && placed.indexOf(game.address) < 0 && placeQueue.indexOf(game.address) < 0) {
                 placeQueue = placeQueue.concat([game.address]);
@@ -308,6 +312,9 @@ QtObject {
             captures: ended.captures, highlights: ended.highlights });
         if (!summary) return;
         summary.key = ended.key || "";
+        // The numbers the game's adapter kept (services/GameAdapters.qml stats), for the summary's card.
+        const numbers = adapters && typeof adapters.statsFor === "function" ? adapters.statsFor(ended.key || "", ended.windowClass || "") : null;
+        if (numbers) summary.stats = numbers;
         if (reporting) summary.address = where;
         if (settings.frameStats && helpersDir) {
             const probe = framesComponent.createObject(root, { summary: summary,
