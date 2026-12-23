@@ -1,5 +1,5 @@
 // Builds the settings page of one widget from its manifest: General (manifest fields + Frame)
-// and Placement (sections, per-section Position and Size). Output items use the shape of the
+// and Placement (sections and per-section Size; the order is set in Edit layout). Output items use the shape of the
 // settings catalog (see settings-schema.mjs) so every item can go through SettingsField.
 // Placement values live in placement.settings of the layout document, under reserved `_` keys
 // (see pentads.mjs), so pathPrefix is e.g. `widgets.3.settings`.
@@ -97,12 +97,13 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
   sections.push({ id: 'placement', tab: 'placement', label: 'Where it lives', items: [
     { key: '_zones', kind: 'select', control: 'pentads', document, path: pathOf('_zones'), default: defaultZones, allowed: [...allowed],
       label: 'Sections', help: 'A widget lives in at least one of the five sections.' },
+    // The order within a section is a drag in Edit layout, where the widget is seen among its neighbours.
+    { key: '_arrange', kind: 'text', control: 'link', action: 'layout.edit', label: 'Arrange on the desktop',
+      icon: 'material/controls/edit-symbolic.svg', help: 'Drag it along the bar or into a menu, and change its settings there.' },
   ] });
   for (const zone of zones) {
     if (!allowed.includes(zone.id) || !resolved.zones.includes(zone.id)) continue;
     sections.push({ id: `zone-${zone.id}`, tab: 'placement', label: zone.label, items: [
-      { key: `_order_${zone.id}`, kind: 'integer', control: 'stepper', document, path: pathOf(`_order_${zone.id}`), default: frameLimits.position.default,
-        min: frameLimits.position.min, max: frameLimits.position.max, step: frameLimits.position.step, label: 'Position' },
       { key: `_size_${zone.id}`, kind: 'select', control: 'segmented', document, path: pathOf(`_size_${zone.id}`), default: defaultSizeForWidget(manifest, zone.id),
         label: 'Size',
         options: sizesForWidget(manifest, zone.id).map(value => ({ value, label: sizeLabels[value] })) },

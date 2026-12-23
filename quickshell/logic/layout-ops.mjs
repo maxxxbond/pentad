@@ -5,14 +5,14 @@
 
 import { dropPlaces, move, place, remove, resize, sectionEntries, settle, trayEntries } from './layout-edit.mjs';
 import { validateSettings } from './plugin-manifest.mjs';
-import { sizesForWidget, zoneIds, zoneOf } from './pentads.mjs';
+import { backgrounds, frameLimits, sizesForWidget, zoneIds, zoneOf } from './pentads.mjs';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const listOf = value => (Array.isArray(value) ? value : []);
 const manifestOf = (catalog, moduleId) => (isObject(catalog) && isObject(catalog[moduleId]) && isObject(catalog[moduleId].manifest) ? catalog[moduleId].manifest : null);
 const fail = (reason, detail) => ({ ok: false, reason: reason, detail: detail || '' });
 
-export const operationNames = Object.freeze(['add', 'move', 'remove', 'size', 'set']);
+export const operationNames = Object.freeze(['add', 'move', 'remove', 'size', 'set', 'frame']);
 
 // What each section holds, for a listing: { sections: { zone: [{ instanceId, moduleId, name, size, sizes }] },
 // available: [{ moduleId, name, zones }] } where available lists every widget that can be placed.
@@ -100,12 +100,38 @@ function setSetting(widgets, catalog, instanceId, key, value) {
   return { ok: true, widgets: list.map(item => (item.instanceId === instanceId ? Object.assign({}, item, { settings: settings }) : item)) };
 }
 
+const inSteps = (limit, value) => Number.isInteger(value) && value >= limit.min && value <= limit.max && (value - limit.min) % limit.step === 0;
+
+// The frame around a widget, in every section it stands in: margin and padding in px, a background.
+function setFrame(widgets, instanceId, operation) {
+  const patch = {};
+  if (operation.margin !== undefined) {
+    const margin = settingValue({ kind: 'integer' }, operation.margin);
+    if (!inSteps(frameLimits.margin, margin)) return fail('invalid-frame', 'margin');
+    patch._margin = margin;
+  }
+  if (operation.padding !== undefined) {
+    const padding = settingValue({ kind: 'integer' }, operation.padding);
+    if (!inSteps(frameLimits.padding, padding)) return fail('invalid-frame', 'padding');
+    patch._padding = padding;
+  }
+  if (operation.background !== undefined) {
+    if (!backgrounds.includes(operation.background)) return fail('invalid-frame', 'background');
+    patch._bg = operation.background;
+  }
+  if (!Object.keys(patch).length) return fail('invalid-frame');
+  const list = listOf(widgets);
+  return { ok: true, widgets: list.map(item => (item.instanceId === instanceId
+    ? Object.assign({}, item, { settings: Object.assign({}, isObject(item.settings) ? item.settings : {}, patch) }) : item)) };
+}
+
 // Applies one operation: { ok, widgets } or { ok: false, reason, detail }. Operations:
 //   { op: 'add', module, zone, before? }        put a widget into a section (at the end, or before one)
 //   { op: 'move', widget, to, from?, before? }  carry a placed widget to a section or a new place
 //   { op: 'remove', widget, zone? }             take it out of a section (off when none is left)
 //   { op: 'size', widget, size, zone? }         choose its size in a section
 //   { op: 'set', widget, key, value }           change one of its declared settings
+//   { op: 'frame', widget, margin?, padding?, background? }   its frame, in every section
 export function applyOperation(widgets, catalog, operation) {
   const list = listOf(widgets);
   if (!isObject(operation) || !operationNames.includes(operation.op)) return fail('invalid-operation');
@@ -125,6 +151,7 @@ export function applyOperation(widgets, catalog, operation) {
   const target = resolveWidget(list, catalog, operation.widget);
   if (!target.ok) return target;
   if (op === 'set') return setSetting(list, catalog, target.instanceId, operation.key, operation.value);
+  if (op === 'frame') return setFrame(list, target.instanceId, operation);
   if (op === 'move') {
     if (!zoneOf(operation.to)) return fail('invalid-zone', String(operation.to || ''));
     const from = zoneFor(list, catalog, target.instanceId, operation.from);

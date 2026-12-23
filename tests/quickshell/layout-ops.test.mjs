@@ -106,6 +106,18 @@ test('set changes a declared setting, typed from text, and refuses the rest', ()
   assert.equal(valid(units.widgets).ok, true);
 });
 
+test('frame sets margin, padding and background within their steps', () => {
+  const framed = applyOperation(fresh(), catalog, { op: 'frame', widget: 'clock-main', margin: '8', padding: 4, background: 'subtle' });
+  assert.ok(framed.ok);
+  const settings = framed.widgets.find(item => item.instanceId === 'clock-main').settings;
+  assert.deepEqual([settings._margin, settings._padding, settings._bg], [8, 4, 'subtle']);
+  assert.equal(valid(framed.widgets).ok, true);
+  assert.equal(applyOperation(fresh(), catalog, { op: 'frame', widget: 'clock-main', margin: 6 }).detail, 'margin', 'margins go in steps of 4');
+  assert.equal(applyOperation(fresh(), catalog, { op: 'frame', widget: 'clock-main', padding: 16 }).detail, 'padding');
+  assert.equal(applyOperation(fresh(), catalog, { op: 'frame', widget: 'clock-main', background: 'glass' }).detail, 'background');
+  assert.equal(applyOperation(fresh(), catalog, { op: 'frame', widget: 'clock-main' }).reason, 'invalid-frame');
+});
+
 test('text is read the way each kind of field needs it', () => {
   assert.equal(settingValue({ kind: 'integer' }, '12'), 12);
   assert.equal(settingValue({ kind: 'integer' }, '1.5'), '1.5');

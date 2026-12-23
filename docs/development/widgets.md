@@ -74,6 +74,10 @@ Settings → Widgets → From a link installs an external widget from a public g
 - Update fetches the newest commit of the same link and replaces the folder when it changed; the new QML loads after the shell restarts. Remove deletes only widgets installed this way. A widget folder you made by hand is never replaced or removed.
 - External widgets run with your user's rights and no sandbox, so the page says to install only from people you trust. Safe mode neither loads nor installs them.
 
+## Edit a widget in Edit layout
+
+Pressing a widget in Edit layout chooses it: the tray shows its size and Take off, and in place of the presets a card (`features/layout/WidgetCard.qml`) with the widget's own settings (from `settingsFields`, through `SettingsForm`) and its frame (outer margin, inner padding, background). All settings opens the widget's page in Settings. The card writes every edit as a `set` or `frame` operation of `logic/layout-ops.mjs` through the layout session, the same way `pentad layout` does, so Undo walks it back with the moves.
+
 ## Edit the layout from a terminal
 
 `pentad layout` changes the layout through the running shell, with the same checks and the same Undo as Edit layout:
@@ -84,6 +88,7 @@ pentad layout add pentad.weather --to right --before clock-main
 pentad layout move weather-main --to left           # --from SECTION when it stands in several
 pentad layout size weather-1 full                   # --in SECTION when it stands in several
 pentad layout set pentad.weather units=fahrenheit   # any setting the manifest declares
+pentad layout frame clock-main --margin 4 --background subtle
 pentad layout remove weather-1                      # --from SECTION; with none left the placement is off
 pentad layout undo
 ```
@@ -91,7 +96,7 @@ pentad layout undo
 A widget is named by its instance id or, while one placement of it is on, by its module id. Sections are `left-menu`, `left`, `center`, `right` and `right-menu`. Add `--json` for the shell's reply as JSON; a refusal exits with status 1 and one sentence on stderr, a usage error with status 2.
 
 - The command builds a request (`tools/pentad_layout.py`) and the shell does the work: the `layout` IPC command in `shell/IpcBridge.qml` applies operations from `logic/layout-ops.mjs` through `services.settings.layoutSession()`. The live editor uses the same session, so one Undo walks back changes made either way, and it survives closing the editor.
-- Operations are `add`, `move`, `remove`, `size` and `set`, applied all or none; a failure names its `reason`, a `detail` and the operation's `index`. Placement keys that start with `_` stay with the editor; `set` changes declared settings only and types text the way the field needs it.
+- Operations are `add`, `move`, `remove`, `size`, `set` and `frame`, applied all or none; a failure names its `reason`, a `detail` and the operation's `index`. Placement keys that start with `_` stay with the editor; `set` changes declared settings only and types text the way the field needs it.
 - Without a running shell, edit `layout.json` by hand: the shell reloads the file when it changes. `packages/layout/v1/layout.schema.json` gives an editor completion and checks; the shell's parser remains the authority.
 
 ## Declare configuration once
@@ -116,7 +121,7 @@ Pentad splits the layout into five sections: `left-menu`, `left`, `center`, `rig
 
 The framework adds two blocks to every widget's settings page (`widgetSettingsPage` in `quickshell/logic/widget-settings.mjs`):
 
-- **Placement**: the sections the widget is active in (at least one always stays enabled) and, for each active section, `Position` 1–9 and `Size`: Icon/Row/Tile for menus, Icon/Label/Full for bar sections.
+- **Placement**: the sections the widget is active in (at least one always stays enabled), an Arrange on the desktop link to Edit layout, and for each active section `Size`: Icon/Row/Tile for menus, Icon/Label/Full for bar sections. The order within a section is set by dragging in Edit layout, which writes `_order_<section>`; the page no longer offers it as a number.
 - **Frame** (the "General" tab): outer margin 0–16 and inner padding 0–12 in steps of 4, background None/Subtle/Solid. Beside the page stands the live stand (`SettingsWidgetStand` on the shared `PentadStand`): the widget's own view in each of its sections, at its size and in its frame, on a strip of the bar or a menu's sheet, in the states Active, Unavailable and Error when the view draws them. A window too narrow for the stand shows a scaled drawing of the frame instead. The inner radius is `Metrics.radiusCard − margin`.
 
 The values are stored in `layout.widgets[i].settings` under the keys `_zones`, `_margin`, `_padding`, `_bg`, `_order_<section>` and `_size_<section>`. They are checked by `validatePlacementSettings` (`quickshell/logic/pentads.mjs`), `config.mjs` and `validateSettings`, and applied by `logic/placement.mjs` (`placementsForSlot`): `BarSlot`, `SidebarView` and `RightPanel` show the widget in the slot of its first allowed section, order widgets by `_order_*`, add the outer margin and inner padding (`WidgetSurface` draws the `subtle`/`solid` background) and pass the `placementZone` and `placementSize` fields in `context` (widgets may take them into account). The default frame values are neutral (0 / 0 / `none`), so a widget with no stored keys looks the same as before; without `_zones` the old `slot` applies.

@@ -3904,7 +3904,11 @@
     "Install scripts for games from Battle.net, EA, Ubisoft and other stores.": "Скрипти встановлення ігор з Battle.net, EA, Ubisoft та інших магазинів.",
     "Pentad can't install it on this system. Install it with your package manager.": "Пентад не може встановити його в цій системі. Встановіть через менеджер пакетів.",
     "No terminal app was found to install it in.": "Не знайдено термінала, щоб його встановити.",
-    "It was not installed. Try again.": "Не встановилося. Спробуйте ще раз."
+    "It was not installed. Try again.": "Не встановилося. Спробуйте ще раз.",
+    "All settings": "Усі налаштування",
+    "Arrange on the desktop": "Розставити на столі",
+    "Drag it along the bar or into a menu, and change its settings there.": "Перетягніть його вздовж бару чи в меню й там же змініть налаштування.",
+    "That change was not saved.": "Цю зміну не збережено."
   },
   "keywords": {
     "item:videoMarks": "водяний знак, лого, позначка, вертикальне, шортс, рілс, тікток, клеймо, підпис, дата",

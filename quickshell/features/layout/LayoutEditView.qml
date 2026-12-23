@@ -230,6 +230,13 @@ FocusScope {
             selected = null;
     }
 
+    // "All settings" on the card: the editor steps aside for the widget's page in Settings.
+    function openSettings(instanceId) {
+        services.settings.closeLayoutEdit();
+        services.settings.openPage("widgets");
+        services.settings.openWidget(instanceId);
+    }
+
     function choose(instanceId, zone) {
         selected = {
             instanceId: instanceId,
@@ -1180,11 +1187,25 @@ FocusScope {
                     }
                 }
             }
+            // The pressed widget's own settings and its frame, in place of the presets.
+            WidgetCard {
+                id: widgetCard
+                objectName: "layout-edit-card"
+                visible: !!root.selectedEntry && !root.held
+                width: parent.width
+                services: root.services
+                session: root.session
+                catalog: root.catalog
+                instanceId: root.selectedEntry ? root.selectedEntry.instanceId : ""
+                readOnly: root.readOnly
+                onOpenAll: root.openSettings(widgetCard.instanceId)
+            }
             // Presets: ready arrangements and the ones you saved, each a card with a small picture
             // of what it puts on the bar and in the menus. None is marked once the layout is your
             // own, and then a last card saves it under a name.
             Item {
                 id: presetRow
+                visible: !widgetCard.visible
                 readonly property var saved: root.layout.presets || []
                 readonly property string current: Presets.currentPreset(root.layout.widgets, root.catalog, saved)
                 readonly property bool canAdd: current === "" && saved.length < Presets.savedLimit

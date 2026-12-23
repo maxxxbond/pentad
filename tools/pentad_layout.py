@@ -28,6 +28,7 @@ USAGE = """Usage:
   pentad layout remove WIDGET [--from SECTION]
   pentad layout size WIDGET SIZE [--in SECTION]
   pentad layout set WIDGET KEY=VALUE...
+  pentad layout frame WIDGET [--margin 0|4|8|12|16] [--padding 0|4|8|12] [--background none|subtle|solid]
   pentad layout undo
 
 SECTION is one of: left-menu, left, center, right, right-menu.
@@ -54,6 +55,7 @@ REASONS = {
     "invalid-size": "That widget has no such size here: {detail}",
     "invalid-setting": "That widget has no such setting: {detail}",
     "invalid-value": "That value does not fit the setting: {detail}",
+    "invalid-frame": "That frame value is not allowed: {detail}",
 }
 
 
@@ -147,6 +149,14 @@ def payload(args: list[str]) -> dict:
                 raise UsageError(f"Expected KEY=VALUE, got: {pair}")
             operations.append({"op": "set", "widget": words[0], "key": key, "value": value})
         return {"action": "apply", "operations": operations}
+    if action == "frame":
+        words, options = _options(rest, ("margin", "padding", "background"))
+        _expect(words, 1, "one widget")
+        if not options:
+            raise UsageError("frame needs --margin, --padding or --background")
+        operation = {"op": "frame", "widget": words[0]}
+        operation.update(options)
+        return {"action": "apply", "operations": [operation]}
     raise UsageError(f"Unknown action: {action}")
 
 
