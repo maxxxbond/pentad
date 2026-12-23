@@ -5,8 +5,10 @@ import { duration } from './focus-session.mjs';
 import { causeText } from './game-diagnostics.mjs';
 
 // How long a passing event (a charger plugged in, a device connected) holds the island before the
-// island goes back to what it showed.
-export const TRANSIENT_MS = 3200;
+// island goes back to what it showed: 6 s, or 8 s when its card has something to press. The pointer on
+// the island or its card holds it longer (IslandActivityState).
+export const TRANSIENT_MS = 6000;
+export const ACTION_MS = 8000;
 
 const percentOf = value => Number.isFinite(value) ? Math.round(Math.max(0, Math.min(100, value))) : null;
 
@@ -64,20 +66,20 @@ export function gamepadDevices(names, bluetoothDevices) {
   return devices;
 }
 
-// A result with a file to open (a saved clip or recording) stays longer, so there is time to press it.
-export const FILE_RESULT_MS = 6000;
-
-// A play time reminder holds a little longer, as the bar comes back over the game only for it.
-export const REMINDER_MS = 8000;
-
-// The summary after a game holds longest: it has the most to read.
-export const SUMMARY_MS = 12000;
+// Older names for the two times: a result with a file to open, a play time reminder and the summary
+// after a game all follow the card's rule now.
+export const FILE_RESULT_MS = ACTION_MS;
+export const REMINDER_MS = TRANSIENT_MS;
+export const SUMMARY_MS = ACTION_MS;
 
 export function transientMs(event) {
-  if (event && event.kind === 'game-reminder') return REMINDER_MS;
-  if (event && (event.kind === 'game-summary' || event.kind === 'game-week')) return SUMMARY_MS;
-  if (event && event.kind === 'game-friends') return REMINDER_MS;
-  return event && event.kind === 'tool-result' && event.path ? FILE_RESULT_MS : TRANSIENT_MS;
+  if (!event) return TRANSIENT_MS;
+  // The week in games and friends who are playing have the most to read; a result with a file or a
+  // network to join has something to press.
+  if (event.kind === 'game-week' || event.kind === 'game-friends') return ACTION_MS;
+  if (event.kind === 'tool-result' && (event.path || event.wifi)) return ACTION_MS;
+  const view = activityPresentation(event);
+  return view && view.card && (view.card.primary || view.card.secondary) ? ACTION_MS : TRANSIENT_MS;
 }
 
 // Game mode's play time reminder ('break' or 'late') after `played` seconds of play.
@@ -91,6 +93,18 @@ export function gamePlayedEvent(title, played) {
   return title ? { kind: 'game-played', title: String(title), played: Math.max(0, Math.floor(Number(played) || 0)) } : null;
 }
 
+// At most three of a game adapter's numbers, as plain { label, value } text.
+function statLinesOf(stats) {
+  if (!Array.isArray(stats)) return [];
+  return stats.filter(item => item && item.label && item.value !== undefined).slice(0, 3)
+    .map(item => ({ label: String(item.label).slice(0, 24), value: String(item.value).slice(0, 12) }));
+}
+
+// One line of a game adapter's numbers on the card: "Kills 23 · Deaths 11".
+function statsText(stats) {
+  return Array.isArray(stats) ? stats.map(item => item.label + ' ' + item.value).join(' · ') : '';
+}
+
 // The summary after a game (logic/game-hub.mjs sessionSummary) as a passing event.
 export function gameSummaryEvent(summary) {
   if (!summary || summary.kind !== 'game-summary' || !summary.title) return null;
@@ -98,6 +112,9 @@ export function gameSummaryEvent(summary) {
     captures: Math.max(0, Math.floor(summary.captures || 0)) };
   for (const key of ['fps', 'low1', 'temperature', 'peak', 'highlights', 'stutters'])
     if (Number.isFinite(summary[key]) && summary[key] > 0) event[key] = Math.floor(summary[key]);
+  // The numbers the game's adapter kept: [{ label, value }] (logic/game-adapters.mjs statLines).
+  const stats = statLinesOf(summary.stats);
+  if (stats.length) event.stats = stats;
   // Why it stuttered (logic/game-diagnostics.mjs summaryFacts).
   if (event.stutters > 0 && typeof summary.lagCause === 'string')
     Object.assign(event, { lagCause: summary.lagCause, lagName: String(summary.lagName || '') });
@@ -135,6 +152,12 @@ export function toolResultEvent(feedback, source = '') {
     event.path = String(feedback.path);
     if (feedback.edit === true) event.edit = true;
   }
+  // A scanned Wi-Fi code (logic/wifi-code.mjs): pressing the island joins that network.
+  if (feedback.wifi && event.tone === 'success' && typeof feedback.wifi.ssid === 'string') {
+    const wifi = feedback.wifi;
+    event.wifi = { ssid: wifi.ssid, security: String(wifi.security || ''), password: String(wifi.password || ''),
+      hidden: wifi.hidden === true };
+  }
   return source ? Object.assign(event, { source: String(source) }) : event;
 }
 
@@ -146,6 +169,11 @@ export function openablePath(activity) {
 // A saved clip or game recording, which the island opens in the clip editor rather than a player.
 export function editablePath(activity) {
   return openablePath(activity) && activity.edit === true ? activity.path : '';
+}
+
+// The Wi-Fi network a pressed result joins ({ ssid, security, password, hidden }), or null.
+export function joinableWifi(activity) {
+  return !!activity && activity.kind === 'tool-result' && activity.wifi && activity.wifi.ssid ? activity.wifi : null;
 }
 
 // Pressing the island while it shows sidebar tool jobs, or a job's result, opens the Activity feed.
@@ -163,7 +191,7 @@ export function opensActivity(activity) {
 // leaves the island to the player or the idle logo.
 export function islandProcesses({ now = 0, recording = false, recordingSince = 0, recordingSource = 'screen', recordingAudio = '', tool = '',
   recoloring = false, screenShare = false, meeting = null, focus = null, game = null, missed = null, timerVisible = false, timer = null, fileJobs = 0, jobs = null,
-  downloads = null, reports = [] } = {}) {
+  downloads = null, reports = [], longCapture = null } = {}) {
   const list = [];
   // A game that crashed or stuttered (logic/game-diagnostics.mjs reportCards), until it is dismissed.
   for (const card of Array.isArray(reports) ? reports : [])
@@ -174,6 +202,10 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
     list.push({ kind: 'recording', elapsedSeconds: elapsed, source: recordingSource === 'game' ? 'game' : 'screen',
       audio: ['system', 'microphone', 'both', 'none'].includes(recordingAudio) ? recordingAudio : '' });
   }
+  // A long screenshot being taken while the area scrolls, or stitched (services/LongCapture.qml).
+  if (longCapture && (longCapture.phase === 'capturing' || longCapture.phase === 'stitching'))
+    list.push({ kind: 'long-capture', stitching: longCapture.phase === 'stitching',
+      height: Math.max(0, Math.floor(Number(longCapture.height) || 0)), misses: Math.max(0, Math.floor(Number(longCapture.misses) || 0)) });
   if (tool) list.push({ kind: 'tool', tool: String(tool) });
   if (recoloring) list.push({ kind: 'recolor' });
   if (screenShare) list.push({ kind: 'screen-share' });
@@ -190,6 +222,8 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
     const activity = { kind: 'game', title: String(game.title), elapsedSeconds: Math.max(0, Math.floor(game.elapsedSeconds || 0)),
       position: Math.max(1, Math.min(count, Math.floor(game.position || 1))), count };
     if (game.waiting > 0) activity.waiting = Math.floor(game.waiting);
+    const stats = statLinesOf(game.stats);
+    if (stats.length) activity.stats = stats;
     list.push(activity);
   }
   if (missed && missed.count > 0)
@@ -217,10 +251,22 @@ export function islandProcesses({ now = 0, recording = false, recordingSince = 0
 
 // The compact island reads the same process rows as the panel. Give it its own array: it can omit
 // kinds shown by other widgets and put an unexpired notice first without changing the panel's list.
+// A passing event comes first. While the summary after a game shows, what waited during the game rides in it as its count (`missed`) instead
+// of a card of its own.
 export function compactIslandActivities(processes, transient, now = 0, elsewhere = []) {
   const hidden = Array.isArray(elsewhere) && elsewhere.length ? elsewhere : null;
-  const list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
-  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) list.unshift(transient);
+  let list = hidden ? processes.filter(item => !hidden.includes(item.kind)) : processes.slice();
+  if (transient && transient.until > now && !(hidden && hidden.includes(transient.kind))) {
+    let shown = transient;
+    if (transient.kind === 'game-summary') {
+      const missed = list.find(item => item.kind === 'game-missed');
+      if (missed) {
+        shown = Object.assign({}, transient, { missed: missed.count });
+        list = list.filter(item => item !== missed);
+      }
+    }
+    list.unshift(shown);
+  }
   return list;
 }
 
@@ -317,6 +363,7 @@ export function activityPresentation(activity, text = english, plural = englishP
   Object.assign(view, { value: view.value !== undefined ? view.value : compactValue(activity), action: view.hoverTitle || '',
     rim: activityRim(activity, view) });
   view.more = capsuleText(activity, view, text);
+  view.card = cardOf(activity, view, text, plural);
   view.drops = view.more !== '' || view.action !== '';
   return inlineActivity(activity) ? Object.assign(view, { inline: true }) : view;
 }
@@ -372,6 +419,60 @@ export function compactValue(activity) {
   }
 }
 
+// The card under the island (IslandCard), one layout for every activity: a header with the icon, a
+// title and a quiet fact at its end (`meta`), at most two lines of text, and at most two buttons:
+// `secondary` ({ id, label }) and `primary` (the activity's own action, id 'primary').
+function cardOf(activity, view, text, plural) {
+  const card = { icon: view.icon, tone: view.tone, title: String(view.title || ''), meta: '', lines: [],
+    primary: view.action ? { id: 'primary', label: view.action } : null, secondary: null };
+  // The summary after a game has room for a third line, for a game adapter's numbers.
+  const room = activity.kind === 'game-summary' && activity.stats ? 3 : 2;
+  const line = value => { if (value && card.lines.length < room) card.lines.push(String(value)); };
+  const notifications = count => ({ id: 'notifications', label: text('Notifications {count}', { count }) });
+  switch (activity.kind) {
+    case 'game':
+      card.meta = formatTimer(activity.elapsedSeconds);
+      line(statsText(activity.stats));
+      line(activity.waiting > 0 ? plural(activity.waiting, '{count} notification is waiting', '{count} notifications are waiting')
+        : text('In the background'));
+      if (activity.count > 1) line(text('Game {position} of {count}', { position: activity.position, count: activity.count }));
+      if (activity.waiting > 0) card.secondary = notifications(activity.waiting);
+      break;
+    case 'game-missed':
+      card.meta = activity.played >= 60 ? duration(activity.played, text) : '';
+      line(activity.apps.slice(0, 3).join(', '));
+      break;
+    case 'meeting':
+      card.meta = view.detail;
+      line(activity.service ? text('On {service}', { service: activity.service }) : '');
+      break;
+    case 'game-summary': {
+      card.title = activity.title + ' · ' + duration(activity.played, text);
+      line(statsText(activity.stats));
+      const speed = [];
+      if (activity.fps > 0) speed.push(text('{fps} FPS', { fps: activity.fps }));
+      if (activity.low1 > 0) speed.push(text('1% low {fps}', { fps: activity.low1 }));
+      if (activity.temperature > 0) speed.push(text('GPU up to {degrees} °C', { degrees: activity.temperature }));
+      line(speed.join(', '));
+      if (activity.stutters > 0) line(causeText(activity.lagCause, activity.lagName, text));
+      if (activity.missed > 0) card.secondary = notifications(activity.missed);
+      card.primary = activity.captures > 0 ? { id: 'primary', label: text('Clips {count}', { count: activity.captures }) } : null;
+      break;
+    }
+    case 'timer':
+      card.meta = activity.status === 'finished' ? '' : formatTimer(activity.remainingSeconds);
+      line(activity.status === 'paused' ? text('Paused') : '');
+      break;
+    case 'tool':
+    case 'recolor':
+      break;
+    default:
+      // Only what the capsule had to say: a charger's percent is the island's own fact already.
+      if (view.more && view.detail && view.detail !== card.title) line(view.detail);
+  }
+  return card;
+}
+
 // What the capsule under the island says: only what the island does not, or ''.
 function capsuleText(activity, view, text) {
   const join = parts => parts.filter(Boolean).join(' · ');
@@ -401,6 +502,7 @@ function capsuleText(activity, view, text) {
     case 'downloads':
     case 'file-jobs':
     case 'tool-result': return join([view.title, view.detail]);
+    case 'long-capture': return view.detail;
     case 'tool':
     case 'recolor': return view.title;
     default: return '';
@@ -513,11 +615,18 @@ function describe(activity, text, plural) {
       return { icon: deviceIcon(activity.deviceKind, activity.label), tone: 'text',
         title: activity.label || text('Bluetooth device'),
         detail: activity.battery === null ? text('Connected') : `${activity.battery}%` };
+    case 'long-capture':
+      if (activity.stitching) return { icon: 'activity/sync', tone: 'text', busy: true, title: text('Stitching…'), detail: '' };
+      return { icon: 'swap-vert', tone: 'accent', title: text('Scroll to capture'),
+        detail: activity.misses > 0 ? text('Scroll slower') : activity.height > 0 ? text('{height} px', { height: activity.height }) : text('Scroll down slowly'),
+        hoverIcon: 'activity/stop-circle', hoverTitle: text('Finish') };
     case 'tool':
       return { icon: 'activity/sync', tone: 'text', busy: true, title: workingTitle(activity.tool, text), detail: '' };
     case 'recolor':
       return { icon: 'tools/palette', tone: 'text', busy: true, title: text('Applying colors'), detail: '' };
     case 'tool-result':
+      if (activity.wifi) return { icon: 'wifi', tone: activity.tone, title: activity.title, detail: activity.detail,
+        hoverIcon: 'wifi', hoverTitle: text('Connect') };
       return activity.path
         ? { icon: 'activity/check-circle', tone: activity.tone, title: activity.title, detail: activity.detail,
           hoverIcon: activity.edit ? 'tools/content-cut' : 'media/play-arrow', hoverTitle: activity.edit ? text('Edit') : /\.(png|jpe?g|webp)$/i.test(activity.path) ? text('Open') : text('Play') }

@@ -6,9 +6,10 @@ import qs.features.system
 import "../../logic/instant-replay.mjs" as Rules
 import "../../logic/game-library.mjs" as Library
 import "../../logic/timeline.mjs" as Timeline
+import "../../logic/game-adapters.mjs" as Adapters
 
 // The game hub's "Now" tab: the game that runs, with a way back to it, beside the replay's saves,
-// the sound mix and Steam's downloads. Without a game it offers the last one played. Moments still in
+// the numbers the game's adapter keeps, the sound mix and Steam's downloads. Without a game it offers the last one played. Moments still in
 // the replay buffer (logic/timeline.mjs: marks, loud moments, highlights) wait under the replay, each
 // ready to save with the seconds before it.
 HubTab {
@@ -26,6 +27,9 @@ HubTab {
     readonly property var game: gameMode ? gameMode.pickedGame : null
     readonly property var art: game ? library.find(item => Library.normalTitle(item.title) === Library.normalTitle(game.title)) || null : featured
     readonly property var downloads: gameHub ? gameHub.downloadActivity : null
+    // Every number the game's adapter keeps this session (logic/game-adapters.mjs statLines).
+    readonly property var stats: game && gameHub && typeof gameHub.statsFor === 'function'
+        ? Adapters.statLines(gameHub.statsFor(game), services.i18n ? services.i18n.language : '', true) : []
     property double now: Date.now()
     readonly property var status: Rules.overlayStatus({
         settings: capture.settings,
@@ -382,6 +386,45 @@ HubTab {
                         enabled: root.capture.active && !root.capture.saving
                         onClicked: root.capture.saveLast(momentRow.modelData.save)
                         HubFocusRing { shown: root.focusedItem === momentSave }
+                    }
+                }
+            }
+        }
+
+        HubCard {
+            objectName: 'game-hub-stats'
+            width: parent.width
+            visible: root.stats.length > 0
+            title: root.t('This session')
+            Grid {
+                width: parent.width
+                columns: 3
+                rowSpacing: Metrics.space3
+                columnSpacing: Metrics.space3
+                Repeater {
+                    model: root.stats
+                    delegate: Column {
+                        required property var modelData
+                        width: (parent.width - 2 * Metrics.space3) / 3
+                        PentadText {
+                            width: parent.width
+                            text: parent.modelData.value
+                            textFormat: Text.PlainText
+                            role: 'title'
+                            solid: true
+                            color: Theme.tokens.text
+                            font.features: { 'tnum': 1 }
+                            elide: Text.ElideRight
+                        }
+                        PentadText {
+                            width: parent.width
+                            text: parent.modelData.label
+                            textFormat: Text.PlainText
+                            role: 'caption'
+                            solid: true
+                            color: Theme.tokens.textMuted
+                            elide: Text.ElideRight
+                        }
                     }
                 }
             }

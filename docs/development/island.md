@@ -3,7 +3,7 @@
 The island in the middle of the bar shows the current track by default. Other activities take its place
 when they need the user's eye, in the order `quickshell/logic/island-activities.mjs` sets:
 
-1. A passing event, for `TRANSIENT_MS` (3.2 s): a charger plugged in (the battery went from discharging to
+1. A passing event, for `TRANSIENT_MS` (6 s, or `ACTION_MS`, 8 s, when its card has a button): a charger plugged in (the battery went from discharging to
    charging), a Bluetooth device connected (with its battery when the device reports one), or the result
    of a capture tool (see below).
 2. A screen recording started from the bar, with its running time. Clicking the island stops it.
@@ -24,9 +24,17 @@ are `features/bar/ActivityWidget.qml`, drawn like the island's row: a disc whose
 countdown, the progress ring) and one fact; the tooltip says the rest. Pressing Downloads and tasks opens
 the Activity feed; Focus and timer opens the menu the clock opens.
 
-On hover the island grows a capsule out of the bar under it with only what the island does not say
-(`more`: a game's name, the saved file, the apps that wrote) and the one action; an activity with
-nothing new grows nothing.
+A passing event grows a card out of the bar under the island at once, and hovering
+an activity shows its card. Every card has one layout (`cardOf` in `logic/island-activities.mjs`,
+drawn by `features/bar/IslandCard.qml`): a header with the icon, the title and one quiet fact at its
+end, at most two lines of text, and at most two buttons, the activity's own action
+as the primary one. The card is always 360 px wide and hangs from the middle of the island with its
+bubble; when it belongs to the bubble, the bubble lights up. While the pointer rests on the island or
+its card, the card stays. Notifications never show in the island: their popups stay in the corner
+on the right. A game in the background shows its name, time and the notifications waiting
+(Notifications and Resume); the summary after a game carries what waited during it (Notifications and
+Clips with their counts), so it is one card instead of two. An activity with nothing new grows
+nothing.
 
 Capture tools never end in silence. `Desktop` emits `toolFinished(kind, result)` for every request it
 tracks (record, OCR, translate, image search, QR scan, ruler), and the Screenshot service emits `exported`
@@ -37,6 +45,15 @@ cancelled selection, a recording that has only started and an engine list about 
 bar button that started the tool reads the same answer: it flashes a check or an error mark for
 `FLASH_MS` (1.5 s), pops on success and shakes once on failure (neither moves with reduced motion). The
 scripts' own notifications stay, since they carry the copied text.
+
+A QR scan that reads a Wi-Fi code (`WIFI:T:WPA;S:…;P:…;;`, parsed by `quickshell/logic/wifi-code.mjs`)
+says "Wi-Fi <name> · Code copied" and keeps the result on the island longer, with **Connect** as its
+action. Pressing it asks `Network.connectCode` to join the network: the one in range with that name and
+kind (a saved one first), after one scan of every radio when it is not listed yet. While NetworkManager
+connects the island says "Connecting…", then "Connected to <name>" or why not ("Network not in range",
+"The password was not accepted", "Wi-Fi is off"). WPA, WPA2 and WPA3 personal and open networks are
+supported; WEP and enterprise codes are not, and a hidden network has to be in range to be found. The
+password goes only to NetworkManager: it stays off the island's lines, the notification and the logs.
 
 Sources: `services.desktop.state.value.recording`, `services.desktop.state.value.toolWorking`, `services.hyprland.screencasting`,
 `services.power.state` (UPower), `services.quickSettings.state.value.bluetoothDevices` and

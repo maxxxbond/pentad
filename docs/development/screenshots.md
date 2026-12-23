@@ -248,6 +248,27 @@ for a result or red with one shake for a failure, holds `SCAN_FINISH_MS` and fad
 engine list just fades. The tool works on its own crop of the frozen screen, so the scanner never shows
 in what it reads. With reduced motion the beam stands still and the wash breathes.
 
+### Long screenshot
+
+The Long mode on the strip (and Long screenshot on the action bar and in the Capture menu) takes a
+picture of more than fits on the screen. Choose the part of a window that scrolls; the overlay closes,
+an accent frame stays just outside the area (`features/system/RecordOverlay.qml`), and the island says
+"Scroll to capture". Scroll the area down with the wheel or the touchpad: `tools/pentad_long_capture.py`
+takes a frame of it with `grim -g` every 0.15 s and keeps only the rows that scrolled in, matched
+against the frame before by row (the scroll bar's strip at the right edge is ignored). Rows that stay
+put, such as a sticky header or a toolbar, are kept once: from the first frame at the top and from the
+last at the bottom. A jump with nothing in common, or scrolling back up, adds nothing and the island
+asks to scroll slower. Pentad does not scroll the window itself: a Wayland shell has no portable way to
+send scroll input to another app, so the frames follow what you scroll.
+
+The capture ends when the island is pressed (Finish), when the area stays still for 4 s after it
+scrolled, after 20 s without any scroll, after 3 minutes, or once the picture is 16384 pixels tall (the
+editor's limit). The stitched picture is written as `source.png` of a new private screenshot session
+(`$XDG_RUNTIME_DIR/pentad-screenshot-<id>/`, mode 0700) and opens in the editor whole
+(`Screenshot.openLong`), so it is annotated, copied and saved like any other capture.
+`services/LongCapture.qml` owns the helper and its lifetime; the frames never leave the helper's memory.
+Works wherever grim does (Hyprland, Sway, Niri, MangoWC).
+
 ### Recording countdown and frame
 
 Right-click Capture or Record to see the recording controls before starting. **Full screen output**

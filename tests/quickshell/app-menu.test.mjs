@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appName, menuEntries, shortcutHint, windowDispatch, workspaceTargets } from '../../quickshell/logic/app-menu.mjs';
+import { appName, liveShareHidden, menuEntries, shortcutHint, updateShareHidden, windowDispatch, workspaceTargets } from '../../quickshell/logic/app-menu.mjs';
 import { parseBinds } from '../../quickshell/logic/keybinds.mjs';
 
 const window = { address: '0x1a2b', floating: false, pinned: false, workspaceId: 2 };
@@ -76,4 +76,30 @@ test('shortcut hints come from legacy binds', () => {
   assert.match(shortcutHint(parsed.groups, ['killactive', 'closewindow']), /Q$/);
   assert.match(shortcutHint(parsed.groups, 'togglefloating'), /V$/);
   assert.equal(shortcutHint(parsed.groups, 'pin'), '');
+});
+
+test('hiding from screen sharing is offered only where the compositor can do it', () => {
+  assert.ok(!menuEntries({ window }).some(e => e.id === 'share-hidden'));
+  const shown = menuEntries({ window, shareHiding: true }).find(e => e.id === 'share-hidden');
+  assert.equal(shown.text, 'Hide from screen sharing');
+  assert.deepEqual(shown.action, { kind: 'share-hidden', on: true });
+  const hidden = menuEntries({ window: { ...window, shareHidden: true }, shareHiding: true }).find(e => e.id === 'share-hidden');
+  assert.equal(hidden.text, 'Show in screen sharing');
+  assert.deepEqual(hidden.action, { kind: 'share-hidden', on: false });
+});
+
+test('the share property is set on the one window, in both config syntaxes', () => {
+  assert.deepEqual(windowDispatch({ kind: 'share-hidden', on: true }, '0x1a2b'),
+    ['hl.dsp.window.set_prop({ prop = "no_screen_share", value = "1", window = "address:0x1a2b" })',
+      'setprop address:0x1a2b no_screen_share 1']);
+  assert.equal(windowDispatch({ kind: 'share-hidden', on: false }, '0x1a2b')[1], 'setprop address:0x1a2b no_screen_share 0');
+  assert.equal(windowDispatch({ kind: 'share-hidden', on: true }, '0x1a2b; exec x'), null);
+});
+
+test('the hidden list follows the open windows and keeps each window once', () => {
+  assert.deepEqual(liveShareHidden(['0x1a', '0x2b', '0x1a', 'bad'], ['0x2B', '0x1a', '0x3c']), ['0x1a', '0x2b']);
+  assert.deepEqual(liveShareHidden(['0x1a'], []), []);
+  assert.deepEqual(updateShareHidden(['0x1a'], '0x2b', true), ['0x1a', '0x2b']);
+  assert.deepEqual(updateShareHidden(['0x1a', '0x2b'], '0x1A', false), ['0x2b']);
+  assert.deepEqual(updateShareHidden(['0x1a'], '0x1a', true), ['0x1a']);
 });

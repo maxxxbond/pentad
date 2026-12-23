@@ -70,6 +70,20 @@ test('the QR scan copies the decoded text', { skip: !ready }, () => {
     const result = box.run(qrScript);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(box.read('clipboard'), 'https://example.test/pentad');
+    assert.equal(result.stdout, 'https://example.test/pentad');
+  } finally { box.cleanup(); }
+});
+
+test('a Wi-Fi code is printed for the island but its password stays out of the notification', { skip: !ready }, () => {
+  const code = 'WIFI:T:WPA;S:Cafe;P:hunter22secret;;';
+  const box = sandbox({ image: qrImage(code) });
+  try {
+    const result = box.run(qrScript);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, code);
+    assert.equal(box.read('clipboard'), code);
+    assert.match(box.read('notify'), /Wi-Fi code copied/);
+    assert.doesNotMatch(box.read('notify'), /hunter22secret/);
   } finally { box.cleanup(); }
 });
 

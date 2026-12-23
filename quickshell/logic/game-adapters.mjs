@@ -3,7 +3,9 @@
 // An adapter is a manifest without code that says where a game's data comes from and which moments
 // count. Pentad installs it from a link after showing what it may do, writes the game's config,
 // listens while the game is open and runs the adapter's rules; a moment arrives here as
-// { adapter, rule, kind, label, weight, seconds } and the game hub saves a clip of it.
+// { adapter, rule, kind, label, weight, seconds } and the game hub saves a clip of it. The numbers an
+// adapter keeps (`stats`) arrive whenever they change, and the island's game card, the summary after
+// the game and the overlay's Now tab show them.
 //
 // This module matches adapters to the open game, decides whether a moment becomes a clip (the
 // person's threshold and the limits every adapter has), and words permissions and failures.
@@ -71,7 +73,60 @@ export function windowPrefixes(adapters) {
   return found;
 }
 
-// One line from `pentad_game_adapters.py run`: { event } | { problem } | { status } | null.
+export const MAX_STATS = 6;
+export const MAX_CARD = 3;
+const STAT_ID = /^[a-z][a-z0-9_]{0,31}$/;
+const LANGUAGE = /^[a-z]{2,3}(?:_[A-Z]{2})?$/;
+const plainLabel = value => String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
+
+// The stats line of `run`, checked again here: { adapter, items: [{ id, label, labels, value }], card }.
+function parseStats(stats) {
+  if (!isObject(stats) || !Array.isArray(stats.items)) return null;
+  const items = [];
+  for (const item of stats.items.slice(0, MAX_STATS)) {
+    if (!isObject(item) || typeof item.id !== 'string' || !STAT_ID.test(item.id) || items.some(other => other.id === item.id)) continue;
+    const value = Number(item.value);
+    const label = plainLabel(item.label);
+    if (!Number.isFinite(value) || Math.abs(value) > 1e9 || !label) continue;
+    const labels = {};
+    if (isObject(item.labels))
+      for (const code of Object.keys(item.labels).slice(0, 20))
+        if (LANGUAGE.test(code) && plainLabel(item.labels[code])) labels[code] = plainLabel(item.labels[code]);
+    items.push({ id: item.id, label, labels, value: Math.round(value * 10) / 10 });
+  }
+  const card = Array.isArray(stats.card)
+    ? stats.card.filter((id, index) => typeof id === 'string' && items.some(item => item.id === id) && stats.card.indexOf(id) === index).slice(0, MAX_CARD)
+    : [];
+  return { adapter: String(stats.adapter || '').slice(0, 104), items, card };
+}
+
+// A stat's label in the interface language (`uk`, `pt_BR`; `pt` for `pt_BR` too), else the author's.
+export function statLabel(item, language) {
+  if (!isObject(item)) return '';
+  const labels = isObject(item.labels) ? item.labels : {};
+  const code = String(language || '');
+  return labels[code] || labels[code.split('_')[0]] || String(item.label || '');
+}
+
+// What a card shows of an adapter's stats: [{ label, value }] in the card's order, or every stat
+// with `all` (the overlay). Numbers keep at most one decimal.
+export function statLines(stats, language, all = false) {
+  if (!isObject(stats) || !Array.isArray(stats.items)) return [];
+  const items = all ? stats.items
+    : (Array.isArray(stats.card) ? stats.card : []).map(id => stats.items.find(item => item.id === id)).filter(Boolean);
+  return items.map(item => ({ label: statLabel(item, language), value: String(item.value) }));
+}
+
+// The stats of the adapter for an open game, from `byAdapter` (adapter id → parsed stats).
+export function statsForGame(adapters, byAdapter, key, windowClass) {
+  if (!Array.isArray(adapters) || !isObject(byAdapter)) return null;
+  for (const adapter of adapters) {
+    if (isObject(adapter) && byAdapter[adapter.id] && adapterFits(adapter, key, windowClass)) return byAdapter[adapter.id];
+  }
+  return null;
+}
+
+// One line from `pentad_game_adapters.py run`: { event } | { stats } | { problem } | { status } | null.
 export function parseRunLine(line) {
   let data;
   try {
@@ -88,6 +143,10 @@ export function parseRunLine(line) {
     const label = String(event.label || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
     return { event: { adapter: String(event.adapter || '').slice(0, 104), rule: String(event.rule || '').slice(0, 32),
       kind: event.kind, label: label || 'Highlight', weight, seconds } };
+  }
+  if (isObject(data.stats)) {
+    const stats = parseStats(data.stats);
+    return stats ? { stats } : null;
   }
   if (typeof data.problem === 'string') return { problem: data.problem.slice(0, 40), port: Number(data.port) || 0 };
   if (typeof data.status === 'string') return { status: data.status.slice(0, 40) };
