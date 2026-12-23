@@ -1,0 +1,1 @@
+{"id":"pentad.status","name":"Status icons","version":"1.0.0","apiVersion":1,"entry":"View.qml","allowedSlots":["navigation","system"],"pentads":["left","right"],"defaults":{},"settingsFields":[]}
