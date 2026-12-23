@@ -20,7 +20,7 @@ const withItem = (extra) => { const p = valid(); p[0].sections[0].items.push(ite
 
 test('exports', () => {
   assert.deepEqual([...groups], ['personalization', 'devices', 'shell', 'behavior', 'system']);
-  assert.equal(controls.length, 31);
+  assert.equal(controls.length, 32);
   assert.deepEqual([...modelControls], ['modelsHero', 'modelProviders', 'modelRoles', 'installedModels', 'modelGrants', 'modelWorker']);
   for (const name of modelControls) assert.ok(controls.includes(name) && fullBleedControls.includes(name), name);
   assert.deepEqual(framelessControls.filter(name => modelControls.includes(name)), ['modelsHero', 'modelProviders', 'modelRoles', 'installedModels']);
@@ -87,6 +87,7 @@ test('new control constraints are enforced', () => {
   assert.match(errorsOf(withItem({ kind: 'text', control: 'shortcut', default: 'A' })), /valid shortcut/);
   assert.match(errorsOf(withItem({ kind: 'boolean', control: 'shortcut' })), /shortcut requires kind text/);
   assert.match(errorsOf(withItem({ kind: 'text', control: 'list' })), /list requires kind select/);
+  assert.match(errorsOf(withItem({ kind: 'text', control: 'language' })), /language requires kind select/);
   assert.match(errorsOf(withItem({ unit: 'px' })), /unit requires/);
   assert.match(errorsOf(withItem({ prefix: '@' })), /prefix requires/);
   assert.match(errorsOf(withItem({ kind: 'select', control: 'cards', options: [{ value: 'a', label: 'A', art: '' }] })), /art must be/);

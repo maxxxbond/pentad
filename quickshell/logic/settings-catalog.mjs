@@ -122,11 +122,15 @@ export const pages = [
     keywords: ['language', 'locale', 'translation', 'english', 'week', 'calendar', 'region', 'format', 'clock', '12-hour', '24-hour'],
     sections: [
       { id: 'interface', half: true, label: 'Interface', items: [
-        { key: 'language', kind: 'select', control: 'segmented', document: 'interface', path: 'language', default: 'auto',
+        // A picker with a filter (SettingsLanguageField), so the list holds any number of catalogs.
+        { key: 'language', kind: 'select', control: 'language', document: 'interface', path: 'language', default: 'auto',
           label: 'Interface language',
-          // The languages with a catalog in quickshell/catalogs are added after these two.
+          // The languages with a catalog in quickshell/catalogs or the user's folder are added after these two.
           options: [opt('auto', 'Auto'), opt('en', 'English')], optionsFrom: 'interface-languages',
-          help: 'Emoji languages are set in Spotlight.' },
+          help: 'Auto follows the system language when Pentad has a translation for it, and shows English otherwise. Emoji languages are set in Spotlight.' },
+        { key: 'helpTranslate', kind: 'text', control: 'link', action: 'translations.help', label: 'Help translate',
+          icon: 'material/translate-symbolic.svg', keywords: ['translate', 'translation', 'catalog', 'contribute'],
+          help: 'Add your language or fix a word. A partial translation is welcome.' },
       ] },
       { id: 'formats', half: true, label: 'Formats', items: [
         { key: 'clockFormat', kind: 'select', control: 'segmented', document: 'layout', path: 'clockFormat', default: '24h',
@@ -185,7 +189,7 @@ export const pages = [
     summary: 'Headphones, mice, keyboards and phones',
     keywords: ['bluetooth', 'pair', 'headphones', 'mouse', 'keyboard', 'speaker', 'devices'],
     sections: [
-      { id: 'adapter', label: 'Adapter', items: [
+      { id: 'adapter', label: 'Status', items: [
         { key: 'bluetoothPanel', kind: 'text', control: 'panel', panel: 'bluetooth', label: 'Power' },
       ] },
       { id: 'paired', label: 'My devices', items: [
@@ -223,8 +227,11 @@ export const pages = [
     keywords: ['gamepad', 'controller', 'joystick', 'keyboard', 'layout', 'language', 'switch', 'repeat', 'mouse', 'pointer', 'speed', 'sensitivity',
       'acceleration', 'scroll', 'natural', 'touchpad', 'tap', 'left-handed', 'num lock', 'gesture', 'gestures', 'swipe', 'three fingers'],
     sections: [
-      { id: 'keyboard', label: 'Keyboard', items: [
-        { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard' },
+      { id: 'keyboard', label: 'Keyboard layouts', items: [
+        { key: 'inputKeyboard', kind: 'text', control: 'panel', panel: 'input-keyboard', label: 'Keyboard layouts' },
+      ] },
+      { id: 'typing', label: 'Typing', items: [
+        { key: 'inputTyping', kind: 'text', control: 'panel', panel: 'input-typing', label: 'Typing' },
       ] },
       { id: 'mouse', label: 'Mouse', items: [
         { key: 'inputMouse', kind: 'text', control: 'panel', panel: 'input-mouse', label: 'Mouse' },

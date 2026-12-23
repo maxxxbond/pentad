@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import * as Capture from '../../quickshell/logic/capture.mjs';
 
 const service = readFileSync(new URL('../../quickshell/services/Screenshot.qml', import.meta.url), 'utf8');
 const methods = [...service.matchAll(/^    function \w+\([^\n]*\) \{.*?^    \}/gms)].map(match => match[0]).join('\n');
@@ -15,7 +16,7 @@ function fixture({ manualGate = false } = {}) {
     mode: '', session: '', pendingOutput: '', generation: 0, worker: null, cancellingProcess: null,
     windowRegions: [], frozenWindowSnapshot: null, settingsOpen: true,
     screenClearing: false, helperPath: '/fake/pentad_screenshot.py',
-    pickToken: '', pickLabel: '', pickScale: 1, analysis: null, analysisQueue: [],
+    pickToken: '', pickLabel: '', pickScale: 1, analysis: null, analysisQueue: [], pendingLong: null, captureMode: 'screenshot',
     liveText: { state: 'idle', words: [], rect: null, message: '' }, liveTextSerial: 0,
     captureGateDeadline: timer(), cancellationKillTimer: timer(),
     overlayOutputs: {}, focusReturnTarget: null, focusReturnPending: false, focusReturnScheduled: false, focusReturnSerial: 0,
@@ -36,6 +37,7 @@ function fixture({ manualGate = false } = {}) {
       },
     },
     Windows: { capturedWindowRegions() { return []; }, activeWindowCrop() { return null; } },
+    Capture,
     requestComponent: { createObject(_parent, { payload }) {
       let complete;
       const process = { watchdog: timer(), running: false, completed: { connect(callback) { complete = callback; } }, destroy() {}, signal() {} };
@@ -52,6 +54,7 @@ function fixture({ manualGate = false } = {}) {
     exported(closeAfter) { events.push({ exported: closeAfter }); },
     picked(token, result) { events.push({ picked: token, result }); },
     pickCancelled(token) { events.push({ pickCancelled: token }); },
+    longCaptureRequested(area) { events.push({ long: area }); },
   });
   Object.defineProperty(context, 'busy', { get() { return context.phase === 'preparing' || context.worker !== null; } });
   context.root = context;
@@ -525,4 +528,66 @@ test('live text says why when it cannot read, and large areas are read at their 
   assert.match(s.liveText.message, /tesseract/);
   s.mode = 'edit';
   assert.equal(s.readText({ x: 0, y: 0, width: 10, height: 10 }), false, 'only in capture mode');
+});
+
+const longSession = 'cd'.repeat(16);
+const longResult = { session: longSession, path: '/run/pentad-screenshot-' + longSession + '/source.png', width: 120, height: 3000 };
+
+test('a stitched long screenshot opens whole in the editor on its output, without a new capture', () => {
+  const { context: s, events, requests } = fixture();
+  assert.equal(s.open('long', ''), false, 'long needs a picture');
+  assert.equal(s.openLong(longResult, 'DP-1'), true);
+  assert.equal(requests.filter(request => request.payload.operation.startsWith('capture')).length, 0);
+  assert.equal(s.mode, 'edit');
+  assert.equal(s.session, longSession);
+  assert.equal(s.imageHeight, 3000);
+  assert.deepEqual(plain(s.frames['DP-1']), { output: 'DP-1', session: longSession, path: longResult.path, width: 120, height: 3000, windowRegions: [] });
+  assert.deepEqual(plain(events.at(-1)), { selector: 'edit', crop: { x: 0, y: 0, width: 120, height: 3000 } });
+  s.close();
+  assert.ok(requests.some(request => request.payload.operation === 'cleanup' && request.payload.session === longSession));
+});
+
+test('a long screenshot the overlay cannot take is removed, also when closed before it shows', () => {
+  const busy = fixture();
+  busy.context.open('copy', '');
+  assert.equal(busy.context.openLong(longResult, 'DP-1'), false);
+  assert.ok(busy.requests.some(request => request.payload.operation === 'cleanup' && request.payload.session === longSession));
+  const gated = fixture({ manualGate: true });
+  assert.equal(gated.context.openLong(longResult, 'DP-1'), true);
+  gated.context.close();
+  assert.equal(gated.context.pendingLong, null);
+  assert.ok(gated.requests.some(request => request.payload.operation === 'cleanup' && request.payload.session === longSession));
+  gated.context.onCaptureReady();
+  assert.equal(gated.events.some(event => event && event.selector), false);
+});
+
+test('Long on a chosen area closes the overlay after the handler and hands over the area on the screen', () => {
+  const { context: s, events, requests, flush } = fixture();
+  s.open('capture', '');
+  const request = requests.find(item => item.payload.operation === 'capture-all');
+  request.complete(capturedResult(request));
+  s.chooseOutput('DP-1');
+  s.phase = 'editing';
+  s.services.longCapture = { busy: false };
+  s.logicalRect = rect => ({ x: rect.x + 1000, y: rect.y, width: rect.width, height: rect.height });
+  assert.equal(s.runAction('long', { x: 10, y: 20, width: 50, height: 40 }), true);
+  assert.equal(s.active, true, 'the editor is not closed from inside its own handler');
+  flush();
+  assert.equal(s.active, false);
+  assert.deepEqual(plain(events.at(-1)), { long: { x: 1010, y: 20, width: 50, height: 40 } });
+  s.services.longCapture.busy = true;
+  s.open('capture', '');
+  const again = requests.filter(item => item.payload.operation === 'capture-all').at(-1);
+  again.complete(capturedResult(again));
+  s.chooseOutput('DP-1');
+  s.phase = 'editing';
+  assert.equal(s.runAction('long', { x: 10, y: 20, width: 50, height: 40 }), false, 'one long screenshot at a time');
+});
+
+test('the Capture menu can open the overlay in one mode', () => {
+  const { context: s } = fixture({ manualGate: true });
+  assert.equal(s.openInMode('color', ''), false, 'a mode that leaves the overlay does not open it');
+  assert.equal(s.openInMode('long', ''), true);
+  assert.equal(s.captureMode, 'long');
+  assert.equal(s.mode, 'capture');
 });

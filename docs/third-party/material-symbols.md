@@ -75,10 +75,11 @@ by `tests/quickshell/control-center-icons.test.mjs`.
 
 ## App menu SVGs (2026-12-09)
 
-`quickshell/assets/icons/material/window/` bundles 9 unmodified Google
+`quickshell/assets/icons/material/window/` bundles 11 unmodified Google
 Material Symbols Rounded, filled, 20px SVGs from revision
 `737e3324305806514d7909874fa1818ae1808232`: add, bolt, picture_in_picture,
-grid_view, push_pin, arrow_forward, keyboard, close and power_settings_new.
+grid_view, push_pin, arrow_forward, keyboard, close, power_settings_new,
+visibility and visibility_off.
 They mark the rows of the app menu behind the window title on the bar. URLs
 and SHA-256 hashes are in the adjacent `sources.json` and verified by
 `tests/quickshell/control-center-icons.test.mjs`. License:

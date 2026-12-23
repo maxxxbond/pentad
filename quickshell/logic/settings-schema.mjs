@@ -3,7 +3,7 @@ import { conditionKeys } from './settings-bindings.mjs';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 export const groups = Object.freeze(['personalization', 'devices', 'shell', 'behavior', 'system']);
-export const controls = Object.freeze(['toggle', 'segmented', 'steps', 'costCards', 'dropdown', 'slider', 'stepper', 'text', 'color', 'options', 'cards', 'shortcut', 'list', 'pentads', 'framePreview', 'button', 'link', 'value', 'font', 'chips', 'catalog', 'wallpapers', 'swatches', 'palettes', 'panel',
+export const controls = Object.freeze(['toggle', 'segmented', 'steps', 'costCards', 'dropdown', 'slider', 'stepper', 'text', 'color', 'options', 'cards', 'shortcut', 'list', 'pentads', 'framePreview', 'button', 'link', 'value', 'font', 'language', 'chips', 'catalog', 'wallpapers', 'swatches', 'palettes', 'panel',
   'modelsHero', 'modelProviders', 'modelRoles', 'installedModels', 'modelGrants', 'modelWorker']);
 // The Models page's editors (features/settings/SettingsModel*.qml): each edits a part of the
 // `models` document through services.modelSettings and lives only on that document.
@@ -20,7 +20,7 @@ export const elsewhere = Object.freeze(['game-hub', 'screenshots']);
 export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
   'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn', 'firewall',
-  'notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'displays', 'input-keyboard', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'drag-motion', 'gamepad', 'zram', 'music-sources',
+  'notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'displays', 'input-keyboard', 'input-typing', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'drag-motion', 'gamepad', 'zram', 'music-sources',
   'hotkeys-shell', 'hotkeys-capture', 'hotkeys-text', 'hotkeys-system', 'hotkeys-tools', 'ring-keys', 'ring-pieces', 'move']);
 // Editors that manage a whole document fragment and never appear as plain manifest fields.
 const editorControls = ['list', 'catalog', 'chips', 'wallpapers'].concat(modelControls);
@@ -62,6 +62,7 @@ function itemErrors(item, path, keys, errors) {
   if (item.control === 'list' && item.kind !== 'select') errors.push(`${path} list requires kind select`);
   if (item.control === 'catalog' && item.kind !== 'select') errors.push(`${path} catalog requires kind select`);
   if (item.control === 'font' && item.kind !== 'text') errors.push(`${path} font requires kind text`);
+  if (item.control === 'language' && item.kind !== 'select') errors.push(`${path} language requires kind select`);
   if (item.control === 'wallpapers' && item.kind !== 'text') errors.push(`${path} wallpapers requires kind text`);
   if (item.control === 'swatches' && item.kind !== 'color') errors.push(`${path} swatches requires kind color`);
   if (item.control === 'chips') {

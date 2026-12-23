@@ -62,6 +62,32 @@ export function bluetoothAction(device) {
   return { id, icon: action.icon, label: (text) => text(action.label) };
 }
 
+// The status card of the Bluetooth page: the adapter's state and who is connected, in one line.
+// `value` is the quick settings state (bluetooth, bluetoothAvailable, bluetoothDevices, …).
+export function bluetoothOverview(value, text) {
+  const state = value && typeof value === 'object' ? value : {};
+  if (state.bluetoothAvailable !== true)
+    return { tone: 'none', icon: 'bluetooth-symbolic.svg', title: 'Bluetooth', subtitle: text('No Bluetooth adapter') };
+  if (state.bluetooth !== true)
+    return { tone: 'off', icon: 'bluetooth-symbolic.svg', title: 'Bluetooth', subtitle: text('Off') };
+  const connected = (Array.isArray(state.bluetoothDevices) ? state.bluetoothDevices : [])
+    .filter(device => device && device.connected === true);
+  const subtitle = connected.length === 0
+    ? (state.bluetoothDiscovering === true ? text('On · Searching for devices…') : text('On · Nothing connected'))
+    : connected.length === 1 ? text('Connected to {name}', { name: connected[0].label })
+    : text('Connected to {name} and {count} more', { name: connected[0].label, count: connected.length - 1 });
+  return { tone: 'on', icon: 'bluetooth-symbolic.svg', title: 'Bluetooth', subtitle };
+}
+
+// The line under a device's name: pairing, or connected with the battery when it is known.
+export function bluetoothDeviceSubtitle(device, text) {
+  if (!device || typeof device !== 'object') return '';
+  if (device.pairing === true) return text('Pairing…');
+  const battery = Number.isFinite(device.battery) ? Math.round(device.battery) + ' %' : '';
+  if (device.connected === true) return battery ? text('Connected') + ' · ' + battery : text('Connected');
+  return battery;
+}
+
 // Outputs that get a brightness row, by Hyprland name; specials and duplicates are skipped.
 export function brightnessOutputs(state) {
   if (!state || state.kind !== 'ready' || !state.value || !Array.isArray(state.value.outputs)) return [];

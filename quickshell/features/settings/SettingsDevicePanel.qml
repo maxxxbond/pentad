@@ -13,6 +13,9 @@ Item {
     id: root
     required property var services
     required property string panel
+    // The heading slot of the section around this panel (SettingsSection.accessorySlot). A power
+    // switch goes there; without one it falls back to a row of its own.
+    property Item headerSlot: null
     implicitHeight: loader.item ? loader.item.implicitHeight : 0
 
     function t(source, args) { return services.text(source, args); }
@@ -32,7 +35,8 @@ Item {
             : root.panel === "bluetooth-nearby" ? bluetoothNearbyPanel : null
     }
 
-    // A "Wi-Fi" row with its switch, then the control center's network list on the same card.
+    // The Wi-Fi switch sits on the section heading, and the control center's network list fills the
+    // card. Off by the user's choice the switch says it all, so the card keeps only its heading.
     Component {
         id: wifiPanel
         SettingsRowCard {
@@ -41,6 +45,10 @@ Item {
             readonly property var network: root.services.network
             readonly property var adapter: network ? network.state : ({ kind: "unavailable" })
             readonly property bool wifiOn: adapter.kind === "ready" && adapter.value.wifiEnabled === true
+            readonly property bool wifiPresent: adapter.kind === "ready"
+                && (adapter.value.devices || []).some(function(device) { return device.type === "wifi"; })
+            readonly property bool switchedOff: wifiPresent && adapter.value.wifiHardwareEnabled === true
+                && adapter.value.wifiEnabled === false
             property string pendingRequest: ""
             property string toggleError: ""
 
@@ -54,44 +62,56 @@ Item {
                 }
             }
 
-            SettingsRow {
-                width: wifiCard.width
-                label: "Wi-Fi"
+            PentadToggle {
+                objectName: "settings-wifi-toggle"
+                parent: root.headerSlot ? root.headerSlot : wifiFallback
+                implicitHeight: Metrics.controlSmall
+                accessibleName: "Wi-Fi"
+                checked: wifiCard.wifiOn
                 pending: wifiCard.pendingRequest !== ""
-                error: wifiCard.toggleError !== ""
-                errorText: wifiCard.toggleError
-                PentadToggle {
-                    objectName: "settings-wifi-toggle"
-                    anchors.right: parent ? parent.right : undefined
-                    implicitHeight: Metrics.controlSmall
-                    accessibleName: "Wi-Fi"
-                    checked: wifiCard.wifiOn
-                    pending: wifiCard.pendingRequest !== ""
-                    pendingDescription: root.t("In progress")
-                    requestedEnabled: wifiCard.adapter.kind === "ready" && wifiCard.adapter.value.wifiHardwareEnabled
-                        && !root.services.safeMode && wifiCard.pendingRequest === ""
-                    onToggled: {
-                        wifiCard.toggleError = "";
-                        wifiCard.pendingRequest = wifiCard.network.setWifiEnabled(checked);
-                        checked = Qt.binding(function() { return wifiCard.wifiOn; });
-                    }
+                pendingDescription: root.t("In progress")
+                requestedEnabled: wifiCard.adapter.kind === "ready" && wifiCard.adapter.value.wifiHardwareEnabled
+                    && !root.services.safeMode && wifiCard.pendingRequest === ""
+                onToggled: {
+                    wifiCard.toggleError = "";
+                    wifiCard.pendingRequest = wifiCard.network.setWifiEnabled(checked);
+                    checked = Qt.binding(function() { return wifiCard.wifiOn; });
                 }
             }
-            // The list sits on the card under a separator line, between the rows' two lines.
-            Item {
+            // Outside a section (no heading to hold it) the switch keeps a row of its own.
+            SettingsRow {
+                visible: !root.headerSlot
                 width: wifiCard.width
-                implicitHeight: networkList.implicitHeight + 2 * Metrics.space3
-                Rectangle {
-                    x: Metrics.settingsRowInset
-                    width: parent.width - 2 * Metrics.settingsRowInset
-                    height: 1
-                    color: Theme.tokens.outline
-                }
+                label: "Wi-Fi"
+                Row { id: wifiFallback }
+            }
+            PentadText {
+                objectName: "settings-wifi-error"
+                visible: wifiCard.toggleError !== ""
+                x: Metrics.settingsRowInset
+                width: wifiCard.width - 2 * Metrics.settingsRowInset
+                bottomPadding: Metrics.space2
+                text: wifiCard.toggleError
+                role: "caption"
+                color: Theme.tokens.error
+            }
+            // Switched off, the card is its heading: this keeps the card drawn, with the same air
+            // under the heading as above it.
+            Item {
+                objectName: "settings-wifi-off"
+                visible: wifiCard.switchedOff && !!root.headerSlot && wifiCard.toggleError === ""
+                width: wifiCard.width
+                implicitHeight: Metrics.space2
+            }
+            Item {
+                visible: !wifiCard.switchedOff
+                width: wifiCard.width
+                implicitHeight: visible ? networkList.implicitHeight + Metrics.space2 + Metrics.space3 : 0
                 NetworkControls {
                     id: networkList
                     objectName: "settings-wifi-list"
                     x: Metrics.settingsRowInset
-                    y: Metrics.space3
+                    y: Metrics.space2
                     width: parent.width - 2 * Metrics.settingsRowInset
                     services: root.services
                     selectorMode: true
@@ -442,102 +462,189 @@ Item {
         }
     }
 
+    function deviceIcon(file) { return Qt.resolvedUrl("../../assets/icons/material/devices/" + file); }
+
+    // The Bluetooth status card. Its switch sits on the section heading; the card shows the adapter's
+    // state and who is connected, the way the Network page's status card does.
     Component {
         id: bluetoothPanel
         SettingsRowCard {
             id: bluetoothCard
             objectName: "settings-panel-bluetooth"
+            readonly property var view: Devices.bluetoothOverview(root.quickValue, root.t)
+            readonly property bool adapterError: root.bluetoothError !== "" && root.bluetoothTarget === ""
+
+            PentadToggle {
+                objectName: "settings-bluetooth-toggle"
+                parent: root.headerSlot ? root.headerSlot : bluetoothFallback
+                visible: root.quickValue.bluetoothAvailable === true
+                implicitHeight: Metrics.controlSmall
+                accessibleName: "Bluetooth"
+                checked: root.bluetoothOn
+                pending: root.bluetoothRequest !== "" && root.bluetoothTarget === ""
+                pendingDescription: root.t("In progress")
+                requestedEnabled: root.quickValue.bluetoothAvailable === true && root.bluetoothRequest === ""
+                onToggled: {
+                    root.runBluetooth(root.quick.toggleBluetooth());
+                    checked = Qt.binding(function() { return root.bluetoothOn; });
+                }
+            }
+            // Outside a section (no heading to hold it) the switch keeps a row of its own.
             SettingsRow {
+                visible: !root.headerSlot
                 width: bluetoothCard.width
                 label: "Bluetooth"
-                pending: root.bluetoothRequest !== ""
-                error: root.bluetoothError !== "" && root.bluetoothTarget === ""
-                errorText: error ? root.bluetoothError : ""
-                PentadToggle {
-                    objectName: "settings-bluetooth-toggle"
-                    anchors.right: parent ? parent.right : undefined
-                    implicitHeight: Metrics.controlSmall
-                    accessibleName: "Bluetooth"
-                    checked: root.bluetoothOn
-                    pending: root.bluetoothRequest !== ""
-                    pendingDescription: root.t("In progress")
-                    requestedEnabled: root.quickValue.bluetoothAvailable === true && root.bluetoothRequest === ""
-                    onToggled: {
-                        root.runBluetooth(root.quick.toggleBluetooth());
-                        checked = Qt.binding(function() { return root.bluetoothOn; });
+                Row { id: bluetoothFallback }
+            }
+            Item {
+                width: bluetoothCard.width
+                implicitHeight: 72
+                Accessible.role: Accessible.StaticText
+                Accessible.name: bluetoothCard.view.title + ": " + bluetoothCard.view.subtitle
+                Rectangle {
+                    id: badge
+                    x: Metrics.space4
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 44
+                    height: 44
+                    radius: Metrics.radiusPill
+                    color: Theme.tokens.surfaceOverlay
+                    PentadIcon {
+                        anchors.centerIn: parent
+                        source: root.deviceIcon(bluetoothCard.view.icon)
+                        pixelSize: Metrics.menuActionIcon
+                        color: bluetoothCard.view.tone === "on" ? Theme.tokens.accent : Theme.tokens.textMuted
+                    }
+                }
+                Column {
+                    anchors.left: badge.right
+                    anchors.leftMargin: Metrics.space3
+                    anchors.right: parent.right
+                    anchors.rightMargin: Metrics.space4
+                    anchors.verticalCenter: parent.verticalCenter
+                    PentadText {
+                        objectName: "bluetooth-overview-title"
+                        width: parent.width
+                        text: bluetoothCard.view.title
+                        role: "section"
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                        wrapMode: Text.NoWrap
+                        solid: true
+                    }
+                    PentadText {
+                        objectName: "bluetooth-overview-subtitle"
+                        width: parent.width
+                        text: bluetoothCard.view.subtitle
+                        role: "caption"
+                        color: Theme.tokens.textMuted
+                        elide: Text.ElideRight
+                        wrapMode: Text.NoWrap
+                        solid: true
                     }
                 }
             }
-            SettingsRow {
-                visible: root.quickValue.bluetoothAvailable !== true
-                width: bluetoothCard.width
-                label: root.t("No Bluetooth adapter")
+            PentadText {
+                objectName: "settings-bluetooth-error"
+                visible: bluetoothCard.adapterError
+                x: Metrics.settingsRowInset
+                width: bluetoothCard.width - 2 * Metrics.settingsRowInset
+                bottomPadding: Metrics.space3
+                text: root.bluetoothError
+                role: "caption"
+                color: Theme.tokens.error
             }
         }
     }
 
-    // A round icon-only action of a device row; its name shows as a hint and is read by screen readers.
-    component DeviceAction: PentadButton {
-        id: deviceAction
-        property string hint: ""
-        property string glyphFile: ""
-        controlHeight: Metrics.controlSmall
-        implicitWidth: Metrics.controlSmall
-        iconSize: Metrics.panelIcon
-        // One elevation step above the card, so the circle reads on it.
-        restFill: Theme.tokens.surfaceOverlay
-        iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + glyphFile)
-        accessibleName: hint
-        PentadHint {
-            text: deviceAction.hint
-            shown: deviceAction.hovered || deviceAction.visualFocus
+    // One line of a device list: icon, name over state, trailing actions and an error under it. The
+    // row itself does nothing, so it takes no hover or focus; its buttons do. Empty lists use the
+    // same line, so an empty card keeps the rhythm of a full one.
+    component DeviceLine: Item {
+        id: line
+        property url iconSource: ""
+        property color iconColor: Theme.tokens.textMuted
+        property string title: ""
+        property string subtitle: ""
+        property string errorText: ""
+        default property alias trailing: lineTrailing.data
+        width: parent ? parent.width : 320
+        implicitHeight: lineRow.height + Metrics.space2 + (lineError.visible ? lineError.height + Metrics.space2 : 0)
+        Accessible.role: Accessible.Grouping
+        Accessible.name: title
+
+        // A hairline above every line but the first, on the rows' inset.
+        Rectangle {
+            visible: line.y >= 1
+            x: Metrics.settingsRowInset
+            width: parent.width - 2 * Metrics.settingsRowInset
+            height: 1
+            color: Theme.tokens.outline
+        }
+        PentadListRow {
+            id: lineRow
+            x: Metrics.space1
+            y: Metrics.space1
+            width: parent.width - 2 * Metrics.space1
+            hoverEnabled: false
+            focusPolicy: Qt.NoFocus
+            Accessible.role: Accessible.StaticText
+            iconSource: line.iconSource
+            iconColor: line.iconColor
+            title: line.title
+            subtitle: line.subtitle
+            Row {
+                id: lineTrailing
+                spacing: Metrics.space2
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            }
+        }
+        PentadText {
+            id: lineError
+            visible: line.errorText !== ""
+            x: Metrics.space4 + Metrics.statusIcon + Metrics.space3
+            y: lineRow.y + lineRow.height
+            width: parent.width - x - Metrics.space4
+            text: line.errorText
+            role: "caption"
+            color: Theme.tokens.error
         }
     }
 
-    // One device row: its kind's icon and name, the battery when known, and icon actions that fit
-    // its state (pair, connect or disconnect; forget for a paired device).
-    component DeviceRow: SettingsRow {
+    // A device: its kind's icon (accent while connected), name over state, and text actions that fit
+    // its state: Pair for a found device; Connect or Disconnect and Forget for a paired one.
+    component DeviceRow: DeviceLine {
         id: deviceRow
         // Set by the list from the row's key (components/KeyedRows.qml).
         property var modelData: ({ id: "", label: "" })
         readonly property var device: modelData
         readonly property var action: Devices.bluetoothAction(device)
-        width: parent ? parent.width : 320
-        label: device.label
-        iconSource: Qt.resolvedUrl("../../assets/icons/material/devices/" + Devices.bluetoothKindIcon(device.kind, device.label))
+        readonly property bool busy: root.bluetoothRequest !== "" && root.bluetoothTarget === device.id
+        objectName: "settings-bluetooth-device-" + device.id
+        title: device.label
+        subtitle: Devices.bluetoothDeviceSubtitle(device, root.t)
+        iconSource: root.deviceIcon(Devices.bluetoothKindIcon(device.kind, device.label))
         iconColor: device.connected ? Theme.tokens.accent : Theme.tokens.textMuted
-        pending: root.bluetoothRequest !== "" && root.bluetoothTarget === device.id
-        error: root.bluetoothError !== "" && root.bluetoothTarget === device.id
-        errorText: error ? root.bluetoothError : ""
-        Row {
-            spacing: Metrics.space2
-            layoutDirection: Qt.RightToLeft
-            width: parent ? parent.width : 160
-            DeviceAction {
-                objectName: "settings-bluetooth-action-" + deviceRow.device.id
-                glyphFile: deviceRow.action.icon
-                hint: deviceRow.action.label(root.t)
-                pending: deviceRow.device.pairing
-                requestedEnabled: root.bluetoothOn && root.bluetoothRequest === "" && !deviceRow.device.pairing
-                onPressed: root.runBluetooth(deviceRow.device.paired
-                    ? root.quick.toggleBluetoothDevice(deviceRow.device.id)
-                    : root.quick.pairBluetoothDevice(deviceRow.device.id), deviceRow.device.id)
-            }
-            DeviceAction {
-                visible: deviceRow.device.paired
-                objectName: "settings-bluetooth-forget-" + deviceRow.device.id
-                glyphFile: "delete-symbolic.svg"
-                hint: root.t("Forget")
-                requestedEnabled: root.bluetoothRequest === ""
-                onPressed: root.runBluetooth(root.quick.forgetBluetoothDevice(deviceRow.device.id), deviceRow.device.id)
-            }
-            PentadText {
-                visible: deviceRow.device.battery !== null
-                anchors.verticalCenter: parent.verticalCenter
-                text: deviceRow.device.battery + " %"
-                color: Theme.tokens.textMuted
-                font.features: { "tnum": 1 }
-            }
+        errorText: root.bluetoothError !== "" && root.bluetoothTarget === device.id ? root.bluetoothError : ""
+        PentadButton {
+            visible: deviceRow.device.paired === true
+            objectName: "settings-bluetooth-forget-" + deviceRow.device.id
+            variant: "quiet"
+            text: root.t("Forget")
+            controlHeight: Metrics.controlSmall
+            accessibleName: root.t("Forget {name}", { name: deviceRow.device.label })
+            requestedEnabled: root.bluetoothRequest === ""
+            onClicked: root.runBluetooth(root.quick.forgetBluetoothDevice(deviceRow.device.id), deviceRow.device.id)
+        }
+        PentadButton {
+            objectName: "settings-bluetooth-action-" + deviceRow.device.id
+            text: deviceRow.action.label(root.t)
+            controlHeight: Metrics.controlSmall
+            pending: deviceRow.device.pairing === true || (deviceRow.busy && deviceRow.device.paired === true)
+            requestedEnabled: root.bluetoothOn && root.bluetoothRequest === "" && deviceRow.device.pairing !== true
+            onClicked: root.runBluetooth(deviceRow.device.paired
+                ? root.quick.toggleBluetoothDevice(deviceRow.device.id)
+                : root.quick.pairBluetoothDevice(deviceRow.device.id), deviceRow.device.id)
         }
     }
 
@@ -547,10 +654,12 @@ Item {
             id: pairedCard
             objectName: "settings-panel-bluetooth-devices"
             readonly property var devices: Array.isArray(root.quickValue.bluetoothDevices) ? root.quickValue.bluetoothDevices : []
-            SettingsRow {
+            DeviceLine {
+                objectName: "settings-bluetooth-paired-empty"
                 visible: pairedCard.devices.length === 0
-                width: pairedCard.width
-                label: root.t("No paired devices")
+                iconSource: root.deviceIcon("bluetooth-symbolic.svg")
+                title: root.t("No paired devices yet")
+                subtitle: root.t("Pair headphones, a mouse or a phone from Nearby devices.")
             }
             // Rows are kept by device, so a running search does not rebuild the rows on screen.
             KeyedRows {
@@ -573,6 +682,7 @@ Item {
             id: nearbyCard
             objectName: "settings-panel-bluetooth-nearby"
             readonly property var devices: Array.isArray(root.quickValue.bluetoothNearby) ? root.quickValue.bluetoothNearby : []
+            readonly property bool searching: root.bluetoothOn && root.quickValue.bluetoothDiscovering === true
             // Scans only while this card exists, and only if it started the scan itself.
             property bool startedScan: false
             function syncScan() {
@@ -586,12 +696,36 @@ Item {
             }
             Component.onCompleted: Qt.callLater(syncScan)
             Component.onDestruction: if (startedScan) root.quick.setBluetoothDiscovering(false)
-            SettingsRow {
+
+            // A running search is a quiet ring and a word on the heading, so the list below stays still.
+            Row {
+                objectName: "settings-bluetooth-searching"
+                parent: root.headerSlot ? root.headerSlot : nearbyCard
+                visible: nearbyCard.searching && !!root.headerSlot
+                spacing: Metrics.space2
+                PentadProgressRing {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Metrics.panelIcon
+                    height: Metrics.panelIcon
+                    running: parent.visible
+                    accessibleName: root.t("Searching for devices…")
+                }
+                PentadText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.t("Searching…")
+                    role: "caption"
+                    color: Theme.tokens.textMuted
+                }
+            }
+            DeviceLine {
+                objectName: "settings-bluetooth-nearby-empty"
                 visible: nearbyCard.devices.length === 0
-                width: nearbyCard.width
-                label: !root.bluetoothOn ? root.t("Turn on Bluetooth to search")
-                    : root.quickValue.bluetoothDiscovering === true ? root.t("Searching for devices…")
+                iconSource: root.deviceIcon("bluetooth-symbolic.svg")
+                title: !root.bluetoothOn ? root.t("Bluetooth is off")
+                    : nearbyCard.searching ? root.t("Searching for devices…")
                     : root.t("No devices nearby")
+                subtitle: !root.bluetoothOn ? root.t("Turn it on to search for devices.")
+                    : root.t("Put the device in pairing mode to see it here.")
             }
             // Rows are kept by device, so a running search does not rebuild the rows on screen.
             KeyedRows {

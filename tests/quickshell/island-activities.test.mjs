@@ -335,3 +335,20 @@ test('each place of the island has a name for screen readers', async () => {
   assert.equal(spokenName(null, null), 'Activity');
   assert.equal(spokenName(null, null, source => source === 'Activity' ? 'Активність' : source), 'Активність');
 });
+
+test('a long screenshot shows on the island while it is taken, and a press finishes it', () => {
+  assert.deepEqual(islandProcesses({ longCapture: null }), []);
+  assert.deepEqual(islandProcesses({ longCapture: { phase: 'idle' } }), []);
+  const [capturing] = islandProcesses({ longCapture: { phase: 'capturing', height: 2400.7, misses: 0 } });
+  assert.deepEqual(capturing, { kind: 'long-capture', stitching: false, height: 2400, misses: 0 });
+  const view = activityPresentation(capturing);
+  assert.equal(view.title, 'Scroll to capture');
+  assert.equal(view.detail, '2400 px');
+  assert.equal(view.action, 'Finish');
+  assert.equal(activityPresentation({ ...capturing, height: 0 }).detail, 'Scroll down slowly');
+  assert.equal(activityPresentation({ ...capturing, misses: 2 }).detail, 'Scroll slower');
+  const stitching = activityPresentation(islandProcesses({ longCapture: { phase: 'stitching', height: 2400 } })[0]);
+  assert.equal(stitching.title, 'Stitching…');
+  assert.equal(stitching.busy, true);
+  assert.equal(stitching.action, '');
+});

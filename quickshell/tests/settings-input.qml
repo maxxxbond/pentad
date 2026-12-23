@@ -3,10 +3,11 @@ import Quickshell
 import qs.theme
 import qs.features.settings
 
-// Settings → Input → keyboard, as the welcome tour's keyboard step shows it: with one layout the
-// variant field, the "Add a layout" field and the sliders all end on the row's trailing line and
-// share one field width; with two layouts the variant fields and the buttons line up in columns
-// (on a narrow card those rows drop below their labels, so they line up on the leading line).
+// Settings → Input → keyboard layouts and typing, as the Input page and the welcome tour's keyboard
+// step show them. Layouts are chips: the picked one shows its variants as chips and, among several,
+// its "Make default" and "Remove" buttons; "Add a layout" opens a search with chips; the switch key
+// is a row of chips. Key repeat and Num Lock live on their own Typing card, where both sliders end
+// on the trailing line and their tracks line up.
 ShellRoot {
     id: root
     property var checks: []
@@ -24,14 +25,17 @@ ShellRoot {
         }
         return null;
     }
-    function right(item) {
-        return Math.round(item.mapToItem(panel, item.width, 0).x);
+    function right(item, within) {
+        return Math.round(item.mapToItem(within, item.width, 0).x);
     }
-    function left(item) {
-        return Math.round(item.mapToItem(panel, 0, 0).x);
+    function left(item, within) {
+        return Math.round(item.mapToItem(within, 0, 0).x);
     }
     function shown(item) {
-        return !!item && item.visible && item.opacity > 0;
+        if (!item) return false;
+        for (let node = item; node; node = node.parent)
+            if (!node.visible || node.opacity <= 0) return false;
+        return true;
     }
 
     QtObject {
@@ -58,20 +62,30 @@ ShellRoot {
     FloatingWindow {
         id: win
         implicitWidth: 560
-        implicitHeight: 420
+        implicitHeight: 720
         visible: true
         color: Theme.tokens.surface
         Item {
             id: content
             anchors.fill: parent
             Rectangle { anchors.fill: parent; color: Theme.tokens.surface }
-            SettingsInputPanel {
-                id: panel
+            Column {
                 x: 24
                 y: 24
                 width: 512
-                services: root.services
-                panel: "input-keyboard"
+                spacing: Metrics.space6
+                SettingsInputPanel {
+                    id: panel
+                    width: parent.width
+                    services: root.services
+                    panel: "input-keyboard"
+                }
+                SettingsInputPanel {
+                    id: typing
+                    width: parent.width
+                    services: root.services
+                    panel: "input-typing"
+                }
             }
         }
     }
@@ -82,26 +96,42 @@ ShellRoot {
         onTriggered: root.measure()
     }
     function measure() {
-        const trailing = panel.width - Metrics.settingsRowInset;
-        const variant = find(panel, "settings-input-variant-us");
+        const us = find(panel, "settings-input-layout-us");
         const add = find(panel, "settings-input-add-layout");
-        const number = find(panel, "sliderNumber");
-        const makeDefault = find(panel, "settings-input-up-us");
-        check("single-layout-variant-ends-on-trailing-line", !!variant && right(variant) === trailing,
-            variant ? "variant ends at " + right(variant) + ", trailing line " + trailing : "variant field missing");
-        check("add-layout-ends-on-trailing-line", !!add && right(add) === trailing, add ? "add ends at " + right(add) : "add field missing");
-        check("add-layout-is-one-field-wide", !!add && Math.round(add.width) === Metrics.settingsFieldWidth,
-            add ? "add is " + add.width + " wide" : "add field missing");
-        check("slider-ends-on-trailing-line", !!number && right(number) === trailing, number ? "number ends at " + right(number) : "slider missing");
-        check("single-layout-hides-make-default", !makeDefault || !makeDefault.visible, "make default still takes room");
+        check("layout-is-a-checked-chip", shown(us) && us.checked === true, us ? "checked " + us.checked : "layout chip missing");
+        check("add-layout-is-a-button", shown(add), "add button missing");
+        check("variants-are-chips-with-standard-picked", shown(find(panel, "settings-input-variant-standard"))
+            && find(panel, "settings-input-variant-standard").checked && shown(find(panel, "settings-input-variant-dvorak")));
+        check("single-layout-has-no-remove", !shown(find(panel, "settings-input-remove")));
+        check("single-layout-has-no-switch", !shown(find(panel, "settings-input-switch")));
+        check("keyboard-card-has-no-repeat-sliders", !find(panel, "settings-input-slider-repeat_delay"));
+
+        const trailing = typing.width - Metrics.settingsRowInset;
         const tracks = [];
         for (const key of ["repeat_delay", "repeat_rate"]) {
-            const editor = find(panel, "settings-input-slider-" + key);
-            if (editor) tracks.push(left(editor.slider));
+            const editor = find(typing, "settings-input-slider-" + key);
+            if (editor) tracks.push(left(editor.slider, typing));
         }
-        check("slider-tracks-line-up", tracks.length === 2 && tracks[0] === tracks[1], "tracks start at " + tracks.join(", "));
+        check("typing-card-tracks-line-up", tracks.length === 2 && tracks[0] === tracks[1], "tracks start at " + tracks.join(", "));
+        const number = find(typing, "sliderNumber");
+        check("typing-slider-ends-on-trailing-line", !!number && right(number, typing) === trailing,
+            number ? "number ends at " + right(number, typing) + ", trailing line " + trailing : "slider missing");
+        check("typing-card-has-num-lock", shown(find(typing, "settings-input-numlock_by_default")));
 
-        input.set({ kb_layout: "us,ua", kb_variant: "," });
+        add.clicked();
+        Qt.callLater(searchLayouts);
+    }
+    function searchLayouts() {
+        const search = find(panel, "settings-input-layout-search");
+        check("add-opens-the-search", shown(search));
+        if (search) search.text = "ukr";
+        Qt.callLater(pickLayout);
+    }
+    function pickLayout() {
+        const match = find(panel, "settings-input-add-ua");
+        const other = find(panel, "settings-input-add-de");
+        check("search-shows-matching-chips", shown(match) && !shown(other));
+        if (match) match.toggled();
         later.start();
     }
     Timer {
@@ -110,20 +140,29 @@ ShellRoot {
         onTriggered: root.measureTwo()
     }
     function measureTwo() {
-        const trailing = panel.width - Metrics.settingsRowInset;
-        const usVariant = find(panel, "settings-input-variant-us");
-        const uaVariant = find(panel, "settings-input-variant-ua");
-        const usRemove = find(panel, "settings-input-remove-us");
-        const uaRemove = find(panel, "settings-input-remove-ua");
-        const uaUp = find(panel, "settings-input-up-ua");
-        const switcher = find(panel, "settings-input-switch");
-        check("two-layouts-variant-fields-line-up", !!usVariant && !!uaVariant && left(usVariant) === left(uaVariant));
-        check("two-layouts-remove-buttons-line-up", !!usRemove && !!uaRemove && right(usRemove) === right(uaRemove),
-            usRemove && uaRemove ? "remove ends at " + right(usRemove) + ", " + right(uaRemove) : "remove missing");
-        check("second-layout-offers-make-default", shown(uaUp));
-        check("switch-field-is-one-field-wide", !!switcher && Math.round(switcher.width) === Metrics.settingsFieldWidth && right(switcher) === trailing,
-            switcher ? "switch is " + switcher.width + " wide, ends at " + right(switcher) : "switch field missing");
-        input.set({ kb_layout: "us", kb_variant: "" });
+        check("picked-layout-is-added", input.values.kb_layout === "us,ua", "kb_layout " + input.values.kb_layout);
+        check("search-closes-after-adding", !shown(find(panel, "settings-input-layout-search")));
+        const ua = find(panel, "settings-input-layout-ua");
+        check("added-layout-is-picked", shown(ua) && ua.checked === true);
+        check("picked-layout-offers-make-default-and-remove", shown(find(panel, "settings-input-up")) && shown(find(panel, "settings-input-remove")));
+        check("picked-layout-shows-its-variants", shown(find(panel, "settings-input-variant-winkeys")) && !shown(find(panel, "settings-input-variant-dvorak")));
+        const caps = find(panel, "settings-input-switch-grp:caps_toggle");
+        check("switch-is-a-row-of-chips", shown(caps) && shown(find(panel, "settings-input-switch-bar")));
+        if (caps) caps.toggled();
+        const winkeys = find(panel, "settings-input-variant-winkeys");
+        if (winkeys) winkeys.toggled();
+        Qt.callLater(measureThree);
+    }
+    function measureThree() {
+        check("switch-chip-sets-the-option", input.values.kb_options === "grp:caps_toggle", "kb_options " + input.values.kb_options);
+        check("variant-chip-sets-the-variant", input.values.kb_variant === ",winkeys", "kb_variant " + input.values.kb_variant);
+        const up = find(panel, "settings-input-up");
+        if (up) up.clicked();
+        Qt.callLater(measureFour);
+    }
+    function measureFour() {
+        check("make-default-moves-the-layout-first", input.values.kb_layout === "ua,us", "kb_layout " + input.values.kb_layout);
+        check("default-layout-has-no-make-default", !shown(find(panel, "settings-input-up")));
         Qt.callLater(save);
     }
     function save() {

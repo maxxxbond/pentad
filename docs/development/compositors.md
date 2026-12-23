@@ -43,6 +43,9 @@ A key that the compositor's own config already uses stays with whichever bind th
 - Settings pages that write compositor options: Displays, Input, the keybind cheatsheet.
 - Bare Super to open search, touchpad gestures for the Board, night light.
 - `pentad setup` and `pentad doctor` know Hyprland only.
+- Hide from screen sharing in the window menu. Niri can keep a window out of a screencast only with a
+  `block-out-from "screencast"` window rule in its own config, not at run time; Sway and MangoWC have
+  no such property.
 
 Workspaces follow the compositor: Niri's are per output and appear as needed; MangoWC's tags are
 shown as workspaces, and a window with several tags counts for the first.

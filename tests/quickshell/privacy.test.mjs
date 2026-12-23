@@ -72,3 +72,17 @@ test('cameraUsers merges direct device holders without the brokers', () => {
     [{ key: 'firefox', pid: 41 }, { key: 'zoom', pid: 9 }]);
   assert.deepEqual(cameraUsers(null, null), []);
 });
+
+test('windows kept out of the share are named and can be shown again from the menu', () => {
+  const usage = privacyUsage(ready({ screen: { active: true, apps: [discord] } }), null);
+  const hidden = [{ address: '0x1a', label: 'Passwords' }, { address: '0x2b', label: '' }];
+  assert.equal(privacyHint(usage, undefined, hidden), 'Screen shared with Discord\nHidden from sharing: Passwords, 0x2b');
+  const rows = privacyMenu(usage, hidden);
+  assert.deepEqual(rows.map(row => row.isSeparator ? '-' : row.text),
+    ['Screen sharing', 'Discord', 'Stop sharing', '-', 'Hidden from sharing', 'Passwords', '0x2b']);
+  assert.deepEqual(rows[5].action, { kind: 'share-show', address: '0x1a' });
+  // Without a share there is nothing to hide from.
+  const camera = privacyUsage(ready({ camera: { apps: [firefox] } }), null);
+  assert.equal(privacyMenu(camera, hidden).some(row => row.text === 'Hidden from sharing'), false);
+  assert.equal(privacyHint(camera, undefined, hidden), 'Camera: Firefox');
+});
