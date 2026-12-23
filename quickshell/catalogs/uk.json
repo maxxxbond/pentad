@@ -3,6 +3,7 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
+    "This session": "За цю гру",
     "notification level|Important": "Важливі",
     "notification level|Normal": "Звичайні",
     "notification level|Quiet": "Тихі",

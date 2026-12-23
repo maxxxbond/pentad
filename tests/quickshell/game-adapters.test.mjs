@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FLOOD_LIMIT, HOUR_LIMIT, MIN_GAP_MS, adapterFits, addedLines, decideMoment, friendlyPath, gameIds, idleLimiter,
-  parseRunLine, permissionLines, reasonText, runningAdapters, validLink, windowPrefixes,
+  parseRunLine, permissionLines, reasonText, runningAdapters, statLabel, statLines, statsForGame, validLink, windowPrefixes,
 } from '../../quickshell/logic/game-adapters.mjs';
 import { configureAdapterGames, isRecognizedGameClass } from '../../quickshell/logic/game-identification.mjs';
 
@@ -99,4 +99,31 @@ test('permissions are worded for the person', () => {
   assert.equal(reasonText('nope'), 'Something went wrong.');
   assert.equal(validLink('https://github.com/maxxxbond/pentad-cs2'), true);
   assert.equal(validLink('http://github.com/x'), false);
+});
+
+test('stats from a run line are checked, named in the interface language and found for the open game', () => {
+  const line = JSON.stringify({ stats: { adapter: 'maxxxbond.cs2', card: ['kills', 'aces', 'kills', 'nope'], items: [
+    { id: 'kills', label: 'Kills', labels: { uk: 'Вбивства', Ukrainian: 'x' }, value: 23 },
+    { id: 'aces', label: 'Aces\u001b[31m', value: 1 },
+    { id: 'kd', label: 'K/D', labels: { pt: 'Razão' }, value: 1.2345 },
+    { id: 'Bad id', label: 'x', value: 1 },
+    { id: 'big', label: 'Big', value: 1e12 },
+    { id: 'text', label: 'Text', value: 'many' },
+  ] } });
+  const { stats } = parseRunLine(line);
+  assert.deepEqual(stats.items.map(item => item.id), ['kills', 'aces', 'kd']);
+  assert.deepEqual(stats.items[0].labels, { uk: 'Вбивства' });
+  assert.equal(stats.items[1].label, 'Aces[31m');
+  assert.equal(stats.items[2].value, 1.2);
+  assert.deepEqual(stats.card, ['kills', 'aces']);
+  assert.equal(statLabel(stats.items[0], 'uk'), 'Вбивства');
+  assert.equal(statLabel(stats.items[0], 'de'), 'Kills');
+  assert.equal(statLabel(stats.items[2], 'pt_BR'), 'Razão');
+  assert.deepEqual(statLines(stats, 'uk'), [{ label: 'Вбивства', value: '23' }, { label: 'Aces[31m', value: '1' }]);
+  assert.equal(statLines(stats, 'en', true).length, 3);
+  assert.deepEqual(statLines(null, 'uk'), []);
+  assert.equal(parseRunLine(JSON.stringify({ stats: { items: 'x' } })), null);
+  assert.equal(statsForGame([cs2, minecraft], { 'maxxxbond.cs2': stats }, 'steam-730', 'cs2'), stats);
+  assert.equal(statsForGame([cs2, minecraft], { 'maxxxbond.cs2': stats }, '', 'minecraft 1.21'), null);
+  assert.equal(statsForGame(null, {}, 'steam-730', ''), null);
 });

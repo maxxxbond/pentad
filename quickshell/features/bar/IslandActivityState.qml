@@ -5,6 +5,7 @@ import '../../logic/clock.mjs' as ClockLogic
 import '../../logic/island-activities.mjs' as IslandLogic
 import '../../logic/tool-feedback.mjs' as Feedback
 import '../../logic/jobs.mjs' as JobsLogic
+import '../../logic/game-adapters.mjs' as AdapterLogic
 import '../../logic/wifi-code.mjs' as WifiCode
 
 Scope {
@@ -83,9 +84,12 @@ Scope {
     // A game played on another screen shows here too, so a second monitor says a game is on.
     readonly property bool gameElsewhere: !!gameMode && gameMode.phase === 'playing' && !!gameMode.playingOn
         && gameMode.playingOn !== outputId
+    // The interface language, for the names of the numbers a game adapter keeps.
+    readonly property string language: services.i18n ? services.i18n.language : ''
     readonly property var gameActivity: gameMode && gameMode.phase !== 'playing' && gameMode.pickedGame
         ? { title: gameMode.pickedGame.title, elapsedSeconds: gameMode.pickedElapsed,
-            position: gameMode.pickedIndex + 1, count: gameMode.games.length, waiting: gameMode.waiting }
+            position: gameMode.pickedIndex + 1, count: gameMode.games.length, waiting: gameMode.waiting,
+            stats: gameHub && typeof gameHub.statsFor === 'function' ? AdapterLogic.statLines(gameHub.statsFor(gameMode.pickedGame), language) : [] }
         : gameElsewhere ? { title: gameMode.title, elapsedSeconds: gameMode.elapsed, position: 1, count: 1, waiting: 0 } : null
     // What waited while the game had the screen, until the notification center is opened.
     readonly property var missedActivity: gameMode && gameMode.missed
@@ -110,7 +114,9 @@ Scope {
     Connections {
         target: root.gameHub
         ignoreUnknownSignals: true
-        function onSummaryReady(summary) { root.showTransient(IslandLogic.gameSummaryEvent(summary)); }
+        function onSummaryReady(summary) {
+            root.showTransient(IslandLogic.gameSummaryEvent(Object.assign({}, summary, { stats: AdapterLogic.statLines(summary.stats, root.language) })));
+        }
         function onWeekReady(recap) { root.showTransient(IslandLogic.gameWeekEvent(recap)); }
         function onFriendsStarted(event) { root.showTransient(event); }
     }

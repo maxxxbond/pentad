@@ -43,6 +43,8 @@ Wayland-native games stop drawing while they are hidden; a shell cannot cap anot
 
 ### Between rounds
 
+A game adapter can also keep up to 6 numbers (`stats`, with `card` naming up to 3 for the island; see `packages/game-adapters/v1/README.md`). `pentad_game_adapters.py run` prints them whenever they change; `services/GameAdapters.qml` keeps them per adapter until its next run, `GameHub.statsFor` finds them for a game, and the island's game card, the summary after the game (`summary.stats`) and the Now tab's This session card show them, named in the interface language (`logic/game-adapters.mjs` statLines).
+
 A game adapter can report the end of a round (moment kind `round`, weight 0, see `packages/game-adapters/v1/README.md`). While rounds were reported in the last 15 minutes, a break reminder that comes due waits for the next one, for at most five minutes (`logic/game-care.mjs` waitsForRound, heldReminder; `services/GameMode.qml` roundEnded, called by `services/GameHub.qml`). The late-hour reminder does not wait.
 
 ## Staying on
