@@ -100,15 +100,25 @@ PanelWindow {
                     PathSvg { path: dropSurface.contour || 'M 0 0' }
                 }
             }
-            IslandCard {
-                id: dropCard
-                x: (parent.width - width) / 2
-                y: root.bodyHeight * (dropSurface.progress - 1) * 0.35
-                width: implicitWidth
-                height: implicitHeight
-                presentation: root.presentation
-                opacity: Math.max(0, Math.min(1, 2 * dropSurface.progress - 1))
-                onActionRequested: id => root.actionRequested(id)
+            // The card stays inside the capsule's body while it narrows: its text never reaches the
+            // shoulders or the bar beside them, and it shows only once the capsule is nearly whole.
+            Item {
+                id: dropCardBox
+                x: dropSurface.cornerGeometry.shoulder
+                width: Math.max(0, parent.width - 2 * x)
+                height: parent.height
+                clip: true
+                IslandCard {
+                    id: dropCard
+                    x: (parent.width - width) / 2
+                    y: root.bodyHeight * (dropSurface.progress - 1) * 0.35
+                    width: implicitWidth
+                    height: implicitHeight
+                    presentation: root.presentation
+                    // Fully shown only when the body has room for the whole card; a few pixels short, it fades.
+                    opacity: Math.max(0, Math.min(1, 1 - (width - dropCardBox.width) / 6, 4 * dropSurface.progress - 3))
+                    onActionRequested: id => root.actionRequested(id)
+                }
             }
         }
     }
