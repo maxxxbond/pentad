@@ -33,14 +33,10 @@ jobs:
           scratch=$(mktemp -d); chmod 755 "$scratch"; install -d -m 755 "$scratch/bin"
           install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
           chmod -R a+rX "$PWD"
-          git worktree add "$scratch/main" origin/main >/dev/null 2>&1; chmod -R a+rX "$scratch/main"
-          for s in layout-edit settings-window; do
-            for tree in "$PWD" "$scratch/main"; do
-              tag=$([ "$tree" = "$PWD" ] && echo head || echo main)
-              (cd "$tree" && timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
-                node scripts/test-quickshell-headless.mjs --scenario $s --report "$out/$s-$tag.json")
-              echo "$s $tag exit $?"
-            done
+          for a in dark light; do
+            timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+              node scripts/test-quickshell-headless.mjs --scenario layout-screens --report "$out/screens-$a.json" --appearance $a
+            echo "screens $a exit $?"
           done
           ls -la "$out"
           for f in "$out"/*.json "$out"/*.log; do echo "=== $f"; cat "$f"; done
