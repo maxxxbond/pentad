@@ -443,6 +443,16 @@ ShellRoot {
                 const plainName = plainCard ? root.findNamed(plainCard, "widgetName") : null;
                 root.check("widget-card-without-manifest-falls-back-to-id", plainName !== null && plainName.text === "pentad.clock");
                 root.check("widget-add-card-present", root.findNamed(page, "widgetAddCard") !== null);
+                const studio = root.findNamed(page, "settings-panel-layout-studio");
+                const studioEntry = studio ? root.findNamed(studio, "layout-studio-entry-weather-main") : null;
+                root.check("layout-studio-lists-placed-widgets", studioEntry !== null);
+                if (studioEntry)
+                    studioEntry.activated();
+                wait(100);
+                root.check("layout-studio-choice-shows-card", studio !== null && root.findNamed(studio, "layout-studio-card") !== null);
+                if (studioEntry)
+                    studioEntry.activated();
+                wait(50);
                 if (gear) gear.clicked();
                 wait(100);
                 root.check("gear-opens-widget-settings", controller.widgetId === "weather-main");

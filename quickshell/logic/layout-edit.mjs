@@ -73,6 +73,13 @@ export function trayEntries(widgets, catalog) {
   return result;
 }
 
+// What may still go into a section: tray entries whose manifest names it, that do not stand there
+// yet and that the section has room for (the studio's Add list).
+export function addable(widgets, catalog, zone) {
+  return trayEntries(widgets, catalog).filter(entry => entry.zones.includes(zone) && !entry.placed.includes(zone)
+    && dropVerdict(widgets, catalog, entry.moduleId, zone).ok);
+}
+
 // Whether a widget may be dropped into a section, and why not: 'unsupported' (its manifest does
 // not name the section) or 'full'. A widget already there may always be moved within it.
 export function dropVerdict(widgets, catalog, moduleId, zone) {

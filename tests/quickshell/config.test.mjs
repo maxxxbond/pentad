@@ -38,7 +38,7 @@ test('invalid reload produces an error, never a substituted successful config', 
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, clockLayout: 'diagonal' })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, clockLayout: 'emphasis' })).ok, true);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, clockSize: 30 })).ok, false);
-  assert.equal(parseDocument('layout', '{"schemaVersion":1,"barHeight":40}').value.widgets[5].instanceId, 'clock-main');
+  assert.equal(parseDocument('layout', '{"schemaVersion":1,"barHeight":40}').value.widgets[8].instanceId, 'clock-main');
 });
 test('clock, battery, workspace, interface and Spotlight options are validated and default for old documents', () => {
   const layout = parseDocument('layout', '{"schemaVersion":1,"barHeight":40}').value;
@@ -255,7 +255,7 @@ test('old layout gains menu defaults in memory and preserves widget identity', (
   assert.equal(result.value.audioPresentation, 'range-horizontal');
   assert.equal(result.value.clockLayout, 'stacked');
   assert.equal(result.value.clockSize, 18);
-  assert.equal(result.value.widgets[5].instanceId, 'clock-main');
+  assert.equal(result.value.widgets[8].instanceId, 'clock-main');
 });
 
 test('appearance changes are validated without changing device state or widget settings', () => {
@@ -304,7 +304,8 @@ test('saved layouts gain disabled mixer choices once without replacing custom pl
   const old = parseDocument('layout', JSON.stringify({widgets: []}));
   assert.equal(old.ok, true, old.message);
   assert.deepEqual(old.value.widgets.map(widget => [widget.instanceId, widget.enabled]),
-    [['mixer-main', false], ['mixer-bar', false], ['player-main', true], ['focus-main', true], ['work-main', true]]);
+    [['mixer-main', false], ['mixer-bar', false], ['player-main', true], ['pinned-tiles-main', true], ['tray-main', true],
+      ['status-main', true], ['focus-main', true], ['work-main', true]]);
   assert.deepEqual(parseDocument('layout', JSON.stringify(old.value)).value, old.value);
   const toggled = structuredClone(old.value);
   toggled.widgets[0].enabled = true;
@@ -330,11 +331,30 @@ test('saved layouts get focus and work widgets in front of the clock once', () =
   const old = parseDocument('layout', JSON.stringify({widgets: [clock]}));
   assert.equal(old.ok, true, old.message);
   const system = old.value.widgets.filter(widget => widget.slot === 'system').map(widget => widget.instanceId);
-  assert.deepEqual(system, ['focus-main', 'work-main', 'clock-main']);
+  assert.deepEqual(system, ['pinned-tiles-main', 'tray-main', 'status-main', 'focus-main', 'work-main', 'clock-main']);
   assert.deepEqual(parseDocument('layout', JSON.stringify(old.value)).value, old.value, 'the migration runs once');
   const off = {instanceId: 'focus-main', moduleId: 'pentad.focus', slot: 'system', enabled: false, settings: {}};
   const kept = parseDocument('layout', JSON.stringify({widgets: [off, clock]})).value.widgets.filter(widget => widget.moduleId === 'pentad.focus');
   assert.deepEqual(kept, [off], 'a focus widget turned off stays off');
+});
+
+test('saved layouts get the pinned tiles, the tray and the status icons as widgets once, where they stood', () => {
+  const clock = {instanceId: 'clock-main', moduleId: 'pentad.clock', slot: 'system', enabled: true, settings: {'_order_right': 3}};
+  const weather = {instanceId: 'weather-main', moduleId: 'pentad.weather', slot: 'sidebar-left', enabled: true, settings: {}};
+  const old = parseDocument('layout', JSON.stringify({widgets: [weather, clock]}));
+  assert.equal(old.ok, true, old.message);
+  const system = old.value.widgets.filter(widget => widget.slot === 'system').map(widget => widget.instanceId);
+  assert.deepEqual(system, ['pinned-tiles-main', 'tray-main', 'status-main', 'focus-main', 'work-main', 'clock-main'],
+    'in front of the right section, as the bar drew them before the clock');
+  assert.ok(old.value.widgets.filter(widget => system.slice(0, 3).includes(widget.instanceId)).every(widget => widget.enabled
+    && JSON.stringify(widget.settings) === '{}'));
+  assert.deepEqual(parseDocument('layout', JSON.stringify(old.value)).value, old.value, 'the migration runs once');
+  const off = {instanceId: 'tray-main', moduleId: 'pentad.tray', slot: 'system', enabled: false, settings: {}};
+  const moved = {instanceId: 'my-status', moduleId: 'pentad.status', slot: 'navigation', enabled: true, settings: {}};
+  const kept = parseDocument('layout', JSON.stringify({widgets: [off, moved, clock]})).value.widgets;
+  assert.deepEqual(kept.filter(widget => widget.moduleId === 'pentad.tray'), [off], 'a tray taken off stays off');
+  assert.deepEqual(kept.filter(widget => widget.moduleId === 'pentad.status'), [moved], 'status icons moved elsewhere stay there');
+  assert.equal(kept.filter(widget => widget.moduleId === 'pentad.pinned-tiles').length, 1);
 });
 
 test('the models document parses through the shared document path and merges nested sections', () => {

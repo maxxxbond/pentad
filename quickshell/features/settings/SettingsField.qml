@@ -290,6 +290,7 @@ SettingsRow {
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
                 : field.item.panel === "widget-sources" ? widgetSourcesComponent
+                : field.item.panel === "layout-studio" ? layoutStudioComponent
                 : field.item.panel === "move" ? movePanelComponent
                 : String(field.item.panel).indexOf("hotkeys-") === 0 ? hotkeysComponent
                 : String(field.item.panel).indexOf("ring-") === 0 ? ringComponent
@@ -319,6 +320,10 @@ SettingsRow {
     Component {
         id: widgetSourcesComponent
         SettingsWidgetSources { services: field.services }
+    }
+    Component {
+        id: layoutStudioComponent
+        SettingsLayoutStudio { services: field.services }
     }
     Component {
         id: movePanelComponent

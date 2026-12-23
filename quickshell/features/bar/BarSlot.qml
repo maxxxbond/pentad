@@ -42,6 +42,16 @@ Row {
         }
         return result;
     }
+    // The loaded view of the first widget of `moduleId` in this slot, or null: the bar's keyboard
+    // stops cover parts of built-in widgets (the status icons, the clock).
+    function viewFor(moduleId) {
+        for (let i = 0; i < views.count; i++) {
+            const placement = views.itemAt(i);
+            if (placement && placement.modelData.moduleId === moduleId && placement.visible)
+                return placement.hostView;
+        }
+        return null;
+    }
     // While the layout editor carries a widget, it asks the slot to part and leave room where the
     // widget may land: { instanceId: width } opens room in front of that widget, '' at the end.
     readonly property var gaps: {
@@ -95,6 +105,7 @@ Row {
             }
             readonly property real renderedHeight: host.renderedHeight
             readonly property var inputRegion: host.inputRegion
+            readonly property var hostView: host.view
             PluginHost {
                 id: host
                 x: placement.lead + 4 + placement.frameInset

@@ -99,6 +99,9 @@ const builtin = Object.freeze({
   'pentad.shelf': { icon: 'material/stash/push-pin-symbolic.svg', purpose: 'Files kept at hand' },
   'pentad.telemetry': { icon: 'tabler/gauge-symbolic.svg', purpose: 'Processor and memory' },
   'pentad.audio-mixer': { icon: 'tabler/volume-symbolic.svg', purpose: 'Volume of each app' },
+  'pentad.pinned-tiles': { icon: 'material/extension-symbolic.svg', purpose: 'Control center tiles on the bar' },
+  'pentad.tray': { icon: 'material/developer-board-symbolic.svg', purpose: 'Icons of running apps' },
+  'pentad.status': { icon: 'material/wifi-symbolic.svg', purpose: 'Network, sound and battery' },
 });
 const fallbackIcon = 'tabler/puzzle-symbolic.svg';
 

@@ -99,6 +99,10 @@ A shared layout is the file `pentad-layout.json`: the widgets of each section in
 
 Pressing a widget in Edit layout chooses it: the tray shows its size and Take off, and in place of the presets a card (`features/layout/WidgetCard.qml`) with the widget's own settings (from `settingsFields`, through `SettingsForm`) and its frame (outer margin, inner padding, background). All settings opens the widget's page in Settings. The card writes every edit as a `set` or `frame` operation of `logic/layout-ops.mjs` through the layout session, the same way `pentad layout` does, so Undo walks it back with the moves.
 
+## Edit the layout in Settings
+
+Settings → Widgets → Layout lists the five sections in the order the bar and the menus draw them. Choosing a widget opens, under its row, Move up and Move down (within its own slot), Move to… (the other sections its manifest names), its size and the same card as in Edit layout. Each section's Add a widget list holds the installed widgets that may go there and do not stand there yet. All of it goes through the layout editor's session (`quickshell/services/LayoutEditSession.qml`), so Edit layout, this list and `pentad layout` share one Undo. The Catalog below it is unchanged.
+
 ## Edit the layout from a terminal
 
 `pentad layout` changes the layout through the running shell, with the same checks and the same Undo as Edit layout:
@@ -148,6 +152,8 @@ The framework adds two blocks to every widget's settings page (`widgetSettingsPa
 - **Frame** (the "General" tab): outer margin 0–16 and inner padding 0–12 in steps of 4, background None/Subtle/Solid. Beside the page stands the live stand (`SettingsWidgetStand` on the shared `PentadStand`): the widget's own view in each of its sections, at its size and in its frame, on a strip of the bar or a menu's sheet, in the states Active, Unavailable and Error when the view draws them. A window too narrow for the stand shows a scaled drawing of the frame instead. The inner radius is `Metrics.radiusCard − margin`.
 
 The values are stored in `layout.widgets[i].settings` under the keys `_zones`, `_margin`, `_padding`, `_bg`, `_order_<section>` and `_size_<section>`. They are checked by `validatePlacementSettings` (`quickshell/logic/pentads.mjs`), `config.mjs` and `validateSettings`, and applied by `logic/placement.mjs` (`placementsForSlot`): `BarSlot`, `SidebarView` and `RightPanel` show the widget in the slot of its first allowed section, order widgets by `_order_*`, add the outer margin and inner padding (`WidgetSurface` draws the `subtle`/`solid` background) and pass the `placementZone` and `placementSize` fields in `context` (widgets may take them into account). The default frame values are neutral (0 / 0 / `none`), so a widget with no stored keys looks the same as before; without `_zones` the old `slot` applies.
+
+The bar's right side used to draw the pinned control center tiles, the tray and the status row (keyboard layout, updates, network, sound, battery and the next meeting) itself. They are built-in widgets now: `pentad.pinned-tiles`, `pentad.tray` and `pentad.status` (`quickshell/widgets/`), placed in the right section's `system` slot in front of focus, work and the clock, and allowed in the left section too. `config.mjs` adds them once to a layout saved before, where they stood; one taken off (`enabled: false`) stays off. The window title and the workspace strip stay parts of the bar for now: the bar plans its wings around their width (`BarFace.leftRestingWidth`, `titleRoom`). The bar's keyboard stops find the status row, the next meeting and the clock through `BarSlot.viewFor(moduleId)`.
 
 ### Section-to-slot mapping
 
