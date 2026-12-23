@@ -214,6 +214,11 @@ Item {
             // Under a transparent bar there is no bar to wrap the body in: a body with its own card
             // shows that card alone, with its own shadow.
             drawn: stage.activitySurface === outline
+            // A body with its own card (the notch) spreads its row on the bar during the first part
+            // of the travel; until then the surface would be a wide flat ledge under the bar,
+            // across the neighbours of the island, so it shows exactly as much as the row's face.
+            opacity: stage.ownSurface && body.item && body.item.lead !== undefined
+                ? Math.max(0, Math.min(1, 2 * body.item.lead - 1)) : 1
             enabled: stage.surface !== ''
             // What of the content shows: all of it, or for a body with its own card, as much as the
             // surface has grown, less the inset under it; the body is told so its card ends there too.
