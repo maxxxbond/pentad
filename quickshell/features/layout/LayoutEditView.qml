@@ -72,7 +72,7 @@ FocusScope {
     readonly property var session: services.settings.layoutEditSession
     readonly property var layout: session.layout
     readonly property bool readOnly: !session.writable
-    property var history: []
+    readonly property var history: session.history
     readonly property var catalog: services.plugins && services.plugins.catalog ? services.plugins.catalog : ({})
     readonly property var model: Edit.sections(layout.widgets, catalog)
     readonly property var tray: Edit.trayEntries(layout.widgets, catalog)
@@ -218,13 +218,7 @@ FocusScope {
     }
 
     function apply(widgets) {
-        if (readOnly || widgets === layout.widgets)
-            return false;
-        const previous = layout.widgets;
-        if (!session.submit(Object.assign({}, layout, { widgets: widgets })))
-            return false;
-        history = history.concat([previous]);
-        return true;
+        return !readOnly && session.apply(widgets);
     }
     // Saves a change to the document that moves no widget (a preset kept or deleted).
     function store(document) {
@@ -232,17 +226,8 @@ FocusScope {
             session.submit(document);
     }
     function undo() {
-        if (!history.length || readOnly)
-            return;
-        const previous = history[history.length - 1];
-        if (!session.submit(Object.assign({}, layout, { widgets: previous })))
-            return;
-        history = history.slice(0, -1);
-        selected = null;
-    }
-    Connections {
-        target: root.session
-        function onSaveFailed() { root.history = []; }
+        if (!readOnly && session.undo())
+            selected = null;
     }
 
     function choose(instanceId, zone) {

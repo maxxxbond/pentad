@@ -253,8 +253,9 @@ ShellRoot {
                     && fake.config.queued[0].expected === fake.config.revision);
                 fake.settings.openLayoutEdit();
             } else if (root.step === 10) {
+                // Undo belongs to the session, so the moves made before Done can still be walked back.
                 root.check("reopened-editor-follows-pending-layout", !!view && view.layout.presets.length === 2
-                    && view.history.length === 0);
+                    && view.history.length > 0);
                 fake.config.confirmNext();
                 root.check("last-edit-is-confirmed", fake.config.documents.layout.presets.length === 2
                     && fake.config.queued.length === 0);

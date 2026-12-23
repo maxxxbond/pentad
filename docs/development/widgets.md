@@ -74,6 +74,26 @@ Settings → Widgets → From a link installs an external widget from a public g
 - Update fetches the newest commit of the same link and replaces the folder when it changed; the new QML loads after the shell restarts. Remove deletes only widgets installed this way. A widget folder you made by hand is never replaced or removed.
 - External widgets run with your user's rights and no sandbox, so the page says to install only from people you trust. Safe mode neither loads nor installs them.
 
+## Edit the layout from a terminal
+
+`pentad layout` changes the layout through the running shell, with the same checks and the same Undo as Edit layout:
+
+```sh
+pentad layout list                                  # the five sections, with instance ids and sizes
+pentad layout add pentad.weather --to right --before clock-main
+pentad layout move weather-main --to left           # --from SECTION when it stands in several
+pentad layout size weather-1 full                   # --in SECTION when it stands in several
+pentad layout set pentad.weather units=fahrenheit   # any setting the manifest declares
+pentad layout remove weather-1                      # --from SECTION; with none left the placement is off
+pentad layout undo
+```
+
+A widget is named by its instance id or, while one placement of it is on, by its module id. Sections are `left-menu`, `left`, `center`, `right` and `right-menu`. Add `--json` for the shell's reply as JSON; a refusal exits with status 1 and one sentence on stderr, a usage error with status 2.
+
+- The command builds a request (`tools/pentad_layout.py`) and the shell does the work: the `layout` IPC command in `shell/IpcBridge.qml` applies operations from `logic/layout-ops.mjs` through `services.settings.layoutSession()`. The live editor uses the same session, so one Undo walks back changes made either way, and it survives closing the editor.
+- Operations are `add`, `move`, `remove`, `size` and `set`, applied all or none; a failure names its `reason`, a `detail` and the operation's `index`. Placement keys that start with `_` stay with the editor; `set` changes declared settings only and types text the way the field needs it.
+- Without a running shell, edit `layout.json` by hand: the shell reloads the file when it changes. `packages/layout/v1/layout.schema.json` gives an editor completion and checks; the shell's parser remains the authority.
+
 ## Declare configuration once
 
 Use `settingsFields` to declare editable values; the host generates their controls. Supported kinds are `text`, `integer`, `number`, `boolean`, `select`, and `color`. Numeric fields accept `min` and `max`; select fields require scalar `{ "value": ..., "label": "..." }` options. Write `label` and `help` in English; the host translates them through the catalogs when it shows them, and shows the English text when a translation is missing. `labelKey` is an older form that is shown as it is, so prefer `label`. In the view, write text with `services.text("Open {name}", { name })` and `services.plural(count, "{count} file", "{count} files")`. An external widget ships its translations as `catalogs/<code>.json` in its own folder; see [translate a widget](translations.md#translate-a-widget).
