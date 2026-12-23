@@ -137,11 +137,9 @@ ShellRoot {
     property Plugins registry: Plugins { safeMode: false; services: root.fakeServices }
 
 
-    PanelWindow {
+    FloatingWindow {
         id: fixtureWindow
         visible: true
-        anchors { top: true; left: true }
-        exclusionMode: ExclusionMode.Ignore
         implicitWidth: 1280
         implicitHeight: 1000
         color: Theme.tokens.surface

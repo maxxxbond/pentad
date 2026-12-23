@@ -350,7 +350,7 @@ export async function main(args = process.argv.slice(2)) {
           env.PENTAD_PRIVATE_DBUS_SOCKET = process.env.PENTAD_PRIVATE_DBUS_SOCKET;
         }
         env.QT_SCALE_FACTOR = gallery.scale;
-        if (scenario === 'layout-screens') env.DBUS_SESSION_BUS_ADDRESS = process.env.DBUS_SESSION_BUS_ADDRESS;
+        if (scenario === 'layout-screens') { env.QT_QPA_PLATFORM = 'offscreen'; env.QT_QUICK_BACKEND = 'software'; }
         report.environment.displayKind = 'private-virtual';
       }
       if (process.env.DISPLAY) env.DISPLAY = process.env.DISPLAY;
