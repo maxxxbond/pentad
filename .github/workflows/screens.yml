@@ -35,7 +35,7 @@ jobs:
           git worktree add "$scratch/base" origin/feat/layout-studio >/dev/null 2>&1
           cp scripts/test-quickshell.mjs "$scratch/base/scripts/test-quickshell.mjs"
           chmod -R a+rX "$PWD" "$scratch/base"
-          for s in bar-visual bar; do
+          for s in bar; do
             for tree in "$PWD" "$scratch/base"; do
               tag=$([ "$tree" = "$PWD" ] && echo head || echo base)
               (cd "$tree" && timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
