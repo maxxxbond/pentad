@@ -47,6 +47,12 @@ class PayloadTests(unittest.TestCase):
         self.assertEqual(LAYOUT.payload(["size", "weather-1", "full", "--in", "right"])["operations"],
                          [{"op": "size", "widget": "weather-1", "size": "full", "zone": "right"}])
 
+    def test_frame_sends_only_what_was_named(self):
+        self.assertEqual(LAYOUT.payload(["frame", "clock-main", "--margin", "8", "--background", "subtle"])["operations"],
+                         [{"op": "frame", "widget": "clock-main", "margin": "8", "background": "subtle"}])
+        with self.assertRaises(LAYOUT.UsageError):
+            LAYOUT.payload(["frame", "clock-main"])
+
     def test_set_takes_several_pairs_and_keeps_text_as_typed(self):
         operations = LAYOUT.payload(["set", "pentad.weather", "units=fahrenheit", "city=Bad Urach", "note=a=b"])["operations"]
         self.assertEqual([(item["key"], item["value"]) for item in operations],

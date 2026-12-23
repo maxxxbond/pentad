@@ -179,8 +179,9 @@ test('widget settings page: General and Placement tabs, Frame group and per-sect
   assert.deepEqual(items['_size_left-menu'].options.map(o => o.value), ['icon', 'row', 'tile']);
   assert.deepEqual(items['_size_center'].options.map(o => o.value), ['icon', 'label', 'full']);
   assert.equal(items['_size_center'].default, 'icon'); assert.equal(items['_size_left-menu'].default, 'row');
-  assert.deepEqual([items['_order_center'].min, items['_order_center'].max], [1, 9]);
-  assert.equal(items['_order_right'], undefined, 'inactive sections have no Position/Size');
+  assert.equal(items['_order_center'], undefined, 'the order is a drag in Edit layout, not a number');
+  assert.equal(items._arrange.control, 'link'); assert.equal(items._arrange.action, 'layout.edit');
+  assert.equal(items['_size_right'], undefined, 'inactive sections have no Size');
 });
 
 test('widget settings page: no manifest fields still yields Frame and Placement; defaults to the legacy slot', () => {
