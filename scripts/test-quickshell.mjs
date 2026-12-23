@@ -350,7 +350,7 @@ export async function main(args = process.argv.slice(2)) {
           env.PENTAD_PRIVATE_DBUS_SOCKET = process.env.PENTAD_PRIVATE_DBUS_SOCKET;
         }
         env.QT_SCALE_FACTOR = gallery.scale;
-        if (['bar-visual', 'bar'].includes(scenario)) { env.QT_QPA_PLATFORM = 'offscreen'; env.QT_QUICK_BACKEND = 'software'; }
+        if (['bar-visual', 'bar'].includes(scenario)) { env.QT_QUICK_BACKEND = 'software'; env.QSG_RENDER_LOOP = 'basic'; }
         report.environment.displayKind = 'private-virtual';
       }
       if (process.env.DISPLAY) env.DISPLAY = process.env.DISPLAY;
