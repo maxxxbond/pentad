@@ -220,6 +220,7 @@ Scope {
     onNoticeActivityChanged: {
         if (!notifications || !noticeActivity) return;
         for (const key of noticeActivity.keys) notifications.setPresented(key, true);
+        if (noticeHeld) holdNotices();
     }
     // The pointer on the island or its card, or a reply being typed, holds the notifications shown.
     property bool noticeHeld: false

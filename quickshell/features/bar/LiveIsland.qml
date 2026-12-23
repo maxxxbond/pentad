@@ -46,7 +46,14 @@ Item {
     }
     // A reply typed into the card: the card takes the keyboard until it is sent or put away.
     property bool replying: false
-    onShownDropKeyChanged: replying = false
+    onReplyingChanged: {
+        if (replying) {
+            if (!holding) { holding = true; heldSlots = liveSlots; }
+        } else if (!islandHovered) {
+            holding = false;
+            heldSlots = null;
+        }
+    }
     readonly property var unseen: activityState.unseen
     readonly property alias panelActivities: activityState.panelActivities
     onPanelActivitiesChanged: activityState.publishProcesses()
@@ -65,9 +72,11 @@ Item {
     property var heldSlots: null
     property bool holding: false
     onIslandHoveredChanged: {
+        if (!islandHovered) hoverPart = '';
+        // A reply being typed keeps what the card shows, wherever the pointer goes.
+        if (replying) return;
         holding = islandHovered;
         heldSlots = islandHovered ? liveSlots : null;
-        if (!islandHovered) hoverPart = '';
     }
     // Nothing is held until heldSlots is set: between the two assignments above, holding is already true.
     readonly property bool changeWaiting: holding && heldSlots !== null && IslandLogic.slotsKey(liveSlots) !== IslandLogic.slotsKey(heldSlots)
@@ -228,6 +237,7 @@ Item {
         }
     }
     property string shownDropKey: ''
+    onShownDropChanged: if (!shownDrop) replying = false
     readonly property real dropProgress: dropProgressEase.value
     PentadEasedValue { id: dropProgressEase; to: root.dropView ? 1 : 0 }
     onDropProgressChanged: if (dropProgress <= 0 && !dropView) { shownDrop = null; shownDropKey = ''; shownDropOwner = '' }
