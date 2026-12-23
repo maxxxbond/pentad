@@ -245,7 +245,7 @@ ShellRoot {
                 view.grabToImage(function (result) {
                     const artifact = Quickshell.env("PENTAD_ARTIFACT_PATH");
                     if (artifact)
-                        result.saveToFile(artifact + ".card.png");
+                        root.check("capture-card", result.saveToFile(artifact + ".card.png"), artifact);
                 });
                 // Keep one save in flight, then queue a second edit and destroy the view with Done.
                 fake.config.delayed = true;

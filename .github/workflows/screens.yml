@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -32,11 +33,13 @@ jobs:
           scratch=$(mktemp -d); chmod 755 "$scratch"; install -d -m 755 "$scratch/bin"
           install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
           chmod -R a+rX "$PWD"
+          git worktree add "$scratch/main" origin/main >/dev/null 2>&1; chmod -R a+rX "$scratch/main"
           for s in layout-edit settings-window; do
-            for a in dark light; do
-              timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
-                node scripts/test-quickshell-headless.mjs --scenario $s --report "$out/$s-$a.json" --appearance $a
-              echo "$s $a exit $?"
+            for tree in "$PWD" "$scratch/main"; do
+              tag=$([ "$tree" = "$PWD" ] && echo head || echo main)
+              (cd "$tree" && timeout -k 10 400 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+                node scripts/test-quickshell-headless.mjs --scenario $s --report "$out/$s-$tag.json")
+              echo "$s $tag exit $?"
             done
           done
           ls -la "$out"
