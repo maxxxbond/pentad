@@ -46,6 +46,16 @@
       "file": "push-pin-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/push_pin/materialsymbolsrounded/push_pin_fill1_20px.svg",
       "sha256": "0051fa382a101b756d34c09415b15fb9e55e42f5a1f66e2544ae417659d17b00"
+    },
+    {
+      "file": "visibility-off-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/visibility_off/materialsymbolsrounded/visibility_off_fill1_20px.svg",
+      "sha256": "918159db06490944de73e366bacdb24dd13f86fa6d681b0ac7d400cb85afef46"
+    },
+    {
+      "file": "visibility-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/visibility/materialsymbolsrounded/visibility_fill1_20px.svg",
+      "sha256": "04496562c8d2db256d2bb059e7fd095b2cef652f73c5a6c83d8982d83f2d6cc2"
     }
   ]
 }

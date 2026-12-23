@@ -352,3 +352,20 @@ test('the summary after a game carries what waited during it, and the card waits
   assert.deepEqual([game.title, game.meta, game.lines[0], game.secondary.label, game.primary.label],
     ['CS2', '01:12:04', '2 notifications are waiting', 'Notifications 2', 'Resume']);
 });
+
+test('a long screenshot shows on the island while it is taken, and a press finishes it', () => {
+  assert.deepEqual(islandProcesses({ longCapture: null }), []);
+  assert.deepEqual(islandProcesses({ longCapture: { phase: 'idle' } }), []);
+  const [capturing] = islandProcesses({ longCapture: { phase: 'capturing', height: 2400.7, misses: 0 } });
+  assert.deepEqual(capturing, { kind: 'long-capture', stitching: false, height: 2400, misses: 0 });
+  const view = activityPresentation(capturing);
+  assert.equal(view.title, 'Scroll to capture');
+  assert.equal(view.detail, '2400 px');
+  assert.equal(view.action, 'Finish');
+  assert.equal(activityPresentation({ ...capturing, height: 0 }).detail, 'Scroll down slowly');
+  assert.equal(activityPresentation({ ...capturing, misses: 2 }).detail, 'Scroll slower');
+  const stitching = activityPresentation(islandProcesses({ longCapture: { phase: 'stitching', height: 2400 } })[0]);
+  assert.equal(stitching.title, 'Stitching…');
+  assert.equal(stitching.busy, true);
+  assert.equal(stitching.action, '');
+});

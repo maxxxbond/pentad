@@ -46,6 +46,15 @@ bar button that started the tool reads the same answer: it flashes a check or an
 `FLASH_MS` (1.5 s), pops on success and shakes once on failure (neither moves with reduced motion). The
 scripts' own notifications stay, since they carry the copied text.
 
+A QR scan that reads a Wi-Fi code (`WIFI:T:WPA;S:…;P:…;;`, parsed by `quickshell/logic/wifi-code.mjs`)
+says "Wi-Fi <name> · Code copied" and keeps the result on the island longer, with **Connect** as its
+action. Pressing it asks `Network.connectCode` to join the network: the one in range with that name and
+kind (a saved one first), after one scan of every radio when it is not listed yet. While NetworkManager
+connects the island says "Connecting…", then "Connected to <name>" or why not ("Network not in range",
+"The password was not accepted", "Wi-Fi is off"). WPA, WPA2 and WPA3 personal and open networks are
+supported; WEP and enterprise codes are not, and a hidden network has to be in range to be found. The
+password goes only to NetworkManager: it stays off the island's lines, the notification and the logs.
+
 Sources: `services.desktop.state.value.recording`, `services.desktop.state.value.toolWorking`, `services.hyprland.screencasting`,
 `services.power.state` (UPower), `services.quickSettings.state.value.bluetoothDevices` and
 `services.fileTools.activeCount`. The first reading of the battery and of the Bluetooth list is the

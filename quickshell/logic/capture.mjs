@@ -14,6 +14,8 @@ export const captureActions = Object.freeze([
   Object.freeze({ id: 'qr-scan', group: 'read', command: 'qr-scan', icon: 'tools/qr-code-2-symbolic.svg', label: 'Scan QR code' }),
   Object.freeze({ id: 'pin', group: 'screen', icon: 'screenshot/keep-symbolic.svg', label: 'Pin to screen' }),
   Object.freeze({ id: 'record', group: 'screen', command: 'record', icon: 'videocam-symbolic.svg', label: 'Record area' }),
+  // Handled by the overlay: it closes, and services/LongCapture.qml takes frames while the area scrolls.
+  Object.freeze({ id: 'long', group: 'screen', icon: 'swap-vert-symbolic.svg', label: 'Long screenshot' }),
 ]);
 
 export function captureAction(id) {
@@ -37,6 +39,8 @@ export const captureModes = Object.freeze([
     hint: 'Drag the area to record' }),
   Object.freeze({ id: 'text', action: 'ocr', icon: 'ocr-symbolic.svg', label: 'Text',
     hint: 'Drag over the text to copy it' }),
+  Object.freeze({ id: 'long', action: 'long', icon: 'swap-vert-symbolic.svg', label: 'Long',
+    hint: 'Drag over what scrolls, then scroll it' }),
   Object.freeze({ id: 'color', command: 'picker', icon: 'colorize-symbolic.svg', label: 'Color', hint: '' }),
 ]);
 
@@ -152,7 +156,39 @@ export const captureMenu = Object.freeze([
   Object.freeze({ id: 'search', command: 'image-search', icon: 'image-search-symbolic.svg', label: 'Search by image' }),
   Object.freeze({ id: 'color', command: 'color-picker', icon: 'colorize-symbolic.svg', label: 'Pick color' }),
   Object.freeze({ id: 'copy', command: 'screenshot-copy', icon: 'screenshot/content-copy-symbolic.svg', label: 'Quick copy region' }),
+  Object.freeze({ id: 'long', command: 'long-screenshot', icon: 'swap-vert-symbolic.svg', label: 'Long screenshot' }),
 ]);
+
+// ---- long screenshot (tools/pentad_long_capture.py) ----
+
+// The helper's -g argument for an area in compositor coordinates, or '' when it cannot be captured.
+export function longCaptureGeometry(area) {
+  if (!area || !areaFields.every(key => Number.isSafeInteger(area[key])) || area.width < 16 || area.height < 16
+      || area.width > 99999 || area.height > 99999 || Math.abs(area.x) > 999999 || Math.abs(area.y) > 999999) return '';
+  return area.x + ',' + area.y + ' ' + area.width + 'x' + area.height;
+}
+
+export function longCaptureCommand(helperPath, area) {
+  const geometry = longCaptureGeometry(area);
+  return typeof helperPath === 'string' && helperPath && geometry ? ['python3', '-I', helperPath, '--geometry', geometry] : null;
+}
+
+// One line the helper printed: { kind: 'frame', frames, height, misses }, { kind: 'done', result }
+// or { kind: 'failed', error }; null for anything else.
+export function longCaptureLine(line) {
+  let value;
+  try { value = JSON.parse(String(line || '')); } catch (error) { return null; }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const count = key => Number.isSafeInteger(value[key]) && value[key] >= 0 ? value[key] : 0;
+  if (value.event === 'frame') return { kind: 'frame', frames: count('frames'), height: count('height'), misses: count('misses') };
+  if (value.ok === true && value.event === 'done' && /^[0-9a-f]{32}$/.test(String(value.session))
+      && typeof value.path === 'string' && value.path.endsWith('/pentad-screenshot-' + value.session + '/source.png')
+      && count('width') > 0 && count('height') > 0)
+    return { kind: 'done', result: { session: value.session, path: value.path, width: value.width, height: value.height,
+      frames: count('frames'), misses: count('misses') } };
+  if (value.ok === false) return { kind: 'failed', error: typeof value.error === 'string' ? value.error.slice(0, 300) : '' };
+  return null;
+}
 
 // Seconds counted down over the area before a recording starts.
 export const RECORD_COUNTDOWN = 3;

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""System facts and settings: about, date and time, default applications, idle timers.
+"""System facts and settings: about, date and time, default applications, idle timers, and the welcome
+tour's recommended apps (tools/pentad_apps.py).
 
 Reads one JSON request on stdin and prints one JSON reply. Every external program gets an argument
 array; values that reach a program (a time zone, a desktop id) are checked against the lists this
@@ -18,6 +19,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent))
 from pentad_idle import idle_state, set_idle_timeout
+from pentad_apps import AppsError, install_recommended_apps, recommended_apps
 
 # Each category is set for all of its MIME types at once and read back from the first one.
 DEFAULT_APP_CATEGORIES = (
@@ -181,6 +183,13 @@ def handle(request, root, dirs):
             return dict(ok=False, reason='unknown-application')
         run(['xdg-mime', 'default', desktop_id] + list(mimes))
         return dict(ok=True)
+    if operation == 'recommended-apps':
+        return recommended_apps(lambda: applications(dirs), run)
+    if operation == 'install-recommended-apps':
+        try:
+            return install_recommended_apps(request, lambda: applications(dirs), run)
+        except AppsError as error:
+            return dict(ok=False, reason=error.reason, message=error.message)
     raise ValueError('Unsupported operation')
 
 

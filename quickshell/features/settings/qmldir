@@ -75,3 +75,4 @@ SettingsMusicSources 1.0 SettingsMusicSources.qml
 SettingsWidgetStand 1.0 SettingsWidgetStand.qml
 SettingsRing 1.0 SettingsRing.qml
 SettingsRingPiece 1.0 SettingsRingPiece.qml
+SettingsMovePanel 1.0 SettingsMovePanel.qml

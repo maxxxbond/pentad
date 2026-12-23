@@ -4,6 +4,9 @@
 export const FIRST_CHECK_MS = 90 * 1000;
 export const CHECK_MS = 3 * 60 * 60 * 1000;
 export const LIST_LIMIT = 8;
+// After an update with a snapshot the indicator stays on the bar this long, so "Go back" is one click
+// away while a problem is most likely to show.
+export const ROLLBACK_SHOWN_MS = 2 * 24 * 60 * 60 * 1000;
 const sources = Object.freeze(['repo', 'aur', 'flatpak']);
 
 function packageItem(item) {
@@ -23,6 +26,17 @@ function newsItem(item) {
   return { title: item.title.trim(), link: item.link, date: Number.isFinite(date) ? date : 0 };
 }
 
+// Whether this system can undo an update, and the snapshot to go back to (the newest one Pentad took).
+function rollbackOf(reply) {
+  const value = reply && typeof reply.rollback === 'object' && reply.rollback ? reply.rollback : {};
+  const snapshot = value.snapshot && Number.isInteger(value.snapshot.number) && value.snapshot.number > 0
+    ? { number: value.snapshot.number, date: Date.parse(value.snapshot.date) } : null;
+  return {
+    supported: value.supported === true,
+    snapshot: value.supported === true && snapshot && Number.isFinite(snapshot.date) ? snapshot : null,
+  };
+}
+
 // The helper's reply as a service state. 'unavailable' means this is not an Arch system with
 // pacman-contrib, which hides the indicator for good; other failures keep the last good reading.
 export function parseCheck(reply, previous, now) {
@@ -31,7 +45,8 @@ export function parseCheck(reply, previous, now) {
     if (reason !== 'unavailable' && previous && previous.kind === 'ready') {
       return Object.assign({}, previous, { error: reason });
     }
-    return { kind: 'unavailable', reason, packages: [], news: [], checkedAt: 0, upgrader: 'pacman', error: '' };
+    return { kind: 'unavailable', reason, packages: [], news: [], checkedAt: 0, upgrader: 'pacman', error: '',
+      rollback: { supported: false, snapshot: null } };
   }
   const packages = (Array.isArray(reply.packages) ? reply.packages : []).map(packageItem).filter(Boolean);
   const news = (Array.isArray(reply.news) ? reply.news : []).map(newsItem).filter(Boolean)
@@ -41,7 +56,30 @@ export function parseCheck(reply, previous, now) {
     checkedAt: Number.isFinite(now) ? now : 0,
     upgrader: ['paru', 'yay'].indexOf(reply.upgrader) >= 0 ? reply.upgrader : 'pacman',
     error: '',
+    rollback: rollbackOf(reply),
   };
+}
+
+// The snapshot "Go back" returns to, or null where there is none or the system cannot undo updates.
+export function rollbackSnapshot(state) {
+  return state && state.kind === 'ready' && state.rollback && state.rollback.snapshot ? state.rollback.snapshot : null;
+}
+
+// True for a snapshot taken shortly before the last check.
+export function recentRollback(state) {
+  const snapshot = rollbackSnapshot(state);
+  return !!snapshot && state.checkedAt - snapshot.date < ROLLBACK_SHOWN_MS;
+}
+
+// What going back does, said before anything happens.
+export function rollbackText(state, text, formatDate) {
+  const t = typeof text === 'function' ? text : (source, args) => source.replace(/\{(\w+)\}/g, (_, key) => (args ? args[key] : ''));
+  const snapshot = rollbackSnapshot(state);
+  if (!snapshot) return '';
+  const date = typeof formatDate === 'function' ? formatDate(snapshot.date) : new Date(snapshot.date).toISOString().slice(0, 10);
+  return t('Programs and system settings go back to how they were on {date}, before that update. '
+    + 'Programs installed or removed since then change back too. Your home folder and your files stay as they are. '
+    + 'A terminal asks for your password; restart the computer afterwards.', { date });
 }
 
 // Whether the periodic check keeps running: always, except on a system the helper called unavailable.
@@ -58,10 +96,11 @@ export function counts(state) {
   return result;
 }
 
-// The bar shows the indicator only when there is something to do.
+// The bar shows the indicator only when there is something to do, or right after an update that can
+// be undone.
 export function hasAttention(state) {
   const value = counts(state);
-  return value.total > 0 || value.news > 0;
+  return value.total > 0 || value.news > 0 || recentRollback(state);
 }
 
 // Arch news since the last upgrade can ask for manual steps, so it outranks the package count.

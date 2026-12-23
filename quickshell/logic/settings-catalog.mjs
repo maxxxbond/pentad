@@ -974,7 +974,7 @@ export const pages = [
   },
   {
     id: 'system', group: 'system', icon: 'material/shield-symbolic.svg', label: 'System',
-    summary: 'Apps after login, passwords, memory use and checkpoints',
+    summary: 'Apps after login, passwords, memory use, checkpoints and moving',
     keywords: ['system', 'checkpoint', 'restore', 'backup', 'reset', 'performance', 'speed', 'memory', 'ram', 'zram', 'swap', 'menus', 'experimental',
       'temperature', 'overheating', 'vram', 'warnings',
       'session', 'login', 'reopen', 'apps', 'polkit', 'password', 'administrator'],
@@ -1015,6 +1015,11 @@ export const pages = [
         { key: 'restore', kind: 'text', control: 'button', action: 'config.restore',
           icon: 'material/screenshot/history-symbolic.svg', tone: 'danger', label: 'Restore checkpoint',
           help: 'Puts back the theme and layout of the last checkpoint' },
+      ] },
+      { id: 'move', label: 'Move to a new computer',
+        help: 'One file with your settings, wallpapers and the list of your apps. Passwords and keys are never in it.', items: [
+        { key: 'movePanel', kind: 'text', control: 'panel', panel: 'move', label: 'Backup file',
+          keywords: ['move', 'migrate', 'new computer', 'export', 'import', 'backup', 'restore', 'transfer', 'file', 'copy'] },
       ] },
       { id: 'experimental', label: 'Experimental',
         help: 'Unfinished features that reach outside Pentad. Turn one off if something misbehaves.', items: [

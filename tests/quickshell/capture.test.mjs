@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { captureAction, captureActions, captureBar, captureMenu, captureMode, captureModes, parseRecordingSettings,
+import { captureAction, captureActions, captureBar, captureMenu, captureMode, captureModes, longCaptureCommand, longCaptureGeometry,
+  longCaptureLine, parseRecordingSettings,
   recordingAudioIssue, recordingAudioModes, recordingCommand, recordingMicrophoneAvailable, recordingOutput,
   recordingMenu, recordingTargetIssue } from '../../quickshell/logic/capture.mjs';
 import { regionActions, scriptActions } from '../../quickshell/logic/bar-tools.mjs';
@@ -44,7 +45,7 @@ test('modes start with Screenshot, act through capture actions or a desktop comm
 });
 
 test('every Capture menu entry names a desktop action the bar can send', () => {
-  const known = new Set([...scriptActions, 'record', 'record-screen', 'color-picker', 'screenshot-copy']);
+  const known = new Set([...scriptActions, 'record', 'record-screen', 'color-picker', 'screenshot-copy', 'long-screenshot']);
   for (const entry of captureMenu) {
     assert.ok(known.has(entry.command), entry.command);
     assert.ok(existsSync(new URL(`../../quickshell/assets/icons/material/${entry.icon}`, import.meta.url)), entry.icon);
@@ -129,4 +130,29 @@ test('the recording frame sits outside the area on every screen it touches', asy
   assert.equal(recordingPlacement({ ...target, output: 'DP-2' }, left, 4), null);
   assert.equal(recordingPlacement(null, left, 4), null);
   assert.equal(recordingPlacement({ area: { x: 0, y: 0, width: 0, height: 10 } }, left, 4), null);
+});
+
+test('a long screenshot hands the area to its helper as one checked argument', () => {
+  assert.equal(captureMode('long').action, 'long');
+  assert.equal(captureAction('long').command, undefined);
+  assert.equal(longCaptureGeometry({ x: -1920, y: 40, width: 800, height: 600 }), '-1920,40 800x600');
+  for (const area of [null, { x: 0, y: 0, width: 8, height: 600 }, { x: 0.5, y: 0, width: 800, height: 600 }, { x: 0, y: 0, width: 800 }])
+    assert.equal(longCaptureGeometry(area), '');
+  assert.deepEqual(longCaptureCommand('/h/long.py', { x: 1, y: 2, width: 300, height: 400 }),
+    ['python3', '-I', '/h/long.py', '--geometry', '1,2 300x400']);
+  assert.equal(longCaptureCommand('', { x: 1, y: 2, width: 300, height: 400 }), null);
+});
+
+test('the helper lines become progress, a session to open, or a failure', () => {
+  assert.deepEqual(longCaptureLine('{"event":"frame","frames":3,"height":1800,"misses":1}'),
+    { kind: 'frame', frames: 3, height: 1800, misses: 1 });
+  const session = 'ab'.repeat(16);
+  const done = longCaptureLine(JSON.stringify({ ok: true, event: 'done', session, path: '/run/user/1/pentad-screenshot-' + session + '/source.png',
+    width: 800, height: 4000, frames: 9, misses: 0 }));
+  assert.equal(done.kind, 'done');
+  assert.deepEqual(done.result, { session, path: '/run/user/1/pentad-screenshot-' + session + '/source.png', width: 800, height: 4000, frames: 9, misses: 0 });
+  // A path outside its own session directory is refused.
+  assert.equal(longCaptureLine(JSON.stringify({ ok: true, event: 'done', session, path: '/home/u/x.png', width: 8, height: 8 })), null);
+  assert.deepEqual(longCaptureLine('{"ok":false,"error":"Long screenshots need grim"}'), { kind: 'failed', error: 'Long screenshots need grim' });
+  assert.equal(longCaptureLine('not json'), null);
 });
