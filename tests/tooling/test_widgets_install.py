@@ -81,6 +81,29 @@ class InstallTests(unittest.TestCase):
         self.assertTrue(self.call({"operation": "remove", "id": "example.greeting"})["ok"])
         self.assertFalse(target.exists())
 
+    def test_a_shared_layout_is_listed_beside_the_widgets(self):
+        (self.repo / "pentad-layout.json").write_text(json.dumps({"format": "pentad-layout", "version": 1, "name": "Desk",
+                                                                  "zones": {"right": [{"moduleId": "example.greeting"}]}}))
+        (self.repo / "deep" / "a" / "b").mkdir(parents=True)
+        (self.repo / "deep" / "a" / "b" / "pentad-layout.json").write_text("{}")
+        (self.repo / "broken").mkdir()
+        (self.repo / "broken" / "pentad-layout.json").write_text("[1, 2]")
+        git("add", "-A", cwd=self.repo)
+        git("commit", "-q", "-m", "layout", cwd=self.repo)
+        found = self.call({"operation": "inspect", "url": self.url})
+        self.assertTrue(found["ok"], found)
+        self.assertEqual([item["path"] for item in found["layouts"]], [""], "three levels down and non-objects are not layouts")
+        self.assertEqual(found["layouts"][0]["layout"]["name"], "Desk")
+
+    def test_a_repository_with_only_a_layout_is_looked_up(self):
+        git("rm", "-r", "-q", "greeting", cwd=self.repo)
+        (self.repo / "pentad-layout.json").write_text(json.dumps({"format": "pentad-layout", "version": 1, "name": "Only"}))
+        git("add", "-A", cwd=self.repo)
+        git("commit", "-q", "-m", "only a layout", cwd=self.repo)
+        found = self.call({"operation": "inspect", "url": self.url})
+        self.assertTrue(found["ok"], found)
+        self.assertEqual((found["widgets"], found["layouts"][0]["layout"]["name"]), ([], "Only"))
+
     def test_a_hand_made_widget_is_never_replaced_or_removed(self):
         target = Path(self.env["XDG_CONFIG_HOME"]) / "pentad/plugins/example.greeting"
         target.mkdir(parents=True)

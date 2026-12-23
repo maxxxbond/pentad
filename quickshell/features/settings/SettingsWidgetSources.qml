@@ -2,12 +2,15 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.components
 import qs.theme
+import "../../logic/layout-share.mjs" as LayoutShare
 import "../../logic/widget-sources.mjs" as Sources
 import "../../logic/widget-requires.mjs" as Requires
 
 // Settings → Widgets → From a link: install an external widget from a git repository, and update or
 // remove the ones installed this way. Looking a link up only downloads and lists what it holds; the
-// widget is copied after Install, and is then added from the catalog like any other. A widget whose
+// widget is copied after Install, and is then added from the catalog like any other. A shared layout
+// in the repository (pentad-layout.json) is offered too: Apply arranges the sections once every widget
+// it names is installed, through the layout editor's session, so Edit layout can undo it. A widget whose
 // manifest names programs it needs (`requires`) and that are missing gets a row here with Install,
 // which asks for the password through polkit and runs pacman.
 Item {
@@ -23,6 +26,9 @@ Item {
     readonly property bool locked: !plugins || services.safeMode || services.preview
     property string token: ""
     property var candidates: []
+    // Shared layouts the lookup found (logic/widget-sources.mjs layoutsFrom). They stay listed while
+    // the widgets they need are installed one by one.
+    property var layouts: []
     property bool busy: false
     property string problem: ""
     property string notice: ""
@@ -79,6 +85,7 @@ Item {
     function clearLookup() {
         root.token = "";
         root.candidates = [];
+        root.layouts = [];
         root.problem = "";
         root.notice = "";
     }
@@ -102,7 +109,8 @@ Item {
                 return;
             }
             root.candidates = Sources.candidatesFrom(reply, root.catalog, link.path);
-            if (root.candidates.length === 0)
+            root.layouts = Sources.layoutsFrom(reply);
+            if (root.candidates.length === 0 && root.layouts.length === 0)
                 root.problem = "no-widget";
             else
                 root.token = reply.token;
@@ -130,6 +138,30 @@ Item {
                 name: candidate.name
             });
         });
+    }
+
+    // What a shared layout still needs before it can be applied, in words.
+    function layoutHelp(shared) {
+        if (!shared.ok)
+            return root.t("This file is not a layout Pentad can read.") + (shared.errors.length ? " " + shared.errors.join("; ") : "");
+        const missing = LayoutShare.missingWidgets(shared.layout, root.catalog);
+        if (!missing.length)
+            return root.t("Puts its widgets on the bar and in the menus. Edit layout can undo it.");
+        return root.t("Install first: {widgets}", {
+            widgets: missing.map(item => item.source ? item.moduleId + " (" + item.source.url + ")" : item.moduleId).join(", ")
+        });
+    }
+    function applyLayout(shared) {
+        const session = root.services.settings.layoutSession();
+        if (root.locked || !shared.ok || !session || !session.writable || LayoutShare.missingWidgets(shared.layout, root.catalog).length)
+            return;
+        const result = LayoutShare.applyLayout(session.layout.widgets, root.catalog, shared.layout);
+        if (result.widgets === session.layout.widgets || session.apply(result.widgets))
+            root.notice = root.t("{name} is in place. Edit layout can undo it.", {
+                name: shared.name
+            });
+        else
+            root.problem = "failed";
     }
 
     // A widget that appears or changes may ask for other programs; look them up once a burst settles.
@@ -292,6 +324,31 @@ Item {
                     text: candidateRow.modelData.installed ? root.t("Replace") : root.t("Install")
                     requestedEnabled: !root.locked && !root.busy && candidateRow.modelData.problem === ""
                     onClicked: root.install(candidateRow.modelData)
+                }
+            }
+        }
+        Repeater {
+            model: root.layouts
+            delegate: SettingsRow {
+                id: layoutRow
+                required property var modelData
+                readonly property bool ready: modelData.ok && LayoutShare.missingWidgets(modelData.layout, root.catalog).length === 0
+                width: rows.width
+                label: root.t("Layout: {name}", {
+                    name: modelData.name
+                })
+                helpText: root.layoutHelp(modelData)
+                error: !modelData.ok
+                PentadButton {
+                    objectName: "settings-widget-source-layout-" + layoutRow.modelData.path
+                    controlHeight: Metrics.controlSmall
+                    variant: "primary"
+                    text: root.t("Apply")
+                    accessibleName: root.t("Apply {name}", {
+                        name: layoutRow.modelData.name
+                    })
+                    requestedEnabled: !root.locked && !root.busy && layoutRow.ready
+                    onClicked: root.applyLayout(layoutRow.modelData)
                 }
             }
         }

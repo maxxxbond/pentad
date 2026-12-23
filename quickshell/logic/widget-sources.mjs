@@ -4,6 +4,7 @@
 // checks them with the same validation the registry uses before anything is copied, and words the
 // helper's failure reasons.
 
+import { parseLayout } from './layout-share.mjs';
 import { validateManifest } from './plugin-manifest.mjs';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -53,6 +54,19 @@ export function candidatesFrom(reply, catalog, wantedPath) {
         problem,
         installed: !!existing && !existing.builtin,
       };
+    });
+}
+
+// The shared layouts the helper found (pentad-layout.json): [{ path, name, ok, errors, layout }],
+// checked here like the manifests; the page works out what is still missing from the catalog.
+export function layoutsFrom(reply) {
+  if (!isObject(reply) || reply.ok !== true || !Array.isArray(reply.layouts)) return [];
+  return reply.layouts
+    .filter(item => isObject(item) && typeof item.path === 'string')
+    .map(item => {
+      const parsed = parseLayout(item.layout);
+      const name = parsed.ok ? parsed.layout.name : isObject(item.layout) && typeof item.layout.name === 'string' ? item.layout.name : 'Layout';
+      return { path: item.path, name, ok: parsed.ok, errors: parsed.ok ? [] : parsed.errors.slice(0, 3), layout: parsed.ok ? parsed.layout : null };
     });
 }
 

@@ -154,6 +154,30 @@ def manifests_in(tree: Path) -> list[dict]:
     return found[:20]
 
 
+LAYOUT_FILE = "pentad-layout.json"
+
+
+def layouts_in(tree: Path) -> list[dict]:
+    """pentad-layout.json at the root or up to two directories down, as parsed JSON. The shell checks
+    the content (logic/layout-share.mjs); here only its size and that it is a JSON object."""
+    found = []
+    for depth in range(3):
+        pattern = "/".join(["*"] * depth + [LAYOUT_FILE])
+        for path in sorted(tree.glob(pattern)):
+            if ".git" in path.relative_to(tree).parts or path.is_symlink() or not path.is_file():
+                continue
+            try:
+                if path.stat().st_size > MAX_MANIFEST:
+                    continue
+                layout = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+                continue
+            if isinstance(layout, dict):
+                relative = path.parent.relative_to(tree).as_posix()
+                found.append({"path": "" if relative == "." else relative, "layout": layout})
+    return found[:5]
+
+
 def check_tree(source: Path) -> None:
     total, count = 0, 0
     for root, dirs, files in os.walk(source):
@@ -190,14 +214,15 @@ def inspect(request: dict, env=os.environ) -> dict:
         run_git(args + ["--", url, str(target / "tree")])
         commit = run_git(["rev-parse", "HEAD"], cwd=target / "tree").strip()
         widgets = manifests_in(target / "tree")
+        layouts = layouts_in(target / "tree")
         (target / "source.json").write_text(json.dumps({"url": url, "ref": ref, "commit": commit}), encoding="utf-8")
     except Exception:
         shutil.rmtree(target, ignore_errors=True)
         raise
-    if not widgets:
+    if not widgets and not layouts:
         shutil.rmtree(target, ignore_errors=True)
         raise WidgetError("no-widget")
-    return {"ok": True, "token": target.name, "commit": commit, "widgets": widgets}
+    return {"ok": True, "token": target.name, "commit": commit, "widgets": widgets, "layouts": layouts}
 
 
 def read_marker(directory: Path) -> dict | None:

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../services"
 import '../logic/layout-ops.mjs' as LayoutOps
+import '../logic/layout-share.mjs' as LayoutShare
 import '../logic/organizer.mjs' as OrganizerLogic
 import '../logic/workspace-super.mjs' as WorkspaceSuper
 import '../logic/workspaces.mjs' as Workspaces
@@ -126,10 +127,11 @@ QtObject {
         }
         return JSON.stringify({ ok: false, reason: "unsupported", command: command });
     }
-    // `pentad layout`: lists the five sections, applies operations (logic/layout-ops.mjs) through the
-    // layout editor's session, so the editor and the command share one write queue and one Undo.
+    // `pentad layout`: lists the five sections, applies operations (logic/layout-ops.mjs) or a shared
+    // layout file (logic/layout-share.mjs) through the layout editor's session, so the editor and the
+    // command share one write queue and one Undo, and writes the current layout as a shared file.
     function layoutRequest(data) {
-        if (!['list', 'apply', 'undo'].includes(data.action))
+        if (!['list', 'apply', 'undo', 'export', 'import'].includes(data.action))
             return { ok: false, reason: 'invalid-payload' };
         const session = services.settings.layoutSession();
         const catalog = services.plugins && services.plugins.catalog ? services.plugins.catalog : ({});
@@ -138,11 +140,28 @@ QtObject {
         const listing = function() { return LayoutOps.describeLayout(session.layout.widgets, catalog); };
         if (data.action === 'list')
             return { ok: true, layout: listing() };
+        if (data.action === 'export') {
+            if ((data.name !== undefined && typeof data.name !== 'string') || (data.withSettings !== undefined && typeof data.withSettings !== 'boolean'))
+                return { ok: false, reason: 'invalid-payload' };
+            const sources = services.plugins && Array.isArray(services.plugins.sources) ? services.plugins.sources : [];
+            return { ok: true, file: LayoutShare.exportLayout(session.layout, catalog, sources, { name: data.name, withSettings: data.withSettings === true }) };
+        }
         if (!session.writable)
             return { ok: false, reason: services.preview || services.safeMode ? 'denied' : 'unavailable' };
         if (data.action === 'undo') {
             const undone = session.undo();
             return { ok: undone, reason: undone ? 'accepted' : 'nothing-to-undo', layout: listing() };
+        }
+        if (data.action === 'import') {
+            const parsed = LayoutShare.parseLayout(data.file);
+            if (!parsed.ok)
+                return { ok: false, reason: 'invalid-layout', detail: parsed.errors.slice(0, 5).join('; ') };
+            const missing = LayoutShare.missingWidgets(parsed.layout, catalog);
+            if (missing.length && data.skipMissing !== true)
+                return { ok: false, reason: 'missing-widgets', missing: missing };
+            const shared = LayoutShare.applyLayout(session.layout.widgets, catalog, parsed.layout);
+            const changed = shared.widgets !== session.layout.widgets && session.apply(shared.widgets);
+            return { ok: true, reason: changed ? 'accepted' : 'unchanged', skipped: shared.skipped, layout: listing() };
         }
         if (!Array.isArray(data.operations))
             return { ok: false, reason: 'invalid-payload' };
