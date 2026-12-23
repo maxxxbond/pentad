@@ -64,14 +64,19 @@ Item {
         if (!entry)
             return;
         const list = root.model[root.selected.zone];
-        root.apply(Edit.move(root.layout.widgets, root.catalog, entry.instanceId, root.selected.zone, root.selected.zone, list.indexOf(entry) + delta));
+        root.apply(Edit.move(root.layout.widgets, root.catalog, entry.instanceId, root.selected.zone, root.selected.zone, list.findIndex(item => item.instanceId === entry.instanceId) + delta));
     }
     // A section draws its slots one after another, so a widget moves only among the widgets of its own slot.
     function peers(entry, list) {
         return list.filter(item => item.slot === entry.slot);
     }
+    // A Repeater hands its delegate a copy of the entry, so the entry is found by its id.
     function peerIndex(entry, list) {
-        return root.peers(entry, list).indexOf(entry);
+        const peers = root.peers(entry, list);
+        for (let i = 0; i < peers.length; i++)
+            if (peers[i].instanceId === entry.instanceId)
+                return i;
+        return -1;
     }
     // The sections the chosen widget may move to: every one its manifest names but its own.
     function targets() {
@@ -236,7 +241,7 @@ Item {
                                     objectName: "layout-studio-down"
                                     controlHeight: Metrics.controlSmall
                                     text: root.tr("Move down")
-                                    requestedEnabled: !root.readOnly && root.peerIndex(entryBlock.modelData, section.entries) < root.peers(entryBlock.modelData, section.entries).length - 1
+                                    requestedEnabled: !root.readOnly && root.peerIndex(entryBlock.modelData, section.entries) >= 0 && root.peerIndex(entryBlock.modelData, section.entries) < root.peers(entryBlock.modelData, section.entries).length - 1
                                     onClicked: root.step(1)
                                 }
                                 PentadComboBox {
