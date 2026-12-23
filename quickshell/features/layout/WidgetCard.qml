@@ -170,7 +170,8 @@ Item {
                     id: choice
                     objectName: "widget-card-" + frameRow.modelData.key
                     anchors.right: parent.right
-                    width: Math.min(frameRow.width * 0.62, frameRow.modelData.options.length * 52)
+                    // Each segment fits its longest label (Subtle was cut short at a fixed 52 px).
+                    width: Math.min(frameRow.width * 0.72, frameRow.modelData.options.length * Math.max(48, Math.ceil(widestLabel) + 2 * Metrics.space3))
                     accessibleName: card.tr(frameRow.modelData.label)
                     fill: Theme.tokens.surfaceRaised
                     enabled: !card.readOnly
