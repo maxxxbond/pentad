@@ -287,18 +287,33 @@ Item {
                                     onClicked: root.takeOff()
                                 }
                             }
-                            Loader {
+                            // The card's fields are drawn for the desktop's surface, so they sit on it here too.
+                            Item {
+                                visible: entryBlock.chosen
                                 width: parent.width
-                                active: entryBlock.chosen
-                                sourceComponent: WidgetCard {
-                                    objectName: "layout-studio-card"
-                                    width: parent ? parent.width : 0
-                                    services: root.services
-                                    session: root.session
-                                    catalog: root.catalog
-                                    instanceId: entryBlock.modelData.instanceId
-                                    readOnly: root.readOnly
-                                    onOpenAll: root.openSettings(entryBlock.modelData.instanceId)
+                                height: cardLoader.height + 2 * Metrics.space4
+                                ContinuousSurface {
+                                    anchors.fill: parent
+                                    fill: Theme.tokens.surface
+                                    extent: Metrics.radiusMedium
+                                }
+                                Loader {
+                                    id: cardLoader
+                                    x: Metrics.space4
+                                    y: Metrics.space4
+                                    width: parent.width - 2 * Metrics.space4
+                                    height: item ? item.implicitHeight : 0
+                                    active: entryBlock.chosen
+                                    sourceComponent: WidgetCard {
+                                        objectName: "layout-studio-card"
+                                        width: parent ? parent.width : 0
+                                        services: root.services
+                                        session: root.session
+                                        catalog: root.catalog
+                                        instanceId: entryBlock.modelData.instanceId
+                                        readOnly: root.readOnly
+                                        onOpenAll: root.openSettings(entryBlock.modelData.instanceId)
+                                    }
                                 }
                             }
                         }
