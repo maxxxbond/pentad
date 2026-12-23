@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandProcesses, compactIslandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
+import { ACTION_MS, transientMs, kindsElsewhere, widgetActivities, gameSummaryEvent, TRANSIENT_MS, chargingEvent, lowBatteryEvent, activityRim, deviceEvent, gamepadDevices, transientFrom, islandActivity, islandActivities, islandProcesses, compactIslandActivities, islandSlots, slotsKey, activityPresentation, toolResultEvent, opensActivity, compactValue, activityKey }
   from '../../quickshell/logic/island-activities.mjs';
 
 test('plugging in a charger is an event, the start-up reading is not', () => {
@@ -110,7 +110,9 @@ test('a tool at work shows a ring after a recording, and its result passes like 
   assert.deepEqual(event, { kind: 'tool-result', tone: 'error', title: 'No text found', detail: 'Try a larger area' });
   assert.equal(islandActivity({ now: 10, transient: transientFrom(event, 0), tool: 'ocr' }).kind, 'tool-result');
   assert.deepEqual(activityPresentation(event), { icon: 'activity/error', tone: 'error', title: 'No text found', detail: 'Try a larger area',
-    value: '', action: '', rim: null, more: 'No text found · Try a larger area', drops: true });
+    value: '', action: '', rim: null, more: 'No text found · Try a larger area', drops: true,
+    card: { icon: 'activity/error', tone: 'error', title: 'No text found', meta: '', lines: ['Try a larger area'],
+      primary: null, secondary: null } });
   assert.equal(activityPresentation(toolResultEvent({ tone: 'success', title: 'Text copied' })).icon, 'activity/check-circle');
   assert.equal(toolResultEvent(null), null);
 });
@@ -334,4 +336,50 @@ test('each place of the island has a name for screen readers', async () => {
   assert.equal(spokenName(null, { name: 'Firefox' }), 'Firefox');
   assert.equal(spokenName(null, null), 'Activity');
   assert.equal(spokenName(null, null, source => source === 'Activity' ? 'Активність' : source), 'Активність');
+});
+
+test('the summary after a game carries what waited during it, and the card waits longer when it has buttons', () => {
+  const summary = transientFrom(gameSummaryEvent({ kind: 'game-summary', title: 'CS2', played: 4800, captures: 3, fps: 144, low1: 48, temperature: 72 }), 0);
+  const list = islandActivities({ now: 1, transient: summary, missed: { count: 4, apps: ['Telegram'], played: 4800 } });
+  assert.deepEqual(list.map(item => item.kind), ['game-summary']);
+  const card = activityPresentation(list[0]).card;
+  assert.equal(card.title, 'CS2 · 1 h 20 min');
+  assert.deepEqual(card.lines, ['144 FPS, 1% low 48, GPU up to 72 °C']);
+  assert.deepEqual([card.secondary.label, card.primary.label], ['Notifications 4', 'Clips 3']);
+  assert.equal(transientMs({ kind: 'charging', percent: 50 }), TRANSIENT_MS);
+  assert.equal(transientMs({ kind: 'game-summary', title: 'CS2', played: 60, captures: 1 }), ACTION_MS);
+  const game = activityPresentation({ kind: 'game', title: 'CS2', elapsedSeconds: 4324, position: 1, count: 1, waiting: 2 }).card;
+  assert.deepEqual([game.title, game.meta, game.lines[0], game.secondary.label, game.primary.label],
+    ['CS2', '01:12:04', '2 notifications are waiting', 'Notifications 2', 'Resume']);
+});
+
+test('a long screenshot shows on the island while it is taken, and a press finishes it', () => {
+  assert.deepEqual(islandProcesses({ longCapture: null }), []);
+  assert.deepEqual(islandProcesses({ longCapture: { phase: 'idle' } }), []);
+  const [capturing] = islandProcesses({ longCapture: { phase: 'capturing', height: 2400.7, misses: 0 } });
+  assert.deepEqual(capturing, { kind: 'long-capture', stitching: false, height: 2400, misses: 0 });
+  const view = activityPresentation(capturing);
+  assert.equal(view.title, 'Scroll to capture');
+  assert.equal(view.detail, '2400 px');
+  assert.equal(view.action, 'Finish');
+  assert.equal(activityPresentation({ ...capturing, height: 0 }).detail, 'Scroll down slowly');
+  assert.equal(activityPresentation({ ...capturing, misses: 2 }).detail, 'Scroll slower');
+  const stitching = activityPresentation(islandProcesses({ longCapture: { phase: 'stitching', height: 2400 } })[0]);
+  assert.equal(stitching.title, 'Stitching…');
+  assert.equal(stitching.busy, true);
+  assert.equal(stitching.action, '');
+});
+
+test('a game adapter\'s numbers show on the game card and in the summary after it', () => {
+  const stats = [{ label: 'Kills', value: '23' }, { label: 'Deaths', value: '11' }, { label: 'Aces', value: '1' }, { label: 'MVP', value: '4' }];
+  const [game] = islandProcesses({ game: { title: 'CS2', elapsedSeconds: 600, position: 1, count: 1, waiting: 2, stats } });
+  assert.equal(game.stats.length, 3);
+  const card = activityPresentation(game).card;
+  assert.deepEqual(card.lines, ['Kills 23 · Deaths 11 · Aces 1', '2 notifications are waiting']);
+  const summary = gameSummaryEvent({ kind: 'game-summary', title: 'CS2', played: 4800, fps: 144, low1: 48, stats: stats.slice(0, 2) });
+  assert.deepEqual(summary.stats, [{ label: 'Kills', value: '23' }, { label: 'Deaths', value: '11' }]);
+  const lines = activityPresentation(Object.assign({}, summary, { stutters: 3, lagCause: 'cpu', lagName: '' })).card.lines;
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0], 'Kills 23 · Deaths 11');
+  assert.equal(gameSummaryEvent({ kind: 'game-summary', title: 'CS2', played: 4800 }).stats, undefined);
 });

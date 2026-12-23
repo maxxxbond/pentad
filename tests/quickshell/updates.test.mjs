@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCheck, counts, hasAttention, indicatorTone, visiblePackages, versionLabel, sampleState, keepsChecking }
+import { parseCheck, counts, hasAttention, indicatorTone, visiblePackages, versionLabel, sampleState, keepsChecking,
+  rollbackSnapshot, recentRollback, rollbackText, ROLLBACK_SHOWN_MS }
   from '../../quickshell/logic/updates.mjs';
 
 test('a system without checkupdates is unavailable and shows nothing', () => {
@@ -63,4 +64,32 @@ test('a failed first check is tried again; only a system without checkupdates st
     assert.equal(keepsChecking(parseCheck({ ok: false, reason }, starting, 5)), true, reason);
   assert.equal(keepsChecking(parseCheck({ ok: false, reason: 'unavailable' }, starting, 5)), false);
   assert.equal(keepsChecking(parseCheck({ ok: true, packages: [] }, starting, 5)), true);
+});
+
+test('a snapshot from before an update is offered only where the system can go back', () => {
+  const taken = Date.parse('2026-12-20T10:00:00Z');
+  const reply = { ok: true, packages: [], news: [], rollback: { supported: true, snapshot: { number: 12, date: '2026-12-20T10:00:00Z' } } };
+  const state = parseCheck(reply, null, taken + 1000);
+  assert.deepEqual(rollbackSnapshot(state), { number: 12, date: taken });
+  assert.equal(recentRollback(state), true);
+  // Right after the update the indicator stays, muted, so going back is one click away.
+  assert.equal(hasAttention(state), true);
+  assert.equal(indicatorTone(state), 'muted');
+  const later = parseCheck(reply, null, taken + ROLLBACK_SHOWN_MS + 1);
+  assert.equal(hasAttention(later), false);
+  assert.notEqual(rollbackSnapshot(later), null);
+  const unsupported = parseCheck(Object.assign({}, reply, { rollback: { supported: false, snapshot: reply.rollback.snapshot } }), null, taken);
+  assert.equal(rollbackSnapshot(unsupported), null);
+  assert.equal(rollbackText(unsupported), '');
+  for (const broken of [{ number: 0, date: '2026-12-20' }, { number: 3, date: 'soon' }, null])
+    assert.equal(rollbackSnapshot(parseCheck(Object.assign({}, reply, { rollback: { supported: true, snapshot: broken } }), null, taken)), null);
+  assert.equal(rollbackSnapshot(parseCheck({ ok: false, reason: 'unavailable' }, null, 0)), null);
+});
+
+test('the go-back text says what changes and what stays', () => {
+  const state = parseCheck({ ok: true, packages: [], news: [], rollback: { supported: true, snapshot: { number: 4, date: '2026-12-20T10:00:00Z' } } }, null, 0);
+  const text = rollbackText(state, undefined, () => '20 December');
+  assert.match(text, /on 20 December, before that update/);
+  assert.match(text, /home folder and your files stay/);
+  assert.match(text, /restart the computer/);
 });

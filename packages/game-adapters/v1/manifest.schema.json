@@ -71,10 +71,33 @@
         }
       }
     },
+    "stats": {
+      "type": "array", "maxItems": 6,
+      "description": "Numbers Pentad keeps while the game runs, for the island's game card, the summary after the game and the overlay. Pentad 0.5 and later.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "label"],
+        "properties": {
+          "id": { "$ref": "#/definitions/name" },
+          "label": { "$ref": "#/definitions/statLabel" },
+          "labels": { "type": "object", "maxProperties": 20, "propertyNames": { "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$" },
+                      "additionalProperties": { "$ref": "#/definitions/statLabel" }, "description": "The label in other languages, like { \"uk\": \"Вбивства\" }." },
+          "source": { "$ref": "#/definitions/name" },
+          "match": { "$ref": "#/definitions/pattern" },
+          "when": { "$ref": "#/definitions/condition" },
+          "value": { "$ref": "#/definitions/condition", "description": "The number, like player.match_stats.kills. Not with keep count." },
+          "keep": { "enum": ["last", "max", "min", "sum", "count"], "default": "last" }
+        }
+      }
+    },
+    "card": {
+      "type": "array", "maxItems": 3, "uniqueItems": true, "items": { "$ref": "#/definitions/name" },
+      "description": "The ids of the stats the island's cards show, in order. Without it, the first three. Pentad 0.5 and later."
+    },
     "fixtures": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}/?$" }
   },
   "definitions": {
     "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "statLabel": { "type": "string", "minLength": 1, "maxLength": 24 },
     "condition": { "type": "string", "minLength": 1, "maxLength": 500 },
     "pattern": { "type": "string", "minLength": 1, "maxLength": 300, "description": "A regular expression without back-references, look-around or a repeat inside a repeat." },
     "path": { "type": "string", "maxLength": 300, "pattern": "^\\$\\{(install|prefix|home|data|state)\\}/.+\\.(log|txt|json|jsonl)$" },

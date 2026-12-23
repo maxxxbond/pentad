@@ -14,7 +14,7 @@ import { barMenuModes } from './menu-prebuild.mjs';
 import { modelsDefaults, parseModels } from './models.mjs';
 import { isLanguageCode } from './i18n.mjs';
 import { chatModelSource } from './chat.mjs';
-import { focusDefaults, isTime, validRules } from './notification-focus.mjs';
+import { dndModes, focusDefaults, isTime, validRules } from './notification-focus.mjs';
 import { validImportant } from './important.mjs';
 import { validMusicSources } from './music-sources.mjs';
 import { validProfiles } from './display-layout.mjs';
@@ -74,7 +74,7 @@ export const defaults = {
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
     focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
-    focusSummary: focusDefaults.focusSummary,
+    focusSummary: focusDefaults.focusSummary, dndMode: focusDefaults.dndMode,
     batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask', resourceWarnings: true,
     focusLength: 25, screenTime: true,
     gameMode: gameDefaults.gameMode, gamePlaySpace: gameDefaults.gamePlaySpace,
@@ -251,6 +251,7 @@ export function parseDocument(name, text) {
       for (const key of ['focusFullscreen', 'focusScreenShare', 'focusSchedule', 'focusSummary'])
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!isTime(value.focusFrom) || !isTime(value.focusTo)) throw new Error('Invalid Do not disturb schedule');
+      if (!dndModes.includes(value.dndMode)) throw new Error('Invalid Do not disturb mode');
       if (typeof value.batteryWarnings !== 'boolean') throw new Error('Invalid battery warnings toggle');
       if (typeof value.resourceWarnings !== 'boolean') throw new Error('Invalid resource warnings toggle');
       if (!batteryScreenOffChoices.includes(value.batteryScreenOff)) throw new Error('Invalid battery screen-off delay');

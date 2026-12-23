@@ -7,7 +7,7 @@ import qs.theme
 import "../../logic/capture.mjs" as Capture
 
 // One per output: the 3-2-1 before a recording starts, and a red frame around a recorded area while it
-// records. The frame runs outside the area, so the video never shows it, and the countdown is gone
+// records (an accent one around an area a long screenshot films). The frame runs outside the area, so the video never shows it, and the countdown is gone
 // before the recorder starts. A whole-screen recording shows only the countdown. Takes no input.
 PanelWindow {
     id: root
@@ -23,7 +23,10 @@ PanelWindow {
         target = liveTarget
     onLiveChanged: if (!live && countdown === 0)
         target = null
-    readonly property var placement: Capture.recordingPlacement(target, root.screen ? {
+    // A long screenshot being taken gets the same frame, in the accent colour, so the user sees what
+    // to scroll (services/LongCapture.qml). It too runs outside the area and stays out of the frames.
+    readonly property var longArea: services.longCapture && services.longCapture.capturing ? services.longCapture.area : null
+    readonly property var placement: Capture.recordingPlacement(target || (longArea ? { area: longArea } : null), root.screen ? {
         name: root.screen.name,
         x: root.screen.x,
         y: root.screen.y,
@@ -31,7 +34,7 @@ PanelWindow {
         height: root.screen.height
     } : null, Metrics.space1)
     readonly property bool showCountdown: countdown > 0 && !!placement && !!placement.center
-    readonly property bool showFrame: !!placement && !!placement.frame && (countdown > 0 || live)
+    readonly property bool showFrame: !!placement && !!placement.frame && (countdown > 0 || live || !!longArea)
 
     anchors {
         top: true

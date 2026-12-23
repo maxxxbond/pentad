@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  levelOf, levelCounts, ruleOfLevel, levelOfRule,
   appKey, coversScreen, fullscreenOutputs, focusSettings, focusState, inWindow, isTime, keepSnooze, knownApps, nextScheduleChange, ruleFor,
   validRules, withRule, maxRules,
 } from '../../quickshell/logic/notification-focus.mjs';
@@ -45,10 +46,12 @@ test('the settings list shows seen apps and apps with a rule once each, by name'
 });
 
 test('focus settings default to fullscreen and screen sharing, with an evening schedule off', () => {
-  assert.deepEqual(focusSettings({}), { fullscreen: true, screenShare: true, schedule: false, from: '22:00', to: '07:00', summary: true });
+  assert.deepEqual(focusSettings({}), { fullscreen: true, screenShare: true, schedule: false, from: '22:00', to: '07:00', summary: true, dndMode: 'important' });
   assert.equal(focusSettings({ focusSummary: false }).summary, false);
   assert.deepEqual(focusSettings({ focusFullscreen: false, focusSchedule: true, focusFrom: '9:00', focusTo: '18:30' }),
-    { fullscreen: false, screenShare: true, schedule: true, from: '22:00', to: '18:30', summary: true });
+    { fullscreen: false, screenShare: true, schedule: true, from: '22:00', to: '18:30', summary: true, dndMode: 'important' });
+  assert.equal(focusSettings({ dndMode: 'all' }).dndMode, 'all');
+  assert.equal(focusSettings({ dndMode: 'loud' }).dndMode, 'important');
   assert.equal(isTime('23:59'), true);
   assert.equal(isTime('24:00'), false);
   assert.equal(isTime('7:00'), false);
@@ -119,4 +122,19 @@ test('only outputs showing a window that covers the screen count as fullscreen',
   assert.deepEqual(fullscreenOutputs(monitors, []), []);
   assert.deepEqual(fullscreenOutputs(null, windows), []);
   assert.deepEqual(fullscreenOutputs([{ name: 'DP-1', workspace: 3 }], [{ workspace: 3, details: { fullscreen: 3 } }]), ['DP-1']);
+});
+
+test('the four levels are the app rules, and the important list lifts a notification to Important', () => {
+  const chat = { app: 'Telegram', desktopEntry: 'org.telegram.desktop', category: '' };
+  assert.equal(levelOf({}, chat, true, null), 'normal');
+  assert.equal(levelOf({ 'org.telegram.desktop': 'through' }, chat, true, null), 'important');
+  assert.equal(levelOf({ 'org.telegram.desktop': 'quiet' }, chat, true, null), 'quiet');
+  assert.equal(levelOf({ 'org.telegram.desktop': 'quiet' }, chat, true, { reason: 'person' }), 'important', 'a listed person wins over Quiet');
+  assert.equal(levelOf({ 'org.telegram.desktop': 'off' }, chat, true, { reason: 'person' }), 'off', 'Off always wins');
+  assert.equal(levelOf({}, Object.assign({}, chat, { category: 'call.incoming' }), true, null), 'important');
+  assert.equal(levelOf({}, Object.assign({}, chat, { category: 'call.incoming' }), false, null), 'normal');
+  assert.deepEqual(['important', 'normal', 'quiet', 'off'].map(ruleOfLevel), ['through', 'show', 'quiet', 'off']);
+  assert.deepEqual(['through', 'show', 'quiet', 'off', 'bogus'].map(levelOfRule), ['important', 'normal', 'quiet', 'off', 'normal']);
+  assert.deepEqual(levelCounts([{ rule: 'through' }, { rule: 'show' }, { rule: 'show' }, { rule: 'off' }]),
+    { important: 1, normal: 2, quiet: 0, off: 1 });
 });

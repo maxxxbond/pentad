@@ -126,8 +126,7 @@ QtObject {
             reply: notification.hasInlineReply ? { placeholder: notification.inlineReplyPlaceholder || "" } : null,
             title: notification.summary || "", body: notification.body || "", actions: actions,
             hints: hints, expireTimeout: expireTimeout, sender: null,
-            rule: Focus.effectiveRule(root.rules, { desktopEntry: notification.desktopEntry || "", app: notification.appName || "",
-                category: String(hints.category || "") }, root.callsThrough) });
+            rule: root.ruleFor(notification, hints) });
         let record = stateRecord(policyId);
         if (!record) record = controller.read().popups.find(function(item) { return item.wireId === policyId; });
         if (!record) { clearMappings(notification.id); notification.dismiss(); return; }
@@ -147,6 +146,14 @@ QtObject {
         policyToNative = Object.assign({}, policyToNative, { [String(policyId)]: notification.id });
         nativeIdToArchiveKey = Object.assign({}, nativeIdToArchiveKey, { [nativeId]: record.key });
         archiveKeyToNativeId = Object.assign({}, archiveKeyToNativeId, { [record.key]: notification.id });
+    }
+    // The level a new notification lands at (logic/notification-focus.mjs levelOf), as the rule the
+    // controller reads: an app's own level, lifted to Important by the important list.
+    function ruleFor(notification, hints) {
+        const record = { desktopEntry: notification.desktopEntry || "", app: notification.appName || "",
+            category: String(hints.category || ""), title: notification.summary || "", body: notification.body || "",
+            urgency: hints.urgency === 2 ? "critical" : hints.urgency === 0 ? "low" : "normal" };
+        return Focus.ruleOfLevel(Focus.levelOf(root.rules, record, root.callsThrough, Important.importance(record, root.importantSettings)));
     }
     function stateRecord(policyId) {
         const current = controller.read();
@@ -178,6 +185,7 @@ QtObject {
         });
     }
     function dismiss(key) { if (controller) controller.dismiss(key); }
+    // Off the screen, still in the center.
     function clearGroup(groupKey) { if (controller) controller.clearGroup(groupKey); }
     function clearAll() { if (controller) controller.clearAll(); }
     function invoke(key, actionKey) { return controller ? controller.invoke(key, actionKey) : false; }
@@ -452,7 +460,7 @@ QtObject {
     }
     onFocusSettingsChanged: {
         root.armScheduleClock();
-        if (controller) controller.setSummary(focusSettings.summary);
+        if (controller) { controller.setSummary(focusSettings.summary); controller.setDndMode(focusSettings.dndMode); }
     }
     function minutesNow() {
         const now = new Date();
@@ -490,6 +498,7 @@ QtObject {
         controller = Policy.createNotificationController(Quickshell.processId.toString(), scheduler, effects);
         controller.setPopupPolicy(popupPolicy);
         controller.setSummary(focusSettings.summary);
+        controller.setDndMode(focusSettings.dndMode);
         controller.setFocus(focus.active, focus.reason);
         armScheduleClock();
         if (!restoreComplete) loadArchive();
