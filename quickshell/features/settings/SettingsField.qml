@@ -8,6 +8,7 @@ import "../../logic/settings-schema.mjs" as Schema
 import "../../logic/pentads.mjs" as Pentads
 import "../../logic/wallpaper.mjs" as WallpaperRules
 import "../../logic/settings-color.mjs" as ColorLogic
+import "../../logic/language-picker.mjs" as LanguagePicker
 
 SettingsRow {
     id: field
@@ -162,6 +163,7 @@ SettingsRow {
             case "stepper": return stepperControl;
             case "text": return textControl;
             case "font": return fontControl;
+            case "language": return languageControl;
             case "color": return colorControl;
             case "chips": return chipsControl;
             case "toggleChips": return toggleChipsControl;
@@ -479,6 +481,30 @@ SettingsRow {
             emptyText: field.t("No font matches")
             enabled: !field.blocked
             onCommitted: function(family) { field.change(family); }
+        }
+    }
+
+    Component {
+        id: languageControl
+        SettingsLanguageField {
+            readonly property var i18n: field.services ? field.services.i18n : null
+            choices: LanguagePicker.languageChoices({
+                languages: i18n ? i18n.languages : [],
+                shippedCodes: i18n ? i18n.shipped.map(function(entry) { return entry.code; }) : [],
+                systemLocale: i18n ? i18n.systemLocale : "",
+                systemName: i18n ? Qt.locale(i18n.systemLocale).nativeLanguageName : "",
+                tr: i18n,
+                // Read only so the hints follow a change of the interface language.
+                catalog: i18n ? i18n.catalog : null
+            })
+            value: field.displayed === undefined ? "auto" : String(field.displayed)
+            faceLabel: LanguagePicker.faceText(choices, value, i18n)
+            accessibleName: field.labelText
+            searchPlaceholder: field.t("Filter languages")
+            emptyText: field.t("No language matches")
+            ownText: field.t("Your file")
+            enabled: !field.blocked
+            onCommitted: function(language) { field.change(language); }
         }
     }
 

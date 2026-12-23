@@ -15,7 +15,7 @@ A catalog can come from three places. For any text, the first one that has it wi
 2. Your folder: `~/.config/pentad/catalogs/<code>.json`.
 3. Pentad's own: `quickshell/catalogs/<code>.json`.
 
-The language is the one chosen in Settings → Language, which lists the languages Pentad ships and the ones in your folder. "Auto" (the default) follows the system language (`Qt.locale()` in the shell, `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG` in the command-line helpers) when a catalog for it exists, and English otherwise.
+The language is the one chosen in Settings → Language & region, which lists the languages Pentad ships and the ones in your folder, each by its own name, with a filter once the list grows. "Auto" (the default) follows the system language (`Qt.locale()` in the shell, `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG` in the command-line helpers) when a catalog for it exists, and English otherwise.
 
 ## Writing translatable text
 
