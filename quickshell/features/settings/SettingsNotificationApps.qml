@@ -266,21 +266,35 @@ Item {
             Grid {
                 id: levelGrid
                 readonly property real tileWidth: (width - spacing * (columns - 1)) / columns
+                // Every tile is as tall as the tallest, so a short hint doesn't leave one tile hanging.
+                property real tileHeight: 0
                 x: Metrics.space5
                 y: Metrics.space3
                 width: parent.width - 2 * Metrics.space5
                 columns: width >= Metrics.space6 * 16 ? 4 : 2
                 spacing: Metrics.space2
                 layoutDirection: LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
+                function fitTiles() {
+                    let tallest = 0;
+                    for (let i = 0; i < tiles.count; i++) {
+                        const tile = tiles.itemAt(i);
+                        if (tile) tallest = Math.max(tallest, tile.naturalHeight);
+                    }
+                    tileHeight = tallest;
+                }
                 Repeater {
+                    id: tiles
                     model: root.levelTiles
                     delegate: AbstractButton {
                         id: tile
                         required property var modelData
                         readonly property bool chosen: root.levelFilter === modelData.level
                         objectName: "settings-notification-level-" + modelData.level
+                        readonly property real naturalHeight: tileColumn.implicitHeight + 2 * Metrics.space3
                         width: levelGrid.tileWidth
-                        height: tileColumn.implicitHeight + 2 * Metrics.space3
+                        height: Math.max(naturalHeight, levelGrid.tileHeight)
+                        onNaturalHeightChanged: levelGrid.fitTiles()
+                        Component.onCompleted: levelGrid.fitTiles()
                         checkable: false
                         Accessible.role: Accessible.Button
                         Accessible.name: root.t("{level}: {count}", { level: modelData.label, count: root.counts[modelData.level] })
