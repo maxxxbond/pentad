@@ -18,9 +18,11 @@
 #   site/pentad.asc, site/install.sh, site/index.html  the key, the one-command installer, how to use it
 # Runs as root in an archlinux:base-devel container (the workflows do this). PACMAN_GPG_PRIVATE_KEY holds the
 # armored private signing key; its fingerprint must match packaging/pacman/pentad.asc, so a wrong key never signs
-# a release. PACMAN_UNSIGNED=1 skips signing (the Packaging check). SRCDEST works as in makepkg. PACMAN_REPO_URL
-# is the published repository (default https://maxxxbond.github.io/pentad); PACMAN_RELEASE_URL is where
-# releases are downloaded from (default https://github.com/maxxxbond/pentad/releases/download).
+# a release. The key is taken out of the environment at the start and imported only for signing, after every
+# build, and makepkg runs with a clean environment, so no PKGBUILD can read it. PACMAN_UNSIGNED=1 skips signing
+# (the Packaging check). SRCDEST works as in makepkg. PACMAN_REPO_URL is the published repository (default
+# https://maxxxbond.github.io/pentad); PACMAN_RELEASE_URL is where releases are downloaded from (default
+# https://github.com/maxxxbond/pentad/releases/download).
 set -euo pipefail
 
 fail() { printf 'build-repo.sh: %s\n' "$1" >&2; exit 1; }
@@ -56,19 +58,26 @@ arch=$(sed -n 's/^CARCH="\(.*\)"$/\1/p' /etc/makepkg.conf)
 packages=$work/packages
 mkdir "$packages"
 
-# Signing key first, so a missing or wrong key fails before a long build.
+# Signing key first, so a missing or wrong key fails before a long build. The key moves from the environment into
+# an unexported variable, so nothing this script starts inherits it; it is checked in a keyring that is removed
+# again at once, and imported for signing only after the builds.
+signing_key=
 fingerprint=
 if [ "${PACMAN_UNSIGNED:-}" != 1 ]; then
   [ -n "${PACMAN_GPG_PRIVATE_KEY:-}" ] || fail 'PACMAN_GPG_PRIVATE_KEY is empty'
   [ -f "$here/pentad.asc" ] || fail "the public key $here/pentad.asc is missing"
-  export GNUPGHOME=$work/gnupg
-  install -d -m 700 "$GNUPGHOME"
-  printf '%s\n' "$PACMAN_GPG_PRIVATE_KEY" | gpg --batch --quiet --import
-  fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')
-  expected=$(gpg --batch --with-colons --show-keys "$here/pentad.asc" | awk -F: '$1 == "fpr" { print $10; exit }')
+  signing_key=$PACMAN_GPG_PRIVATE_KEY
+  check=$work/check
+  install -d -m 700 "$check"
+  printf '%s\n' "$signing_key" | GNUPGHOME=$check gpg --batch --quiet --import
+  fingerprint=$(GNUPGHOME=$check gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')
+  expected=$(GNUPGHOME=$check gpg --batch --with-colons --show-keys "$here/pentad.asc" | awk -F: '$1 == "fpr" { print $10; exit }')
+  GNUPGHOME=$check gpgconf --kill all 2>/dev/null || true
+  rm -rf "$check"
   [ -n "$fingerprint" ] || fail 'PACMAN_GPG_PRIVATE_KEY holds no secret key'
   [ "$fingerprint" = "$expected" ] || fail "the signing key $fingerprint is not the published key $expected"
 fi
+unset PACMAN_GPG_PRIVATE_KEY
 sign() { gpg --batch --yes --quiet --pinentry-mode loopback --local-user "$fingerprint" --detach-sign --no-armor "$1"; }
 
 # Builds a PKGBUILD as an unprivileged user in a copy of its directory, as publish.sh does for the AUR.
@@ -81,7 +90,9 @@ build_package() {  # <PKGBUILD> <name for the build directory> [sed expressions 
   [ "$#" -eq 0 ] || sed -i "$@" "$build/PKGBUILD"
   chown -R builder: "$build"
   # updpkgsums fills in the checksum of a downloaded release archive and leaves a git source at SKIP.
-  su builder -s /bin/bash -c "cd '$build' && updpkgsums && makepkg --nodeps --noconfirm"
+  # A clean environment: the PKGBUILD runs code from its sources and must see none of this job's variables.
+  runuser -u builder -- env -i HOME=/home/builder USER=builder LOGNAME=builder PATH=/usr/local/bin:/usr/bin \
+    LANG=C.UTF-8 ${SRCDEST:+"SRCDEST=$SRCDEST"} bash -c "cd '$build' && updpkgsums && makepkg --nodeps --noconfirm"
   cp "$build"/*.pkg.tar.zst "$packages/"
 }
 
@@ -150,6 +161,13 @@ fi
 
 rm -rf "$site"
 install -d "$site/$arch"
+# Every build is done: only now does the signing key go into a keyring, which the EXIT trap removes with $work.
+if [ -n "$fingerprint" ]; then
+  export GNUPGHOME=$work/gnupg
+  install -d -m 700 "$GNUPGHOME"
+  printf '%s\n' "$signing_key" | gpg --batch --quiet --import
+  signing_key=
+fi
 cd "$packages"
 for package in *.pkg.tar.zst; do
   [ -z "$fingerprint" ] || [ -f "$package.sig" ] || sign "$package"

@@ -25,11 +25,12 @@ jobs:
       contents: read
     outputs:
       changed: ${{ steps.build.outputs.changed }}
-    env:
-      PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY }}
+    # The signing key is given only to the two steps that need it, never to the whole job.
     steps:
       - name: Skip without the signing key
         id: key
+        env:
+          PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY }}
         run: |
           if [ -n "$PACMAN_GPG_PRIVATE_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
           else echo "::warning::PACMAN_GPG_PRIVATE_KEY is not set, so the pacman repository was not refreshed."; fi
@@ -40,6 +41,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY }}
         run: |
           tag=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$REPO/releases/latest" |
             sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p')

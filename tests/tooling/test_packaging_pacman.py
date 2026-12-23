@@ -114,6 +114,20 @@ class PacmanRepositoryTest(unittest.TestCase):
         packaging = (ROOT / ".github/workflows/packaging.yml").read_text(encoding="utf-8")
         self.assertRegex(packaging, r'build-repo\.sh" "\$version" \S+ site\n')
 
+    def test_no_pkgbuild_can_read_the_signing_key(self):
+        # makepkg runs code from the package sources, so the key must be neither in its environment nor in a keyring.
+        script = (PACMAN / "build-repo.sh").read_text(encoding="utf-8")
+        self.assertNotIn("su builder", script)
+        self.assertIn("runuser -u builder -- env -i ", script)
+        self.assertLess(script.index("unset PACMAN_GPG_PRIVATE_KEY"), script.index("build_package() {"))
+        self.assertGreater(script.index('install -d -m 700 "$GNUPGHOME"'), script.rindex("build_package "))
+        for name in ("release.yml", "pacman-repository.yml"):
+            workflow = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            # Only a step's env (ten spaces deep) may carry the secret, never the whole job's.
+            for line in workflow.splitlines():
+                if "secrets.PACMAN_GPG_PRIVATE_KEY" in line:
+                    self.assertTrue(line.startswith(" " * 10 + "PACMAN_GPG_PRIVATE_KEY:"), f"{name}: {line}")
+
     @unittest.skipUnless((PACMAN / "pentad.asc").exists() and shutil.which("gpg"), "no published key yet")
     def test_readme_trusts_the_published_key(self):
         trusted = re.findall(r"pacman-key --lsign-key (\S+)", self.readme)
