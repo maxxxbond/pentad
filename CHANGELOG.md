@@ -1,5 +1,55 @@
 # Changelog
 
+## [0.4.2](https://github.com/maxxxbond/pentad/compare/v0.4.1...v0.4.2) (2026-12-23)
+
+### Highlights
+
+* **Arrange the whole desktop your way.** Settings → Widgets → Layout lists the five sections: pick a widget to move it, change its size, settings and frame, or add another one. The pinned tiles, the tray and the status icons are widgets now too, so they can move or go. The same card opens in Edit layout, `pentad layout` does it from a terminal, and all three share one Undo.
+* **Share a layout.** `pentad layout export` writes your arrangement to `pentad-layout.json` without passwords or keys, and `pentad layout import FILE` applies one. A layout in a repository also shows in Settings → Widgets → From a link.
+* **One page for the look.** Settings → Wallpaper & appearance holds the wallpaper, the theme, the colors, the font and the motion. Take the interface color from the image or choose your own, press a screen to give it its own wallpaper, and hold the eye to see the desktop.
+* **Live wallpapers.** Videos and GIFs work as wallpapers from the same gallery. They play muted, pause under a window that covers the screen and during games, and stay still with reduced motion.
+* **Decide who may interrupt you.** Settings → Notifications → Levels sorts apps into Important, Normal, Quiet and Off. Important ones still reach you in Do not disturb, or choose Nothing to silence everything. After a game, a film or a focus session, one card says how many notifications waited.
+
+### New
+
+**Capture**
+
+* Long screenshot: choose Long in Capture, mark the area and scroll. Pentad joins it into one tall picture and opens it in the editor.
+* Translate from the Capture menu shows the translation right over the text it read, and copies it.
+* Scan a Wi-Fi QR code and press Connect on the island to join the network.
+* Hide a window from screen sharing: open the menu on the window title in the bar (Hyprland).
+
+**Setup, updates and moving**
+
+* The welcome tour offers a command shell, terminal, browser, file manager and media player. Nothing changes unless you choose it.
+* Go back after an update: on btrfs with snapper and a separate home subvolume, Pentad takes a snapshot first, and the updates menu offers Go back.
+* Settings → System → Move to a new computer saves your settings, wallpapers and app list to one file. Passwords stay out of it.
+* Widgets can name the programs they need, and Settings → Widgets → From a link installs them with one button.
+
+**Calendar, system and games**
+
+* A desktop calendar with month and week views: select an event in the control center to open it. You can create and edit local events; subscribed calendars stay read-only.
+* A warning when memory, video memory or temperature stays too high for a minute. Turn it off in Settings → System → Warnings.
+* Game adapters can show their own numbers on the game card, in the summary after a game and in the overlay.
+
+**Settings**
+
+* The language picker shows every translation by its own name and links to the guide for translators.
+* Keyboard layouts are chips with a search, and the Wi-Fi and Bluetooth switches sit on the card heading.
+
+### Faster
+
+* Settings prepares the layout editor only when you first open it.
+
+### Fixes
+
+* The accent color you saved survives a restart.
+* The control center keeps both sliders visible on short screens, and its Wi-Fi page has a separate place for passwords and clearer retries.
+* The island shows events only; notifications stay in the corner. Its text no longer spills out of the card while it opens and closes.
+* The notch opens and closes without a flat ledge under the bar, and it remembers song lyrics between starts.
+* A tool result shows its own preview instead of an older one.
+* Many controls in Settings, capture, media and the network pages fit narrow layouts and work better from the keyboard.
+
 ## [0.4.1](https://github.com/maxxxbond/pentad/compare/v0.4.0...v0.4.1) (2026-12-21)
 
 ### Highlights
