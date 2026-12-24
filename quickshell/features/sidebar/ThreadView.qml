@@ -369,7 +369,7 @@ Item {
                 anchors.bottom: parent.bottom
                 x: Metrics.space1
                 spacing: Metrics.space2
-                BusyIndicator {
+                PentadLoadingIndicator {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18
                     height: 18

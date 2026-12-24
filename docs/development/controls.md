@@ -361,7 +361,26 @@ Where it is used:
 - **Play and pause** in every `MediaButton`: the triangle is cut down the middle and each half becomes a bar. The player card's button also rounds from a square into a circle while music plays.
 - **The active workspace** in `WorkspaceSwitcher`: the circle flows to the next workspace. Its leading edge runs ahead on a quick spring (`lead`), the trailing edge lets go late (`trail`), and the capsule in between thins a little.
 
+- **Waiting** in `PentadLoadingIndicator`, Pentad's busy indicator in place of Qt's `BusyIndicator` (see below).
+
 Add a glyph to `shapes.mjs` on the grid of the icon it stands in for, so it sits where the icon sat, and cover it in `tests/quickshell/shape-morph.test.mjs`.
+
+## Loading indicator
+
+`PentadLoadingIndicator` shows a wait whose progress is unknown. It does not spin a ring: one shape keeps flowing into the next through `Shapes.loading`, seven outlines after the set Material 3 Expressive's loading indicator cycles through (a soft burst, a nine-sided cookie, a pentagon, a pill, a sunny star, a four-sided cookie and an oval), while the whole turns slowly and each new shape lands a quarter turn further on a fast spatial curve. A shape holds for `step` milliseconds (650).
+
+```qml
+PentadLoadingIndicator {
+    width: 18
+    height: 18
+    running: busy
+    Accessible.name: services.text("Thinking…")
+}
+```
+
+It takes `running` and `color` (the accent by default), fits its shape in the smaller side and does work only while it runs and is visible. With reduced motion the shape holds still as the first glyph and only breathes in opacity, so a wait still reads as alive without anything moving. A known share of the work belongs on a progress ring or bar, not here. Name the wait with `Accessible.name` at the call site.
+
+It is used in the pending toggle's handle, the assistant's "Thinking…" row, a running file tool and the tool catalog's file import.
 
 ## Dropdown
 

@@ -443,7 +443,7 @@ Item {
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
             }
-            BusyIndicator {
+            PentadLoadingIndicator {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 24; height: 24
                 running: root.running
