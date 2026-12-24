@@ -51,6 +51,7 @@ export const graphicsDefaults = Object.freeze({
   gameUpscaleSharpness: 50,
   gameFpsLimit: 0,
   gameLowLatency: false,
+  gameLatestDlss: false,
   gameScreen: '',
   gameFullscreen: false,
 });
@@ -92,6 +93,7 @@ export function validateGraphics(value) {
   if (!validSharpness(value.gameUpscaleSharpness)) throw new Error('Invalid upscaling sharpness');
   if (!fpsLimits.includes(value.gameFpsLimit)) throw new Error('Invalid frame limit');
   if (typeof value.gameLowLatency !== 'boolean') throw new Error('Invalid low latency toggle');
+  if (typeof value.gameLatestDlss !== 'boolean') throw new Error('Invalid latest DLSS toggle');
   if (!validScreenSetting(value.gameScreen)) throw new Error('Invalid game screen');
   if (typeof value.gameFullscreen !== 'boolean') throw new Error('Invalid game full screen toggle');
   if (!validGameProfiles(value.gameProfiles)) throw new Error('Invalid game profiles');
@@ -105,6 +107,7 @@ export function graphicsSettings(preferences) {
     sharpness: validSharpness(value.gameUpscaleSharpness) ? value.gameUpscaleSharpness : graphicsDefaults.gameUpscaleSharpness,
     fpsLimit: fpsLimits.includes(value.gameFpsLimit) ? value.gameFpsLimit : graphicsDefaults.gameFpsLimit,
     lowLatency: typeof value.gameLowLatency === 'boolean' ? value.gameLowLatency : graphicsDefaults.gameLowLatency,
+    latestDlss: typeof value.gameLatestDlss === 'boolean' ? value.gameLatestDlss : graphicsDefaults.gameLatestDlss,
     screen: validScreenSetting(value.gameScreen) ? value.gameScreen : graphicsDefaults.gameScreen,
     fullscreen: typeof value.gameFullscreen === 'boolean' ? value.gameFullscreen : graphicsDefaults.gameFullscreen,
     profiles: validGameProfiles(value.gameProfiles) ? value.gameProfiles : {},
@@ -140,7 +143,7 @@ export function withGameProfile(profiles, key, field, value) {
 // Whether the launchers need Pentad's launch option: something has to change when a game starts.
 export function launchHookWanted(settings) {
   const value = isObject(settings) ? settings : graphicsSettings({});
-  if (value.upscale || value.fpsLimit > 0 || value.lowLatency || validOutput(value.screen)) return true;
+  if (value.upscale || value.fpsLimit > 0 || value.lowLatency || value.latestDlss || validOutput(value.screen)) return true;
   return Object.values(isObject(value.profiles) ? value.profiles : {}).some(profile =>
     (profile.upscale !== undefined && profile.upscale !== 'off') || profile.fpsLimit > 0 || profile.lowLatency === true
     || validOutput(profile.screen));

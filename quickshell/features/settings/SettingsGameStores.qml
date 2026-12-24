@@ -2,12 +2,15 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.components
 import qs.theme
+import "../../logic/game-library.mjs" as Library
 
 // Settings → Games → Game stores (also the hub's Games sheet): installs Steam, Heroic and Lutris
 // through a terminal (tools/pentad_stores.py; pacman asks for the password there) and Epic's own
 // launcher (services/GameLaunch.qml, tools/pentad_epic.py), and says whether this PC is ready for games
 // guarded by Easy Anti-Cheat for Linux, such as Fortnite (tools/pentad_anticheat.py), with a way to
-// the steps. Epic's launcher needs no password; the check only reads.
+// the steps. Epic's launcher needs no password; the check only reads. "Everything for games" installs the
+// whole set at once. Where CachyOS's eac-setup is installed, the anti-cheat row is that setup's next step
+// (logic/game-library.mjs anticheatStep); a step that restarts the computer asks for a second press.
 Item {
     id: root
     required property var services
@@ -18,6 +21,16 @@ Item {
     readonly property string error: launch ? launch.epicError : ""
     readonly property var report: launch ? launch.anticheat : null
     readonly property var missing: report && Array.isArray(report.checks) ? report.checks.filter(check => check && check.state === "missing") : []
+    readonly property var step: Library.anticheatStep(services.i18n, report)
+    readonly property var gamingSet: launch ? launch.gamingSet || null : null
+    // The restart that waits for its second press; it lapses by itself.
+    property bool confirming: false
+    onStepChanged: confirming = false
+    Timer {
+        interval: 6000
+        running: root.confirming
+        onTriggered: root.confirming = false
+    }
     objectName: "settings-panel-game-stores"
     implicitHeight: column.implicitHeight
     Component.onCompleted: if (launch && typeof launch.loadGames === "function")
@@ -35,13 +48,33 @@ Item {
             percent: Math.round(launch.epicProgress * 100)
         });
     }
+    function takeStep() {
+        if (step.restarts && !confirming) {
+            confirming = true;
+            return;
+        }
+        confirming = false;
+        launch.takeAnticheatStep(step.action);
+    }
+    function stepErrorText() {
+        switch (launch ? launch.anticheatError || "" : "") {
+        case "":
+            return "";
+        case "no-terminal":
+            return t("No terminal app was found to run it in.");
+        case "unavailable":
+            return t("A program it needs is missing. Update the system and try again.");
+        default:
+            return t("It did not start. Try again.");
+        }
+    }
     function store(id) {
         const list = launch && Array.isArray(launch.stores) ? launch.stores : [];
         return list.find(entry => entry && entry.id === id) || null;
     }
     function storeErrorText(id) {
         const found = store(id);
-        if (found && !found.installed && found.way === "")
+        if (id !== "set" && found && !found.installed && found.way === "")
             return t("Pentad can't install it on this system. Install it with your package manager.");
         if (!launch || launch.installingStore !== "" || launch.storeError === "" || storeTried !== id)
             return "";
@@ -95,6 +128,37 @@ Item {
         id: column
         objectName: "settings-section-fields"
         width: parent.width
+        SettingsRow {
+            id: setRow
+            objectName: "settings-game-store-set"
+            readonly property bool busy: !!root.launch && root.launch.installingStore === "set"
+            visible: root.gamingSet !== null
+            width: column.width
+            label: root.t("Everything for games")
+            helpText: !root.gamingSet ? "" : root.gamingSet.cachyos ? root.t("CachyOS's gaming packages: Steam, Heroic, Lutris, Proton-CachyOS, Gamescope and MangoHud. Opens a terminal: type your password there.") : root.t("Steam, Lutris, Gamescope, MangoHud, GameMode and the graphics driver older games need. Opens a terminal: type your password there. It also updates the system.")
+            error: root.storeErrorText("set") !== ""
+            errorText: root.storeErrorText("set")
+            PentadText {
+                visible: !!root.gamingSet && root.gamingSet.installed
+                width: parent ? parent.width : implicitWidth
+                text: root.t("Installed")
+                color: Theme.tokens.textMuted
+                horizontalAlignment: Text.AlignRight
+            }
+            PentadButton {
+                objectName: "settings-game-store-set-install"
+                visible: !!root.gamingSet && !root.gamingSet.installed
+                anchors.right: parent ? parent.right : undefined
+                controlHeight: Metrics.controlSmall
+                pending: setRow.busy
+                requestedEnabled: !!root.launch && root.launch.installingStore === "" && !root.services.preview
+                text: setRow.busy ? root.t("Installing…") : root.t("Install")
+                onClicked: {
+                    root.storeTried = "set";
+                    root.launch.installStore("set");
+                }
+            }
+        }
         StoreRow {
             objectName: "settings-game-store-steam"
             storeId: "steam"
@@ -129,16 +193,17 @@ Item {
         }
         SettingsRow {
             objectName: "settings-game-store-anticheat"
-            visible: root.installed && root.report !== null
+            visible: root.report !== null && (root.installed || root.step !== null)
             width: column.width
             label: root.t("Easy Anti-Cheat (Fortnite)")
+            wideControl: root.step !== null
             helpText: root.t("Fortnite and some other games check how the PC started and close at start when something is missing.")
-            error: root.missing.length > 0
-            errorText: root.missing.length > 0 ? root.t("Can't play yet. Missing: {list}", {
+            error: root.step ? root.stepErrorText() !== "" : root.missing.length > 0
+            errorText: root.step ? root.stepErrorText() : root.missing.length > 0 ? root.t("Can't play yet. Missing: {list}", {
                 list: root.missing.map(check => check.label).join(", ")
             }) : ""
             PentadText {
-                visible: root.missing.length === 0
+                visible: root.step === null && root.missing.length === 0
                 width: parent ? parent.width : implicitWidth
                 text: root.report && root.report.ready === true ? root.t("Ready") : root.t("Unknown")
                 color: Theme.tokens.textMuted
@@ -146,12 +211,36 @@ Item {
             }
             PentadButton {
                 objectName: "settings-game-store-anticheat-fix"
-                visible: root.missing.length > 0
+                visible: root.missing.length > 0 && root.step === null
                 anchors.right: parent ? parent.right : undefined
                 controlHeight: Metrics.controlSmall
                 text: root.t("How to fix")
                 onClicked: if (root.report && typeof root.report.guide === "string" && root.report.guide.indexOf("https://") === 0)
                     Qt.openUrlExternally(root.report.guide)
+            }
+            // The next step is written out: it names what to change and what to save first.
+            Column {
+                visible: root.step !== null
+                width: parent ? parent.width : implicitWidth
+                spacing: Metrics.space2
+                PentadText {
+                    objectName: "settings-game-store-anticheat-help"
+                    width: parent.width
+                    text: root.step ? root.step.help : ""
+                    color: Theme.tokens.textMuted
+                    wrapMode: Text.WordWrap
+                }
+                PentadButton {
+                    objectName: "settings-game-store-anticheat-step"
+                    readonly property bool busy: !!root.launch && typeof root.launch.anticheatStep === "string" && root.launch.anticheatStep !== ""
+                    visible: !!root.step && root.step.action !== ""
+                    anchors.right: parent.right
+                    controlHeight: Metrics.controlSmall
+                    pending: busy
+                    requestedEnabled: !busy && !root.services.preview
+                    text: root.confirming ? root.t("Restart now?") : root.step ? root.step.label : ""
+                    onClicked: root.takeStep()
+                }
             }
         }
         StoreRow {

@@ -54,6 +54,7 @@ REPLAY_QUALITIES = ('standard', 'high', 'ultra')
 REFRESH_RATES = (60, 75, 100, 120, 144, 165, 180, 240, 280, 360)
 MIX_LEVELS = (0, 10, 25, 50, 75, 100)
 DEFAULTS = dict(gameUpscale=False, gameUpscaleQuality='quality', gameUpscaleSharpness=50, gameFpsLimit=0, gameLowLatency=False,
+                gameLatestDlss=False,
                 gameScreen='')
 # An output name as Hyprland gives it (DP-1, HDMI-A-1); quickshell/logic/game-graphics.mjs validOutput.
 OUTPUT = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
@@ -63,6 +64,16 @@ LOW_LATENCY_DXVK = 'dxgi.maxFrameLatency = 1; d3d9.maxFrameLatency = 1'
 # NVIDIA card plays on it, an AMD card beats a built-in Intel one.
 VENDORS = (('0x10de', 'nvidia'), ('0x1002', 'amd'), ('0x8086', 'intel'))
 DRM = Path('/sys/class/drm')
+# The driver forgets compiled shaders past its limit and compiles them again, which stutters. The limit
+# (1 GB in Mesa and NVIDIA's driver) is smaller than one large game needs.
+SHADER_CACHE = dict(amd=('MESA_SHADER_CACHE_MAX_SIZE', '12G'), intel=('MESA_SHADER_CACHE_MAX_SIZE', '12G'),
+                    nvidia=('__GL_SHADER_DISK_CACHE_SIZE', '12000000000'))
+SHADER_CACHE_ROOM = 40 * 10 ** 9  # free bytes on the disk before the cache may grow that far
+# DLSS from Proton's updater with its newest preset, for super resolution, ray reconstruction and frame generation.
+LATEST_DLSS = dict(PROTON_ENABLE_NGX_UPDATER='1', DXVK_NVAPI_DRS_NGX_DLSS_SR_OVERRIDE='on',
+                   DXVK_NVAPI_DRS_NGX_DLSS_RR_OVERRIDE='on', DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE='on',
+                   DXVK_NVAPI_DRS_NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION='render_preset_latest',
+                   DXVK_NVAPI_DRS_NGX_DLSS_RR_OVERRIDE_RENDER_PRESET_SELECTION='render_preset_latest')
 NVIDIA_MODESET = Path('/sys/module/nvidia_drm/parameters/modeset')
 
 STEAM_NATIVE = ('.local/share/Steam', '.steam/steam')
@@ -123,6 +134,7 @@ def load_settings(root=None):
         sharpness=value('gameUpscaleSharpness', lambda v: is_int(v) and 0 <= v <= 100),
         fpsLimit=value('gameFpsLimit', lambda v: is_int(v) and v in FPS_LIMITS),
         lowLatency=value('gameLowLatency', lambda v: isinstance(v, bool)),
+        latestDlss=value('gameLatestDlss', lambda v: isinstance(v, bool)),
         screen=value('gameScreen', lambda v: isinstance(v, str) and (v == '' or bool(OUTPUT.match(v)))),
         frameStats=document.get('gameFrameStats', True) is not False,
         diagnostics=document.get('gameDiagnostics', True) is not False,
@@ -136,7 +148,8 @@ def effective_profile(settings, key):
     screen = own.get('screen', settings.get('screen', ''))
     return dict(screen='' if screen == 'auto' else screen, upscale=own.get('upscale', settings['quality'] if settings['upscale'] else 'off'),
                 sharpness=settings['sharpness'], fpsLimit=own.get('fpsLimit', settings['fpsLimit']),
-                lowLatency=own.get('lowLatency', settings['lowLatency']), frameStats=settings.get('frameStats', True),
+                lowLatency=own.get('lowLatency', settings['lowLatency']), latestDlss=settings.get('latestDlss', False),
+                frameStats=settings.get('frameStats', True),
                 diagnostics=settings.get('diagnostics', True))
 
 
@@ -152,7 +165,7 @@ def mangohud_available(layers=MANGOHUD_LAYERS):
 
 
 def hook_wanted(settings, mangohud=None):
-    if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency'] or settings.get('screen'):
+    if settings['upscale'] or settings['fpsLimit'] or settings['lowLatency'] or settings.get('latestDlss') or settings.get('screen'):
         return True
     if settings.get('frameStats') and (mangohud_available() if mangohud is None else mangohud):
         return True
@@ -267,6 +280,14 @@ def inside_gamescope(command, env):
         os.path.basename(part) in ('gamescope', '.gamescope-wrapped') for part in command)
 
 
+def shader_cache_room(home=None):
+    """Whether the disk with the home folder has room for a larger shader cache."""
+    try:
+        return shutil.disk_usage(home or HOME).free >= SHADER_CACHE_ROOM
+    except OSError:
+        return False
+
+
 def frame_log(env, mangohud, own_config, folder=FRAMES):
     """MangoHud's variables for a hidden log of frame times, or a note why there is none: MangoHud is
     not installed, or the person set it up themselves (their overlay and logs stay theirs)."""
@@ -281,15 +302,19 @@ def frame_log(env, mangohud, own_config, folder=FRAMES):
     return dict(MANGOHUD='1', MANGOHUD_CONFIG=f'no_display,autostart_log=1,log_interval=50,output_folder={folder}'), None
 
 
-def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=None, frames=None):
+def plan(command, env, profile, size=None, gamescope=None, vendor='', modeset=None, frames=None, cache_room=False):
     """The command to run and the variables to add. `size` is the screen, `gamescope` its path,
     `vendor` the graphics card's maker ('' when unknown: every vendor's variables are added, each
     ignored where it does not apply), `modeset` whether nvidia-drm has modeset on, `frames` the
-    variables that log frame times (frame_log)."""
+    variables that log frame times (frame_log), `cache_room` whether the shader cache may grow."""
     command, extra, notes = list(command), {}, []
     # On NVIDIA, Proton hands the game DLSS and Reflex only with its NVAPI library switched on.
     if vendor == 'nvidia' and not env.get('PROTON_ENABLE_NVAPI') and not env.get('PROTON_DISABLE_NVAPI'):
         extra['PROTON_ENABLE_NVAPI'] = '1'
+    if vendor == 'nvidia' and profile.get('latestDlss') and not env.get('PROTON_DISABLE_NVAPI'):
+        extra.update({name: value for name, value in LATEST_DLSS.items() if not env.get(name)})
+    if cache_room and vendor in SHADER_CACHE and not env.get(SHADER_CACHE[vendor][0]):
+        extra.update([SHADER_CACHE[vendor]])
     scaled = False
     if profile['upscale'] != 'off':
         if inside_gamescope(command, env):
@@ -384,7 +409,7 @@ def play(arguments, env=None, settings_root=None):
         frames, frame_note = frame_log(env, mangohud_available(), (CONFIG / 'MangoHud' / 'MangoHud.conf').is_file()) \
             if profile['frameStats'] else ({}, None)
         command, extra, notes = plan(arguments, env, profile, size, shutil.which('gamescope', path=env.get('PATH')),
-                                     vendor, nvidia_modeset() if vendor == 'nvidia' else None, frames)
+                                     vendor, nvidia_modeset() if vendor == 'nvidia' else None, frames, shader_cache_room())
         if frame_note:
             notes.append(frame_note)
     except Exception as error:  # the game must start even when Pentad's part fails

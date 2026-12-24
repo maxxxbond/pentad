@@ -21,6 +21,9 @@ import "../logic/game-graphics.mjs" as Graphics
 // the games and again after an install. `stores` says which of Steam, Heroic and Lutris are installed
 // and how this PC would install the others (tools/pentad_stores.py); installStore(id) opens a terminal
 // for it, since pacman needs the person's password, and reads the stores again once it closes.
+// `gamingSet` is everything for games in one install (installStore("set")). Where CachyOS's eac-setup is
+// installed, takeAnticheatStep(action) runs the next step of its setup: "setup" in a terminal, "restart" into
+// the Easy Anti-Cheat kernel, "firmware" into the firmware settings; the last two restart the computer.
 // `art` and `achievements` are what the hub's Games page shows for a game (tools/pentad_game_art.py),
 // asked for one game at a time with requestArt(game): the characters of its wide art cut out (by a
 // model the person downloads once, installCutouts()) and its Steam achievements from Steam's cache.
@@ -53,6 +56,12 @@ QtObject {
     property var artQueue: []
     // [] while unknown, else [{ id: "steam"|"heroic"|"lutris", installed, way: "pacman"|"aur"|"flatpak"|"" }].
     property var stores: []
+    // null while unknown or where it cannot be installed, else { installed, missing: [package], cachyos }.
+    property var gamingSet: null
+    // The step that is running ("setup", "restart", "firmware"), "" when none.
+    readonly property string anticheatStep: anticheatRunner.running ? anticheatRunner.action : ""
+    // Why the last step did not run: "unavailable", "no-terminal", "failed"; "" after none.
+    property string anticheatError: ""
     // The store whose install terminal is open, "" when none.
     readonly property string installingStore: storeInstaller.running ? storeInstaller.store : ""
     // Why the last store install could not start: "no-way", "no-terminal", "failed"; "" after none.
@@ -124,6 +133,15 @@ QtObject {
         storeInstaller.store = id;
         storeInstaller.command = ["python3", root.storesPath, "install", id];
         storeInstaller.running = true;
+    }
+
+    function takeAnticheatStep(action) {
+        if (root.preview || root.safeMode || root.helperPath === "" || anticheatRunner.running || ["setup", "restart", "firmware"].indexOf(action) < 0)
+            return;
+        root.anticheatError = "";
+        anticheatRunner.action = action;
+        anticheatRunner.command = ["python3", root.anticheatPath, action];
+        anticheatRunner.running = true;
     }
 
     function installEpic() {
@@ -269,6 +287,25 @@ QtObject {
             }
         }
     }
+    // Runs while the setup terminal is open, or until the computer restarts; replies { ok, reason? }.
+    property Process anticheatRunner: Process {
+        property string action: ""
+        stdout: StdioCollector {
+            id: anticheatStepOut
+        }
+        stderr: StdioCollector {}
+        onExited: function (code) {
+            let reply = null;
+            try {
+                reply = code === 0 ? JSON.parse(anticheatStepOut.text) : null;
+            } catch (error) {
+                reply = null;
+            }
+            root.anticheatError = reply && reply.ok === true ? "" : (reply && typeof reply.reason === "string" ? reply.reason : "failed");
+            if (!anticheatReader.running)
+                anticheatReader.running = true;
+        }
+    }
     // One JSON line per step (tools/pentad_epic.py install).
     property Process epicInstaller: Process {
         property string outcome: ""
@@ -312,8 +349,10 @@ QtObject {
             try {
                 const found = code === 0 ? JSON.parse(storesOut.text) : null;
                 root.stores = found && Array.isArray(found.stores) ? found.stores : [];
+                root.gamingSet = found && found.set && Array.isArray(found.set.missing) ? found.set : null;
             } catch (error) {
                 root.stores = [];
+                root.gamingSet = null;
             }
         }
     }

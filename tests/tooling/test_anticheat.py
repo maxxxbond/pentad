@@ -1,5 +1,7 @@
+import base64
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -9,6 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import pentad_anticheat as anticheat
 
 GLOBAL = anticheat.EFI_GLOBAL
+DER = bytes(range(48)) * 4
+PEM = '-----BEGIN CERTIFICATE-----\n' + base64.encodebytes(DER).decode() + '-----END CERTIFICATE-----\n'
 
 
 class AnticheatTest(unittest.TestCase):
@@ -84,6 +88,81 @@ class AnticheatTest(unittest.TestCase):
         details = {check['id']: check['detail'] for check in data['checks']}
         self.assertIn('Secure Boot is off', details['secure-boot'])
         self.assertEqual(details['tpm'], '')
+
+    def test_intels_iommu_is_judged_by_the_firmware_until_the_eac_kernel_runs(self):
+        self.system(kernel='6.18.1-2-cachyos', os_id='cachyos')
+        (self.root / 'sys/class/iommu/ivhd0/x').unlink()
+        (self.root / 'sys/class/iommu/ivhd0').rmdir()
+        self.assertEqual(self.states()['iommu'], 'missing')
+        self.write('sys/firmware/acpi/tables/DMAR', '')
+        self.assertEqual(self.states()['iommu'], 'ok')
+        self.write('proc/sys/kernel/osrelease', '6.18.1-2-cachyos-eac\n')
+        self.assertEqual(self.states()['iommu'], 'missing')
+
+
+class SetupStageTest(AnticheatTest):
+    def cachyos(self, enrolled=False, done=False, **values):
+        self.system(**dict(dict(os_id='cachyos', kernel='6.18.1-2-cachyos', lockdown='[none] integrity confidentiality'), **values))
+        self.write(anticheat.EAC_SETUP, '#!/bin/bash\n')
+        self.write(anticheat.EAC_CA, PEM)
+        self.write(anticheat.DB_VARIABLE, b'\x27\0\0\0' + b'other' + (DER if enrolled else b''))
+        if done:
+            self.write(anticheat.EAC_DONE, '[Desktop Entry]\n')
+
+    def stage(self):
+        return anticheat.setup_stage(anticheat.checks(self.root), self.root)
+
+    def test_nothing_is_offered_without_eac_setup(self):
+        self.system(kernel='6.18.67-1-lts')
+        self.assertIsNone(self.stage())
+        self.assertEqual(anticheat.act('setup', {'PATH': '/usr/bin'}, self.root), {'ok': False, 'reason': 'unavailable'})
+
+    def test_the_steps_in_order(self):
+        self.cachyos(secure=0)
+        self.write('sys/class/tpm/tpm0/tpm_version_major', '1\n')
+        self.assertEqual(self.stage(), {'stage': 'firmware', 'needs': ['tpm']})
+        self.cachyos(secure=0)
+        self.assertEqual(self.stage()['stage'], 'setup-mode')
+        self.cachyos(secure=0, setup=1)
+        self.assertEqual(self.stage()['stage'], 'setup')
+        self.cachyos(secure=0, enrolled=True)
+        self.assertEqual(self.stage()['stage'], 'setup', 'an interrupted run is continued')
+        self.cachyos(secure=0, enrolled=True, done=True)
+        self.assertEqual(self.stage()['stage'], 'secure-boot')
+        self.cachyos(enrolled=True, done=True)
+        self.assertEqual(self.stage()['stage'], 'restart')
+        self.cachyos(enrolled=True, done=True, kernel='6.18.1-2-cachyos-eac')
+        self.assertEqual(self.stage()['stage'], 'restart', 'started from the wrong menu entry, without lockdown')
+        self.cachyos(enrolled=True, done=True, kernel='6.18.1-2-cachyos-eac', lockdown='none [integrity] confidentiality')
+        self.assertEqual(self.stage()['stage'], 'ready')
+
+    def test_own_sbctl_keys_need_no_setup_mode_and_reset_keys_start_over(self):
+        self.cachyos()
+        self.assertEqual(self.stage()['stage'], 'setup-mode')
+        self.write(anticheat.SBCTL_KEY, 'key')
+        self.assertEqual(self.stage()['stage'], 'setup')
+        self.cachyos(done=True)
+        self.assertEqual(self.stage()['stage'], 'setup', 'the firmware lost the key after a finished setup')
+
+    def test_legacy_boot_has_no_step(self):
+        self.write('etc/os-release', 'ID=cachyos\nID_LIKE=arch\n')
+        self.write(anticheat.EAC_SETUP, '')
+        self.assertEqual(self.stage()['stage'], 'legacy')
+
+    def test_the_commands_are_fixed_and_a_refused_restart_is_reported(self):
+        self.cachyos()
+        folder = self.root / 'bin'
+        for name in ('kitty', 'pkexec', 'systemctl'):
+            self.write(f'bin/{name}', '#!/bin/sh\n')
+            os.chmod(folder / name, 0o755)
+        env, ran = {'PATH': str(folder)}, []
+        self.assertEqual(anticheat.act('setup', env, self.root, lambda argv: ran.append(argv) or 1), {'ok': True})
+        self.assertEqual(ran[0][:2], ['kitty', '--'])
+        self.assertEqual(ran[0][-2:], ['sudo', '/usr/bin/eac-setup'])
+        self.assertEqual(anticheat.act('restart', env, self.root, lambda argv: ran.append(argv) or 126), {'ok': False, 'reason': 'failed'})
+        self.assertEqual(ran[1], ['pkexec', '/usr/bin/eac-setup', 'boot'])
+        self.assertEqual(anticheat.act('firmware', env, self.root, lambda argv: ran.append(argv) or 0), {'ok': True})
+        self.assertEqual(ran[2], ['systemctl', 'reboot', '--firmware-setup'])
 
 
 if __name__ == '__main__':

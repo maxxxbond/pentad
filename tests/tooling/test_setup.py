@@ -864,6 +864,28 @@ class SetupTests(unittest.TestCase):
                 self.assertNotIn("not a single plain start command", output)
                 self.assertNotIn("does not start", output)
 
+    def test_cachyos_hyprland_with_noctalia_switches_whole(self):
+        # The layout of cachyos-hypr-noctalia 1.2.6: Noctalia v5 is its own program, started from a required module.
+        self.proc(HYPRLAND_PID, "Hyprland", ["Hyprland"], ppid=1)
+        self.proc(300, "noctalia", ["noctalia"])
+        self.layers((1, 300, "noctalia-bar-DP-1"), (0, 300, "noctalia-wallpaper"))
+        self.notification_owner(300)
+        write(self.hypr / "hyprland.lua", 'require("config.autostart")\nrequire("config.binds")\n')
+        autostart = ('hl.on("hyprland.start", function ()\n'
+                     '    hl.exec_cmd("dbus-update-activation-environment --systemd --all")\n'
+                     '    hl.exec_cmd("noctalia")\n'
+                     '    hl.exec_cmd("xhost +SI:localuser:root")\nend)\n')
+        write(self.hypr / "config/autostart.lua", autostart)
+        write(self.hypr / "config/binds.lua", 'local noctCall = "noctalia msg "\n'
+              'hl.bind("SUPER + Space", hl.dsp.exec_cmd(noctCall .. "panel-toggle launcher"))\n')
+        output, status = self.run_setup()
+        self.assertEqual(status, 0, output)
+        self.assertEqual(self.read("config/autostart.lua"),
+                         autostart.replace('    hl.exec_cmd("noctalia")', setup.commented('    hl.exec_cmd("noctalia")', True)))
+        fragment = self.read("pentad.lua")
+        self.assertIn(LUA_START, fragment)
+        self.assertIn("dofile", fragment, "Pentad's keys replace the ones that called Noctalia")
+
     def test_lines_that_only_look_like_start_lines_are_never_touched(self):
         self.proc(2411, "qs", ["qs", "-c", "ii"])
         self.layers((1, 2411, "bar"))

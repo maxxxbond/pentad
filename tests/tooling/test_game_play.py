@@ -41,7 +41,7 @@ LOCALCONFIG = '''"UserLocalConfigStore"
 
 
 def settings(**values):
-    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, screen='', frameStats=True, diagnostics=True, saveBackups=True, profiles={})
+    base = dict(upscale=False, quality='quality', sharpness=50, fpsLimit=0, lowLatency=False, latestDlss=False, screen='', frameStats=True, diagnostics=True, saveBackups=True, profiles={})
     base.update(values)
     return base
 
@@ -82,7 +82,7 @@ class SettingsTest(unittest.TestCase):
                 'gameUpscale': True, 'gameUpscaleQuality': 'turbo', 'gameUpscaleSharpness': 80, 'gameFpsLimit': 61,
                 'gameLowLatency': 'yes', 'gameProfiles': {'steam-570': {'upscale': 'off', 'fpsLimit': 60}}}))
             value = play.load_settings(directory)
-        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, screen='', frameStats=True, diagnostics=True, saveBackups=True,
+        self.assertEqual(value, dict(upscale=True, quality='quality', sharpness=80, fpsLimit=0, lowLatency=False, latestDlss=False, screen='', frameStats=True, diagnostics=True, saveBackups=True,
                                      profiles={'steam-570': {'upscale': 'off', 'fpsLimit': 60}}))
 
     def test_one_wrong_profile_drops_them_all_like_the_shell_does(self):
@@ -97,7 +97,7 @@ class SettingsTest(unittest.TestCase):
     def test_a_profile_overrides_only_its_own_fields(self):
         value = settings(upscale=True, fpsLimit=120, lowLatency=True, profiles={'steam-570': {'upscale': 'off'}})
         self.assertEqual(play.effective_profile(value, 'steam-570'),
-                         dict(screen='', upscale='off', sharpness=50, fpsLimit=120, lowLatency=True, frameStats=True, diagnostics=True))
+                         dict(screen='', upscale='off', sharpness=50, fpsLimit=120, lowLatency=True, latestDlss=False, frameStats=True, diagnostics=True))
         self.assertEqual(play.effective_profile(value, 'steam-730')['upscale'], 'quality')
         self.assertEqual(play.effective_profile(value, '')['upscale'], 'quality')
 
@@ -193,6 +193,20 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plain, {'PROTON_ENABLE_NVAPI': '1'})
         _, own, _ = play.plan(['game'], {'PROTON_DISABLE_NVAPI': '1'}, dict(profile, lowLatency=False), vendor='nvidia')
         self.assertEqual(own, {})
+
+    def test_the_newest_dlss_is_for_nvidia_only_and_keeps_own_variables(self):
+        profile = dict(self.profile, upscale='off', latestDlss=True)
+        _, nvidia, _ = play.plan(['game'], {'DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE': 'off'}, profile, vendor='nvidia')
+        self.assertEqual(nvidia['DXVK_NVAPI_DRS_NGX_DLSS_SR_OVERRIDE_RENDER_PRESET_SELECTION'], 'render_preset_latest')
+        self.assertNotIn('DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE', nvidia)
+        self.assertEqual(play.plan(['game'], {}, profile, vendor='amd')[1], {})
+
+    def test_the_shader_cache_grows_only_with_room_and_never_over_an_own_limit(self):
+        profile = dict(self.profile, upscale='off')
+        self.assertEqual(play.plan(['game'], {}, profile, vendor='amd', cache_room=True)[1], {'MESA_SHADER_CACHE_MAX_SIZE': '12G'})
+        self.assertEqual(play.plan(['game'], {}, profile, vendor='nvidia', cache_room=True)[1]['__GL_SHADER_DISK_CACHE_SIZE'], '12000000000')
+        self.assertEqual(play.plan(['game'], {'MESA_SHADER_CACHE_MAX_SIZE': '5G'}, profile, vendor='amd', cache_room=True)[1], {})
+        self.assertEqual(play.plan(['game'], {}, profile, vendor='', cache_room=True)[1], {})
 
     def test_gamescope_on_nvidia_waits_for_modeset(self):
         command, _, notes = play.plan(['game'], {}, self.profile, (1920, 1080), 'gamescope', 'nvidia', False)
