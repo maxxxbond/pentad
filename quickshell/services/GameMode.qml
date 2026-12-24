@@ -29,7 +29,7 @@ import "../logic/notification-focus.mjs" as NotificationFocus
 //   bar                  the bar on the game's screen is not drawn and takes no input (`barHiddenOn`);
 //   adaptive sync        Hyprland's VRR goes to "fullscreen only" if it was off;
 //   tearing              allow_tearing turns on and the game's window is marked "immediate";
-//   background services  each gets at most a share of the processor (tools/pentad_game_limits.py).
+//   background services  each gets at most the chosen share of the processor (tools/pentad_game_limits.py).
 //
 // VRR and tearing are changed only when they were off, and put back afterwards.
 //
@@ -509,11 +509,20 @@ QtObject {
         command: root.applied && root.applied.gamemode ? Rules.gamemodeCommand(root.applied.gamemode) : []
         running: !!root.applied && root.applied.gamemode > 0
     }
-    // Holds the limits on background services until the game closes (Rules.limitsCommand).
+    // Holds the limits on background services until the game closes (Care.limitsCommand). A share
+    // changed meanwhile ends the holder, and the next one starts with it.
+    // The command is empty until the holder may run, so it never starts with the share before.
+    property int limiterShare: 0
+    readonly property int limiterWanted: root.applied && root.limiterShare === root.care.backgroundShare ? root.limiterShare : 0
     property Process limiter: Process {
-        command: Rules.limitsCommand(root.helpersDir, root.applied ? root.applied.limits : null)
-        running: !!root.applied && !!root.applied.limits && root.helpersDir !== ""
+        command: Care.limitsCommand(root.helpersDir, root.limiterWanted, root.applied ? root.applied.pid : 0)
+        running: root.limiterWanted > 0
+        onRunningChanged: if (!running) root.limiterShare = root.care.backgroundShare
     }
+    function followShare() {
+        if (!limiter.running) limiterShare = care.backgroundShare;
+    }
+    onCareChanged: followShare()
     property FileView stateFile: FileView {
         readonly property string runtime: root.preview || root.safeMode ? "" : Quickshell.env("XDG_RUNTIME_DIR") || ""
         path: runtime !== "" ? runtime + "/" + Rules.gameStateFile : ""
@@ -525,6 +534,7 @@ QtObject {
     }
     Component.onCompleted: {
         publish();
+        followShare();
         Identification.configureGameRules(root.settings.rules);
         Qt.callLater(root.look);
     }

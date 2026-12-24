@@ -56,7 +56,7 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(limits.background(units, [f'{BASE}app.slice/launcher.service/game']), ['launcher2.service'])
 
     def test_share_of_the_processor(self):
-        self.assertEqual([limits.quota(n) for n in (1, 4, 16, 32)], [50, 50, 200, 400])
+        self.assertEqual([limits.quota(*n) for n in ((1, 5), (4, 10), (16, 10), (16, 50))], [20, 40, 160, 800])
 
 
 class HoldTest(unittest.TestCase):
@@ -89,7 +89,7 @@ class HoldTest(unittest.TestCase):
         self.fail(f'gave up at {self.quotas()}')
 
     def start(self):
-        process = subprocess.Popen([sys.executable, str(TOOL), 'hold', '0'], env=self.env)
+        process = subprocess.Popen([sys.executable, str(TOOL), 'hold', '0', '10'], env=self.env)
         self.addCleanup(process.wait)
         self.addCleanup(process.kill)
         return process
@@ -114,7 +114,7 @@ class HoldTest(unittest.TestCase):
         self.wait_for(lambda q: q.get('bot.service', 'infinity') != 'infinity')
 
     def test_a_quota_changed_meanwhile_stays_and_a_leftover_goes(self):
-        value = f'{limits.quota(os.cpu_count() or 1) * 10}ms'
+        value = f'{limits.quota(os.cpu_count() or 1, 10) * 10}ms'
         self.write([unit('bot.service', quota='7s'), unit('left.service', quota=value)])
         with open(self.root / 'record', 'w+', encoding='utf-8') as record:
             json.dump({'bot.service': value, 'left.service': value, 'gone.service': value}, record)

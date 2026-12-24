@@ -89,7 +89,7 @@ export const defaults = {
     gameAdaptiveSync: gameDefaults.gameAdaptiveSync, gameTearing: gameDefaults.gameTearing, gameRules: {},
     gameAwayQuiet: gameDefaults.gameAwayQuiet, gameAwayPause: gameDefaults.gameAwayPause,
     gameStayOn: gameDefaults.gameStayOn, gameHoldBackground: gameDefaults.gameHoldBackground,
-    gameLimitBackground: gameDefaults.gameLimitBackground,
+    gameBackgroundShare: careDefaults.gameBackgroundShare,
     gamePlayTime: gameDefaults.gamePlayTime, gameBreakAfter: careDefaults.gameBreakAfter, gameLateAt: careDefaults.gameLateAt,
     replayBuffer: replayDefaults.replayBuffer, replayWhen: replayDefaults.replayWhen,
     replayLength: replayDefaults.replayLength, replayAudio: replayDefaults.replayAudio,
@@ -282,7 +282,7 @@ export function parseDocument(name, text) {
       for (const key of gameToggleKeys)
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!validGameRules(value.gameRules)) throw new Error('Invalid game rules');
-      if (!validCareChoices(value)) throw new Error('Invalid play time reminders');
+      if (!validCareChoices(value)) throw new Error('Invalid play time reminders or background share');
       validateReplay(value);
       // The marks on vertical videos; a document from before they could be moved keeps its look.
       if (input.videoMarks === undefined) value.videoMarks = fromBrand(value.replayBrand);

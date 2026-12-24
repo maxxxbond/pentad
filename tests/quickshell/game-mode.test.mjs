@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   advanceGame, enterEffects, gameDefaults, gamemodeCommand, parseSyncOptions, syncChanges, syncCommands,
-  syncReadCommand, tearingWindowCommand, gameElapsedSeconds, gameKey, gameReason, gameSettings, gamePresence, gameStateText, limitsCommand, heldSince,
+  syncReadCommand, tearingWindowCommand, gameElapsedSeconds, gameKey, gameReason, gameSettings, gamePresence, gameStateText, heldSince,
   idleGame, isPlayWorkspace, knownGames, playSpaceMove, playSpaceReturn, stepGame, trackGames, validGameRules, withGameRule,
 } from '../../quickshell/logic/game-mode.mjs';
 import { configureGameRules, isRecognizedGameClass } from '../../quickshell/logic/game-identification.mjs';
@@ -48,7 +48,7 @@ test('the overview and the switcher follow the same rules as the mode', () => {
 
 test('settings default on (tearing off) and a damaged rules object is ignored', () => {
   assert.deepEqual(gameSettings({}), { enabled: true, playSpace: true, holdNotifications: true, keepAwake: true,
-    nightLightOff: true, performance: true, gamemode: true, hideBar: true, adaptiveSync: true, tearing: false, awayQuiet: true, awayPause: false, stayOn: true, holdBackground: true, limitBackground: true, playTime: true, rules: {} });
+    nightLightOff: true, performance: true, gamemode: true, hideBar: true, adaptiveSync: true, tearing: false, awayQuiet: true, awayPause: false, stayOn: true, holdBackground: true, playTime: true, rules: {} });
   assert.equal(gameSettings({ gameMode: false, gameRules: { A: 'x' } }).enabled, false);
   assert.deepEqual(gameSettings({ gameRules: { A: 'x' } }).rules, {});
   const parsed = parseDocument('interface', '{}');
@@ -87,29 +87,26 @@ test('a session plays while the game has the screen, waits while it is open, and
 test('the mode changes only what it can put back', () => {
   const settings = gameSettings({});
   assert.deepEqual(enterEffects(settings, { night: true, nightAvailable: true, profile: 'balanced', profiles: ['performance', 'balanced'] }),
-    { notifications: true, awake: true, night: true, profile: 'balanced', gamemode: 0, bar: '', adaptiveSync: true, tearing: '', limits: { pid: 0 } });
+    { notifications: true, awake: true, night: true, profile: 'balanced', gamemode: 0, bar: '', adaptiveSync: true, tearing: '', pid: 0 });
   // Night light already off, no performance profile on this machine: nothing to change or restore.
   assert.deepEqual(enterEffects(settings, { night: false, nightAvailable: true, profile: 'balanced', profiles: ['balanced', 'power-saver'] }),
-    { notifications: true, awake: true, night: false, profile: '', gamemode: 0, bar: '', adaptiveSync: true, tearing: '', limits: { pid: 0 } });
+    { notifications: true, awake: true, night: false, profile: '', gamemode: 0, bar: '', adaptiveSync: true, tearing: '', pid: 0 });
   assert.equal(enterEffects(settings, { profile: 'performance', profiles: ['performance'] }).profile, '', 'already there');
-  const none = { notifications: false, awake: false, night: false, profile: '', gamemode: 0, bar: '', adaptiveSync: false, tearing: '', limits: null };
+  const none = { notifications: false, awake: false, night: false, profile: '', gamemode: 0, bar: '', adaptiveSync: false, tearing: '', pid: 0 };
   assert.deepEqual(enterEffects(gameSettings({ gameHoldNotifications: false, gameKeepAwake: false, gameNightLightOff: false,
-    gamePerformance: false, gameGamemode: false, gameHideBar: false, gameAdaptiveSync: false, gameTearing: true, gameLimitBackground: false }),
+    gamePerformance: false, gameGamemode: false, gameHideBar: false, gameAdaptiveSync: false, gameTearing: true }),
     { night: true, nightAvailable: true, profile: 'balanced', profiles: ['performance', 'balanced'], pid: 4242, output: 'DP-1', address: 'evil' }),
-    none, 'tearing needs a real window address');
+    { ...none, pid: 4242 }, 'tearing needs a real window address');
   assert.deepEqual(enterEffects(gameSettings({ gameMode: false, gameTearing: true }), { night: true, nightAvailable: true, pid: 4242, output: 'DP-1', address: '0x1a2b' }),
     none);
 });
 
-test('other programs can read whether a game is on, and background services are limited for it', () => {
+test('other programs can read whether a game is on', () => {
   assert.equal(gamePresence(true, [{}]), 'playing');
   assert.equal(gamePresence(false, [{}]), 'open', 'a game behind other windows still counts');
   assert.equal(gamePresence(false, []), 'none');
   assert.equal(gameStateText('open', 1234), 'open 1234\n');
-  assert.deepEqual(enterEffects(gameSettings({}), { pid: 4242 }).limits, { pid: 4242 });
-  assert.deepEqual(limitsCommand('/h', { pid: 4242 }), ['python3', '/h/pentad_game_limits.py', 'hold', '4242']);
-  assert.deepEqual(limitsCommand('/h', null), []);
-  assert.deepEqual(limitsCommand('', { pid: 1 }), []);
+  assert.equal(enterEffects(gameSettings({ gameGamemode: false }), { pid: 4242 }).pid, 4242);
 });
 
 test('a game on an ordinary workspace moves to the first free Play space and returns from it', () => {
@@ -218,7 +215,7 @@ test('adaptive sync and tearing change only what is off and come back as they we
   assert.deepEqual(syncChanges(on, { vrr: 0, tearing: 0 }), { vrr: { from: 0, to: 2 }, tearing: { from: 0, to: 1 } });
   assert.deepEqual(syncChanges(on, { vrr: 1, tearing: 1 }), { vrr: null, tearing: null }, 'already on: the person\'s own setting');
   assert.deepEqual(syncChanges(on, {}), { vrr: null, tearing: null }, 'unread options are left alone');
-  assert.deepEqual(syncChanges({ adaptiveSync: false, tearing: '', limits: null }, { vrr: 0, tearing: 0 }), { vrr: null, tearing: null });
+  assert.deepEqual(syncChanges({ adaptiveSync: false, tearing: '', pid: 0 }, { vrr: 0, tearing: 0 }), { vrr: null, tearing: null });
 
   const changes = { vrr: { from: 0, to: 2 }, tearing: { from: 0, to: 1 } };
   assert.deepEqual(syncCommands(changes, false), [

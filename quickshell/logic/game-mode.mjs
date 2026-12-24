@@ -26,7 +26,6 @@ export const gameDefaults = Object.freeze({
   gameAwayPause: false,
   gameStayOn: true,
   gameHoldBackground: true,
-  gameLimitBackground: true,
   gamePlayTime: true,
 });
 export const gameToggleKeys = Object.freeze(Object.keys(gameDefaults));
@@ -77,7 +76,6 @@ export function gameSettings(preferences) {
     awayPause: flag('gameAwayPause'),
     stayOn: flag('gameStayOn'),
     holdBackground: flag('gameHoldBackground'),
-    limitBackground: flag('gameLimitBackground'),
     playTime: flag('gamePlayTime'),
     rules: validGameRules(value.gameRules) ? value.gameRules : {},
   };
@@ -175,7 +173,7 @@ export function enterEffects(settings, { night = false, nightAvailable = false, 
   pid = 0, output = '', address = '' } = {}) {
   const options = settings || gameSettings({});
   const none = { notifications: false, awake: false, night: false, profile: '', gamemode: 0, bar: '',
-    adaptiveSync: false, tearing: '', limits: null };
+    adaptiveSync: false, tearing: '', pid: 0 };
   if (!options.enabled) return none;
   const process = Number(pid);
   const window = String(address || '');
@@ -189,7 +187,7 @@ export function enterEffects(settings, { night = false, nightAvailable = false, 
     bar: options.hideBar ? String(output || '') : '',
     adaptiveSync: options.adaptiveSync,
     tearing: options.tearing && addressPattern.test(window) ? window : '',
-    limits: options.limitBackground ? { pid: Number.isInteger(process) && process > 1 ? process : 0 } : null,
+    pid: Number.isInteger(process) && process > 1 ? process : 0,
   };
 }
 
@@ -216,11 +214,6 @@ export function gamePresence(playing, games) {
 }
 export function gameStateText(presence, pid) {
   return presence + ' ' + Math.trunc(Number(pid) || 0) + '\n';
-}
-
-// Keeps background services to a share of the processor while it runs (tools/pentad_game_limits.py).
-export function limitsCommand(helpersDir, limits) {
-  return helpersDir && limits ? ['python3', helpersDir + '/pentad_game_limits.py', 'hold', String(limits.pid)] : [];
 }
 
 // Adaptive sync and tearing are Hyprland options. The mode reads both first (`syncReadCommand`, two

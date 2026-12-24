@@ -19,7 +19,7 @@ The first rule that matches decides: the person's own rule for the app (Settings
 | Hide the bar | `gameHideBar` | on | On the game's screen only: the bar face is not drawn and the bar takes no input. The window and its reserved space stay, so nothing behind the game moves |
 | Turn on adaptive sync | `gameAdaptiveSync` | on | If `misc:vrr` is 0 it becomes 2 (fullscreen only); afterwards it goes back to 0 |
 | Allow tearing for lower latency | `gameTearing` | off | If `general:allow_tearing` is off it turns on, and the game's window gets the `immediate` property (`hyprctl setprop address:<window> immediate 1`); afterwards allow_tearing goes back off |
-| Limit background services | `gameLimitBackground` | on | Each background service of the person's own systemd gets at most an eighth of the processor; see [Background services](#background-services) |
+| Limit for background services | `gameBackgroundShare` | 10 | The most each background service of the person's own systemd may use, in percent of the processor (5, 10, 25, 50, or 0 for no limit); see [Background services](#background-services) |
 
 Every effect remembers what it changed and puts back only that: an option that was already on, or that cannot be read, is left alone. Hyprland options are written with `hyprctl eval 'hl.config({ … })'` on a Lua config and `hyprctl keyword` on hyprlang; they are restored with detached commands, so they come back even when the shell quits during a game.
 
@@ -53,7 +53,7 @@ ExecCondition=/bin/sh -c '! pentad game status'
 
 ## Background services
 
-A program that does not ask is limited instead. While a game is open `tools/pentad_game_limits.py hold` gives every running background service a `CPUQuota` of an eighth of the processor's threads (at least half of one thread), and looks for newly started ones every ten seconds. The quota covers everything a service starts. It is set with `systemctl --user set-property --runtime`, so no unit file changes and a new login starts clean; when the game closes, or the shell dies, each quota that is still Pentad's goes away.
+A program that does not ask is limited instead. While a game is open `tools/pentad_game_limits.py hold` gives every running background service a `CPUQuota` of the chosen share of all the processor's threads (`gameBackgroundShare`, 10 % by default, never less than a fifth of one thread), and looks for newly started ones every ten seconds. The quota covers everything a service starts. A share changed during a game takes effect at once. It is set with `systemctl --user set-property --runtime`, so no unit file changes and a new login starts clean; when the game closes, or the shell dies, each quota that is still Pentad's goes away.
 
 Not limited: apps the person opened, the session's own services (`session.slice`), sound, game streaming and VR services, and the unit the game runs in. A service with a `CPUQuota` of its own keeps it, so `CPUQuota=1000%` in a unit opts it out. System services, such as an Ollama installed system-wide, need root and are not reached; memory and graphics card use are not limited either.
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Keeps background services from taking the processor away from a game.
 
-  pentad_game_limits.py hold PID   while this runs, every background service of the person's own systemd
-                                   gets at most an eighth of the processor (never less than half a
-                                   thread); PID is the game's process, or 0 when it is not known.
+  pentad_game_limits.py hold PID SHARE   while this runs, every background service of the person's own
+                                         systemd gets at most SHARE percent of the processor (never less
+                                         than a fifth of one thread); PID is the game's process, or 0
+                                         when it is not known.
 
 Services start on their own (timers, bots, sync, local models), so they are looked for again every few
 seconds. The limit is systemd's CPUQuota, set with --runtime: nothing is written to the person's units,
@@ -29,7 +30,6 @@ import sys
 from pathlib import Path
 
 INTERVAL = 10
-SHARE = 8
 # Sound, streaming a game to another screen, VR and what a launcher runs in.
 KEEP = re.compile(r'^(?:pipewire|wireplumber|pulseaudio|jack|easyeffects|gamemoded|gamescope|steam|sunshine|wivrn|monado|'
                   r'gpu-screen-recorder|pentad|quickshell)(?:[-@._].*)?\.service$')
@@ -37,9 +37,9 @@ APPS = ('app-', 'dbus-')
 PROPERTIES = 'Id,ActiveState,Slice,ControlGroup,CPUQuotaPerSecUSec'
 
 
-def quota(threads):
+def quota(threads, share):
     """The CPUQuota of one background service in percent of one thread."""
-    return max(50, threads * 100 // SHARE)
+    return max(20, threads * share)
 
 
 def parse_units(text):
@@ -155,7 +155,7 @@ def keep(gone, record, percent, own, interval=INTERVAL, call=systemctl):
         limits.restore()
 
 
-def hold(pid):
+def hold(pid, share):
     runtime = os.environ.get('XDG_RUNTIME_DIR')
     if runtime and shutil.which('systemctl'):
         gone, alive = os.pipe()
@@ -167,7 +167,7 @@ def hold(pid):
             for stream in (0, 1, 2):
                 os.dup2(quiet, stream)
             with open(Path(runtime, 'pentad-game-limits.json'), 'a+', encoding='utf-8') as record:
-                keep(gone, record, quota(os.cpu_count() or 1), own)
+                keep(gone, record, quota(os.cpu_count() or 1, share), own)
             os._exit(0)
         os.close(gone)
     while True:
@@ -175,10 +175,11 @@ def hold(pid):
 
 
 def main(arguments):
-    if len(arguments) != 2 or arguments[0] != 'hold' or not arguments[1].isdigit():
+    if len(arguments) != 3 or arguments[0] != 'hold' or not all(value.isdigit() for value in arguments[1:]) \
+            or not 1 <= int(arguments[2]) <= 100:
         print(__doc__, file=sys.stderr)
         return 2
-    hold(int(arguments[1]))
+    hold(int(arguments[1]), int(arguments[2]))
     return 0
 
 

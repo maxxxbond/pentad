@@ -17,11 +17,14 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 // Settings → Games choices that are not switches.
 export const breakChoices = Object.freeze([0, 60, 90, 120, 180]);
 export const lateChoices = Object.freeze(['off', '22:00', '23:00', '00:00', '01:00']);
-export const careDefaults = Object.freeze({ gameBreakAfter: 120, gameLateAt: 'off' });
+// Percent of the processor one background service may use while a game is open; 0 is no limit.
+export const shareChoices = Object.freeze([5, 10, 25, 50, 0]);
+export const careDefaults = Object.freeze({ gameBreakAfter: 120, gameLateAt: 'off', gameBackgroundShare: 10 });
 
 export function validCareChoices(value) {
   const document = isObject(value) ? value : {};
-  return breakChoices.includes(document.gameBreakAfter) && lateChoices.includes(document.gameLateAt);
+  return breakChoices.includes(document.gameBreakAfter) && lateChoices.includes(document.gameLateAt)
+    && shareChoices.includes(document.gameBackgroundShare);
 }
 
 export function careSettings(preferences) {
@@ -29,7 +32,16 @@ export function careSettings(preferences) {
   return {
     breakAfter: breakChoices.includes(value.gameBreakAfter) ? value.gameBreakAfter : careDefaults.gameBreakAfter,
     lateAt: lateChoices.includes(value.gameLateAt) ? value.gameLateAt : careDefaults.gameLateAt,
+    backgroundShare: shareChoices.includes(value.gameBackgroundShare) ? value.gameBackgroundShare : careDefaults.gameBackgroundShare,
   };
+}
+
+// Keeps background services to `share` percent of the processor each while it runs
+// (tools/pentad_game_limits.py); `pid` is the game's process, whose own unit is left alone.
+export function limitsCommand(helpersDir, share, pid) {
+  const process = Math.trunc(Number(pid) || 0);
+  return helpersDir && share > 0
+    ? ['python3', helpersDir + '/pentad_game_limits.py', 'hold', String(process > 1 ? process : 0), String(share)] : [];
 }
 
 // --- Background --------------------------------------------------------------------------------
