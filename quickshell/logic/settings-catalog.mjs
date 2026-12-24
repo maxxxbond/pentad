@@ -689,6 +689,9 @@ export const pages = [
         toggle('gameHoldBackground', 'interface', 'gameHoldBackground', 'Hold back background work', true, { rare: true,
           keywords: ['updates', 'wallpaper', 'background', 'stutter', 'download', 'steam'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Update checks and wallpaper changes wait while a game is open or Steam is downloading.' }),
+        toggle('gameLimitBackground', 'interface', 'gameLimitBackground', 'Limit background services', true, { rare: true,
+          keywords: ['cpu', 'processor', 'limit', 'background', 'service', 'systemd', 'stutter', 'lag'], visibleWhen: { key: 'gameMode', equals: true },
+          help: 'Background services, such as sync, bots and local models, get at most an eighth of the processor each while a game is open. Apps you opened and system services are not limited.' }),
         toggle('gameDownloads', 'interface', 'gameDownloads', 'Steam downloads on the island', true, {
           keywords: ['steam', 'download', 'update', 'shader', 'progress', 'island'],
           help: 'How far Steam is with downloads and updates, and when it processes shaders, without opening Steam.' }),

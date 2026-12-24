@@ -26,6 +26,7 @@ export const gameDefaults = Object.freeze({
   gameAwayPause: false,
   gameStayOn: true,
   gameHoldBackground: true,
+  gameLimitBackground: true,
   gamePlayTime: true,
 });
 export const gameToggleKeys = Object.freeze(Object.keys(gameDefaults));
@@ -76,6 +77,7 @@ export function gameSettings(preferences) {
     awayPause: flag('gameAwayPause'),
     stayOn: flag('gameStayOn'),
     holdBackground: flag('gameHoldBackground'),
+    limitBackground: flag('gameLimitBackground'),
     playTime: flag('gamePlayTime'),
     rules: validGameRules(value.gameRules) ? value.gameRules : {},
   };
@@ -173,7 +175,7 @@ export function enterEffects(settings, { night = false, nightAvailable = false, 
   pid = 0, output = '', address = '' } = {}) {
   const options = settings || gameSettings({});
   const none = { notifications: false, awake: false, night: false, profile: '', gamemode: 0, bar: '',
-    adaptiveSync: false, tearing: '' };
+    adaptiveSync: false, tearing: '', limits: null };
   if (!options.enabled) return none;
   const process = Number(pid);
   const window = String(address || '');
@@ -187,6 +189,7 @@ export function enterEffects(settings, { night = false, nightAvailable = false, 
     bar: options.hideBar ? String(output || '') : '',
     adaptiveSync: options.adaptiveSync,
     tearing: options.tearing && addressPattern.test(window) ? window : '',
+    limits: options.limitBackground ? { pid: Number.isInteger(process) && process > 1 ? process : 0 } : null,
   };
 }
 
@@ -202,6 +205,22 @@ export function gamemodeCommand(pid) {
     + 'trap \'[ -n "$ok" ] && ' + gamemodeCall + ' UnregisterGame i "$1" >/dev/null 2>&1; kill $w 2>/dev/null; exit 0\' TERM INT HUP; '
     + 'while :; do sleep 3600 & w=$!; wait $w; done';
   return ['sh', '-c', script, 'pentad-gamemode', String(process)];
+}
+
+// What other programs may know about games, one line in $XDG_RUNTIME_DIR/pentad-game.state (and
+// `pentad game status`): "playing", "open" (a game waits behind other windows) or "none", then the
+// shell's process id, so a reader can tell a line left behind by a shell that died.
+export const gameStateFile = 'pentad-game.state';
+export function gamePresence(playing, games) {
+  return playing ? 'playing' : Array.isArray(games) && games.length ? 'open' : 'none';
+}
+export function gameStateText(presence, pid) {
+  return presence + ' ' + Math.trunc(Number(pid) || 0) + '\n';
+}
+
+// Keeps background services to a share of the processor while it runs (tools/pentad_game_limits.py).
+export function limitsCommand(helpersDir, limits) {
+  return helpersDir && limits ? ['python3', helpersDir + '/pentad_game_limits.py', 'hold', String(limits.pid)] : [];
 }
 
 // Adaptive sync and tearing are Hyprland options. The mode reads both first (`syncReadCommand`, two

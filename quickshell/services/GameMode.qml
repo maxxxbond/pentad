@@ -28,7 +28,8 @@ import "../logic/notification-focus.mjs" as NotificationFocus
 //                        governor, priority) for as long as the session plays;
 //   bar                  the bar on the game's screen is not drawn and takes no input (`barHiddenOn`);
 //   adaptive sync        Hyprland's VRR goes to "fullscreen only" if it was off;
-//   tearing              allow_tearing turns on and the game's window is marked "immediate".
+//   tearing              allow_tearing turns on and the game's window is marked "immediate";
+//   background services  each gets at most a share of the processor (tools/pentad_game_limits.py).
 //
 // VRR and tearing are changed only when they were off, and put back afterwards.
 //
@@ -41,6 +42,8 @@ import "../logic/notification-focus.mjs" as NotificationFocus
 // and the island for a moment (reminded()); the computer does not sleep while a game is open or
 // Steam downloads, and background work waits then (`holdBackground`). Preview and safe mode never
 // start a session.
+//
+// Any program can ask whether a game is on: `presence` is kept in $XDG_RUNTIME_DIR/pentad-game.state.
 QtObject {
     id: root
     // The compositor this session runs on; Services.qml passes the shared one.
@@ -73,6 +76,8 @@ QtObject {
     property var games: []
     // The open games with their process, so the island's sound mix finds their audio: { key, title, pid }.
     readonly property var audioGames: games.map(game => ({ key: game.key, title: game.title, pid: Number(pids[game.address]) || 0 }))
+    readonly property string presence: Rules.gamePresence(playing, games)
+    onPresenceChanged: publish()
     property string picked: ""
     readonly property var pickedGame: games.find(game => game.address === picked) || games[0] || null
     readonly property int pickedIndex: pickedGame ? games.indexOf(pickedGame) : -1
@@ -504,11 +509,27 @@ QtObject {
         command: root.applied && root.applied.gamemode ? Rules.gamemodeCommand(root.applied.gamemode) : []
         running: !!root.applied && root.applied.gamemode > 0
     }
+    // Holds the limits on background services until the game closes (Rules.limitsCommand).
+    property Process limiter: Process {
+        command: Rules.limitsCommand(root.helpersDir, root.applied ? root.applied.limits : null)
+        running: !!root.applied && !!root.applied.limits && root.helpersDir !== ""
+    }
+    property FileView stateFile: FileView {
+        readonly property string runtime: root.preview || root.safeMode ? "" : Quickshell.env("XDG_RUNTIME_DIR") || ""
+        path: runtime !== "" ? runtime + "/" + Rules.gameStateFile : ""
+        blockWrites: true
+        printErrors: false
+    }
+    function publish() {
+        if (stateFile && stateFile.path !== "") stateFile.setText(Rules.gameStateText(presence, Quickshell.processId));
+    }
     Component.onCompleted: {
+        publish();
         Identification.configureGameRules(root.settings.rules);
         Qt.callLater(root.look);
     }
     Component.onDestruction: {
+        if (stateFile.path !== "") stateFile.setText(Rules.gameStateText("none", Quickshell.processId));
         releaseAll();
         leave();
     }

@@ -3783,6 +3783,8 @@
     "Stay awake for games": "Не засинати під час ігор",
     "The computer does not go to sleep while a game is open or Steam is downloading one.": "Комп’ютер не засинає, поки відкрита гра або Steam її завантажує.",
     "Hold back background work": "Притримувати фонові задачі",
+    "Limit background services": "Обмежувати фонові служби",
+    "Background services, such as sync, bots and local models, get at most an eighth of the processor each while a game is open. Apps you opened and system services are not limited.": "Поки відкрита гра, кожна фонова служба, як-от синхронізація, боти чи локальні моделі, отримує щонайбільше восьму частину процесора. Відкриті тобою програми й системні служби не обмежуються.",
     "Update checks and wallpaper changes wait while a game is open or Steam is downloading.": "Перевірка оновлень і зміна шпалер чекають, поки відкрита гра або Steam щось завантажує.",
     "Time for a break?": "Час на перерву?",
     "It is getting late": "Уже пізно",

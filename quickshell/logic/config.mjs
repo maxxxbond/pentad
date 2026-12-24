@@ -89,6 +89,7 @@ export const defaults = {
     gameAdaptiveSync: gameDefaults.gameAdaptiveSync, gameTearing: gameDefaults.gameTearing, gameRules: {},
     gameAwayQuiet: gameDefaults.gameAwayQuiet, gameAwayPause: gameDefaults.gameAwayPause,
     gameStayOn: gameDefaults.gameStayOn, gameHoldBackground: gameDefaults.gameHoldBackground,
+    gameLimitBackground: gameDefaults.gameLimitBackground,
     gamePlayTime: gameDefaults.gamePlayTime, gameBreakAfter: careDefaults.gameBreakAfter, gameLateAt: careDefaults.gameLateAt,
     replayBuffer: replayDefaults.replayBuffer, replayWhen: replayDefaults.replayWhen,
     replayLength: replayDefaults.replayLength, replayAudio: replayDefaults.replayAudio,
