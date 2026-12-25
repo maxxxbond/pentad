@@ -10,6 +10,8 @@ Item {
     id: root
     objectName: "quick-tools-widget"
     required property var services
+    // On a side bar the two pills stand under each other and their buttons run down.
+    property bool vertical: false
     signal activated(string action)
     readonly property var desktopState: services && services.desktop ? services.desktop.state : null
     readonly property var notificationState: services && services.notifications ? services.notifications.state : null
@@ -139,7 +141,7 @@ Item {
     readonly property alias searchPopup: searchMenu
     readonly property alias buttonRepeater: controls
     implicitWidth: row.width
-    implicitHeight: 28
+    implicitHeight: row.height
 
     Connections {
         target: root.services ? root.services.desktop : null
@@ -168,25 +170,26 @@ Item {
 
     Item {
         id: row
-        width: root.togglesWidth + root.pillGap + root.actionsWidth
-        height: 28
+        readonly property real length: root.togglesWidth + root.pillGap + root.actionsWidth
+        width: root.vertical ? 28 : length
+        height: root.vertical ? length : 28
         anchors.centerIn: parent
         Rectangle {
             objectName: "quick-tool-toggles"
             x: 0
             y: 0
-            width: root.togglesWidth
-            height: 28
+            width: root.vertical ? 28 : root.togglesWidth
+            height: root.vertical ? root.togglesWidth : 28
             radius: Metrics.radiusCard
             visible: root.toggleCount > 0
             color: Theme.tokens.surfaceRaised
         }
         Rectangle {
             objectName: "quick-tool-actions"
-            x: root.togglesWidth + root.pillGap
-            y: 0
-            width: root.actionsWidth
-            height: 28
+            x: root.vertical ? 0 : root.togglesWidth + root.pillGap
+            y: root.vertical ? root.togglesWidth + root.pillGap : 0
+            width: root.vertical ? 28 : root.actionsWidth
+            height: root.vertical ? root.actionsWidth : 28
             radius: Metrics.radiusCard
             visible: root.actionCount > 0
             color: Theme.tokens.surfaceRaised
@@ -194,15 +197,17 @@ Item {
         Rectangle {
             id: hoverIndicator
             objectName: "tools-hover-indicator"
-            y: 2
+            readonly property real place: root.controlX(root.lastHoveredIndex)
+            property real along: place
+            y: root.vertical ? along : 2
             width: 24
             height: 24
             radius: height / 2
             color: Theme.tokens.surfaceOverlay
             opacity: root.hoveredIndex >= 0 ? 1 : 0
-            x: root.controlX(root.lastHoveredIndex)
+            x: root.vertical ? 2 : along
             property bool seen: false
-            Behavior on x {
+            Behavior on along {
                 enabled: hoverIndicator.seen && !Theme.tokens.reducedMotion
                 NumberAnimation { duration: Motion.medium; easing.type: Motion.easeStandard }
             }
@@ -220,8 +225,8 @@ Item {
                 readonly property bool active: toolState.active
                 width: 24
                 height: 24
-                x: root.controlX(index)
-                y: 2
+                x: root.vertical ? 2 : root.controlX(index)
+                y: root.vertical ? root.controlX(index) : 2
                 readonly property bool actionAvailable: toolState.available || toolState.pending
                 readonly property bool pending: toolState.pending
                 // Capture while recording: a red stop button.

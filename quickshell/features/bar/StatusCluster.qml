@@ -7,12 +7,17 @@ import "../../logic/audio.mjs" as AudioLogic
 import "../../logic/device-batteries.mjs" as DeviceBatteries
 import "../../logic/network.mjs" as NetworkLogic
 
-Row {
+Grid {
     id: root
     required property var services
+    // On a side bar the icons stand under each other, without their percentages.
+    property bool vertical: false
     signal activated()
     spacing: Metrics.statusGap
-    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+    rows: vertical ? -1 : 1
+    columns: vertical ? 1 : -1
+    horizontalItemAlignment: Grid.AlignHCenter
+    verticalItemAlignment: Grid.AlignVCenter
     // Muted audio and a broken connection read as a dim error, on top of the slashed glyph.
     // Opaque on purpose: PentadIcon does not apply colour alpha reliably through its layer effect.
     readonly property color problemColor: Qt.tint(Theme.tokens.error, Qt.alpha(Theme.tokens.surface, 0.3))
@@ -34,7 +39,6 @@ Row {
         readonly property var indicator: NetworkLogic.networkIndicator(networkState)
         implicitWidth: Metrics.statusIcon
         implicitHeight: Metrics.statusIcon
-        anchors.verticalCenter: parent.verticalCenter
         visible: true
         PentadIcon {
             anchors.fill: parent
@@ -81,8 +85,7 @@ Row {
             }
             readonly property var indicator: AudioLogic.audioIndicator(modelData, device)
             implicitWidth: 24
-            implicitHeight: Metrics.panelControl
-            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            implicitHeight: root.vertical ? Metrics.statusIcon : Metrics.panelControl
             visible: true
             PentadIcon {
                 anchors.centerIn: parent
@@ -277,9 +280,8 @@ Row {
             readonly property bool low: DeviceBatteries.isLow(modelData)
             readonly property color ink: low ? root.problemColor : Theme.tokens.textStrong
             objectName: "device-battery-" + modelData.kind
-            implicitWidth: Metrics.statusIcon + 2 + Math.ceil(devicePercent.implicitWidth)
+            implicitWidth: Metrics.statusIcon + (root.vertical ? 0 : 2 + Math.ceil(devicePercent.implicitWidth))
             implicitHeight: Metrics.statusIcon
-            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             PentadIcon {
                 id: deviceIcon
                 anchors.verticalCenter: parent.verticalCenter
@@ -293,6 +295,7 @@ Row {
             PentadText {
                 id: devicePercent
                 objectName: "device-battery-percent"
+                visible: !root.vertical
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: deviceBattery.modelData.percent + "%"
@@ -317,12 +320,11 @@ Row {
         readonly property var powerState: root.services.power.state
         readonly property var battery: powerState.kind === "ready" ? powerState.value.battery : null
         // layout.showBatteryPercent puts the charge next to the icon, as GNOME and macOS can.
-        readonly property bool showPercent: !!root.services.config && root.services.config.documents.layout.showBatteryPercent === true
+        readonly property bool showPercent: !root.vertical && !!root.services.config && root.services.config.documents.layout.showBatteryPercent === true
             && !!batteryIndicator.battery && batteryIndicator.battery.percent !== null
         implicitWidth: powerState.kind !== "ready" || battery
             ? Metrics.statusIcon + (batteryIndicator.showPercent ? 2 + Math.ceil(batteryPercent.implicitWidth) : 0) : 0
         implicitHeight: Metrics.statusIcon
-        anchors.verticalCenter: parent.verticalCenter
         visible: powerState.kind !== "ready" || !!battery
         PentadText {
             id: batteryPercent

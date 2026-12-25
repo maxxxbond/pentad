@@ -83,7 +83,7 @@ Every view declares the same five properties, and Pentad fills them in:
 | Property | What it holds |
 | --- | --- |
 | `instanceId` | The id of this placement. The same widget can be placed more than once. |
-| `context` | Where the view is: `slot`, `outputId`, `compact`, `preview`, and in a menu `presented` (false while the menu is closed). |
+| `context` | Where the view is: `slot`, `outputId`, `compact`, `preview`, on a side bar `vertical` (true: the widget stands in a column about 40 px wide, so lay it out downwards; one wider than that is left out), and in a menu `presented` (false while the menu is closed). |
 | `settings` | The values of your settings fields, with defaults filled in. |
 | `services` | What Pentad offers the widget: `text`, `plural`, `audio`, `media`, `toolWorkspace`, `capabilities`, `preview`, `safeMode`, `apiVersion`. |
 | `controller` | Your controller object, or `null`. Most widgets do not need one. |

@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic as Controls
 import Quickshell
 import qs.components
 import qs.theme
+import "../../logic/bar-edge.mjs" as BarEdge
 import "../../logic/notifications.mjs" as Policy
 import "../../logic/workspaces.mjs" as Workspaces
 
@@ -60,9 +61,13 @@ Item {
     // Where the cards are, in the output's physical pixels, so a clip saved while they showed can be
     // blurred there (services/GameHub.qml, "Blur notifications in clips"). Generous on purpose: the
     // whole corner from the top edge down to the last card.
-    readonly property var frame: Policy.notificationPopupFrame(
-        barWindow.screen ? Math.min(barWindow.width, barWindow.screen.width) : barWindow.width,
-        barWindow.screen ? barWindow.screen.height : 800, belowBar, expandedHeight,
+    // Off the top edge the cards keep the same corner, clear of a bar on the right or at the bottom.
+    readonly property real outputWidth: !BarPlace.top && barWindow.screen ? barWindow.screen.width - BarPlace.insets.right
+        : barWindow.screen ? Math.min(barWindow.width, barWindow.screen.width) : barWindow.width
+    readonly property var barOrigin: BarPlace.top || !barWindow.screen ? ({ x: 0, y: 0 })
+        : BarEdge.barOrigin(BarPlace.edge, BarPlace.size, barWindow.screen)
+    readonly property var frame: Policy.notificationPopupFrame(outputWidth,
+        (barWindow.screen ? barWindow.screen.height : 800) - BarPlace.insets.bottom, belowBar, expandedHeight,
         Metrics.overlayShadowRoom, barWindow.screen ? barWindow.screen.devicePixelRatio : 1)
     readonly property var privacyBox: count && barWindow.screen
         ? Object.assign({ output: outputId }, frame.privacy) : null
@@ -118,8 +123,8 @@ Item {
         implicitWidth: root.frame.width
         implicitHeight: root.frame.height
         anchor.window: root.barWindow
-        anchor.rect.x: root.frame.x
-        anchor.rect.y: root.frame.y
+        anchor.rect.x: root.frame.x - root.barOrigin.x
+        anchor.rect.y: root.frame.y - root.barOrigin.y
         anchor.rect.width: 1
         anchor.rect.height: 1
         anchor.edges: Edges.Top | Edges.Right

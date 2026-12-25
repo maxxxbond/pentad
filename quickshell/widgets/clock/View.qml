@@ -42,12 +42,14 @@ Item {
         : Math.max(0, (timeInkWidth - dateInkWidth) / (controller.date.length - 1))
     signal actionRequested(string action)
     // In a menu the section asks for a row or a tile instead of the bar's digits.
+    // On a side bar the clock is hours over minutes over the date.
+    readonly property bool vertical: !inMenu && !!context && context.vertical === true
     readonly property bool inMenu: context && ['left-menu', 'right-menu'].indexOf(context.placementZone) >= 0
 
     visible: controllerReady
 
-    implicitWidth: inMenu ? menuFace.implicitWidth : Math.ceil(stacked ? clockColumn.implicitWidth : clockRow.implicitWidth)
-    implicitHeight: inMenu ? menuFace.implicitHeight : Math.ceil(stacked ? clockColumn.implicitHeight : clockRow.implicitHeight)
+    implicitWidth: inMenu ? menuFace.implicitWidth : vertical ? columnClock.implicitWidth : Math.ceil(stacked ? clockColumn.implicitWidth : clockRow.implicitWidth)
+    implicitHeight: inMenu ? menuFace.implicitHeight : vertical ? columnClock.implicitHeight : Math.ceil(stacked ? clockColumn.implicitHeight : clockRow.implicitHeight)
     MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; enabled: !root.inMenu; onPressed: root.actionRequested(root.context && root.context.placementZone === 'left' ? 'left' : 'right') }
 
     PentadWidgetFace {
@@ -65,7 +67,7 @@ Item {
     Row {
         id: clockRow
         objectName: "clock-inline"
-        visible: !root.stacked && !root.inMenu
+        visible: !root.stacked && !root.inMenu && !root.vertical
         spacing: Metrics.space2
         anchors.centerIn: parent
 
@@ -101,7 +103,7 @@ Item {
     Column {
         id: clockColumn
         objectName: root.emphasis ? "clock-emphasis" : "clock-stacked"
-        visible: root.stacked && !root.inMenu
+        visible: root.stacked && !root.inMenu && !root.vertical
         anchors.centerIn: parent
         // Date digits begin stackGap below the time's baseline.
         spacing: root.stackGap + root.dateDigitHeight - stackedTime.height
@@ -131,6 +133,44 @@ Item {
             font.weight: Font.Medium
             font.features: { "tnum": 1 }
             font.letterSpacing: root.dateTracking
+            wrapMode: Text.NoWrap
+            renderType: Text.NativeRendering
+            color: Theme.tokens.textMuted
+        }
+    }
+
+    Column {
+        id: columnClock
+        objectName: "clock-column"
+        visible: root.vertical
+        anchors.centerIn: parent
+        spacing: 0
+        Repeater {
+            model: root.vertical && root.controllerReady ? root.controller.time.split(/[:\s]+/).filter(Boolean) : []
+            delegate: PentadText {
+                required property string modelData
+                required property int index
+                // The hours and minutes are the clock; the seconds and AM/PM stand under them, small.
+                readonly property bool small: index > 1
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: modelData
+                font.pixelSize: small ? Metrics.textCaption - 2 : root.controller.size
+                font.weight: Font.Medium
+                font.features: { "tnum": 1 }
+                lineHeight: 0.92
+                wrapMode: Text.NoWrap
+                renderType: Text.NativeRendering
+                color: small ? Theme.tokens.textMuted : root.ink
+            }
+        }
+        PentadText {
+            visible: root.showDate
+            anchors.horizontalCenter: parent.horizontalCenter
+            topPadding: 2
+            text: root.controllerReady ? root.controller.date : ''
+            font.pixelSize: Metrics.textCaption - 2
+            font.weight: Font.Medium
+            font.features: { "tnum": 1 }
             wrapMode: Text.NoWrap
             renderType: Text.NativeRendering
             color: Theme.tokens.textMuted

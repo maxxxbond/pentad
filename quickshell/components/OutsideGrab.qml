@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import qs.theme
 import "../logic/compositor.mjs" as CompositorLogic
 
 // Closes a menu when the pointer is pressed outside its windows. Hyprland has a protocol for that
@@ -24,9 +25,11 @@ Scope {
             if (!window || window.screen !== screen || !window.visible) continue;
             const shell = window.WlrLayershell;
             if (!shell || shell.layer === WlrLayer.Overlay) continue;
-            const top = Math.max(0, Number(window.exclusiveZone) || 0);
+            const zone = Math.max(0, Number(window.exclusiveZone) || 0);
+            // The sheet starts beside the bar's reserved strip, whichever edge that is on.
+            const top = BarPlace.top ? zone : 0, left = BarPlace.edge === "left" ? zone : 0;
             if (window.outsideExempt === undefined) {
-                rects.push({ x: 0, y: -top, width: window.width, height: window.height });
+                rects.push({ x: -left, y: -top, width: window.width, height: window.height });
                 continue;
             }
             for (const item of window.outsideExempt || []) {
@@ -34,7 +37,7 @@ Scope {
                 // Read the item's own frame so the cut follows it while it opens.
                 const frame = [item.x, item.y, item.width, item.height];
                 const origin = item.mapToItem(null, 0, 0);
-                rects.push({ x: origin.x, y: origin.y - top, width: frame[2], height: frame[3] });
+                rects.push({ x: origin.x - left, y: origin.y - top, width: frame[2], height: frame[3] });
             }
         }
         return rects.slice(0, 4);

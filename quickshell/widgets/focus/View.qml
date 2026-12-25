@@ -9,5 +9,6 @@ ActivityWidget {
     signal actionRequested(string action)
     moduleId: 'pentad.focus'
     outputId: context && context.outputId ? context.outputId : ''
+    vertical: !!context && context.vertical === true
     onActivated: function(action) { actionRequested(action) }
 }

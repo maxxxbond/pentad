@@ -89,16 +89,17 @@ Item {
     readonly property real askedNotchWidth: services.activity && services.activity.notchWidth > 0 ? services.activity.notchWidth : 0
     property real notchWidth: 0
     onAskedNotchWidthChanged: if (askedNotchWidth > 0) notchWidth = askedNotchWidth
-    readonly property bool notchOpen: menuOpen && askedNotchWidth > 0 && !expanded
+    // Only the top bar has the notch: on another edge the panel is a card beside the bar (BarPlace).
+    readonly property bool notchOpen: BarPlace.top && menuOpen && askedNotchWidth > 0 && !expanded
     // The island follows its own output's notch (CenterPanel lead), so it makes room and gives its face
     // away in step with the card instead of on a clock of its own.
-    readonly property real notchProgress: !expanded && services.activity && services.activity.notchOutput === outputId
+    readonly property real notchProgress: BarPlace.top && !expanded && services.activity && services.activity.notchOutput === outputId
         ? Math.max(0, Math.min(1, services.activity.notchLead || 0)) : 0
     // The room this island has made for its notch's row, for the panel that draws the row over it.
     Binding {
         target: root.services.activity
         property: 'notchRoom'
-        when: !!root.services.activity && root.services.activity.notchRoom !== undefined && root.services.activity.notchOutput === root.outputId
+        when: BarPlace.top && !!root.services.activity && root.services.activity.notchRoom !== undefined && root.services.activity.notchOutput === root.outputId
         value: root.implicitWidth
         restoreMode: Binding.RestoreNone
     }
@@ -109,7 +110,8 @@ Item {
     readonly property bool importantHidden: !!services.notifications && services.notifications.importantHidden === true
     readonly property var lyricsState: services.lyrics.state
     readonly property var lines: lyricsState.kind === 'ready' ? lyricsState.value.lines : []
-    readonly property bool expanded: karaoke && lines.length > 0 && !menuOpen
+    // Karaoke hangs from the top bar only.
+    readonly property bool expanded: BarPlace.top && karaoke && lines.length > 0 && !menuOpen
 
     // The karaoke overhang lives in its own layer surface on the bar's layer.
     readonly property var inputRegion: null
@@ -123,7 +125,7 @@ Item {
     readonly property real barHeight: services.config.documents.layout.barHeight
     // The pointer crosses from the bar surface to the overhang surface at the bar's bottom edge; the
     // short grace keeps that crossing from reading as a leave.
-    readonly property bool pointerInside: hover.hovered || expandedHover.hovered || dropWindow.hovered || sideHover.hovered
+    readonly property bool pointerInside: hover.hovered || expandedHover.hovered || dropWindow.hovered || edgeCard.hovered || sideHover.hovered
     property bool islandHovered: false
     onPointerInsideChanged: {
         if (pointerInside) { hoverGrace.stop(); islandHovered = true; }
@@ -135,7 +137,7 @@ Item {
     // stays with the place the card belongs to.
     property string hoverPart: ''
     readonly property string pointerPart: sideHover.hovered ? 'side' : hover.hovered || expandedHover.hovered ? 'main'
-        : dropWindow.hovered ? shownDropOwner : ''
+        : dropWindow.hovered || edgeCard.hovered ? shownDropOwner : ''
     onPointerPartChanged: if (pointerPart) hoverPart = pointerPart
     // A place with the keyboard (the bar's Focus the bar, Super+F2) counts as one under the pointer,
     // so its card drops for the keyboard too.
@@ -747,7 +749,18 @@ Item {
         anchorCentre: root.dropAnchorCentre
         anchorWidth: root.dropAnchorWidth
         dropProgress: root.dropProgress
-        visible: root.dropProgress > 0 && root.visible
+        visible: BarPlace.top && root.dropProgress > 0 && root.visible
+        presentation: root.shownDrop
+        onPressed: button => root.press(button, root.shownDropOwner)
+        onWheelMoved: wheel => root.handleWheel(wheel, root.shownDropOwner)
+        onActionRequested: id => root.cardAction(id)
+    }
+    // The same card for a bar on another edge.
+    IslandEdgeCard {
+        id: edgeCard
+        barItem: root
+        progress: root.dropProgress
+        visible: !BarPlace.top && root.dropProgress > 0 && root.visible
         presentation: root.shownDrop
         onPressed: button => root.press(button, root.shownDropOwner)
         onWheelMoved: wheel => root.handleWheel(wheel, root.shownDropOwner)

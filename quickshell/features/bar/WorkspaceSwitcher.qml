@@ -9,6 +9,8 @@ Item {
     id: root
     required property var services
     required property string outputId
+    // On a side bar the strip opens downwards and its slots stand under each other.
+    property bool vertical: false
     property bool held: false
     property bool presentationSuppressed: false
     property bool barRegionHovered: false
@@ -41,13 +43,13 @@ Item {
     property real heldProgress: held ? 1 : 0
     Behavior on heldProgress { PentadEffectsAnimation {} }
     readonly property int restingWidth: 36
-    // The bar caps the expanded strip at the room it has; past that the strip scrolls.
+    // The bar caps the expanded strip (its height on a side bar) at the room it has; past that the strip scrolls.
     property real maximumWidth: 300
     readonly property real contentWidth: expanded
         ? Math.max(restingWidth, Math.min(300, maximumWidth, choices.length * slotStride - slotGap + 4)) : restingWidth
 
-    width: widthEase.value
-    height: 40
+    width: vertical ? restingWidth : widthEase.value
+    height: vertical ? widthEase.value : 40
     implicitWidth: width
     implicitHeight: height
     PentadEasedValue { id: widthEase; to: root.contentWidth }
@@ -103,6 +105,14 @@ Item {
         return sources;
     }
     function revealActiveWorkspace() {
+        if (root.vertical) {
+            const room = Math.max(0, strip.contentHeight - strip.height);
+            const top = Math.max(0, root.activeIndex) * root.slotStride;
+            const shown = !root.expanded || !root.active ? strip.contentY
+                : top < strip.contentY ? top : Math.max(strip.contentY, top + root.slotSize - strip.height);
+            strip.contentY = Math.max(0, Math.min(room, shown));
+            return;
+        }
         var maxScroll = Math.max(0, strip.contentWidth - strip.width);
         strip.contentX = Math.max(0, Math.min(maxScroll, strip.contentX));
         if (!root.expanded) return;
@@ -137,7 +147,7 @@ Item {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: 36
+        height: root.vertical ? parent.height : 36
         radius: Metrics.radiusPill
         // Under a transparent bar this capsule is the left end's plate, so it takes the plates' colour
         // (BarFace): a raised well there stood out lighter than every other capsule on the wallpaper.
@@ -156,17 +166,20 @@ Item {
             visible: opacity > 0
             enabled: root.expanded
             onWidthChanged: root.revealActiveWorkspace()
+            onHeightChanged: if (root.vertical) root.revealActiveWorkspace()
             onContentWidthChanged: Qt.callLater(root.revealActiveWorkspace)
             Behavior on opacity { PentadEffectsAnimation {} }
             clip: true
-            contentWidth: workspaceRow.width
-            contentHeight: height
+            contentWidth: root.vertical ? width : workspaceRow.width
+            contentHeight: root.vertical ? workspaceRow.height : height
             boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.HorizontalFlick
-            Row {
+            flickableDirection: root.vertical ? Flickable.VerticalFlick : Flickable.HorizontalFlick
+            Grid {
                 id: workspaceRow
                 z: 1
-                height: strip.height
+                height: root.vertical ? implicitHeight : strip.height
+                rows: root.vertical ? -1 : 1
+                columns: root.vertical ? 1 : -1
                 spacing: root.slotGap
                 Repeater {
                     model: root.choices
@@ -300,8 +313,8 @@ Item {
             Rectangle {
                 id: hoverIndicator
                 objectName: "hover-workspace-indicator"
-                x: hoverX.value
-                y: root.circleInset
+                x: root.vertical ? root.circleInset : hoverX.value
+                y: root.vertical ? hoverX.value : root.circleInset
                 PentadEasedValue {
                     id: hoverX
                     speed: "fast"
@@ -326,10 +339,13 @@ Item {
                 // capsule reaching across, and it thins a little while it is stretched.
                 readonly property real restX: Math.max(0, root.activeIndex) * root.slotStride + root.circleInset
                 readonly property real stretch: Math.max(0, MorphLogic.flowStretch(leftEdge.value, rightEdge.value, root.circleSize))
-                x: leftEdge.value
-                y: root.circleInset + (root.circleSize - height) / 2
-                width: Math.max(root.circleSize / 2, rightEdge.value - leftEdge.value)
-                height: root.circleSize * (1 - 0.14 * Math.min(1, stretch))
+                readonly property real along: Math.max(root.circleSize / 2, rightEdge.value - leftEdge.value)
+                readonly property real across: root.circleSize * (1 - 0.14 * Math.min(1, stretch))
+                readonly property real inset: root.circleInset + (root.circleSize - across) / 2
+                x: root.vertical ? inset : leftEdge.value
+                y: root.vertical ? leftEdge.value : inset
+                width: root.vertical ? across : along
+                height: root.vertical ? along : across
                 radius: Metrics.radiusPill
                 color: Theme.tokens.textFaint
                 border.width: 0
@@ -375,7 +391,8 @@ Item {
                 target: strip
                 onWheel: function(event) {
                     var delta = event.angleDelta.y < 0 ? root.slotStride * 2 : -root.slotStride * 2;
-                    strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width, strip.contentX + delta));
+                    if (root.vertical) strip.contentY = Math.max(0, Math.min(strip.contentHeight - strip.height, strip.contentY + delta));
+                    else strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width, strip.contentX + delta));
                     event.accepted = true;
                 }
             }
@@ -458,10 +475,10 @@ Item {
             if (root.held && event.key >= Qt.Key_1 && event.key <= Qt.Key_5) {
                 root.focusSlot(event.key - Qt.Key_0);
                 event.accepted = true;
-            } else if (event.key === Qt.Key_Left) {
+            } else if (event.key === (root.vertical ? Qt.Key_Up : Qt.Key_Left)) {
                 root.switchBy(-1);
                 event.accepted = true;
-            } else if (event.key === Qt.Key_Right) {
+            } else if (event.key === (root.vertical ? Qt.Key_Down : Qt.Key_Right)) {
                 root.switchBy(1);
                 event.accepted = true;
             }

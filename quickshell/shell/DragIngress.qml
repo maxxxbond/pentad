@@ -10,6 +10,8 @@ Item {
     required property var surfaceHost
     property var leftHost: surfaceHost
     required property string outputId
+    // On a side bar the left group is the top of the column: the zone runs down instead of across.
+    property bool vertical: false
     property real sidebarWidth: 0
     // The left group's content, which the left zone's rim hugs.
     property real leftContentStart: 0
@@ -96,7 +98,7 @@ Item {
     // content the tools cannot use, still reaches the left group.
     function enter(drag, entering) {
         const mime = DropLogic.offerMime(drag.formats);
-        const side = root.sideAt(drag.x);
+        const side = root.sideAt(root.vertical ? drag.y : drag.x);
         const sidebar = root.leftHost.leftContent;
         const taken = root.writable && side === 'left' && !!mime;
         if (!taken) {
@@ -187,13 +189,14 @@ Item {
         objectName: 'bar-drag-zone'
         readonly property real pad: 8
         readonly property real targetX: Math.max(2, root.leftContentStart - pad)
-        readonly property real targetWidth: Math.max(0, Math.min(root.width - 2, root.leftContentEnd + pad) - targetX)
+        readonly property real targetWidth: Math.max(0, Math.min((root.vertical ? root.height : root.width) - 2, root.leftContentEnd + pad) - targetX)
         readonly property real lift: Math.max(0, Math.min(1, zoneLiftSpring.value))
         // While the capsule is hidden it jumps to the new side instead of gliding there.
         readonly property bool shown: lift > 0.02 || root.refused
-        x: zoneX.value
-        width: zoneWidth.value
-        height: root.height
+        x: root.vertical ? 0 : zoneX.value
+        y: root.vertical ? zoneX.value : 0
+        width: root.vertical ? root.width : zoneWidth.value
+        height: root.vertical ? zoneWidth.value : root.height
         visible: shown
 
         PentadSpring {

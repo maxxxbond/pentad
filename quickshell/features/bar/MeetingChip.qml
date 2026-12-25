@@ -16,13 +16,16 @@ Item {
     readonly property bool active: meeting !== null
     readonly property string when: Meetings.meetingWhen(meeting, root.text)
     readonly property color dotColor: meeting && meeting.color ? meeting.color : Theme.tokens.accent
+    // On a side bar the chip is the calendar's dot alone; the menu names the meeting.
+    property bool compact: false
     signal menuRequested(Item anchor)
 
     function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }
 
     readonly property int maxTitleWidth: 160
     visible: active
-    implicitWidth: active ? content.implicitWidth + Metrics.space2 + Metrics.space3 : 0
+    implicitWidth: !active ? 0 : compact ? implicitHeight
+        : content.implicitWidth + Metrics.space2 + Metrics.space3
     implicitHeight: 24
 
     Accessible.role: Accessible.Button
@@ -36,7 +39,7 @@ Item {
     Row {
         id: content
         anchors.verticalCenter: parent.verticalCenter
-        x: Metrics.space2
+        x: root.compact ? (parent.width - width) / 2 : Metrics.space2
         spacing: Metrics.space2
         Rectangle {
             objectName: "bar-meeting-dot"
@@ -45,6 +48,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
         Row {
+            visible: !root.compact
             anchors.verticalCenter: parent.verticalCenter
             spacing: Metrics.space1
             PentadText {
