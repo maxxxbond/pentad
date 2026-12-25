@@ -63,6 +63,7 @@ const ACTION_ICONS = Object.freeze({
   'control-center': 'material/tools/tune-symbolic.svg',
   settings: 'material/controls/settings-symbolic.svg',
   'bar-focus': 'material/window/keyboard-symbolic.svg',
+  pip: 'material/window/pip-symbolic.svg',
   'layout-edit': 'material/controls/edit-symbolic.svg',
   'window-next': 'material/window/arrow-forward-symbolic.svg',
   'window-previous': 'material/media/arrow-back-symbolic.svg',

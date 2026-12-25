@@ -21,7 +21,7 @@ Item {
 
     readonly property string iconRoot: Qt.resolvedUrl('../../assets/icons/material/window/')
     readonly property var icons: ({
-        add: 'add', 'desktop-action': 'bolt', float: 'picture-in-picture', tile: 'grid-view',
+        add: 'add', 'desktop-action': 'bolt', float: 'picture-in-picture', pip: 'pip', tile: 'grid-view',
         pin: 'push-pin', move: 'arrow-forward', keyboard: 'keyboard', close: 'close', power: 'power-settings-new',
         'share-hide': 'visibility-off', 'share-show': 'visibility'
     })
@@ -56,6 +56,8 @@ Item {
             hasEntry: !!entry,
             desktopEntry: entry,
             desktopActions: entry ? Array.from(entry.actions || []).map(function(action) { return { name: String(action.name || '') }; }) : [],
+            canPip: !!root.services && !!root.services.pip && root.services.pip.available,
+            pip: !!root.services && !!root.services.pip && root.services.pip.isOpen(active.address),
             shareHiding: !!root.services && !!root.services.hyprland && root.services.hyprland.canHideFromSharing === true,
             window: { address: root.address(active.address), floating: ipc.floating === true, pinned: ipc.pinned === true,
                 shareHidden: !!root.services && !!root.services.hyprland && typeof root.services.hyprland.isShareHidden === 'function'
@@ -85,7 +87,10 @@ Item {
             const item = Array.from(facts.desktopEntry.actions || [])[action.index];
             if (item) item.execute();
         } else if (action.kind === 'shortcuts' && root.services.cheatsheet) root.services.cheatsheet.show();
-        else if (action.kind === 'quit') {
+        else if (action.kind === 'pip') {
+            if (action.on) root.services.pip.open(target);
+            else root.services.pip.close(target);
+        } else if (action.kind === 'quit') {
             const all = facts.appWindows.indexOf(target) < 0 ? facts.appWindows.concat([target]) : facts.appWindows;
             all.forEach(function(item) { hyprland.windowAction({ kind: 'close' }, item); });
         } else hyprland.windowAction(action, target);

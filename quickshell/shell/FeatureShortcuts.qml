@@ -121,6 +121,9 @@ Scope {
             else
                 services.settings.openPage();
             break;
+        case 'pip':
+            services.pip.toggleActive();
+            break;
         case 'layout-edit':
             if (typeof services.settings.toggleLayoutEdit === 'function')
                 services.settings.toggleLayoutEdit();

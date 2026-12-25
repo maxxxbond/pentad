@@ -39,3 +39,4 @@ RingWindow 1.0 RingWindow.qml
 ShelfHost 1.0 ShelfHost.qml
 ShelfWindow 1.0 ShelfWindow.qml
 CalendarWindow 1.0 CalendarWindow.qml
+PipHost 1.0 PipHost.qml
