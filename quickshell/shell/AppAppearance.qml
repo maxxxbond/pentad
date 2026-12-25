@@ -8,8 +8,9 @@ import "../logic/terminal-theme.mjs" as TerminalTheme
 // dark: once the saved theme is known, and whenever the appearance in effect changes, including an
 // automatic switch. tools/pentad_appearance.py writes the GNOME interface settings; theme.appThemes
 // = false (Settings → Appearance → Applications) leaves apps alone. Off in preview and safe mode.
-// kitty, fish, btop, lazygit and yazi get themes in the Pentad palette from tools/pentad_terminal_theme.py, written again
-// whenever the colours change (an accent, a wallpaper palette), not only at a light or dark switch.
+// Terminals, their TUI apps, VS Code and Firefox get themes in the Pentad palette from
+// tools/pentad_terminal_theme.py, written again whenever the colours change (an accent, a
+// wallpaper palette), not only at a light or dark switch.
 QtObject {
     id: root
     required property var services

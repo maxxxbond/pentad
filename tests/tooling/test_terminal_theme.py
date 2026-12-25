@@ -1,10 +1,12 @@
 import importlib.util
 import json
 import os
+import shutil
 import sys
 import tempfile
 import tomllib
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -205,6 +207,131 @@ class TerminalThemeTests(unittest.TestCase):
             broken = self.tui()
             broken[name] = value
             self.assertFalse(terminal.valid(broken), name)
+
+    def test_writes_foot_theme_and_conf_then_switches_running_foots(self):
+        (self.config / "foot").mkdir()
+        switched = []
+        data = files()
+        data["foot"] = {"theme": f"{MARK}\ninitial-color-theme=light\n", "appearance": "light"}
+        terminal.apply(data, self.env, signal_kitty=self.signals.append, find_kitty=lambda: [4242],
+                       signal_foot=lambda pids, look: switched.append((pids, look)), find_foot=lambda: [77])
+        self.assertEqual((self.config / "foot/pentad-theme.ini").read_text(), data["foot"]["theme"])
+        conf = (self.config / "foot/foot.ini").read_text()
+        self.assertTrue(conf.startswith(MARK + "\n"))
+        # The include comes last so Pentad's colours are not overridden by the alpha sections above it.
+        self.assertTrue(conf.rstrip().endswith("include=~/.config/foot/pentad-theme.ini"))
+        self.assertEqual(switched, [([77], "light")])
+        # Nothing changed: no signal. The user's own foot.ini stays.
+        own = self.config / "foot/foot.ini"
+        own.write_text("[main]\nfont=monospace:size=12\n")
+        switched.clear()
+        result = terminal.apply(data, self.env, signal_foot=lambda pids, look: switched.append(look), find_foot=lambda: [77],
+                                signal_kitty=lambda pids: None, find_kitty=lambda: [])
+        self.assertEqual(switched, [])
+        self.assertEqual(own.read_text(), "[main]\nfont=monospace:size=12\n")
+        self.assertIn(str(own), result["kept"])
+
+    def test_foot_is_skipped_when_absent_and_its_payload_is_checked(self):
+        data = files()
+        data["foot"] = {"theme": f"{MARK}\n", "appearance": "dark"}
+        self.apply(data)
+        self.assertFalse((self.config / "foot").exists())
+        self.assertTrue(terminal.valid(data))
+        data["foot"] = {"theme": f"{MARK}\n", "appearance": "auto"}
+        self.assertFalse(terminal.valid(data))
+        data["foot"] = {"theme": "initial-color-theme=dark\n", "appearance": "dark"}
+        self.assertFalse(terminal.valid(data))
+
+    def apps(self, tag="a"):
+        data = files(tag)
+        data["alacritty"] = f"{MARK}\n[colors.primary]\nbackground = \"#{tag * 6}\"\n"
+        data["ghostty"] = {name: f"{MARK}\nbackground = #{tag * 6}\n" for name in ("dark", "light")}
+        data["vscode"] = {name: f"{terminal.JSON_MARK}\n{{\"type\": \"{name}\"}}\n" for name in ("dark", "light")}
+        data["firefox"] = f"{terminal.CSS_MARK}\n:root {{}}\n"
+        self.assertTrue(terminal.valid(data))
+        return data
+
+    def test_alacritty_and_ghostty_get_a_config_only_when_there_is_none(self):
+        (self.config / "alacritty").mkdir()
+        (self.config / "ghostty").mkdir()
+        reloads = []
+        run = lambda data: terminal.apply(data, self.env, signal_kitty=lambda pids: None, find_kitty=lambda: [],
+                                          signal_ghostty=reloads.append, find_ghostty=lambda: [5])
+        run(self.apps())
+        conf = tomllib.loads((self.config / "alacritty/alacritty.toml").read_text())
+        self.assertEqual(conf["general"]["import"], ["pentad-theme.toml"])
+        tomllib.loads((self.config / "alacritty/pentad-theme.toml").read_text())
+        self.assertIn("theme = dark:pentad-dark,light:pentad-light", (self.config / "ghostty/config").read_text())
+        self.assertEqual(reloads, [[5]])
+        run(self.apps())
+        self.assertEqual(reloads, [[5]])
+        for path in ("alacritty/alacritty.toml", "ghostty/config"):
+            (self.config / path).write_text("# mine\n")
+        run(self.apps("b"))
+        for path in ("alacritty/alacritty.toml", "ghostty/config"):
+            self.assertEqual((self.config / path).read_text(), "# mine\n")
+        self.assertIn("bbbbbb", (self.config / "alacritty/pentad-theme.toml").read_text())
+
+    def test_an_older_alacritty_config_or_ghosttys_other_name_is_not_hidden(self):
+        (self.config / "alacritty").mkdir()
+        (self.config / "ghostty").mkdir()
+        (self.config / "alacritty/alacritty.yml").write_text("font: {}\n")
+        (self.config / "ghostty/config.ghostty").write_text("font-size = 9\n")
+        self.apply(self.apps())
+        self.assertFalse((self.config / "alacritty/alacritty.toml").exists())
+        self.assertFalse((self.config / "ghostty/config").exists())
+
+    def test_vscode_theme_is_installed_once_then_rewritten_in_place(self):
+        extensions = self.home / ".vscode-oss/extensions"
+        extensions.mkdir(parents=True)
+        programs = self.home / "bin"
+        programs.mkdir()
+        (programs / "codium").write_text("#!/bin/sh\n")
+        (programs / "codium").chmod(0o755)
+        self.env["PATH"] = str(programs)
+        folder = extensions / (terminal.CODE_EXTENSION + "-1.0.0-universal")
+        installs = []
+
+        def install(program, target, themes):
+            installs.append((Path(program).name, target))
+            package = self.home / "theme.vsix"
+            terminal.code_package(themes, package)
+            with zipfile.ZipFile(package) as archive:
+                manifest = json.loads(archive.read("extension/package.json"))
+                for theme in manifest["contributes"]["themes"]:
+                    (folder / theme["path"]).parent.mkdir(parents=True, exist_ok=True)
+                    (folder / theme["path"]).write_bytes(archive.read("extension/" + theme["path"][2:]))
+            return True
+
+        run = lambda data: terminal.apply(data, self.env, signal_kitty=lambda pids: None, find_kitty=lambda: [], install_code=install)
+        run(self.apps())
+        self.assertEqual(installs, [("codium", extensions)])
+        dark, light = folder / "themes/pentad-dark.json", folder / "themes/pentad-light.json"
+        dark.write_text('{"mine": true}\n')
+        newer = self.apps()
+        newer["vscode"] = {name: text + "\n" for name, text in newer["vscode"].items()}
+        run(newer)
+        self.assertEqual(dark.read_text(), '{"mine": true}\n')
+        self.assertEqual(light.read_text(), newer["vscode"]["light"])
+        # Removed in the editor: it stays removed.
+        shutil.rmtree(folder)
+        run(self.apps())
+        self.assertEqual(len(installs), 1)
+
+    def test_firefox_profiles_get_the_style_and_keep_their_own_userchrome(self):
+        base = self.home / ".mozilla/firefox"
+        (base / "a.default/chrome").mkdir(parents=True)
+        (base / "b.work").mkdir()
+        (base / "a.default/chrome/userChrome.css").write_text("/* mine */\n")
+        (base / "profiles.ini").write_text("[Profile0]\nIsRelative=1\nPath=a.default\n\n[Profile1]\nIsRelative=1\nPath=b.work\n"
+                                           "\n[Profile2]\nIsRelative=1\nPath=gone\n\n[General]\nVersion=2\n")
+        self.apply(self.apps())
+        self.assertEqual((base / "a.default/chrome/userChrome.css").read_text(), "/* mine */\n")
+        self.assertTrue((base / "a.default/chrome/pentad.css").is_file())
+        self.assertIn('@import "pentad.css";', (base / "b.work/chrome/userChrome.css").read_text())
+        self.assertFalse((base / "gone").exists())
+        # The browser's own switch stays the user's.
+        self.assertFalse((base / "b.work/user.js").exists())
 
 
 if __name__ == "__main__":

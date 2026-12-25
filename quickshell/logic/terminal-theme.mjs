@@ -3,7 +3,7 @@ import { asciiLogo, asciiLogoColours } from "./ascii-logo.mjs";
 import { composite, contrastLevels, deepenedOn, raisedOn, resolveTheme } from "./theme.mjs";
 
 // Terminal colours in the Pentad palette: kitty's automatic light and dark themes, a fish theme
-// with both variants, and themes for the TUI apps btop, lazygit and yazi, written by
+// with both variants, and themes for btop, lazygit, yazi, foot, Alacritty, Ghostty, VS Code and Firefox, written by
 // tools/pentad_terminal_theme.py when apps match the theme.
 // Everything here is derived from resolveTheme(), so the accent and a wallpaper palette carry over.
 
@@ -411,8 +411,234 @@ export function yaziFlavor(palette) {
   return lines.join("\n") + "\n";
 }
 
+// foot's colours: a [colors-dark] and a [colors-light] section and the theme a new window starts with.
+// foot does not watch the desktop's colour scheme, so the helper also tells running foots to switch
+// (SIGUSR1 for dark, SIGUSR2 for light). foot takes colours without "#".
+function footSection(palette) {
+  const c = hex => bare(hex);
+  const lines = [
+    `[colors-${palette.appearance}]`,
+    `foreground=${c(palette.foreground)}`,
+    `background=${c(palette.background)}`,
+    `selection-foreground=${c(palette.selectionForeground)}`,
+    `selection-background=${c(palette.selectionBackground)}`,
+    `cursor=${c(palette.cursorText)} ${c(palette.cursor)}`,
+    `urls=${c(palette.accent)}`,
+  ];
+  palette.ansi.forEach((hex, index) => lines.push(`${index < 8 ? "regular" : "bright"}${index % 8}=${c(hex)}`));
+  return lines;
+}
+
+export function footTheme(palettes, appearance = "dark") {
+  const current = appearance === "light" ? "light" : "dark";
+  return [generatedMark,
+    "# Pentad's colours for foot, both variants. foot.ini includes this file; to use it with your own",
+    "# foot.ini, add include=~/.config/foot/pentad-theme.ini at its end.",
+    `initial-color-theme=${current}`, "", ...footSection(palettes.dark), "", ...footSection(palettes.light)].join("\n") + "\n";
+}
+
+// Alacritty has one set of colours and reads its files again when they change, so this carries the
+// appearance in effect.
+export function alacrittyTheme(palette) {
+  const names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+  const colours = start => names.map((name, index) => `${name} = "${palette.ansi[start + index]}"`);
+  const pair = (text, fill) => `{ foreground = "${text}", background = "${fill}" }`;
+  return [generatedMark,
+    `# Pentad ${palette.appearance} for Alacritty, rewritten when the palette or the appearance changes. To use it`,
+    '# with your own alacritty.toml, add this under its [general] section:',
+    '# import = ["~/.config/alacritty/pentad-theme.toml"]',
+    "[colors.primary]",
+    `foreground = "${palette.foreground}"`,
+    `background = "${palette.background}"`,
+    "",
+    "[colors.cursor]",
+    `text = "${palette.cursorText}"`,
+    `cursor = "${palette.cursor}"`,
+    "",
+    "[colors.selection]",
+    `text = "${palette.selectionForeground}"`,
+    `background = "${palette.selectionBackground}"`,
+    "",
+    "[colors.search]",
+    `matches = ${pair(palette.foreground, palette.selectionBackground)}`,
+    `focused_match = ${pair(palette.cursorText, palette.cursor)}`,
+    "",
+    "[colors.footer_bar]",
+    `foreground = "${palette.foreground}"`,
+    `background = "${palette.raised}"`,
+    "",
+    "[colors.normal]", ...colours(0), "", "[colors.bright]", ...colours(8)].join("\n") + "\n";
+}
+
+// A Ghostty theme (themes/pentad-<appearance>). Ghostty follows the desktop's light or dark setting and
+// takes the one its config names for it.
+export function ghosttyTheme(palette) {
+  return [generatedMark,
+    `# Pentad ${palette.appearance}. In your own Ghostty config: theme = dark:pentad-dark,light:pentad-light`,
+    `background = ${palette.background}`,
+    `foreground = ${palette.foreground}`,
+    `cursor-color = ${palette.cursor}`,
+    `cursor-text = ${palette.cursorText}`,
+    `selection-background = ${palette.selectionBackground}`,
+    `selection-foreground = ${palette.selectionForeground}`,
+    ...palette.ansi.map((hex, index) => `palette = ${index}=${hex}`)].join("\n") + "\n";
+}
+
+// A VS Code colour theme, JSON with Pentad's mark as a comment (VS Code reads comments there). The extension around it is written by the helper; VS Code reads a
+// theme marked _watch again when its file changes. Surfaces step like the shell's: the editor on the
+// background, side bars and tabs one step up, no outlines, the accent for the one thing in focus.
+export function vscodeTheme(palette) {
+  const { red, green, yellow, blue, magenta, cyan } = ansiColours(palette);
+  const { background, foreground, muted, faint, accent, accentSoft, raised, border } = palette;
+  const selected = palette.selectionBackground;
+  // #rrggbbaa
+  const veil = (hex, alpha) => hex + Math.round(alpha * 255).toString(16).padStart(2, "0").toUpperCase();
+  const none = veil(background, 0);
+  const colors = {
+    foreground, descriptionForeground: muted, disabledForeground: faint, errorForeground: red,
+    "icon.foreground": muted, focusBorder: accent, "widget.shadow": veil("#000000", 0.24),
+    "selection.background": selected, "textLink.foreground": accent, "textLink.activeForeground": accentSoft,
+    "textPreformat.foreground": accentSoft, "textBlockQuote.background": raised, "textCodeBlock.background": raised,
+    "editor.background": background, "editor.foreground": foreground,
+    "editorLineNumber.foreground": faint, "editorLineNumber.activeForeground": foreground,
+    "editorCursor.foreground": palette.cursor, "editorCursor.background": palette.cursorText,
+    "editor.selectionBackground": selected, "editor.inactiveSelectionBackground": veil(selected, 0.6),
+    "editor.selectionHighlightBackground": veil(accent, 0.16), "editor.wordHighlightBackground": veil(accent, 0.12),
+    "editor.wordHighlightStrongBackground": veil(accent, 0.2), "editor.findMatchBackground": veil(accent, 0.4),
+    "editor.findMatchHighlightBackground": veil(accent, 0.2), "editor.lineHighlightBackground": veil(selected, 0.4),
+    "editor.lineHighlightBorder": none, "editorWhitespace.foreground": border, "editorIndentGuide.background1": border,
+    "editorIndentGuide.activeBackground1": muted, "editorBracketMatch.background": veil(accent, 0.2),
+    "editorBracketMatch.border": none, "editorCodeLens.foreground": faint, "editorInlayHint.foreground": muted,
+    "editorInlayHint.background": veil(selected, 0.6), "editorGhostText.foreground": faint,
+    "editorError.foreground": red, "editorWarning.foreground": yellow, "editorInfo.foreground": blue,
+    "editorGutter.addedBackground": green, "editorGutter.modifiedBackground": accent, "editorGutter.deletedBackground": red,
+    "editorOverviewRuler.border": none, "editorGroup.border": border, "editorGroupHeader.tabsBackground": raised,
+    "editorGroupHeader.noTabsBackground": background, "editorWidget.background": raised, "editorWidget.foreground": foreground,
+    "editorHoverWidget.background": raised, "editorHoverWidget.border": raised, "editorSuggestWidget.background": raised,
+    "editorSuggestWidget.border": raised, "editorSuggestWidget.selectedBackground": selected,
+    "editorSuggestWidget.selectedForeground": foreground, "editorSuggestWidget.highlightForeground": accent,
+    "diffEditor.insertedTextBackground": veil(green, 0.18), "diffEditor.removedTextBackground": veil(red, 0.18),
+    "tab.activeBackground": background, "tab.activeForeground": foreground, "tab.inactiveBackground": raised,
+    "tab.inactiveForeground": muted, "tab.border": raised, "tab.activeBorderTop": none, "tab.hoverBackground": selected,
+    "breadcrumb.foreground": muted, "breadcrumb.focusForeground": foreground, "breadcrumb.activeSelectionForeground": foreground,
+    "titleBar.activeBackground": raised, "titleBar.activeForeground": foreground, "titleBar.inactiveBackground": raised,
+    "titleBar.inactiveForeground": muted, "titleBar.border": raised, "commandCenter.background": background,
+    "commandCenter.foreground": muted, "commandCenter.border": none,
+    "activityBar.background": raised, "activityBar.foreground": foreground, "activityBar.inactiveForeground": muted,
+    "activityBar.border": raised, "activityBar.activeBorder": accent, "activityBarBadge.background": accent,
+    "activityBarBadge.foreground": background, "activityBarTop.foreground": foreground, "activityBarTop.inactiveForeground": muted,
+    "activityBarTop.activeBorder": accent, "badge.background": selected, "badge.foreground": foreground,
+    "sideBar.background": raised, "sideBar.foreground": foreground, "sideBar.border": raised, "sideBarTitle.foreground": muted,
+    "sideBarSectionHeader.background": raised, "sideBarSectionHeader.foreground": muted, "sideBarSectionHeader.border": none,
+    "list.activeSelectionBackground": selected, "list.activeSelectionForeground": foreground,
+    "list.inactiveSelectionBackground": veil(selected, 0.6), "list.inactiveSelectionForeground": foreground,
+    "list.hoverBackground": veil(selected, 0.5), "list.focusBackground": selected, "list.focusForeground": foreground,
+    "list.focusOutline": none, "list.highlightForeground": accent, "list.errorForeground": red, "list.warningForeground": yellow,
+    "tree.indentGuidesStroke": border,
+    "statusBar.background": raised, "statusBar.foreground": muted, "statusBar.border": raised,
+    "statusBar.noFolderBackground": raised, "statusBar.debuggingBackground": accent, "statusBar.debuggingForeground": background,
+    "statusBarItem.remoteBackground": selected, "statusBarItem.remoteForeground": foreground,
+    "statusBarItem.hoverBackground": selected, "statusBarItem.hoverForeground": foreground,
+    "panel.background": background, "panel.border": border, "panelTitle.activeForeground": foreground,
+    "panelTitle.inactiveForeground": muted, "panelTitle.activeBorder": accent,
+    "input.background": selected, "input.foreground": foreground, "input.placeholderForeground": muted, "input.border": none,
+    "inputOption.activeBackground": veil(accent, 0.3), "inputOption.activeForeground": foreground, "inputOption.activeBorder": none,
+    "dropdown.background": selected, "dropdown.foreground": foreground, "dropdown.border": none,
+    "button.background": accent, "button.foreground": background, "button.hoverBackground": accentSoft,
+    "button.secondaryBackground": selected, "button.secondaryForeground": foreground,
+    "button.secondaryHoverBackground": border, "checkbox.background": selected, "checkbox.foreground": foreground,
+    "checkbox.border": muted, "progressBar.background": accent, "scrollbar.shadow": none,
+    "scrollbarSlider.background": veil(muted, 0.25), "scrollbarSlider.hoverBackground": veil(muted, 0.4),
+    "scrollbarSlider.activeBackground": veil(muted, 0.55), "minimap.background": background,
+    "menu.background": raised, "menu.foreground": foreground, "menu.border": raised, "menu.selectionBackground": selected,
+    "menu.selectionForeground": foreground, "menu.separatorBackground": border,
+    "quickInput.background": raised, "quickInput.foreground": foreground, "quickInputList.focusBackground": selected,
+    "quickInputList.focusForeground": foreground, "pickerGroup.border": border, "pickerGroup.foreground": accent,
+    "notifications.background": raised, "notifications.foreground": foreground, "notifications.border": raised,
+    "notificationCenterHeader.background": raised, "settings.headerForeground": foreground,
+    "settings.modifiedItemIndicator": accent, "peekView.border": accent, "peekViewEditor.background": background,
+    "peekViewResult.background": raised, "peekViewTitle.background": raised,
+    "gitDecoration.addedResourceForeground": green, "gitDecoration.untrackedResourceForeground": green,
+    "gitDecoration.modifiedResourceForeground": yellow, "gitDecoration.deletedResourceForeground": red,
+    "gitDecoration.ignoredResourceForeground": faint, "gitDecoration.conflictingResourceForeground": magenta,
+    "terminal.background": background, "terminal.foreground": foreground, "terminalCursor.foreground": palette.cursor,
+    "terminalCursor.background": palette.cursorText, "terminal.selectionBackground": selected,
+  };
+  ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"].forEach((name, index) => {
+    colors[`terminal.ansi${name}`] = palette.ansi[index];
+    colors[`terminal.ansiBright${name}`] = palette.ansi[index + 8];
+  });
+  const token = (scope, colour, fontStyle) => ({ scope, settings: fontStyle === undefined ? { foreground: colour } : { foreground: colour, fontStyle } });
+  return fastfetchMark + "\n" + JSON.stringify({
+    name: `Pentad ${palette.appearance === "light" ? "Light" : "Dark"}`,
+    type: palette.appearance,
+    semanticHighlighting: true,
+    colors,
+    tokenColors: [
+      token(["comment", "punctuation.definition.comment"], muted, "italic"),
+      token(["string", "constant.other.symbol", "markup.inline.raw"], green),
+      token(["constant.character.escape", "string.regexp"], cyan),
+      token(["constant.numeric", "constant.language", "constant.other", "support.constant"], yellow),
+      token(["keyword", "storage", "keyword.control", "variable.language"], accent),
+      token(["keyword.operator", "punctuation"], muted),
+      token(["entity.name.function", "support.function", "meta.function-call.generic"], blue),
+      token(["entity.name.type", "entity.name.class", "support.type", "support.class", "entity.other.inherited-class"], cyan),
+      token(["entity.name.tag"], accent),
+      token(["entity.other.attribute-name", "entity.name.decorator", "meta.decorator"], magenta),
+      token(["variable", "variable.parameter", "meta.object-literal.key", "support.type.property-name"], foreground),
+      token(["markup.heading", "entity.name.section"], accent, "bold"),
+      token(["markup.bold"], foreground, "bold"),
+      token(["markup.italic"], foreground, "italic"),
+      token(["markup.underline.link"], blue, "underline"),
+      token(["markup.inserted"], green), token(["markup.deleted"], red), token(["markup.changed"], yellow),
+      token(["invalid"], red),
+    ],
+  }) + "\n";
+}
+
+export const cssMark = "/* " + generatedMark.slice(2) + " */";
+
+// What each colour paints. Firefox renames these variables now and then, so a role lists the names of older
+// and newer versions; one that a version does not know does nothing.
+const firefoxRoles = [
+  ["raised", ["--lwt-accent-color", "--toolbox-bgcolor", "--toolbox-bgcolor-inactive", "--toolbox-background-color", "--toolbox-background-color-inactive"]],
+  ["foreground", ["--lwt-text-color", "--toolbox-textcolor", "--toolbox-text-color"]],
+  ["muted", ["--toolbox-textcolor-inactive", "--toolbox-text-color-inactive"]],
+  ["background", ["--toolbar-bgcolor", "--toolbar-background-color"]],
+  ["foreground", ["--toolbar-color", "--toolbar-text-color", "--toolbarbutton-icon-fill"]],
+  ["selectionBackground", ["--toolbar-field-background-color", "--urlbar-background-color"]],
+  ["raised", ["--toolbar-field-focus-background-color", "--toolbar-field-background-color-focus", "--urlbar-background-color-focus"]],
+  ["foreground", ["--toolbar-field-color", "--toolbar-field-text-color", "--toolbar-field-focus-color", "--toolbar-field-text-color-focus"]],
+  ["selectionBackground", ["--tab-selected-bgcolor", "--tab-background-color-selected"]],
+  ["foreground", ["--tab-selected-textcolor", "--tab-text-color-selected"]],
+  ["raised", ["--arrowpanel-background", "--panel-background-color"]],
+  ["foreground", ["--arrowpanel-color", "--panel-text-color"]],
+  ["border", ["--arrowpanel-border-color", "--panel-border-color", "--chrome-content-separator-color"]],
+  ["selectionBackground", ["--urlbarView-highlight-background", "--urlbarview-background-color-selected"]],
+  ["foreground", ["--urlbarView-highlight-color", "--urlbarview-text-color-selected"]],
+  ["raised", ["--sidebar-background-color"]],
+  ["foreground", ["--sidebar-text-color"]],
+  ["accent", ["--color-accent-primary", "--focus-outline-color", "--tab-loading-fill"]],
+];
+
+// Firefox's own interface (tabs, address bar, menus) through the variables its themes use. Both variants
+// sit in one file; Firefox picks by the desktop's light or dark setting. Pages are left alone.
+export function firefoxStyle(palettes) {
+  const variant = palette => [
+    `@media (prefers-color-scheme: ${palette.appearance}) {`,
+    "  :root {",
+    ...firefoxRoles.map(([role, names]) => names.map(name => `    ${name}: ${palette[role]} !important;`).join("\n")),
+    "  }",
+    "}",
+  ];
+  return [cssMark,
+    "/* Pentad's colours for Firefox's own interface, light or dark like the desktop. To use it with your own",
+    "   userChrome.css, add @import \"pentad.css\"; as its first line. */",
+    ...variant(palettes.dark), ...variant(palettes.light)].join("\n") + "\n";
+}
+
 // What the helper writes, as one JSON-ready object: kitty's three automatic theme files, the fish theme,
-// the prompt, fastfetch, and the btop, lazygit and yazi themes.
+// the prompt, fastfetch, the btop, lazygit, yazi, foot, Alacritty, Ghostty, VS Code and Firefox themes.
 // kitty takes the no-preference file whenever nothing tells it the desktop's color scheme, as on a
 // Hyprland without the Settings portal, and GNOME reports its light style that way too: it carries the
 // appearance Pentad has now, so it changes at every switch.
@@ -431,5 +657,10 @@ export function terminalThemeFiles(themeDocument, appearance) {
     btop: btopTheme(palettes[current]),
     lazygit: lazygitConfig(palettes, current),
     yazi: { dark: yaziFlavor(palettes.dark), light: yaziFlavor(palettes.light) },
+    foot: { theme: footTheme(palettes, current), appearance: current },
+    alacritty: alacrittyTheme(palettes[current]),
+    ghostty: { dark: ghosttyTheme(palettes.dark), light: ghosttyTheme(palettes.light) },
+    vscode: { dark: vscodeTheme(palettes.dark), light: vscodeTheme(palettes.light) },
+    firefox: firefoxStyle(palettes),
   };
 }
