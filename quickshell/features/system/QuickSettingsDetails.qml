@@ -345,11 +345,20 @@ Item {
                     active: root.section === "audio-output" || root.section === "audio-input"
                     visible: active
                     sourceComponent: Component {
-                        AudioControls {
-                            services: root.services
-                            compact: true
-                            detailsExpanded: true
-                            deviceSection: root.section
+                        Column {
+                            spacing: Metrics.space5
+                            AudioControls {
+                                width: parent.width
+                                services: root.services
+                                compact: true
+                                detailsExpanded: true
+                                deviceSection: root.section
+                            }
+                            SignalPath {
+                                width: parent.width
+                                services: root.services
+                                live: root.presented && root.section === "audio-output"
+                            }
                         }
                     }
                 }

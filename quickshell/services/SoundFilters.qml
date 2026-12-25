@@ -49,6 +49,10 @@ QtObject {
         if (writable)
             edit(Rules.withProfile(document, kind, change));
     }
+    function setQuality(change) {
+        if (writable)
+            edit(Rules.withQuality(document, change));
+    }
     function edit(next) {
         saveError = "";
         edited = next;

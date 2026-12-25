@@ -4,3 +4,4 @@ LyricsView 1.0 LyricsView.qml
 WaveSeek 1.0 WaveSeek.qml
 AudioWave 1.0 AudioWave.qml
 MediaButton 1.0 MediaButton.qml
+SoundFormat 1.0 SoundFormat.qml

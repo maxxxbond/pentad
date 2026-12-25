@@ -31,7 +31,7 @@ process runs.
   package is missing is skipped and the rest of the chain works. PipeWire's own `noisegate` is not used:
   in PipeWire 1.6.12 as built by Nix it never opened.
 - **Document.** `~/.config/pentad/sound.json`: `mic` and `outputs` (by PipeWire node name), each
-  `{ on, modules }`, and `profiles`. A bad value falls back to its default alone. Backups carry it.
+  `{ on, modules }`, `profiles` and `quality`. A bad value falls back to its default alone. Backups carry it.
 - **Headphone presets.** `assets/sound/headphones.tsv` is made by
   `scripts/generate-headphone-presets.py`; see [AutoEq](../third-party/autoeq.md). The search reads the
   file in the helper, so the shell never holds it.
@@ -53,6 +53,27 @@ a part left at "Do not change" stays as it is. `logic/sound-profiles.mjs` decide
   it. Headphone correction and the other filters stay on; on an output whose filters are off only the
   equalizer plays.
 
+## What reaches the device
+
+`services/SoundPath.qml` with `logic/signal-path.mjs`; the facts come from one `pw-dump` in
+`tools/pentad_sound.py path`, read every 3 seconds while a view holds the service.
+
+- **Signal path.** The control center's sound page lists the steps from each player to its device, with a
+  warning where quality drops: a converted sample rate, fewer bits, Bluetooth. It only reads. Filters, the
+  volume and other sounds are named without a warning, as they are the person's own choice. When an end is
+  unknown, or another program's virtual device is in between, it says that it does not know. It cannot
+  see what a player did before, such as decoding a lossy stream.
+- **Follow the sample rate.** Sets PipeWire's `clock.allowed-rates` through its settings metadata, and again
+  after PipeWire restarts. The rates from before are kept in `sound.json` and put back when it is switched
+  off. PipeWire changes the rate when a sound starts, and only while nothing else plays: a track that already
+  plays keeps the old one until it is paused or restarted. The island's player shows the device's
+  format beside the time while this is on.
+- **A device for music.** Music apps (`logic/sound-mix.mjs`) are sent to the chosen device and everything
+  else away from it. The default output moves to another device once, when the mode starts or the device
+  connects; a stream or default the person moves later stays. "None" makes the device the default again if
+  it was before. A player in a browser does not count as a music app.
+
 Preview edits a sample and runs nothing; safe mode runs no filters.
 
-Tests: `tests/quickshell/sound-filters.test.mjs`, `tests/quickshell/sound-profiles.test.mjs`, `tests/tools/test_pentad_sound.py`.
+Tests: `tests/quickshell/sound-filters.test.mjs`, `tests/quickshell/sound-profiles.test.mjs`,
+`tests/quickshell/signal-path.test.mjs`, `tests/tools/test_pentad_sound.py`.

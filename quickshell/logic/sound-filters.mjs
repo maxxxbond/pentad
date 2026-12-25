@@ -4,6 +4,7 @@
 // runs the chains through tools/pentad_sound.py. Qt-free.
 
 import { parseProfiles, profileDefaults } from './sound-profiles.mjs';
+import { parseQuality, qualityDefaults } from './signal-path.mjs';
 
 export const NODE_PREFIX = 'pentad.fx.';
 export const MIC_CHAIN = 'mic';
@@ -77,7 +78,7 @@ export const toLinear = db => Math.pow(10, db / 20);
 
 // ---- The document ----
 
-export const filterDefaults = Object.freeze({ schemaVersion: 1, mic: Object.freeze({ on: false, modules: Object.freeze([]) }), outputs: Object.freeze({}), profiles: profileDefaults });
+export const filterDefaults = Object.freeze({ schemaVersion: 1, mic: Object.freeze({ on: false, modules: Object.freeze([]) }), outputs: Object.freeze({}), profiles: profileDefaults, quality: qualityDefaults });
 
 function parseBands(value) {
   if (!Array.isArray(value)) return [];
@@ -151,7 +152,7 @@ export function parseSound(input) {
     outputs[name] = Object.assign(parseChain(source.outputs[name], 'output'), { label: line(source.outputs[name] && source.outputs[name].label) });
   }
   return Object.assign({}, source, { schemaVersion: 1, mic: parseChain(source.mic, 'mic'), outputs,
-    profiles: parseProfiles(source.profiles, eqPresets.map(preset => preset.id)) });
+    profiles: parseProfiles(source.profiles, eqPresets.map(preset => preset.id)), quality: parseQuality(source.quality) });
 }
 
 export function validDevice(name) {
@@ -183,6 +184,11 @@ export function withProfile(document, kind, change) {
   const profiles = (document && document.profiles) || profileDefaults;
   return parseSound(Object.assign({}, document, { profiles: Object.assign({}, profiles,
     kind ? { [kind]: Object.assign({}, profiles[kind], change) } : change) }));
+}
+
+// A change to the sample rate setting or the music output (logic/signal-path.mjs).
+export function withQuality(document, change) {
+  return parseSound(Object.assign({}, document, { quality: Object.assign({}, (document && document.quality) || qualityDefaults, change) }));
 }
 
 // The document as it plays while a profile brings its own equalizer to one output: the saved chain

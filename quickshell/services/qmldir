@@ -76,6 +76,7 @@ Phone 1.0 Phone.qml
 Firewall 1.0 Firewall.qml
 SoundFilters 1.0 SoundFilters.qml
 SoundProfiles 1.0 SoundProfiles.qml
+SoundPath 1.0 SoundPath.qml
 Zram 1.0 Zram.qml
 Updates 1.0 Updates.qml
 BatteryCare 1.0 BatteryCare.qml

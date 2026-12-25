@@ -6,6 +6,8 @@
   plugins     {"operation": "plugins"}
   run         {"operation": "run", "name": "mic", "config": {...}}
   listen      {"operation": "listen"}
+  path        {"operation": "path"}
+  follow      {"operation": "follow", "on": true, "before": [48000]}
 
 One JSON request line on stdin. Every operation but `run` and
 `listen` prints one JSON reply line.
@@ -20,6 +22,9 @@ process that runs it, so the shell owns one process per chain and stopping it re
 The kernel stops it too when the shell dies, and sound then goes straight to the device again.
 Nothing under ~/.config/pipewire is read or written. `listen` becomes `pw-loopback` in the same way: it
 plays the default microphone, filters included, on the default output.
+
+`path` reads what plays now, in which format, and what reaches the device. `follow` lets PipeWire run
+at the sample rate of what plays, through its settings metadata, or puts the rates in `before` back.
 """
 
 from __future__ import annotations
@@ -41,6 +46,9 @@ PRESETS = ('assets', 'sound', 'headphones.tsv')
 MAX_CONFIG = 256 * 1024
 MAX_CONTROLS = 24
 SCAN_TIMEOUT = 5
+
+# The sample rates music comes in.
+RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 
 # ladspa.h
 PORT_INPUT, PORT_OUTPUT, PORT_CONTROL, PORT_AUDIO = 1, 2, 4, 8
@@ -314,6 +322,111 @@ def run(request):
     os.execve(program, [program, '-c', path], environ)
 
 
+def dump():
+    """PipeWire's objects from one pw-dump, or None when it does not answer."""
+    program = shutil.which('pw-dump')
+    if not program:
+        return None
+    try:
+        reply = subprocess.run([program], capture_output=True, text=True, timeout=5, check=False)
+        found = json.loads(reply.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return [item for item in found if isinstance(item, dict)] if isinstance(found, list) else None
+
+
+def node_format(info):
+    """[rate, bits, channels] a node runs at; bits is 0 for float and unknown samples."""
+    found = ((info.get('params') or {}).get('Format') or [None])[0]
+    if not isinstance(found, dict) or not isinstance(found.get('rate'), int):
+        return [0, 0, 0]
+    bits = re.match(r'[SU](\d+)', str(found.get('format', '')))
+    return [found['rate'], int(bits.group(1)) if bits else 0, int(found.get('channels') or 0)]
+
+
+def turned_down(info):
+    """Whether PipeWire itself scales the samples of a node, unlike a volume the device applies."""
+    found = ((info.get('params') or {}).get('Props') or [None])[0]
+    volumes = found.get('softVolumes') if isinstance(found, dict) else None
+    return any(abs(value - 1) > 0.0001 for value in volumes or [] if isinstance(value, (int, float)))
+
+
+def sound_path():
+    """Every sound playing now with the format it starts in, and the device it ends at."""
+    objects = dump()
+    if objects is None:
+        return {'ok': False, 'reason': 'unavailable'}
+    nodes, links = {}, {}
+    for item in objects:
+        info = item.get('info') or {}
+        if str(item.get('type', '')).endswith(':Node'):
+            nodes[item.get('id')] = info
+        elif str(item.get('type', '')).endswith(':Link'):
+            links.setdefault(info.get('output-node-id'), []).append(info.get('input-node-id'))
+    names = {(info.get('props') or {}).get('node.name'): key for key, info in nodes.items()}
+
+    def is_output(key):
+        kind = str(((nodes.get(key) or {}).get('props') or {}).get('media.class', ''))
+        return kind.startswith(('Audio/Sink', 'Audio/Duplex'))
+
+    paths = []
+    for key, info in nodes.items():
+        props = info.get('props') or {}
+        name = str(props.get('node.name', ''))
+        if props.get('media.class') != 'Stream/Output/Audio' or info.get('state') != 'running' or name.startswith('pentad.fx.'):
+            continue
+        targets = links.get(key, [])
+        # A filter chain takes the sound in at one node and hands it on at its ".stream".
+        fx = next((((nodes.get(target) or {}).get('props') or {}).get('node.name', '') for target in targets
+                   if str(((nodes.get(target) or {}).get('props') or {}).get('node.name', '')).startswith('pentad.fx.')), '')
+        if fx:
+            targets = links.get(names.get(fx + '.stream'), [])
+        target = next((item for item in targets if is_output(item)), None)
+        if target is None:
+            continue
+        sink, device = nodes[target], nodes[target].get('props') or {}
+        paths.append({
+            'app': str(props.get('application.name') or name)[:200], 'binary': str(props.get('application.process.binary', ''))[:200],
+            'role': str(props.get('media.role', ''))[:40], 'format': node_format(info), 'filtered': bool(fx),
+            'volume': turned_down(info) or turned_down(sink),
+            'device': {'name': str(device.get('node.name', ''))[:300], 'format': node_format(sink),
+                       'label': str(device.get('node.description') or device.get('node.nick') or device.get('node.name', ''))[:200],
+                       'codec': str(device.get('api.bluez5.codec', ''))[:40], 'bluetooth': device.get('device.api') == 'bluez5',
+                       'virtual': device.get('node.virtual') in (True, 'true')}})
+    return {'ok': True, 'paths': paths[:32]}
+
+
+def setting(objects, key):
+    for item in objects:
+        if (item.get('props') or {}).get('metadata.name') == 'settings':
+            for entry in item.get('metadata') or []:
+                if entry.get('key') == key:
+                    return entry.get('value')
+    return None
+
+
+def follow(on, before):
+    """Let PipeWire run at the rate of what plays, or go back to `before`. Lasts until PipeWire restarts."""
+    objects, program = dump(), shutil.which('pw-metadata')
+    if objects is None or not program:
+        return {'ok': False, 'reason': 'unavailable'}
+    allowed = [int(rate) for rate in re.findall(r'\d+', str(setting(objects, 'clock.allowed-rates') or ''))]
+    rate = setting(objects, 'clock.rate')
+    own = [int(rate)] if isinstance(rate, int) or str(rate).isdigit() else [48000]
+    before = [value for value in before if isinstance(value, int) and 8000 <= value <= 768000][:32]
+    if on:
+        # A remembered list stays: after a restart of the shell the list in force is Pentad's.
+        wanted, saved = sorted(set(allowed) | set(RATES)), before or allowed or own
+    else:
+        wanted, saved = before or own, []
+    if wanted != allowed:
+        done = subprocess.run([program, '-n', 'settings', '0', 'clock.allowed-rates', '[ ' + ' '.join(map(str, wanted)) + ' ]'],
+                              capture_output=True, timeout=5, check=False)
+        if done.returncode != 0:
+            return {'ok': False, 'reason': 'io'}
+    return {'ok': True, 'before': saved, 'rates': wanted}
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == '--scan':
         scan(sys.argv[2:])
@@ -331,11 +444,16 @@ def main():
             reply = run(request)
         elif operation == 'listen':
             reply = listen()
+        elif operation == 'path':
+            reply = sound_path()
+        elif operation == 'follow':
+            before = request.get('before')
+            reply = follow(request['on'] is True, before if isinstance(before, list) else [])
         else:
             reply = {'ok': False, 'reason': 'unsupported'}
     except (ValueError, KeyError, TypeError):
         reply = {'ok': False, 'reason': 'invalid'}
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         reply = {'ok': False, 'reason': 'io'}
     print(json.dumps(reply), flush=True)
     if not reply.get('ok'):

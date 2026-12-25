@@ -56,6 +56,7 @@ SettingsGameProfiles 1.0 SettingsGameProfiles.qml
 SettingsDragMotion 1.0 SettingsDragMotion.qml
 SettingsFirewallPanel 1.0 SettingsFirewallPanel.qml
 SettingsSoundFilters 1.0 SettingsSoundFilters.qml
+SettingsSoundQuality 1.0 SettingsSoundQuality.qml
 SettingsSoundProfiles 1.0 SettingsSoundProfiles.qml
 SettingsProfileCard 1.0 SettingsProfileCard.qml
 SettingsFilterCard 1.0 SettingsFilterCard.qml

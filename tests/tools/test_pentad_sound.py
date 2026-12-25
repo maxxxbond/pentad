@@ -82,6 +82,49 @@ class SoundHelperTest(unittest.TestCase):
         reply = ask({'operation': 'run', 'name': 'mic', 'config': {}}, **self.env(PATH=str(self.root / 'empty')))
         self.assertEqual(reply['reason'], 'missing-pipewire')
 
+    def graph(self, filtered=False):
+        """What pw-dump prints for one player on one device, through a filter chain or straight."""
+        node = lambda key, state, props, rate, form: {'id': key, 'type': 'PipeWire:Interface:Node', 'info': {
+            'state': state, 'props': props, 'params': {'Format': [{'mediaSubtype': 'raw', 'format': form, 'rate': rate, 'channels': 2}],
+                                                       'Props': [{'softVolumes': [1.0, 1.0]}]}}}
+        link = lambda key, source, target: {'id': key, 'type': 'PipeWire:Interface:Link', 'info': {
+            'output-node-id': source, 'input-node-id': target}}
+        objects = [node(10, 'running', {'node.name': 'dac', 'node.description': 'DAC', 'media.class': 'Audio/Sink'}, 48000, 'S16LE'),
+                   node(20, 'running', {'node.name': 'player', 'application.name': 'Player', 'media.class': 'Stream/Output/Audio'}, 96000, 'S24LE'),
+                   node(21, 'idle', {'node.name': 'quiet', 'media.class': 'Stream/Output/Audio'}, 44100, 'F32LE')]
+        if filtered:
+            objects += [node(30, 'running', {'node.name': 'pentad.fx.out-1', 'media.class': 'Audio/Sink'}, 48000, 'F32P'),
+                        node(31, 'running', {'node.name': 'pentad.fx.out-1.stream', 'media.class': 'Stream/Output/Audio'}, 48000, 'F32P'),
+                        link(40, 20, 30), link(41, 31, 10)]
+        else:
+            objects.append(link(40, 20, 10))
+        objects.append({'id': 50, 'type': 'PipeWire:Interface:Metadata', 'props': {'metadata.name': 'settings'}, 'metadata': [
+            {'subject': 0, 'key': 'clock.rate', 'value': 48000}, {'subject': 0, 'key': 'clock.allowed-rates', 'value': '[ 48000 ]'}]})
+        (self.root / 'graph.json').write_text(json.dumps(objects))
+        self.program('pw-dump', f'cat "{self.root}/graph.json"\n')
+
+    def test_a_path_leads_through_the_filters_to_the_device(self):
+        for filtered in (False, True):
+            self.graph(filtered)
+            paths = ask({'operation': 'path'}, **self.env())['paths']
+            self.assertEqual([(path['app'], path['format'], path['filtered'], path['device']['name'], path['device']['format']) for path in paths],
+                             [('Player', [96000, 24, 2], filtered, 'dac', [48000, 16, 2])])
+
+    def test_a_path_without_pipewire_is_unavailable(self):
+        self.program('pw-dump', 'echo "can not connect" >&2; exit 1\n')
+        self.assertEqual(ask({'operation': 'path'}, **self.env()), {'ok': False, 'reason': 'unavailable'})
+
+    def test_following_the_rate_remembers_what_was_allowed(self):
+        self.graph()
+        self.program('pw-metadata', f'printf "%s " "$@" >> "{self.root}/calls"; echo >> "{self.root}/calls"\n')
+        on = ask({'operation': 'follow', 'on': True, 'before': []}, **self.env())
+        self.assertEqual((on['ok'], on['before'], on['rates'][-1]), (True, [48000], 192000))
+        again = ask({'operation': 'follow', 'on': True, 'before': [44100, 48000]}, **self.env())
+        self.assertEqual(again['before'], [44100, 48000])
+        off = ask({'operation': 'follow', 'on': False, 'before': [44100, 48000]}, **self.env())
+        self.assertEqual((off['before'], off['rates']), ([], [44100, 48000]))
+        self.assertEqual((self.root / 'calls').read_text().splitlines()[-1].strip(), '-n settings 0 clock.allowed-rates [ 44100 48000 ]')
+
     def test_a_broken_library_does_not_stop_the_scan(self):
         (self.root / 'ladspa').mkdir()
         (self.root / 'ladspa' / 'broken.so').write_text('not a library')

@@ -338,6 +338,7 @@ SettingsRow {
                 : field.item.panel === "zram" ? zramComponent
                 : String(field.item.panel).indexOf("sound-filters-") === 0 ? soundFiltersComponent
                 : field.item.panel === "sound-profiles" ? soundProfilesComponent
+                : field.item.panel === "sound-quality" ? soundQualityComponent
                 : field.item.panel === "gamepad" ? gamepadComponent
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
@@ -455,6 +456,10 @@ SettingsRow {
             side: String(field.item.panel).slice("sound-filters-".length)
             headerSlot: field.headerSlot
         }
+    }
+    Component {
+        id: soundQualityComponent
+        SettingsSoundQuality { services: field.services }
     }
     Component {
         id: soundProfilesComponent

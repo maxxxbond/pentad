@@ -288,6 +288,10 @@ export const pages = [
       { tab: 'devices', id: 'apps', label: 'Apps', items: [
         { key: 'mixerPanel', kind: 'text', control: 'panel', panel: 'mixer', label: 'App volume' },
       ] },
+      { tab: 'devices', id: 'sound-quality', label: 'Music quality', items: [
+        { key: 'soundQualityPanel', kind: 'text', control: 'panel', panel: 'sound-quality', label: 'Music quality',
+          keywords: ['bit-perfect', 'sample rate', 'hi-res', 'lossless', 'flac', 'dac', 'exclusive', 'khz', 'resampling', 'music'] },
+      ] },
       { tab: 'devices', id: 'idle-player', label: 'Player', items: [
         toggle('idlePlayer', 'interface', 'idlePlayer', 'Player when nothing plays', true, {
           keywords: ['music', 'player', 'spotify', 'youtube music', 'island', 'panel'],
