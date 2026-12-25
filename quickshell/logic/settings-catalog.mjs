@@ -404,6 +404,10 @@ export const pages = [
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
       { tab: 'layout', id: 'size', half: true, label: 'Look', items: [
+        { key: 'barEdge', kind: 'select', control: 'segmented', document: 'layout', path: 'barEdge', default: 'top',
+          label: 'Position', keywords: ['edge', 'side', 'top', 'bottom', 'left', 'right', 'vertical', 'move the bar', 'dock'],
+          options: [opt('top', 'Top'), opt('bottom', 'Bottom'), opt('left', 'Left side'), opt('right', 'Right side')],
+          help: 'On the left and right the bar is a column: icons stand under each other, and the window title is left out.' },
         toggle('barTransparent', 'layout', 'barTransparent', 'Transparent background', false, {
           keywords: ['transparent', 'transparency', 'see-through', 'wallpaper', 'floating', 'capsules', 'background'],
           help: 'The wallpaper shows to the top edge and each part of the bar keeps its own capsule. Menus open as separate cards just under the bar.' }),

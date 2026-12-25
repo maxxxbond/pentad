@@ -15,6 +15,8 @@ Item {
     required property var services
     property string outputId: ""
     property string mode: "soft"
+    // On a side bar the icons stand under each other.
+    property bool vertical: false
 
     readonly property string iconMode: TrayLogic.trayIconMode(mode)
     readonly property bool blocked: actionsBlocked()
@@ -134,8 +136,12 @@ Item {
     onPartsChanged: if (parts.drawer.length === 0 && drawer.opened) closeDrawer()
     onBlockedChanged: if (blocked) closeDrawer()
 
-    Row {
+    Grid {
         id: row
+        rows: root.vertical ? -1 : 1
+        columns: root.vertical ? 1 : -1
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
         spacing: Metrics.statusGap
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
@@ -175,7 +181,7 @@ Item {
             }
             PentadChevron {
                 anchors.centerIn: parent
-                direction: root.drawerOpen ? "up" : "down"
+                direction: root.drawerOpen === BarPlace.top ? "up" : "down"
                 engaged: arrowPointer.containsMouse || root.drawerOpen || arrow.activeFocus
                 color: Theme.tokens.textStrong
                 opticallyCentred: true

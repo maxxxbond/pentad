@@ -9,8 +9,14 @@ import "../../logic/control-model.mjs" as Controls
 // Control center tiles pinned to the bar (layout.barTiles, pinned from a tile's right-click menu). Each
 // is a round button drawn like the bar's tool toggles: a faint glyph when off, a tonal accent disc with
 // an accent glyph when on. A press does what the tile does in the control center.
-Row {
+Grid {
     id: root
+    // On a side bar the tiles stand under each other.
+    property bool vertical: false
+    rows: vertical ? -1 : 1
+    columns: vertical ? 1 : -1
+    horizontalItemAlignment: Grid.AlignHCenter
+    verticalItemAlignment: Grid.AlignVCenter
     required property var services
     // A tile that only opens its details (Energy) asks for the control center instead.
     signal detailsRequested()
@@ -19,7 +25,7 @@ Row {
     readonly property var pinned: BarTilesLogic.parseBarTiles(layout.barTiles)
     readonly property var entries: pinned.map(function(key) { return tileModel.tile(key); }).filter(Boolean)
     visible: entries.length > 0
-    height: Metrics.panelControl
+    height: vertical ? implicitHeight : Metrics.panelControl
 
     function text(source, args) { return typeof services.text === "function" ? services.text(source, args) : source; }
 
@@ -61,7 +67,6 @@ Row {
             objectName: "bar-tile-" + modelData.key
             width: 24
             height: 24
-            anchors.verticalCenter: parent.verticalCenter
             opacity: modelData.available === true ? 1 : Metrics.stateDisabled
             readonly property bool toggle: !!Controls.controlDefinition(key)?.capabilities?.toggle
             Accessible.role: toggle ? Accessible.CheckBox : Accessible.Button

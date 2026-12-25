@@ -7,6 +7,7 @@ import QtQuick.Window
 import qs.theme
 import "../logic/attached-popover.mjs" as PopoverGeometry
 import "../logic/bar-attachment.mjs" as BarAttachment
+import "../logic/bar-edge.mjs" as BarEdge
 import "../logic/continuous-corners.mjs" as CornerGeometry
 
 Item {
@@ -24,10 +25,12 @@ Item {
     readonly property Item decoratedBar: placement === "right" ? null : attachedBar
     // A filled strip keeps its wide shoulders, including when keyboard focus or karaoke
     // temporarily fills a transparent bar. Without a strip, use a small join on the visible plate.
-    readonly property bool detached: !!decoratedBar && (decoratedBar.capsuleMode === true
+    // Off the top edge (BarPlace) a bar menu is always a free card beside the bar.
+    readonly property bool besideBar: !!decoratedBar && !BarPlace.top
+    readonly property bool detached: !!decoratedBar && (besideBar || decoratedBar.capsuleMode === true
         || (decoratedBar.capsuleMode === undefined && decoratedBar.transparent === true))
     readonly property real detachedGap: Metrics.space2
-    readonly property var capsuleAttachment: opened && detached && typeof decoratedBar.attachmentFor === "function"
+    readonly property var capsuleAttachment: opened && detached && !besideBar && typeof decoratedBar.attachmentFor === "function"
         ? decoratedBar.attachmentFor(anchorItem) : null
     property color fill: Theme.tokens.surface
     property var manager: null
@@ -216,12 +219,13 @@ Item {
         anchors { top: true; left: true }
         // A card keeps shadow room above it too, so it is placed from the screen's top edge and
         // its room may reach up over the bar.
-        exclusionMode: root.detached ? ExclusionMode.Ignore : ExclusionMode.Normal
+        exclusionMode: root.detached || !BarPlace.top ? ExclusionMode.Ignore : ExclusionMode.Normal
         WlrLayershell.namespace: "pentad-attached-popover"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.grabFocus ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         readonly property var sourceScreen: screen
         readonly property real topReservation: {
+            if (!BarPlace.top) return 0;
             if (pointerIntent.parentIntent) return pointerIntent.parentIntent.topReservation;
             const barWindow = root.attachedBar ? root.attachedBar.QsWindow.window
                 : root.ownerWindow && root.ownerWindow.barWindow ? root.ownerWindow.barWindow
@@ -255,6 +259,7 @@ Item {
             : Math.max(56, root.contentHeight + 48)
         readonly property real surfaceImplicitHeight: Math.min(preferredHeight, sourceScreen
             ? sidePlacement ? sourceScreen.height
+                : root.besideBar ? Math.max(1, sourceScreen.height - BarPlace.insets.top - BarPlace.insets.bottom - 2 * root.detachedGap)
                 : Math.max(1, sourceScreen.y + sourceScreen.height - seamY - (root.detached ? 2 * root.detachedGap : 0))
             : 1080)
         implicitHeight: surfaceImplicitHeight + topRoom + shadowRoom
@@ -301,7 +306,15 @@ Item {
         }
         readonly property var placementAnchor: capsulePoint && root.placement !== "below-start"
             ? Qt.rect(capsulePoint.centerX, anchorRect.y, 0, anchorRect.height) : anchorRect
-        readonly property var placementRect: PopoverGeometry.popoverPlacement(placementAnchor,
+        // Beside a bar on another edge: in line with the trigger, on the bar's inner side.
+        readonly property var besideRect: {
+            if (!root.besideBar || !sourceScreen) return null;
+            const card = BarEdge.cardBeside(BarPlace.edge, BarPlace.size,
+                { x: anchorRect.x - sourceScreen.x, y: anchorRect.y - sourceScreen.y, width: anchorRect.width, height: anchorRect.height },
+                { width: surfaceImplicitWidth, height: surfaceImplicitHeight }, sourceScreen, root.detachedGap);
+            return { x: card.x + sourceScreen.x, y: card.y + sourceScreen.y, width: card.width, height: card.height };
+        }
+        readonly property var placementRect: besideRect || PopoverGeometry.popoverPlacement(placementAnchor,
             { x: (sourceScreen ? sourceScreen.x : 0) + edgeGap, y: sourceScreen ? sourceScreen.y : 0,
                 width: availableBarWidth - 2 * edgeGap, height: sourceScreen ? sourceScreen.height : 1080 },
             surfaceImplicitWidth, surfaceImplicitHeight, root.placement, seamY + (capsulePoint ? 0 : edgeGap))

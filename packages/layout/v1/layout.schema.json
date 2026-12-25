@@ -15,6 +15,7 @@
     "showDeviceBattery": { "type": "boolean" },
     "barAutoHide": { "type": "boolean" },
     "barTransparent": { "type": "boolean" },
+    "barEdge": { "enum": ["top", "bottom", "left", "right"] },
     "clockLayout": { "enum": ["stacked", "emphasis", "inline"] },
     "clockSize": { "type": "integer", "minimum": 14, "maximum": 22 },
     "clockFormat": { "enum": ["24h", "12h"] },

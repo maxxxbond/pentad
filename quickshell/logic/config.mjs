@@ -7,6 +7,7 @@ import { screenshotDefaults, parseScreenshotSettings } from './screenshot-settin
 import { parseEmojiPreferences, parseSpotlightOptions, spotlightOptionDefaults } from './spotlight-providers.mjs';
 import { barToolsDefaults, parseBarTools } from './bar-tools.mjs';
 import { parseBarTiles } from './bar-tiles.mjs';
+import { edges as barEdges } from './bar-edge.mjs';
 import { parseTrayHidden } from './tray.mjs';
 import { wallpaperDefaults, parseWallpaper } from './wallpaper.mjs';
 import { defaultQuickMenu, validateMenuLayout, supportsTemplate, builtinDefinitions } from './control-model.mjs';
@@ -76,7 +77,7 @@ export const defaults = {
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [], trayHidden: [],
-    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false, barTransparent: false },
+    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false, barTransparent: false, barEdge: 'top' },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
@@ -171,6 +172,7 @@ export function parseDocument(name, text) {
         throw new Error('Invalid layout version or bar height');
       for (const key of ['showActiveTitle', 'showWorkspaces', 'showSeconds', 'showBatteryPercent', 'showDeviceBattery', 'barAutoHide', 'barTransparent'])
         if (typeof value[key] !== 'boolean') throw new Error('Invalid layout toggle');
+      if (!barEdges.includes(value.barEdge)) throw new Error('Invalid bar edge');
       if (!['stacked', 'emphasis', 'inline'].includes(value.clockLayout)) throw new Error('Invalid clock layout');
       if (!Number.isInteger(value.clockSize) || value.clockSize < 14 || value.clockSize > 22) throw new Error('Invalid clock size');
       if (!['24h', '12h'].includes(value.clockFormat)) throw new Error('Invalid clock format');

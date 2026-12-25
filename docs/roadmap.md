@@ -56,12 +56,11 @@ Everything that exists works on real machines, starts fast, uses less memory and
 
 ## 0.5 — Your desktop
 
+In `main` already: picture in picture for any window, the bar on any screen edge, and Pentad's colours in more apps.
+
 - [Quick Look: preview a file with Space](https://github.com/maxxxbond/pentad/issues/81) **M**
 - [Modes: Work, Play, Study](https://github.com/maxxxbond/pentad/issues/82) **M**
-- [Picture in picture for any window](https://github.com/maxxxbond/pentad/issues/83) **M**
 - [Text snippets](https://github.com/maxxxbond/pentad/issues/84) **M**
-- [Bar on any screen edge](https://github.com/maxxxbond/pentad/issues/85) **M**
-- [App theming: more apps](https://github.com/maxxxbond/pentad/issues/86) **S** ⭐
 
 **Sound**
 

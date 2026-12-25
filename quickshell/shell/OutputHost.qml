@@ -3,6 +3,8 @@ import QtQuick
 import QtQml
 import Quickshell
 import "../services"
+import qs.theme
+import '../logic/bar-edge.mjs' as BarEdge
 import '../logic/menu-prebuild.mjs' as MenuPrebuild
 
 QtObject {
@@ -30,10 +32,32 @@ QtObject {
             onMenuPrebuildDueChanged: if (menuPrebuildDue) Qt.callLater(host.prebuildNext)
         }
     }
+    // The bar on any other edge than the top.
+    property Component edgeComponent: Component {
+        EdgeBarWindow {
+            required property var modelData
+            screen: modelData
+            services: host.services
+            menuPrebuildDelay: host.prebuildDelay
+            onMenuPrebuildDueChanged: if (menuPrebuildDue) Qt.callLater(host.prebuildNext)
+        }
+    }
+    // The layout editor draws over a bar at the top, so the bar stands there while it is open.
+    property Binding edge: Binding {
+        target: BarPlace
+        property: "edge"
+        value: host.services.settings && host.services.settings.layoutEditOpen === true ? "top"
+            : BarEdge.barEdge(host.services.config.documents.layout.barEdge)
+    }
+    property Binding barHeight: Binding {
+        target: BarPlace
+        property: "barHeight"
+        value: host.services.config.documents.layout.barHeight || 40
+    }
     property Instantiator outputWindows: Instantiator {
         model: host.outputs
         asynchronous: false
-        delegate: host.surfaceComponent
+        delegate: BarPlace.top ? host.surfaceComponent : host.edgeComponent
     }
     property Timer prebuildStagger: Timer {
         interval: host.prebuildGap

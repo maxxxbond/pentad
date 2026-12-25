@@ -1,5 +1,7 @@
 import QtQuick
 import Quickshell
+import qs.theme
+import "../logic/bar-edge.mjs" as BarEdge
 import "../logic/pip.mjs" as Pip
 
 // Live copies of windows on top of the desktop (logic/pip.mjs). shell/PipHost.qml gives each one its
@@ -25,13 +27,7 @@ QtObject {
     onAreasChanged: reconcile()
 
     function areaOf(screen) {
-        const bar = services.config.documents.layout.barHeight;
-        return {
-            x: 0,
-            y: bar,
-            width: screen.width,
-            height: screen.height - bar
-        };
+        return BarEdge.workArea(BarPlace.edge, BarPlace.size, screen);
     }
     function reconcile() {
         if (pips.length)

@@ -21,8 +21,10 @@ Item {
     // In a menu the section asks for a row or a tile; the bar keeps the capsule of discs.
     property bool menuFace: false
     property string menuSize: 'row'
+    // On a side bar the discs stand under each other without their numbers; a press opens the details.
+    property bool vertical: false
     implicitWidth: menuFace ? face.implicitWidth : capsule.width
-    implicitHeight: menuFace ? face.implicitHeight : 28
+    implicitHeight: menuFace ? face.implicitHeight : capsule.height
     function tr(source, args) {
         return typeof services.text === "function" ? services.text(source, args) : source;
     }
@@ -135,10 +137,10 @@ Item {
         id: capsule
         visible: !root.menuFace
         anchors.centerIn: parent
-        height: 28
+        height: root.vertical && row.implicitHeight ? row.implicitHeight + 2 * Metrics.space1 : 28
         // The first disc sits concentric in the capsule's end (4 px all round); the last reading
         // ends one text inset from the other end.
-        width: row.implicitWidth ? row.implicitWidth + Metrics.space1 + Metrics.space3 : height
+        width: root.vertical ? 28 : row.implicitWidth ? row.implicitWidth + Metrics.space1 + Metrics.space3 : height
         radius: Metrics.radiusPill
         color: root.detailsOpen ? details.fill : Theme.tokens.surfaceRaised
         // Keep a target for the details even while the first sample is pending.
@@ -148,13 +150,16 @@ Item {
             source: face.iconSource
             color: Theme.tokens.textMuted
         }
-        Row {
+        Grid {
             id: row
             anchors.left: parent.left
             anchors.leftMargin: Metrics.space1
             anchors.verticalCenter: parent.verticalCenter
-            height: 2 * Metrics.textCaption
-            spacing: Metrics.space2
+            height: root.vertical ? implicitHeight : 2 * Metrics.textCaption
+            rows: root.vertical ? -1 : 1
+            columns: root.vertical ? 1 : -1
+            verticalItemAlignment: Grid.AlignVCenter
+            spacing: root.vertical ? Metrics.space1 : Metrics.space2
             Repeater {
                 id: metrics
                 model: [
@@ -168,8 +173,7 @@ Item {
                     required property var modelData
                     readonly property bool isNetwork: modelData.name === "Network"
                     readonly property string labelText: isNetwork ? "" : root.metricText(modelData.name)
-                    visible: isNetwork ? root.hasNetwork : labelText !== ""
-                    anchors.verticalCenter: row.verticalCenter
+                    visible: isNetwork ? root.hasNetwork && !root.vertical : labelText !== ""
                     sourceComponent: isNetwork ? duplex : resource
                     Component {
                         id: duplex
@@ -199,6 +203,7 @@ Item {
                                 ink: Theme.tokens.textStrong
                             }
                             Text {
+                                visible: !root.vertical
                                 textFormat: Text.PlainText
                                 height: reading.height
                                 verticalAlignment: Text.AlignVCenter
