@@ -31,11 +31,28 @@ process runs.
   package is missing is skipped and the rest of the chain works. PipeWire's own `noisegate` is not used:
   in PipeWire 1.6.12 as built by Nix it never opened.
 - **Document.** `~/.config/pentad/sound.json`: `mic` and `outputs` (by PipeWire node name), each
-  `{ on, modules }`. A bad value falls back to its default alone. Backups carry it.
+  `{ on, modules }`, and `profiles`. A bad value falls back to its default alone. Backups carry it.
 - **Headphone presets.** `assets/sound/headphones.tsv` is made by
   `scripts/generate-headphone-presets.py`; see [AutoEq](../third-party/autoeq.md). The search reads the
   file in the helper, so the shell never holds it.
 
+## Profiles
+
+Settings → Sound → Profiles: Music, Games and Calls each set an output, an equalizer preset and a volume;
+a part left at "Do not change" stays as it is. `logic/sound-profiles.mjs` decides and plans,
+`services/SoundProfiles.qml` carries the plan out through `services/Audio.qml`.
+
+- **Switching.** While "Switch by itself" is on, an open game (`services/GameMode.qml`, also behind other
+  windows) starts Games, and a voice app or a browser at the microphone starts Calls. A call outweighs a
+  game. Music starts only by hand. A profile chosen by hand holds until a game or a call starts after it,
+  and returns when that ends. Changes count after 1 second, the end of a call or game after 4.
+- **Putting back.** The end returns the output and volume from before. Whatever the person changed in the
+  meantime stays. This is kept in memory only: a shell restarted during a game takes the game's sound as
+  the starting point.
+- **Equalizer.** The preset plays over the output's saved chain (`SoundFilters.overlay`) and never changes
+  it. Headphone correction and the other filters stay on; on an output whose filters are off only the
+  equalizer plays.
+
 Preview edits a sample and runs nothing; safe mode runs no filters.
 
-Tests: `tests/quickshell/sound-filters.test.mjs`, `tests/tools/test_pentad_sound.py`.
+Tests: `tests/quickshell/sound-filters.test.mjs`, `tests/quickshell/sound-profiles.test.mjs`, `tests/tools/test_pentad_sound.py`.

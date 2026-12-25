@@ -3,6 +3,8 @@
 // `sound` config document and the PipeWire filter graph a chain turns into. services/SoundFilters.qml
 // runs the chains through tools/pentad_sound.py. Qt-free.
 
+import { parseProfiles, profileDefaults } from './sound-profiles.mjs';
+
 export const NODE_PREFIX = 'pentad.fx.';
 export const MIC_CHAIN = 'mic';
 export const MAX_MODULES = 12;
@@ -75,7 +77,7 @@ export const toLinear = db => Math.pow(10, db / 20);
 
 // ---- The document ----
 
-export const filterDefaults = Object.freeze({ schemaVersion: 1, mic: Object.freeze({ on: false, modules: Object.freeze([]) }), outputs: Object.freeze({}) });
+export const filterDefaults = Object.freeze({ schemaVersion: 1, mic: Object.freeze({ on: false, modules: Object.freeze([]) }), outputs: Object.freeze({}), profiles: profileDefaults });
 
 function parseBands(value) {
   if (!Array.isArray(value)) return [];
@@ -148,7 +150,8 @@ export function parseSound(input) {
     if (!validDevice(name)) continue;
     outputs[name] = Object.assign(parseChain(source.outputs[name], 'output'), { label: line(source.outputs[name] && source.outputs[name].label) });
   }
-  return Object.assign({}, source, { schemaVersion: 1, mic: parseChain(source.mic, 'mic'), outputs });
+  return Object.assign({}, source, { schemaVersion: 1, mic: parseChain(source.mic, 'mic'), outputs,
+    profiles: parseProfiles(source.profiles, eqPresets.map(preset => preset.id)) });
 }
 
 export function validDevice(name) {
@@ -173,6 +176,30 @@ export function withChain(document, target, chain, label = '') {
   const before = chainOf(document, target);
   return parseSound(Object.assign({}, document, { outputs: Object.assign({}, document && document.outputs, {
     [target]: Object.assign({}, chain, { label: label || before.label || '' }) }) }));
+}
+
+// A change to the profiles (logic/sound-profiles.mjs): `kind` '' changes the switch above them.
+export function withProfile(document, kind, change) {
+  const profiles = (document && document.profiles) || profileDefaults;
+  return parseSound(Object.assign({}, document, { profiles: Object.assign({}, profiles,
+    kind ? { [kind]: Object.assign({}, profiles[kind], change) } : change) }));
+}
+
+// The document as it plays while a profile brings its own equalizer to one output: the saved chain
+// stays as it is. An output whose filters are off plays the equalizer alone.
+export function withEqualizer(document, target, presetId) {
+  const preset = eqPresets.find(item => item.id === presetId);
+  if (!preset || !validDevice(target)) return document;
+  const saved = chainOf(document, target);
+  let chain = saved.on ? saved : Object.assign({}, saved, { on: true, modules: saved.modules.filter(module => module.type === 'eq') });
+  if (!chain.modules.some(module => module.type === 'eq')) {
+    if (preset.id === 'flat') return document;
+    chain = addModule(chain, 'eq');
+  }
+  const first = chain.modules.find(module => module.type === 'eq');
+  if (!first) return document;
+  return withChain(document, target, Object.assign({}, chain, { modules: chain.modules.filter(module => module.type !== 'eq' || module === first)
+    .map(module => (module === first ? Object.assign({}, module, { on: true, gains: preset.gains.slice() }) : module)) }));
 }
 
 // ---- Editing a chain ----

@@ -29,6 +29,9 @@ QtObject {
     // What the user changed last, until its save comes back, so a slider never jumps under the hand.
     property var edited: null
     readonly property var document: edited || (config && config.documents && config.documents.sound) || Rules.filterDefaults
+    // The equalizer preset a sound profile plays on one output: { output, preset, kind }, or null.
+    property var overlay: null
+    readonly property var playing: overlay ? Rules.withEqualizer(document, overlay.output, overlay.preset) : document
     property string saveRequest: ""
     property bool saveAgain: false
     property string saveError: ""
@@ -37,11 +40,18 @@ QtObject {
         return Rules.chainOf(document, target);
     }
     function setChain(target, next, label) {
-        if (!writable)
-            return;
-        saveError = "";
         // Lists that came through a signal or a Repeater are no JS arrays any more; the copy's are.
-        edited = Rules.withChain(document, target, JSON.parse(JSON.stringify(next)), label || "");
+        if (writable)
+            edit(Rules.withChain(document, target, JSON.parse(JSON.stringify(next)), label || ""));
+    }
+    // `kind` is "music", "game", "call", or "" for the switch above them (logic/sound-profiles.mjs).
+    function setProfile(kind, change) {
+        if (writable)
+            edit(Rules.withProfile(document, kind, change));
+    }
+    function edit(next) {
+        saveError = "";
+        edited = next;
         if (preview)
             return;
         saveSoon.restart();
@@ -82,7 +92,7 @@ QtObject {
     property bool probing: false
     property var consumers: Object.create(null)
     readonly property bool held: Object.keys(consumers).length > 0
-    readonly property bool anyOn: Rules.anyOn(document)
+    readonly property bool anyOn: Rules.anyOn(playing)
     readonly property bool wanted: held || (anyOn && !safeMode)
     onWantedChanged: if (wanted)
         probe(false)
@@ -221,7 +231,7 @@ QtObject {
         failures = next;
     }
 
-    onDocumentChanged: soon.restart()
+    onPlayingChanged: soon.restart()
     onOutputsChanged: soon.restart()
     onAudioReadyChanged: soon.restart()
     // Several properties change together; the chains follow once.
@@ -232,7 +242,7 @@ QtObject {
 
     function reconcile() {
         const runs = !preview && !safeMode && audioReady && capabilities.known;
-        const wantedChains = runs ? Rules.runningChains(document, outputs, capabilities) : [];
+        const wantedChains = runs ? Rules.runningChains(playing, outputs, capabilities) : [];
         const next = Object.assign({}, running);
         const keep = {};
         for (let i = 0; i < wantedChains.length; i++) {

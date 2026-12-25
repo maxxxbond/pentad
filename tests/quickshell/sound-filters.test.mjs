@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../../quickshell/logic/sound-filters.mjs';
 import { parseDocument } from '../../quickshell/logic/config.mjs';
+import { profileDefaults } from '../../quickshell/logic/sound-profiles.mjs';
 
 const all = F.parseProbe({ ok: true, pipewire: true, version: [1, 4], live: true, libraries: { rnnoise: true, sc4: true, sc4m: true, gate: true } });
 const bare = F.parseProbe({ ok: true, pipewire: true, version: [1, 4], live: true, libraries: {} });
@@ -14,7 +15,7 @@ const effect = { library: 'karaoke_1409', label: 'karaoke', name: 'Karaoke', mak
 test('a missing document has every filter off and starts nothing', () => {
   const { ok, value } = parseDocument('sound', '{}');
   assert.equal(ok, true);
-  assert.deepEqual(value, { schemaVersion: 1, mic: { on: false, modules: [] }, outputs: {} });
+  assert.deepEqual(value, { schemaVersion: 1, mic: { on: false, modules: [] }, outputs: {}, profiles: profileDefaults });
   assert.equal(F.anyOn(value), false);
   assert.deepEqual(F.runningChains(value, ['speakers'], all), []);
 });

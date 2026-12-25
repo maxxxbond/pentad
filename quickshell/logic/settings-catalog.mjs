@@ -277,7 +277,7 @@ export const pages = [
     summary: 'Speakers, microphone and how loud each app plays',
     hero: 'sound',
     keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps', 'equalizer', 'filters'],
-    tabs: [{ id: 'devices', label: 'Devices' }, { id: 'output', label: 'Equalizer' }, { id: 'microphone', label: 'Microphone' }],
+    tabs: [{ id: 'devices', label: 'Devices' }, { id: 'output', label: 'Equalizer' }, { id: 'microphone', label: 'Microphone' }, { id: 'profiles', label: 'Profiles' }],
     sections: [
       { tab: 'devices', id: 'input', half: true, label: 'Microphone', items: [
         { key: 'soundInputPanel', kind: 'text', control: 'panel', panel: 'sound-input', label: 'Microphone' },
@@ -332,6 +332,10 @@ export const pages = [
       { tab: 'microphone', id: 'microphone-filters', label: 'Microphone filters', summary: 'Every app hears you through these: calls, games, recordings', items: [
         { key: 'microphoneFiltersPanel', kind: 'text', control: 'panel', panel: 'sound-filters-mic', label: 'Microphone filters',
           keywords: ['noise suppression', 'noise', 'gate', 'compressor', 'limiter', 'gain', 'voice', 'obs', 'rnnoise', 'filter', 'echo', 'hear yourself', 'ladspa'] },
+      ] },
+      { tab: 'profiles', id: 'sound-profiles', label: 'Switch by itself', summary: 'When a game or a call starts, and back when it ends', items: [
+        { key: 'soundProfilesPanel', kind: 'text', control: 'panel', panel: 'sound-profiles', label: 'Sound profiles',
+          keywords: ['profile', 'music', 'games', 'calls', 'meeting', 'switch', 'automatic', 'output', 'volume', 'equalizer', 'headset'] },
       ] },
     ],
   },

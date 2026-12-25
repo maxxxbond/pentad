@@ -153,6 +153,11 @@ Item {
                 }
             }
             SettingsRow {
+                visible: !root.mic && !!root.filters && !!root.filters.overlay && root.filters.overlay.output === root.target
+                width: head.width
+                label: root.t("A sound profile plays its own equalizer here now. Yours returns when it ends.")
+            }
+            SettingsRow {
                 visible: !!root.filters && root.filters.saveError !== ""
                 width: head.width
                 label: root.t("Could not save the filters.")
