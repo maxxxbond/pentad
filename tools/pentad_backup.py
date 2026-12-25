@@ -52,7 +52,7 @@ from pentad_updates import UpdatesError, aur_helper, terminal_command  # noqa: E
 FORMAT = "pentad-backup"
 VERSION = 1
 EXPORTED = ("theme", "layout", "interface", "session", "spotlight", "screenshots", "wallpaper", "models",
-            "input", "calendars", "hotkeys", "ring", "snippets")
+            "input", "calendars", "hotkeys", "ring", "snippets", "sound")
 DOCUMENT_LIMIT = 1024 * 1024
 MANIFEST_LIMIT = 2 * 1024 * 1024
 WALLPAPER_LIMIT = 200 * 1024 * 1024

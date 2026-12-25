@@ -33,6 +33,7 @@ import { GUIDE_CHOICES, LIGHTBAR_CHOICES, gamepadDefaults } from './gamepad.mjs'
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { defaults as ringDefaults, parseRing } from './ring.mjs';
 import { defaults as snippetDefaults, parseSnippets } from './snippets.mjs';
+import { filterDefaults, parseSound } from './sound-filters.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 import { fromBrand, template as marksTemplate, validMarks } from './video-marks.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
@@ -122,6 +123,7 @@ export const defaults = {
   hotkeys: hotkeyDefaults,
   ring: ringDefaults,
   snippets: snippetDefaults,
+  sound: filterDefaults,
   changes: changesDefaults,
   cases: casesDefaults,
   threads: threadsDefaults,
@@ -136,6 +138,7 @@ export function parseDocument(name, text) {
     if (name === 'hotkeys') return { ok: true, value: parseHotkeys(input) };
     if (name === 'ring') return { ok: true, value: parseRing(input) };
     if (name === 'snippets') return { ok: true, value: parseSnippets(input) };
+    if (name === 'sound') return { ok: true, value: parseSound(input) };
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };

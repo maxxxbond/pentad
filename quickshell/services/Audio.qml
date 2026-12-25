@@ -7,6 +7,7 @@ import Quickshell.Services.Pipewire
 import "../logic/audio.mjs" as AudioLogic
 import "../logic/microphone-use.mjs" as MicrophoneUse
 import "../logic/sound-mix.mjs" as SoundMix
+import "../logic/sound-filters.mjs" as SoundFilters
 
 QtObject {
     id: root
@@ -195,7 +196,7 @@ QtObject {
     // Nodes whose native volume and mute signals are trusted: every device, plus playback
     // streams while a mixer consumer is visible. The same list keeps them bound.
     readonly property var watchedNodes: active && backend.nodes ? backend.nodes.values.filter(function(node) {
-        return node && (!node.isStream || (mixerConsumersCount && root.isPlaybackStream(node)));
+        return node && !root.isFilter(node) && (!node.isStream || (mixerConsumersCount && root.isPlaybackStream(node)));
     }) : []
     // Audio input streams. They are bound by their own tracker, so their properties stay live
     // without entering the volume and mute trust logic of watchedNodes.
@@ -206,8 +207,31 @@ QtObject {
     // Quickshell sets the Sink flag on a playback stream (Stream/Output/Audio: it takes a program's
     // sound in) and the Source flag on a capture stream (Stream/Input/Audio: it hands recorded
     // sound to a program). Capture streams, like the visualizer's cava, never get a volume row.
-    function isPlaybackStream(node) { return !!node && node.isStream && node.isSink; }
-    function isCaptureStream(node) { return !!node && node.isStream && !node.isSink; }
+    function isPlaybackStream(node) { return !!node && node.isStream && node.isSink && !isFilter(node); }
+    function isCaptureStream(node) { return !!node && node.isStream && !node.isSink && !isFilter(node); }
+    // Pentad's sound filters (services/SoundFilters.qml) sit between an app and its device. They are
+    // neither devices nor apps, so nothing lists them, and a link to one means the device behind it.
+    function isFilter(node) { return !!node && SoundFilters.isFilterNode(node.name); }
+    function deviceBehind(node) {
+        if (!isFilter(node)) return node;
+        const end = SoundFilters.streamNodeName(node.name);
+        const groups = backend.linkGroups ? backend.linkGroups.values : [];
+        for (let i = 0; i < groups.length; ++i) {
+            const group = groups[i];
+            if (!group || !group.source || !group.target) continue;
+            if (group.source.name === end) return group.target;
+            if (group.target.name === end) return group.source;
+        }
+        return node;
+    }
+    // The connected outputs by PipeWire name, the way a saved filter chain names its device.
+    readonly property var outputNames: active && backend.nodes ? backend.nodes.values.filter(function(node) {
+        return node && node.ready && node.audio && !node.isStream && node.isSink && !root.isFilter(node);
+    }).map(function(node) { return String(node.name || ""); }) : []
+    function outputName(id) {
+        const node = findNode("output", id);
+        return node ? String(node.name || "") : "";
+    }
     function requestId() { return `audio-${nextRequestId++}`; }
     function finishLater(id, result) {
         Qt.callLater(function() { root.commandFinished(id, result); });
@@ -290,7 +314,7 @@ QtObject {
             const group = groups[i];
             if (!group || !group.source || !group.target) continue;
             if (!isPlaybackStream(group.source) || group.target.isStream || !group.target.isSink) continue;
-            outputs[nodeId(group.source)] = nodeId(group.target);
+            outputs[nodeId(group.source)] = nodeId(deviceBehind(group.target));
         }
         return outputs;
     }
@@ -349,12 +373,13 @@ QtObject {
             const group = groups[i];
             // A link group can briefly outlive one of its nodes while PipeWire tears it down.
             if (!group || !group.source || !group.target) continue;
-            const source = group.source;
+            const source = group.source, microphone = deviceBehind(source);
             links.push({
                 sourceId: nodeId(source), targetId: nodeId(group.target),
-                sourceClass: String((source.properties || ({}))["media.class"] || ""),
+                // The microphone behind a filter answers for it: the filter's own node is not bound.
+                sourceClass: String((microphone.properties || ({}))["media.class"] || ""),
                 sourceIsStream: !!source.isStream,
-                sourceMuted: !!(source.audio && source.audio.muted)
+                sourceMuted: !!(microphone.audio && microphone.audio.muted)
             });
         }
         const apps = MicrophoneUse.microphoneUsers(streams, links, sourceClients).map(function(user) {
@@ -407,14 +432,14 @@ QtObject {
         if (!active || (kind !== "input" && kind !== "output")) return [];
         return AudioLogic.disambiguateAudioDevices(backend.nodes.values
             .filter(function(node) {
-                return node && node.ready && node.audio && !node.isStream && node.isSink === (kind === "output");
+                return node && node.ready && node.audio && !node.isStream && !root.isFilter(node) && node.isSink === (kind === "output");
             })
             .map(function(node) { return describe(node); }));
     }
     function findNode(kind, id) {
         if (!active || !backend.nodes) return null;
         return backend.nodes.values.find(function(node) {
-            return node && node.ready && node.audio && !node.isStream
+            return node && node.ready && node.audio && !node.isStream && !root.isFilter(node)
                 && node.isSink === (kind === "output") && nodeId(node) === id;
         }) || null;
     }
@@ -680,7 +705,7 @@ QtObject {
             // PipeWire can reuse a numeric id. Only the original endpoints confirm the move.
             if (!node || !containsNode(route.target)) finishRoute(ids[i], false, "device-removed");
             else if (route.worker && route.worker.written && groups.some(function(group) {
-                return group && group.source === node && group.target === route.target;
+                return group && group.source === node && root.deviceBehind(group.target) === route.target;
             })) finishRoute(ids[i], true, "ok");
         }
     }

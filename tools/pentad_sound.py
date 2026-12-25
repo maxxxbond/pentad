@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Sound filters and the equalizer: everything around PipeWire that the shell cannot do itself.
+
+  probe       {"operation": "probe"}
+  headphones  {"operation": "headphones", "query": "hd 600", "limit": 20}
+  plugins     {"operation": "plugins"}
+  run         {"operation": "run", "name": "mic", "config": {...}}
+  listen      {"operation": "listen"}
+
+One JSON request line on stdin. Every operation but `run` and
+`listen` prints one JSON reply line.
+
+`probe` reports whether PipeWire can run filters here and which LADSPA plugins the built-in modules
+use are installed. `headphones` searches the bundled AutoEq presets. `plugins` lists the installed
+LADSPA effects a chain can hold, with their controls; each library is opened in a child process, so
+a broken one cannot take the reply down.
+
+`run` writes the filter chain's PipeWire config to the runtime directory and becomes the `pipewire`
+process that runs it, so the shell owns one process per chain and stopping it removes the filter.
+The kernel stops it too when the shell dies, and sound then goes straight to the device again.
+Nothing under ~/.config/pipewire is read or written. `listen` becomes `pw-loopback` in the same way: it
+plays the default microphone, filters included, on the default output.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import math
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+
+NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}$')
+# The LADSPA libraries the built-in modules use.
+LIBRARIES = {'rnnoise': 'librnnoise_ladspa', 'sc4': 'sc4_1882', 'sc4m': 'sc4m_1916', 'gate': 'gate_1410'}
+PRESETS = ('assets', 'sound', 'headphones.tsv')
+MAX_CONFIG = 256 * 1024
+MAX_CONTROLS = 24
+SCAN_TIMEOUT = 5
+
+# ladspa.h
+PORT_INPUT, PORT_OUTPUT, PORT_CONTROL, PORT_AUDIO = 1, 2, 4, 8
+BOUNDED_BELOW, BOUNDED_ABOVE, TOGGLED, SAMPLE_RATE, LOGARITHMIC, INTEGER = 1, 2, 4, 8, 16, 32
+DEFAULT_MASK = 0x3C0
+DEFAULTS = {0x40: 'min', 0x80: 'low', 0xC0: 'middle', 0x100: 'high', 0x140: 'max',
+            0x200: 0.0, 0x240: 1.0, 0x280: 100.0, 0x2C0: 440.0}
+NOMINAL_RATE = 48000
+
+
+class RangeHint(ctypes.Structure):
+    _fields_ = [('descriptor', ctypes.c_int), ('lower', ctypes.c_float), ('upper', ctypes.c_float)]
+
+
+class Descriptor(ctypes.Structure):
+    _fields_ = [('unique_id', ctypes.c_ulong), ('label', ctypes.c_char_p), ('properties', ctypes.c_int),
+                ('name', ctypes.c_char_p), ('maker', ctypes.c_char_p), ('copyright', ctypes.c_char_p),
+                ('port_count', ctypes.c_ulong), ('ports', ctypes.POINTER(ctypes.c_int)),
+                ('port_names', ctypes.POINTER(ctypes.c_char_p)), ('hints', ctypes.POINTER(RangeHint))]
+
+
+def ladspa_dirs(environ=os.environ):
+    """Where LADSPA plugins live: $LADSPA_PATH when set, or the usual places."""
+    listed = [item for item in environ.get('LADSPA_PATH', '').split(':') if item]
+    home = environ.get('HOME', '')
+    usual = ['/usr/lib/ladspa', '/usr/lib64/ladspa', '/usr/local/lib/ladspa'] + ([home + '/.ladspa'] if home else [])
+    found = []
+    for path in listed or usual:
+        if os.path.isabs(path) and os.path.isdir(path) and path not in found:
+            found.append(path)
+    return found
+
+
+def find_library(name, dirs):
+    return any(os.path.isfile(os.path.join(path, name + '.so')) for path in dirs)
+
+
+def pipewire_version():
+    """PipeWire's version as [major, minor], or None without the program."""
+    program = shutil.which('pipewire')
+    if not program:
+        return None
+    try:
+        reply = subprocess.run([program, '--version'], capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r'(?:Linked with|Compiled with) libpipewire (\d+)\.(\d+)', reply.stdout + reply.stderr)
+    return [int(match.group(1)), int(match.group(2))] if match else [0, 0]
+
+
+def probe():
+    dirs = ladspa_dirs()
+    version = pipewire_version()
+    return {'ok': True, 'pipewire': version is not None, 'version': version or [0, 0],
+            'live': shutil.which('pw-cli') is not None, 'listen': shutil.which('pw-loopback') is not None,
+            'pacman': shutil.which('pacman') is not None,
+            'libraries': {key: find_library(name, dirs) for key, name in LIBRARIES.items()}}
+
+
+def presets_path():
+    here = os.path.dirname(os.path.realpath(__file__))
+    # Next to the helpers in a build, under quickshell/ in a checkout.
+    for root in (os.path.dirname(here), os.path.join(os.path.dirname(here), 'quickshell')):
+        path = os.path.join(root, *PRESETS)
+        if os.path.isfile(path):
+            return path
+    return ''
+
+
+def fold(text):
+    return ' '.join(re.sub(r'[^a-z0-9]+', ' ', text.lower()).split())
+
+
+def parse_preset(line):
+    """One line of headphones.tsv: name, kind, source, preamp, "type freq gain q;…"."""
+    parts = line.rstrip('\n').split('\t')
+    if len(parts) != 5:
+        return None
+    try:
+        bands = []
+        for item in parts[4].split(';'):
+            kind, freq, gain, quality = item.split(' ')
+            bands.append({'type': kind, 'freq': float(freq), 'gain': float(gain), 'q': float(quality)})
+        return {'name': parts[0], 'kind': parts[1], 'source': parts[2], 'preamp': float(parts[3]), 'bands': bands}
+    except ValueError:
+        return None
+
+
+def headphones(query, limit):
+    path = presets_path()
+    if not path:
+        return {'ok': False, 'reason': 'missing'}
+    words = fold(query).split()
+    limit = max(1, min(50, limit))
+    if not words:
+        return {'ok': True, 'presets': []}
+    joined = ''.join(words)
+    ranked = []
+    with open(path, encoding='utf-8') as source:
+        for order, line in enumerate(source):
+            if line.startswith('#'):
+                continue
+            name = fold(line.split('\t', 1)[0])
+            tight = name.replace(' ', '')
+            # "wh1000xm4" finds "WH-1000XM4", and "sony xm4" finds it by parts.
+            if joined not in tight and not all(word in tight for word in words):
+                continue
+            rank = 0 if tight == joined else 1 if f' {name} '.find(f' {" ".join(words)} ') >= 0 else 2 if joined in tight else 3
+            ranked.append((rank, len(name), order, line))
+    ranked.sort()
+    found = [parse_preset(item[3]) for item in ranked[:limit]]
+    return {'ok': True, 'presets': [item for item in found if item]}
+
+
+def hint_value(hint, lower, upper):
+    default = DEFAULTS.get(hint.descriptor & DEFAULT_MASK)
+    if isinstance(default, float):
+        value = default
+    elif default is None:
+        value = lower if lower > 0 or upper < 0 else 0.0
+    else:
+        share = {'min': 0.0, 'low': 0.25, 'middle': 0.5, 'high': 0.75, 'max': 1.0}[default]
+        if hint.descriptor & LOGARITHMIC and lower > 0 and upper > 0:
+            value = math.exp(math.log(lower) * (1 - share) + math.log(upper) * share)
+        else:
+            value = lower * (1 - share) + upper * share
+    return max(lower, min(upper, value))
+
+
+def text(value):
+    return value.decode('utf-8', 'replace').strip() if value else ''
+
+
+def describe(item, library):
+    """One LADSPA effect as a filter module, or None when a chain cannot hold it."""
+    sides = {'in': [], 'out': []}
+    controls = []
+    for index in range(item.port_count):
+        kind, name, hint = item.ports[index], text(item.port_names[index]), item.hints[index]
+        if kind & PORT_AUDIO:
+            sides['in' if kind & PORT_INPUT else 'out'].append(name)
+        # A name used twice cannot be addressed: only the first one is a control.
+        elif kind & PORT_INPUT and not any(control['name'] == name for control in controls):
+            scale = NOMINAL_RATE if hint.descriptor & SAMPLE_RATE else 1
+            lower = hint.lower * scale if hint.descriptor & BOUNDED_BELOW else None
+            upper = hint.upper * scale if hint.descriptor & BOUNDED_ABOVE else None
+            if hint.descriptor & TOGGLED:
+                lower, upper = 0.0, 1.0
+            if lower is None:
+                lower = min(0.0, (upper or 1.0) - 1.0)
+            if upper is None:
+                upper = max(1.0, lower + 1.0)
+            if not (math.isfinite(lower) and math.isfinite(upper)) or upper <= lower:
+                return None
+            controls.append({'name': name, 'min': lower, 'max': upper, 'default': hint_value(hint, lower, upper),
+                             'toggle': bool(hint.descriptor & TOGGLED), 'integer': bool(hint.descriptor & INTEGER)})
+    # A chain passes one or two channels through: a mono effect runs once per channel.
+    if len(sides['in']) != len(sides['out']) or len(sides['in']) not in (1, 2) or len(controls) > MAX_CONTROLS:
+        return None
+    return {'library': library, 'label': text(item.label), 'name': text(item.name) or text(item.label),
+            'maker': text(item.maker), 'inputs': sides['in'], 'outputs': sides['out'], 'controls': controls}
+
+
+def scan_library(path):
+    entry = ctypes.CDLL(path).ladspa_descriptor
+    entry.argtypes = [ctypes.c_ulong]
+    entry.restype = ctypes.POINTER(Descriptor)
+    library = os.path.basename(path)[:-3]
+    found = []
+    for index in range(256):
+        item = entry(index)
+        if not item:
+            break
+        effect = describe(item.contents, library)
+        if effect:
+            found.append(effect)
+    return found
+
+
+def scan(paths):
+    """The child of `plugins`: one JSON line per library, so a crash loses only what follows it."""
+    for path in paths:
+        try:
+            effects = scan_library(path)
+        except (OSError, AttributeError, ValueError):
+            effects = []
+        print(json.dumps({'path': path, 'effects': effects}), flush=True)
+
+
+def plugins():
+    pending, names = [], set()
+    for folder in ladspa_dirs():
+        for name in sorted(os.listdir(folder)):
+            if name.endswith('.so') and name not in names:
+                names.add(name)
+                pending.append(os.path.join(folder, name))
+    effects = []
+    while pending:
+        try:
+            reply = subprocess.run([sys.executable, '-I', os.path.realpath(__file__), '--scan', *pending],
+                                   stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                   timeout=SCAN_TIMEOUT, check=False)
+            output = reply.stdout
+        except subprocess.TimeoutExpired as error:
+            output = (error.stdout or b'').decode('utf-8', 'replace')
+        except OSError:
+            break
+        done = 0
+        for line in output.splitlines():
+            try:
+                effects.extend(json.loads(line)['effects'])
+            except (ValueError, KeyError):
+                break
+            done += 1
+        # What stopped the child is the library after the last line; go on behind it.
+        pending = pending[done + 1:] if done < len(pending) else []
+    effects.sort(key=lambda item: item['name'].lower())
+    return {'ok': True, 'plugins': effects}
+
+
+def runtime_dir():
+    base = os.environ.get('XDG_RUNTIME_DIR', '')
+    if not os.path.isabs(base) or not os.path.isdir(base):
+        return ''
+    path = os.path.join(base, 'pentad', 'sound')
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
+
+
+def end_with_shell():
+    """Has the kernel stop this process when the shell dies. False when the shell is already gone."""
+    parent = os.getppid()
+    ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0)  # PR_SET_PDEATHSIG
+    return os.getppid() == parent and parent != 1
+
+
+def listen():
+    program = shutil.which('pw-loopback')
+    if not program:
+        return {'ok': False, 'reason': 'missing-pipewire'}
+    if not end_with_shell():
+        return {'ok': False, 'reason': 'stopped'}
+    os.execv(program, [program, '--latency', '20',
+                       '--capture-props', '{"node.name":"pentad.fx.listen"}',
+                       '--playback-props', '{"node.name":"pentad.fx.listen.out"}'])
+
+
+def run(request):
+    name, config = request.get('name'), request.get('config')
+    if not isinstance(name, str) or not NAME.match(name) or not isinstance(config, dict):
+        return {'ok': False, 'reason': 'invalid'}
+    program = shutil.which('pipewire')
+    if not program:
+        return {'ok': False, 'reason': 'missing-pipewire'}
+    folder = runtime_dir()
+    # SPA-JSON, PipeWire's config format, accepts JSON. Its reader overwrites the character after an
+    # object or array, so the text is indented: a bracket must never touch the next one.
+    body = '\n'.join(f'{key} = {json.dumps(value, indent=1)}' for key, value in config.items()) + '\n'
+    if not folder or len(body) > MAX_CONFIG or any(not re.match(r'^[a-z.-]+$', key) for key in config):
+        return {'ok': False, 'reason': 'invalid'}
+    path = os.path.join(folder, name + '.conf')
+    with open(path + '.new', 'w', encoding='utf-8') as target:
+        target.write(body)
+    os.replace(path + '.new', path)
+    if not end_with_shell():
+        return {'ok': False, 'reason': 'stopped'}
+    environ = dict(os.environ)
+    dirs = ladspa_dirs(environ)
+    if dirs:
+        environ['LADSPA_PATH'] = ':'.join(dirs)
+    os.execve(program, [program, '-c', path], environ)
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == '--scan':
+        scan(sys.argv[2:])
+        return
+    try:
+        request = json.loads(sys.stdin.readline())
+        operation = request['operation']
+        if operation == 'probe':
+            reply = probe()
+        elif operation == 'headphones':
+            reply = headphones(str(request.get('query', ''))[:200], int(request.get('limit', 20)))
+        elif operation == 'plugins':
+            reply = plugins()
+        elif operation == 'run':
+            reply = run(request)
+        elif operation == 'listen':
+            reply = listen()
+        else:
+            reply = {'ok': False, 'reason': 'unsupported'}
+    except (ValueError, KeyError, TypeError):
+        reply = {'ok': False, 'reason': 'invalid'}
+    except OSError:
+        reply = {'ok': False, 'reason': 'io'}
+    print(json.dumps(reply), flush=True)
+    if not reply.get('ok'):
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()

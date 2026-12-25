@@ -199,6 +199,13 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property SoundFilters soundFilters: SoundFilters {
+        config: container.config
+        audio: container.audio
+        plugins: container.plugins
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property Updates updates: Updates {
         config: container.config
         held: container.gameMode.holdBackground

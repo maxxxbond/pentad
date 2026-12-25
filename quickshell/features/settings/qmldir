@@ -55,6 +55,14 @@ SettingsGameArt 1.0 SettingsGameArt.qml
 SettingsGameProfiles 1.0 SettingsGameProfiles.qml
 SettingsDragMotion 1.0 SettingsDragMotion.qml
 SettingsFirewallPanel 1.0 SettingsFirewallPanel.qml
+SettingsSoundFilters 1.0 SettingsSoundFilters.qml
+SettingsFilterCard 1.0 SettingsFilterCard.qml
+SettingsFilterValue 1.0 SettingsFilterValue.qml
+SettingsHeadphones 1.0 SettingsHeadphones.qml
+SettingsChoiceLine 1.0 SettingsChoiceLine.qml
+SoundEqualizer 1.0 SoundEqualizer.qml
+SoundLevel 1.0 SoundLevel.qml
+SoundCurve 1.0 SoundCurve.qml
 SettingsZramPanel 1.0 SettingsZramPanel.qml
 SettingsGamepad 1.0 SettingsGamepad.qml
 SettingsDisplays 1.0 SettingsDisplays.qml

@@ -1,0 +1,41 @@
+# Sound filters and the equalizer
+
+Settings → Sound → Equalizer and → Microphone hold chains of filters that work for every app: what
+plays on an output device passes that device's chain, and what the microphone picks up passes the
+microphone's. Each output keeps its own chain. Everything is off at first, and with every chain off no
+process runs.
+
+- **Filters.** Noise suppression, noise gate, equalizer (ten bands), headphone correction (AutoEq),
+  compressor, limiter, gain, and any LADSPA effect installed on the computer with one or two channels.
+  Sound passes them from top to bottom. Their types, limits and texts are `moduleTypes` in
+  `logic/sound-filters.mjs`; a new one is an entry there and a case in `stages()`.
+- **How it runs.** `services/SoundFilters.qml` keeps one `pipewire -c <config>` process per active chain,
+  a PipeWire filter-chain started by `tools/pentad_sound.py run`. The config goes to
+  `$XDG_RUNTIME_DIR/pentad/sound/`; nothing in `~/.config/pipewire` is read or written. The process ends
+  with the shell, and sound then goes straight to the device.
+- **Where it sits.** The nodes carry `filter.smart`, so WirePlumber (0.5 or newer) puts them between the
+  apps and the device. The device stays the default one and keeps its volume. An output chain names its
+  device in `filter.smart.target` and does not run while the device is away; the microphone's chain
+  follows the default input. Recording what plays (a monitor source) takes the sound before the output's
+  filters.
+- **Changes.** A moved slider goes to the running chain through `pw-cli set-param`, one command at a time
+  with only the newest values. Adding, removing, switching or reordering a filter starts the chain anew,
+  with a moment of unfiltered sound. A chain that stops by itself is started again up to four times; then
+  the page says so and offers "Try again".
+- **Hidden nodes.** All nodes are called `pentad.fx.*`. `services/Audio.qml` lists them neither as
+  devices nor as apps, and `deviceBehind()` reads a link to a filter as a link to its device.
+- **Loudness.** On an output the equalizer first turns everything down by the highest point of its
+  curve, so boosted bands do not clip.
+- **Packages.** The equalizer, headphone correction and gain need PipeWire alone. Noise suppression needs
+  `noise-suppression-for-voice`; the gate, compressor and limiter need `swh-plugins`. A filter whose
+  package is missing is skipped and the rest of the chain works. PipeWire's own `noisegate` is not used:
+  in PipeWire 1.6.12 as built by Nix it never opened.
+- **Document.** `~/.config/pentad/sound.json`: `mic` and `outputs` (by PipeWire node name), each
+  `{ on, modules }`. A bad value falls back to its default alone. Backups carry it.
+- **Headphone presets.** `assets/sound/headphones.tsv` is made by
+  `scripts/generate-headphone-presets.py`; see [AutoEq](../third-party/autoeq.md). The search reads the
+  file in the helper, so the shell never holds it.
+
+Preview edits a sample and runs nothing; safe mode runs no filters.
+
+Tests: `tests/quickshell/sound-filters.test.mjs`, `tests/tools/test_pentad_sound.py`.

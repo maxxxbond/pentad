@@ -34,6 +34,8 @@ optdepends=(
   'kdeconnect: phone link'
   'firewalld: firewall settings'
   'zram-generator: compressed memory (zram) settings'
+  'noise-suppression-for-voice: noise suppression for the microphone'
+  'swh-plugins: noise gate, compressor and limiter in sound filters'
   'pacman-contrib: update checks'
   'upower: battery status, warnings and charge limit'
   'power-profiles-daemon: power profiles'

@@ -8,6 +8,7 @@ import * as LiveLists from '../../quickshell/logic/live-lists.mjs';
 import * as NetworkLogic from '../../quickshell/logic/network.mjs';
 import * as AudioLogic from '../../quickshell/logic/audio.mjs';
 import * as SoundMix from '../../quickshell/logic/sound-mix.mjs';
+import * as SoundFilters from '../../quickshell/logic/sound-filters.mjs';
 
 function service(name, properties) {
   const source = readFileSync(new URL('../../quickshell/services/' + name + '.qml', import.meta.url), 'utf8');
@@ -195,7 +196,7 @@ function audio() {
   const output = { id: 7, name: 'speakers', isSink: true, ready: true, audio: { volume: 0.5, muted: false } };
   const stream = { ...input, id: 8, isStream: true, isSink: true, audio: { ...input.audio } };
   return service('Audio', {
-    AudioLogic, SoundMix, input, output, stream, active: true, nextRequestId: 1, backendOverride: null,
+    AudioLogic, SoundMix, SoundFilters, input, output, stream, active: true, nextRequestId: 1, backendOverride: null,
     backend: { defaultAudioSource: input, defaultAudioSink: output, nodes: { values: [input, stream, output] },
       linkGroups: { values: [] } },
     knownNodes: [input, output], nodeIdentities: [{ node: stream, token: 'node-1' }], mixerConsumersCount: 1,
@@ -243,6 +244,22 @@ test('a pending stream move cannot succeed on a recycled output id or wait for a
     ctx.flush();
     assert.deepEqual(ctx.results, [[id, event === 'normal', event === 'normal' ? undefined : 'device-removed']]);
   }
+});
+
+test('a stream move is done when its link ends at the filter of the asked device', () => {
+  const ctx = audio();
+  const id = ctx.setStreamOutput('node-1', '7');
+  ctx.routes['node-1'].worker.written = true;
+  const filter = { id: 90, name: 'pentad.fx.out-1', isSink: true, ready: true, audio: {} };
+  const end = { id: 91, name: 'pentad.fx.out-1.stream', isSink: true, isStream: true, ready: true, audio: {} };
+  ctx.backend.linkGroups.values.push({ source: ctx.stream, target: filter });
+  ctx.checkRoutes();
+  assert.equal(ctx.results.length, 0, 'the filter alone does not say which device it plays on');
+  ctx.backend.linkGroups.values.push({ source: end, target: ctx.output });
+  ctx.checkRoutes();
+  ctx.flush();
+  assert.deepEqual(ctx.results, [[id, true, undefined]]);
+  assert.equal(ctx.isPlaybackStream(end), false, 'the filter is not an app');
 });
 
 test('one Bluetooth list projection feeds all three Quick Settings fields', () => {

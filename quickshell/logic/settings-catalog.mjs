@@ -276,18 +276,19 @@ export const pages = [
     id: 'sound', group: 'devices', icon: 'tabler/volume-symbolic.svg', label: 'Sound',
     summary: 'Speakers, microphone and how loud each app plays',
     hero: 'sound',
-    keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps'],
+    keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps', 'equalizer', 'filters'],
+    tabs: [{ id: 'devices', label: 'Devices' }, { id: 'output', label: 'Equalizer' }, { id: 'microphone', label: 'Microphone' }],
     sections: [
-      { id: 'input', half: true, label: 'Microphone', items: [
+      { tab: 'devices', id: 'input', half: true, label: 'Microphone', items: [
         { key: 'soundInputPanel', kind: 'text', control: 'panel', panel: 'sound-input', label: 'Microphone' },
       ] },
-      { id: 'outputs', half: true, label: 'Play through', items: [
+      { tab: 'devices', id: 'outputs', half: true, label: 'Play through', items: [
         { key: 'soundOutputsPanel', kind: 'text', control: 'panel', panel: 'sound-outputs', label: 'Output device' },
       ] },
-      { id: 'apps', label: 'Apps', items: [
+      { tab: 'devices', id: 'apps', label: 'Apps', items: [
         { key: 'mixerPanel', kind: 'text', control: 'panel', panel: 'mixer', label: 'App volume' },
       ] },
-      { id: 'idle-player', label: 'Player', items: [
+      { tab: 'devices', id: 'idle-player', label: 'Player', items: [
         toggle('idlePlayer', 'interface', 'idlePlayer', 'Player when nothing plays', true, {
           keywords: ['music', 'player', 'spotify', 'youtube music', 'island', 'panel'],
           help: 'The island\'s panel keeps the player\'s place: the song that played last, ready to go on, and your music sources.' }),
@@ -295,11 +296,11 @@ export const pages = [
           visibleWhen: { key: 'idlePlayer', equals: true },
           keywords: ['spotify', 'youtube music', 'deezer', 'tidal', 'soundcloud', 'apple music', 'bandcamp', 'music app', 'add source', 'streaming'] },
       ] },
-      { id: 'feedback', label: 'Indicator', items: [
+      { tab: 'devices', id: 'feedback', label: 'Indicator', items: [
         toggle('levelOverlay', 'interface', 'levelOverlay', 'Show the volume level', true,
           { help: 'Briefly shows the level after a volume, microphone, brightness or keyboard-layout change. Errors always show.' }),
       ] },
-      { id: 'effects', label: 'Interface sounds', items: [
+      { tab: 'devices', id: 'effects', label: 'Interface sounds', items: [
         toggle('sounds', 'interface', 'sounds', 'Interface sounds', true, {
           keywords: ['sound effects', 'sounds', 'chime', 'beep', 'click', 'shutter', 'feedback', 'silent', 'mute'],
           help: 'Short sounds when you take a screenshot, a notification arrives, a recording starts or a device connects. Apps keep their own sounds.' }),
@@ -323,6 +324,14 @@ export const pages = [
         toggle('soundVolumeKeys', 'interface', 'soundVolumeKeys', 'Volume keys', false, {
           keywords: ['volume', 'tick', 'keys', 'wheel'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'A soft tick at each step, so you hear the new level.' }),
+      ] },
+      { tab: 'output', id: 'output-filters', label: 'Output filters', summary: 'Everything that plays on the device passes these', items: [
+        { key: 'outputFiltersPanel', kind: 'text', control: 'panel', panel: 'sound-filters-output', label: 'Output filters',
+          keywords: ['equalizer', 'eq', 'bass', 'treble', 'headphones', 'autoeq', 'correction', 'compressor', 'limiter', 'gain', 'filter', 'effect', 'ladspa', 'footsteps'] },
+      ] },
+      { tab: 'microphone', id: 'microphone-filters', label: 'Microphone filters', summary: 'Every app hears you through these: calls, games, recordings', items: [
+        { key: 'microphoneFiltersPanel', kind: 'text', control: 'panel', panel: 'sound-filters-mic', label: 'Microphone filters',
+          keywords: ['noise suppression', 'noise', 'gate', 'compressor', 'limiter', 'gain', 'voice', 'obs', 'rnnoise', 'filter', 'echo', 'hear yourself', 'ladspa'] },
       ] },
     ],
   },

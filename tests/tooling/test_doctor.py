@@ -47,10 +47,13 @@ class DoctorTests(unittest.TestCase):
             for need in feature.needs:
                 if need.kind == "program":
                     self.fake(need.name)
+                elif need.kind == "ladspa":
+                    write(self.temp / "ladspa" / f"{need.name}.so")
         self.fake("busctl", 'echo "b false"')
         self.fake("hyprctl", "echo '{}'")
         self.env = {"PATH": str(self.bin), "LANG": "en_US.UTF-8", "HYPRLAND_INSTANCE_SIGNATURE": "test",
-                    "XDG_DATA_HOME": str(self.temp / "data"), "XDG_DATA_DIRS": str(self.system / "usr/share")}
+                    "XDG_DATA_HOME": str(self.temp / "data"), "XDG_DATA_DIRS": str(self.system / "usr/share"),
+                    "LADSPA_PATH": str(self.temp / "ladspa")}
         self.proc(1500, "hyprpolkitagent", ["/usr/lib/hyprpolkitagent/hyprpolkitagent"])
         modules = patch.object(doctor.importlib.util, "find_spec", return_value=object())
         modules.start()
@@ -622,6 +625,16 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("missing  Screen recording: needs wf-recorder", output)
         self.assertIn("missing  Screenshots: needs wl-copy (wl-clipboard)", output)
         self.assertRegex(output, r"For every feature: sudo pacman -S --needed wl-clipboard wf-recorder\n")
+
+    def test_missing_filter_library_names_its_package_once(self):
+        (self.temp / "ladspa/sc4_1882.so").unlink()
+        (self.temp / "ladspa/gate_1410.so").unlink()
+        output, status = self.run_doctor()
+        self.assertEqual(status, 0)
+        self.assertIn("ok       Equalizer and sound filters", output)
+        self.assertIn("ok       Noise suppression", output)
+        self.assertIn("missing  Noise gate, compressor and limiter: needs sc4_1882 (swh-plugins), gate_1410 (swh-plugins)", output)
+        self.assertRegex(output, r"For every feature: sudo pacman -S --needed swh-plugins\n")
 
     def test_one_alternative_is_enough(self):
         (self.bin / "brightnessctl").unlink()
