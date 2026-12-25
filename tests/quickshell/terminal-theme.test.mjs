@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contrastLc, contrastLevels } from '../../quickshell/logic/theme.mjs';
 import { asciiLogoColours } from '../../quickshell/logic/ascii-logo.mjs';
-import { btopTheme, fastfetchMark, fishTheme, generatedMark, kittyTheme, lazygitConfig, terminalPalettes, terminalThemeFiles, yaziFlavor } from '../../quickshell/logic/terminal-theme.mjs';
+import { btopTheme, cssMark, fastfetchMark, fishTheme, footTheme, generatedMark, kittyTheme, lazygitConfig, terminalPalettes, terminalThemeFiles, yaziFlavor } from '../../quickshell/logic/terminal-theme.mjs';
 
 const theme = { appearance: 'auto', accent: '#869677', fontFamily: 'Geist', reducedMotion: false };
 const hex = /^#[0-9A-F]{6}$/;
@@ -119,4 +119,58 @@ test('yazi gets a dark and a light flavor that follow the accent', () => {
   const red = terminalThemeFiles(Object.assign({}, theme, { accent: '#C2563A', palette: 'wallpaper' }), 'dark');
   assert.notEqual(red.yazi.dark, files.yazi.dark);
   assert.notEqual(red.btop, files.btop);
+});
+
+test('foot gets both colour sections in the palette and starts in the appearance in effect', () => {
+  const files = terminalThemeFiles(theme, 'dark');
+  assert.equal(files.foot.appearance, 'dark');
+  assert.ok(files.foot.theme.startsWith(generatedMark + '\n'));
+  assert.match(files.foot.theme, /^initial-color-theme=dark$/m);
+  assert.match(files.foot.theme, /^\[colors-dark\]$/m);
+  assert.match(files.foot.theme, /^\[colors-light\]$/m);
+  assert.match(files.foot.theme, /^background=0d0f0d$/m);
+  // foot takes bare hex: no "#" anywhere outside comments.
+  for (const line of files.foot.theme.split('\n').filter(line => !line.startsWith('#'))) assert.ok(!line.includes('#'), line);
+  const dark = terminalPalettes(theme).dark;
+  assert.match(files.foot.theme, new RegExp(`^regular1=${dark.ansi[1].slice(1).toLowerCase()}$`, 'm'));
+  assert.match(files.foot.theme, new RegExp(`^bright7=${dark.ansi[15].slice(1).toLowerCase()}$`, 'm'));
+  const light = terminalThemeFiles(theme, 'light').foot;
+  assert.equal(light.appearance, 'light');
+  assert.match(light.theme, /^initial-color-theme=light$/m);
+  assert.equal(footTheme(terminalPalettes(theme), 'dark'), files.foot.theme);
+});
+
+test('Alacritty gets the appearance in effect, Ghostty and VS Code get both', () => {
+  const files = terminalThemeFiles(theme, 'light');
+  const { dark, light } = terminalPalettes(theme);
+  assert.ok(files.alacritty.startsWith(generatedMark + '\n'));
+  assert.ok(files.alacritty.includes(`background = "${light.background}"`));
+  assert.equal(files.alacritty.match(/^(black|red|green|yellow|blue|magenta|cyan|white) = "#[0-9A-F]{6}"$/gm).length, 16);
+  for (const [name, palette] of [['dark', dark], ['light', light]]) {
+    assert.ok(files.ghostty[name].includes(`background = ${palette.background}\n`));
+    assert.equal(files.ghostty[name].match(/^palette = \d+=#/gm).length, 16);
+    assert.ok(files.vscode[name].startsWith(fastfetchMark + '\n'));
+    const code = JSON.parse(files.vscode[name].split('\n')[1]);
+    assert.equal(code.type, name);
+    assert.equal(code.colors['editor.background'], palette.background);
+    for (const [key, value] of Object.entries(code.colors)) assert.match(value, /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/, key);
+    for (const rule of code.tokenColors) assert.match(rule.settings.foreground, /^#[0-9A-Fa-f]{6}$/);
+  }
+});
+
+test('VS Code text and tokens read on the editor', () => {
+  for (const palette of Object.values(terminalPalettes(theme))) {
+    const code = JSON.parse(terminalThemeFiles(theme, 'dark').vscode[palette.appearance].split('\n')[1]);
+    for (const rule of code.tokenColors)
+      assert.ok(Math.abs(contrastLc(rule.settings.foreground, palette.background)) >= contrastLevels.secondary - 0.5, String(rule.scope));
+  }
+});
+
+test('Firefox gets both variants in one style sheet, and everything fits one argument', () => {
+  const files = terminalThemeFiles(theme, 'dark');
+  assert.ok(files.firefox.startsWith(cssMark + '\n'));
+  assert.match(files.firefox, /prefers-color-scheme: dark/);
+  assert.match(files.firefox, /prefers-color-scheme: light/);
+  // The helper takes the whole set as one argument, which Linux limits to 128 KiB.
+  assert.ok(JSON.stringify(files).length < 100 * 1024);
 });
