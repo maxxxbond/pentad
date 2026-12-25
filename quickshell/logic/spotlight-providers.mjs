@@ -404,7 +404,7 @@ export const clipboardEnterActions = Object.freeze(['paste', 'copy']);
 export const pasteShortcuts = Object.freeze(['auto', 'ctrl-v', 'ctrl-shift-v', 'shift-insert']);
 export const spotlightOptionDefaults = Object.freeze({ calculator: true, webSearch: true, webEngine: 'duckduckgo',
   clipboardEnter: 'paste', pasteShortcut: 'auto', windows: true, fileIndex: true, layoutFallback: false,
-  sources: Object.freeze({ ssh: true, vscode: true, tmux: true, obsidian: true, captures: true, games: true }) });
+  sources: Object.freeze({ ssh: true, vscode: true, tmux: true, obsidian: true, captures: true, games: true, snippets: true }) });
 
 // Terminals paste with Ctrl+Shift+V because Ctrl+V reaches the program inside them.
 const TERMINAL_CLASSES = new Set(['kitty', 'foot', 'footclient', 'alacritty', 'org.wezfurlong.wezterm', 'wezterm',

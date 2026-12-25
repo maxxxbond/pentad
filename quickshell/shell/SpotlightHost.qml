@@ -640,6 +640,8 @@ PanelWindow {
                             placeholderText: dock.narrow ? window.services.text('Search')
                                 : window.services.text('Search apps, files and windows, or type > for commands')
                             text: window.spotlight.query; maximumLength: 256
+                            // A snippet keyword typed here is a search, so it is not expanded (tools/pentad_snippets.py).
+                            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                             background: Item {}
                             onTextEdited: window.spotlight.query = text
                             Keys.priority: Keys.BeforeItem

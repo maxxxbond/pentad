@@ -16,7 +16,7 @@ const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'pan
 
 test('catalog has the twenty-two pages and validates', () => {
   assert.deepEqual(pages.map(page => page.id), ['appearance', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
-    'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'shortcuts', 'system', 'about']);
+    'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'snippets', 'shortcuts', 'system', 'about']);
   // The notification apps list and the important notification rules edit their document through the settings controller, so it sits on
   // the Notifications page, the list of games and the game profiles do the same on the Games page
   // (with the state of the game launchers next to them), the connected gamepads sit under the
@@ -83,7 +83,7 @@ test('icons exist and the emoji languages key is listed once', () => {
   assert.equal(items.filter(([, item]) => item.document === 'spotlight' && item.path === 'emoji.languages').length, 1);
   assert.deepEqual(pages.find(page => page.id === 'spotlight').sections.flatMap(s => s.items).map(item => item.key),
     ['calculator', 'webSearch', 'webEngine', 'windows', 'fileIndex', 'layoutFallback', 'sourceSsh', 'sourceVscode', 'sourceTmux',
-    'sourceObsidian', 'sourceCaptures', 'sourceGames', 'clipboardEnter', 'pasteShortcut', 'emojiLanguages']);
+    'sourceObsidian', 'sourceCaptures', 'sourceGames', 'sourceSnippets', 'clipboardEnter', 'pasteShortcut', 'emojiLanguages']);
 });
 
 test('catalog defaults match the config defaults they describe', () => {

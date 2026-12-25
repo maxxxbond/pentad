@@ -6,6 +6,7 @@ import '../logic/spotlight-providers.mjs' as Search
 import '../logic/spotlight-dispatch.mjs' as Dispatch
 import '../logic/spotlight-sources.mjs' as Sources
 import '../logic/settings-catalog.mjs' as SettingsCatalog
+import '../logic/snippets.mjs' as Snippets
 import '../logic/bar-tools.mjs' as BarTools
 import './bar-action-effects.mjs' as BarEffects
 import '../logic/workspaces.mjs' as Workspaces
@@ -74,6 +75,11 @@ QtObject {
         }
         return found;
     }
+    // The person's text snippets, listed from their document rather than by a program.
+    readonly property var snippetSource: ({ id: 'snippets', title: tr('Snippets'), keyword: 'snip', global: true, commands: false,
+        query: false, icon: 'asset:material/tools/text-snippet-symbolic.svg' })
+    readonly property var snippetItems: services.safeMode || (services.config.documents.spotlight?.sources || {}).snippets === false
+        ? [] : Snippets.spotlightItems(services.config.documents.snippets, clipboardPastes)
     readonly property var sources: builtinSources.concat(pluginSources)
     // Items by source id, and when each was listed; a source is listed again after its cacheSeconds.
     property var sourceItems: ({})
@@ -442,6 +448,7 @@ QtObject {
         if (windowsEnabled) providers.push(Sources.createWindowsProvider(windows, catalog, layoutQueries));
         for (const source of sources) if (sourceItems[source.id]?.length)
             providers.push(Sources.createSourceProvider(source, sourceItems[source.id], sourceAnswered[source.id] || ''));
+        if (snippetItems.length) providers.push(Sources.createSourceProvider(snippetSource, snippetItems));
         dispatcher = Dispatch.createSearchDispatcher(providers);
         settleQuery(token);
     }
@@ -737,7 +744,16 @@ QtObject {
             request({ operation: 'spawn', argv: entry.argv, terminal: entry.kind === 'terminal' }, reportFailure);
         else if (entry.kind === 'open')
             request({ operation: 'spawn', argv: ['xdg-open', entry.target] }, reportFailure);
-        else if (entry.kind === 'copy') request({ operation: 'copy-text', text: entry.text }, reportFailure);
+        else if (entry.kind === 'snippet') {
+            const target = pasteTarget;
+            request({ operation: 'copy-text', text: entry.text }, reply => {
+                reportFailure(reply);
+                if (!reply.ok || !entry.paste || !target) return;
+                pendingPaste = { address: target.address,
+                    keys: Search.pasteKeys(services.config.documents.spotlight?.pasteShortcut, target.class) };
+                pasteTimer.restart();
+            });
+        } else if (entry.kind === 'copy') request({ operation: 'copy-text', text: entry.text }, reportFailure);
         return true;
     }
     function reportFailure(reply) {

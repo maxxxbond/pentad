@@ -519,6 +519,8 @@ export const pages = [
           { icon: 'material/screenshot-region-symbolic.svg', help: 'Saved screenshots, found by the text in them. Type shot to list them all.' }),
         toggle('sourceGames', 'spotlight', 'sources.games', 'Games', true,
           { icon: 'spotlight/game.svg', help: 'Installed games from Steam, Heroic and Lutris, with their cover art. Type game to list them all.' }),
+        toggle('sourceSnippets', 'spotlight', 'sources.snippets', 'Snippets', true,
+          { icon: 'material/tools/text-snippet-symbolic.svg', help: 'Your saved texts, found by keyword or by what they say. Type snip to list them all.' }),
       ] },
       { id: 'clipboard', half: true, label: 'Clipboard', items: [
         { key: 'clipboardEnter', kind: 'select', control: 'segmented', document: 'spotlight', path: 'clipboardEnter', default: 'paste',
@@ -942,6 +944,21 @@ export const pages = [
       { id: 'ring-pieces', label: 'Pieces',
         help: 'Eight places. Each runs a Pentad action, an app, a command or keys, or opens a group of up to five more.', items: [
         { key: 'ringPieces', kind: 'text', control: 'panel', panel: 'ring-pieces', label: 'Pieces' },
+      ] },
+    ],
+  },
+  {
+    id: 'snippets', group: 'system', icon: 'material/tools/text-snippet-symbolic.svg', label: 'Snippets',
+    summary: 'Type a short keyword and get the whole text',
+    keywords: ['snippet', 'text', 'expand', 'expander', 'autotext', 'abbreviation', 'keyword', 'template', 'signature',
+      'email', 'address', 'macro', 'replace', 'typing'],
+    sections: [
+      { id: 'snippets-typing', label: 'While typing', items: [
+        toggle('snippetsEnabled', 'snippets', 'enabled', 'Expand keywords', true,
+          { help: 'Works in apps that tell the desktop what is in their text field, such as Firefox and GNOME apps. Never in password fields or terminals. Everywhere else, find the snippet in Spotlight.' }),
+      ] },
+      { id: 'snippets-list', label: 'Snippets', items: [
+        { key: 'snippetsPanel', kind: 'text', control: 'panel', panel: 'snippets', label: 'Snippets' },
       ] },
     ],
   },

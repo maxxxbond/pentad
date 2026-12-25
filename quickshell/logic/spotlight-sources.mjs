@@ -137,7 +137,7 @@ function sourceResult(source, item, score) {
     id: item.id, category: 'source', source: source.id, group: source.title, title: item.title,
     subtitle: item.subtitle, icon: item.icon || source.icon, score,
     actions: item.actions.map((entry, index) => action(`source-${index}`, entry.label, index === 0 ? 'Enter' : '', entry)),
-    preview: { type: 'source', content: item.subtitle || item.title, image: item.image || '', metadata: { Source: source.title } },
+    preview: { type: 'source', content: item.content || item.subtitle || item.title, image: item.image || '', metadata: { Source: source.title } },
   };
 }
 

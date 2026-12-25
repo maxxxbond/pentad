@@ -93,5 +93,6 @@ WindowMode 1.0 WindowMode.qml
 Sounds 1.0 Sounds.qml
 Privacy 1.0 Privacy.qml
 Ring 1.0 Ring.qml
+Snippets 1.0 Snippets.qml
 PointerShelf 1.0 PointerShelf.qml
 Backup 1.0 Backup.qml

@@ -418,6 +418,12 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    // Saved texts behind short keywords, expanded while typing (logic/snippets.mjs).
+    readonly property Snippets snippets: Snippets {
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     // Text tools on the selection, run by hotkeys (logic/instant-text.mjs).
     readonly property InstantText instantText: InstantText {
         desktop: container.desktop

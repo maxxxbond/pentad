@@ -75,6 +75,7 @@ SettingsImportant 1.0 SettingsImportant.qml
 SettingsMusicSources 1.0 SettingsMusicSources.qml
 SettingsWidgetStand 1.0 SettingsWidgetStand.qml
 SettingsRing 1.0 SettingsRing.qml
+SettingsSnippets 1.0 SettingsSnippets.qml
 SettingsRingPiece 1.0 SettingsRingPiece.qml
 SettingsMovePanel 1.0 SettingsMovePanel.qml
 SettingsDesktopHero 1.0 SettingsDesktopHero.qml
