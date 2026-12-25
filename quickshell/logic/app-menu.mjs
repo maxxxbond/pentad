@@ -27,6 +27,7 @@ export function workspaceTargets(workspaceIds, currentId) {
 
 // facts: { entryName, appClass, hasEntry, desktopActions: [{ name, icon }], window: { address,
 //   floating, pinned, workspaceId, shareHidden }, appWindows: [address], workspaceIds: [id], hasSheet,
+//   canPip, pip (the window can have a live picture on top of the others, and has one),
 //   shareHiding (the compositor can keep a window out of screen sharing), hints: { close, float } }
 // Returns rows for TrayMenuLevel: { id, text, args, translate, icon, hint, danger, isSection, isSeparator, enabled, action, children }.
 export function menuEntries(facts) {
@@ -55,6 +56,8 @@ export function menuEntries(facts) {
   entries.push({ id: 'pin', text: pinned ? 'Show on this workspace only' : 'Show on every workspace', icon: 'pin',
     enabled: floating || pinned,
     action: { kind: 'pin', on: window.pinned !== true } });
+  if (f.canPip === true) entries.push({ id: 'pip', text: f.pip === true ? 'Close picture in picture' : 'Picture in picture',
+    icon: 'pip', hint: hints.pip || '', action: { kind: 'pip', on: f.pip !== true } });
   // Screen sharing draws the window black (Hyprland's no_screen_share); the privacy menu lists it.
   if (f.shareHiding === true) {
     const hidden = window.shareHidden === true;

@@ -38,6 +38,11 @@
       "sha256": "8c720238ec9e872b27eb9e316d100e9a87584a27a6b3d65984cde3b4d23f5b3c"
     },
     {
+      "file": "pip-symbolic.svg",
+      "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/pip/materialsymbolsrounded/pip_fill1_20px.svg",
+      "sha256": "5ab3209195df6fb648ffdeced5491c912035a13cca4e51f257a7ff53db11dd81"
+    },
+    {
       "file": "power-settings-new-symbolic.svg",
       "url": "https://raw.githubusercontent.com/google/material-design-icons/737e3324305806514d7909874fa1818ae1808232/symbols/web/power_settings_new/materialsymbolsrounded/power_settings_new_fill1_20px.svg",
       "sha256": "5c5a4555513d0795b777b93238bb9617106bcd67d10d16b29dbd41094abb894b"

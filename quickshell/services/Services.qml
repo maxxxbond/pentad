@@ -120,6 +120,7 @@ QtObject {
     readonly property LongCapture longCapture: LongCapture { services: container }
     readonly property CaptureHistory captureHistory: CaptureHistory { services: container }
     readonly property CapturePins capturePins: CapturePins { services: container }
+    readonly property PictureInPicture pip: PictureInPicture { services: container }
     property bool workspaceHeld: false
     // Settings → Shortcuts → Focus the bar: the bar of that output takes the keyboard (shell/BarWindow.qml).
     signal barFocusRequested(string outputId)
