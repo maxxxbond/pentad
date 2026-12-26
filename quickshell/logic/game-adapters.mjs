@@ -238,6 +238,7 @@ export function reasonText(reason) {
     symlink: 'The adapter contains links to other files.',
     expired: 'Look the link up again.',
     'consent-changed': 'The adapter changed since you looked. Look it up again.',
+    'catalog-update': 'Update this package from Catalog.',
     'not-installed': 'This adapter is not installed.',
     local: 'This adapter was added by hand; change its folder instead.',
     changed: 'Its files changed after installing, so it does not run. Install it again.',

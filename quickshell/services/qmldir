@@ -90,6 +90,7 @@ SteamDownloads 1.0 SteamDownloads.qml
 GameMode 1.0 GameMode.qml
 GameHub 1.0 GameHub.qml
 GameAdapters 1.0 GameAdapters.qml
+Catalog 1.0 Catalog.qml
 GameDiagnostics 1.0 GameDiagnostics.qml
 DragMotion 1.0 DragMotion.qml
 Gamepad 1.0 Gamepad.qml

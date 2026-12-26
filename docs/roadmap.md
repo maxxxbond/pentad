@@ -56,11 +56,7 @@ Everything that exists works on real machines, starts fast, uses less memory and
 
 ## 0.5 — Your desktop
 
-In `main` already: picture in picture for any window, the bar on any screen edge, and Pentad's colours in more apps.
-
-- [Quick Look: preview a file with Space](https://github.com/maxxxbond/pentad/issues/81) **M**
-- [Modes: Work, Play, Study](https://github.com/maxxxbond/pentad/issues/82) **M**
-- [Text snippets](https://github.com/maxxxbond/pentad/issues/84) **M**
+In `main` already: picture in picture for any window, the bar on any screen edge, Pentad's colours in more apps, Quick Look with Space, Work, Play and Study modes, and text snippets.
 
 **Sound**
 
@@ -74,7 +70,8 @@ For people who care how music sounds: start with bit-perfect playback and the si
 
 ## 0.6 — Ecosystem
 
-- [Catalog in Settings for widgets, adapters, themes and translations](https://github.com/maxxxbond/pentad/issues/87) **L**
+In `main` already: the catalog in Settings for widgets, adapters, themes and translations.
+
 - [Nothing-inspired theme](https://github.com/maxxxbond/pentad/issues/88) **M**
 - [Dot-matrix wallpaper](https://github.com/maxxxbond/pentad/issues/89) **S** ⭐
 - [Run on Niri](https://github.com/maxxxbond/pentad/issues/90) **L**

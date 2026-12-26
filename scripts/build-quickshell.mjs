@@ -76,6 +76,10 @@ if (missing.length) {
   try {
     await copyTree(path.join(repo, 'quickshell'), staging);
     await copyTree(path.join(repo, 'tools'), path.join(staging, 'helpers'));
+    await copyTree(path.join(repo, 'packages/catalog/v1'), path.join(staging, 'packages/catalog/v1'));
+    await copyTree(path.join(repo, 'packages/theme/v1'), path.join(staging, 'packages/theme/v1'));
+    const packageInfo = JSON.parse(await readFile(path.join(repo, 'package.json'), 'utf8'));
+    await writeFile(path.join(staging, 'packages/catalog/v1/pentad-version.json'), JSON.stringify({ version: packageInfo.version }));
     // Source of the optional Hyprland plugin; helpers/pentad_hypr_plugin.py builds it on the user's machine.
     await copyTree(path.join(repo, 'native/drag-motion'), path.join(staging, 'native/drag-motion'));
     await copyFile(path.join(repo, 'LICENSE'), path.join(staging, 'LICENSE'));

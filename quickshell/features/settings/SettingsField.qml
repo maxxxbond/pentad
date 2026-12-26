@@ -348,6 +348,7 @@ SettingsRow {
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
                 : field.item.panel === "widget-sources" ? widgetSourcesComponent
+                : field.item.panel === "catalog" ? catalogComponent
                 : field.item.panel === "layout-studio" ? layoutStudioComponent
                 : field.item.panel === "move" ? movePanelComponent
                 : field.item.panel === "modes" ? modesComponent
@@ -376,6 +377,10 @@ SettingsRow {
             services: field.services
             panel: field.item.panel
         }
+    }
+    Component {
+        id: catalogComponent
+        SettingsCatalog { services: field.services }
     }
     Component {
         id: widgetSourcesComponent

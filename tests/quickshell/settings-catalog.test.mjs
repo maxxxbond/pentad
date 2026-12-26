@@ -14,16 +14,16 @@ const documents = () => structuredClone({ theme: defaults.theme, layout: default
 const items = pages.flatMap(page => page.sections.flatMap(section => section.items.map(item => [page, item])));
 const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'panel', 'lookDemo'].includes(item.control));
 
-test('catalog has the twenty-five pages and validates', () => {
+test('catalog has the twenty-six pages and validates', () => {
   assert.deepEqual(pages.map(page => page.id), ['appearance', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
-    'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'modes', 'snippets', 'shortcuts', 'system', 'setup', 'about']);
+    'widgets', 'catalog', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'modes', 'snippets', 'shortcuts', 'system', 'setup', 'about']);
   // The notification apps list and the important notification rules edit their document through the settings controller, so it sits on
   // the Notifications page, the list of games and the game profiles do the same on the Games page
   // (with the state of the game launchers next to them), the connected gamepads sit under the
   // switch that reads them, and the widget, game adapter, game store and cut-out model installers sit with what they install,
   // and the layout studio edits the layout through the layout editor's session on the Widgets page;
   // every other panel shows a live device or system service.
-  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources', 'layout-studio'].includes(item.panel)))
+  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources', 'catalog', 'layout-studio'].includes(item.panel)))
     assert.ok(['devices', 'system'].includes(page.group), `${page.id}.${item.key} panels live on device or system pages`);
   const result = validateCatalog(pages);
   assert.equal(result.ok, true, JSON.stringify(result.errors));

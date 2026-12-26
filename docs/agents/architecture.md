@@ -50,6 +50,7 @@ User data: config documents in `$XDG_CONFIG_HOME/pentad/*.json`, state (notifica
 | Shared control behaviour | `quickshell/components/`, then `docs/development/controls.md` |
 | Personal desktop modes | `logic/modes.mjs`, `services/Modes.qml` (`services.modes`, withheld from widgets), `features/settings/SettingsModes.qml` / `SettingsModeEditor.qml`, `features/system/ModeChoices.qml`; config `modes`, state `mode-state`; see [modes](../development/modes.md) |
 | System integration | an adapter in `quickshell/services/`, pure parsing in `logic/`, a fake in the fixture |
+| Extension catalog | `logic/catalog.mjs`, page-owned `services/Catalog.qml`, `features/settings/SettingsCatalog.qml`, `tools/pentad_catalog.py`, `packages/catalog/v1/` and `packages/theme/v1/`; see [catalog](../development/catalog.md) |
 | Wallpaper and its palette | `services/Wallpaper.qml`, `shell/WallpaperHost.qml`/`WallpaperWindow.qml`, `logic/wallpaper.mjs`, `logic/wallpaper-palette.mjs`, `features/settings/SettingsWallpaperGallery.qml`, `tools/pentad_recolor_wallpaper.py`, transition shaders `assets/shaders/wallpaper-*.frag` (rebuild with `scripts/build-shaders.mjs`); fixture `wallpaper` |
 | New Python helper module | `tools/pentad_<name>.py`; the entry appends its own directory to `sys.path` (see [before splitting](#before-splitting-a-file)); add it to the helper lists in `scripts/test-quickshell.mjs` |
 | Model provider, role or capability | `logic/models.mjs` (document), `logic/capabilities.mjs` (input, routing, consent), `tools/pentad_worker_llm.py` (provider wire formats), the capability list in `packages/widget-api/v1/` and `docs/development/models.md`, in one change |
@@ -143,4 +144,9 @@ Moving code between files breaks things that a build and `qmllint` do not show. 
 
 ## Known stale documentation
 
-None known as of 2026-10-23. Add any stale fact you find here, and fix it when your task touches it.
+- The `verify-change` skill's SAFE label for broad Python suites needs an isolation
+  qualification: `tests/tooling/test_spotlight_sources.py` redirects `HOME`, `CONFIG`
+  and `DATA` but leaves `pentad_sources.PLAY_TIME` at its import-time state path.
+  Until that fixture is fixed, run broad Python suites with temporary outer
+  HOME/XDG directories and no inherited display, compositor or D-Bus addresses.
+  A fixture's own path patches alone do not guarantee isolation.

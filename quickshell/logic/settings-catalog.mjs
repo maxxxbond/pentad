@@ -512,6 +512,14 @@ export const pages = [
     ],
   },
   {
+    id: 'catalog', group: 'shell', icon: 'material/extension-symbolic.svg', label: 'Catalog',
+    summary: 'Widgets, games, themes and translations',
+    keywords: ['catalog', 'store', 'install', 'download', 'widgets', 'adapters', 'themes', 'translations', 'spotlight'],
+    sections: [{ id: 'discover', label: 'Catalog', items: [
+      { key: 'catalogPanel', kind: 'text', control: 'panel', panel: 'catalog', label: 'Catalog' },
+    ] }],
+  },
+  {
     id: 'spotlight', group: 'shell', icon: 'material/radio-button-checked-symbolic.svg', label: 'Spotlight',
     summary: 'What the search box finds and how it pastes',
     hero: 'spotlight',
