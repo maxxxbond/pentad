@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.5.0](https://github.com/maxxxbond/pentad/compare/v0.4.2...v0.5.0) (2026-12-26)
+
+
+### Features
+
+* **appearance:** more apps take the Pentad colours ([78a99a6](https://github.com/maxxxbond/pentad/commit/78a99a6a5d95150ef8ab7a3bba1f7e7b289c63ff)), closes [#86](https://github.com/maxxxbond/pentad/issues/86)
+* **apps:** recommend apps and what a PC needs for games ([4411a87](https://github.com/maxxxbond/pentad/commit/4411a877f963d3a40e684a86df073bd5efb8d3d8))
+* **apps:** recommend apps and what a PC needs for games ([2191d25](https://github.com/maxxxbond/pentad/commit/2191d25bcca7f958ac58d8fe26e95c0ba1944006))
+* **bar:** put the bar on any screen edge ([7087925](https://github.com/maxxxbond/pentad/commit/708792516ebafe1433be4d24b85fb5b14591be22)), closes [#85](https://github.com/maxxxbond/pentad/issues/85)
+* **catalog:** find and install add-ons from Settings ([ace4880](https://github.com/maxxxbond/pentad/commit/ace488011ae5f72ba7e31a0de69449c59aeb3448)), closes [#87](https://github.com/maxxxbond/pentad/issues/87)
+* **components:** a loading indicator that morphs between shapes ([d919cbb](https://github.com/maxxxbond/pentad/commit/d919cbbad847f3a42c56f28c730b0ede15f529d0))
+* **components:** a loading indicator that morphs between shapes ([78dd4f1](https://github.com/maxxxbond/pentad/commit/78dd4f154b13417e4d4e35221b824eb077b1e7ed))
+* **game-hub:** Now as a deck over the running game ([5b9848d](https://github.com/maxxxbond/pentad/commit/5b9848da8f5f1d670fbd27d154a27ef2a98f1fd0))
+* **games:** choose how much processor background services may use ([baa2662](https://github.com/maxxxbond/pentad/commit/baa266271d8c5ca3d72412c03e19a8b6cfe6081a))
+* **games:** set a PC up for games with CachyOS's own tools ([5a6c7a8](https://github.com/maxxxbond/pentad/commit/5a6c7a816be52deab7c3df59fa62fdbc9bd4b946))
+* **games:** set a PC up for games with CachyOS's own tools ([f5c0c77](https://github.com/maxxxbond/pentad/commit/f5c0c778008dcc264828b2d8adda8cea594941f9))
+* **games:** tell programs a game is on, limit background services ([a800a4d](https://github.com/maxxxbond/pentad/commit/a800a4d89ed6012e78d8290aaa4dbf5cb3244758))
+* **games:** tell programs a game is on, limit background services ([8b0aa5b](https://github.com/maxxxbond/pentad/commit/8b0aa5b63ed105f6b811cb50fe15ee378202e5ad))
+* **media:** subtitles and trim silence for talking clips ([9b089b0](https://github.com/maxxxbond/pentad/commit/9b089b0c2cf7bcfcfad1e1d6675f1297875c36a2))
+* **modes:** switch the desktop between work, play and study ([3ac94dd](https://github.com/maxxxbond/pentad/commit/3ac94dd3eccfdb0d6bfdb8fa4cb395ddb9650731)), closes [#82](https://github.com/maxxxbond/pentad/issues/82)
+* **pip:** picture in picture for any window ([6a3656a](https://github.com/maxxxbond/pentad/commit/6a3656a49d3044e26246b14f1e6f4f2a4de2b86b)), closes [#83](https://github.com/maxxxbond/pentad/issues/83)
+* **quick-look:** preview text, video and audio with Space ([f472c32](https://github.com/maxxxbond/pentad/commit/f472c321defb7cf3dbc83b4a41c6c811a9cbc2d3)), closes [#81](https://github.com/maxxxbond/pentad/issues/81)
+* **settings:** window borders in Pentad's look ([426beff](https://github.com/maxxxbond/pentad/commit/426beff61dbf4f8ca506a044f932039ce1f5e698))
+* **settings:** window borders in Pentad's look ([7c9a4c2](https://github.com/maxxxbond/pentad/commit/7c9a4c2bbb92781c487258717028fb5cc7b389a3))
+* **setup:** let Pentad find and tell its own setup problems ([#143](https://github.com/maxxxbond/pentad/issues/143)) ([18ebdb6](https://github.com/maxxxbond/pentad/commit/18ebdb681270dc7a2d64333331f6910ed644699c))
+* **setup:** notice keys that call a shell that no longer runs ([5475fcb](https://github.com/maxxxbond/pentad/commit/5475fcb984eef9b4b59cef33d98a263a1836d709))
+* **setup:** notice keys that call a shell that no longer runs ([fa5b4e1](https://github.com/maxxxbond/pentad/commit/fa5b4e1dbaaa169a6b3f7e44d9c13a0c79de2c4e))
+* **snippets:** expand saved texts from a short keyword ([4d9fc87](https://github.com/maxxxbond/pentad/commit/4d9fc876a27fb323b4bb0fa3316d9b46157954da)), closes [#84](https://github.com/maxxxbond/pentad/issues/84)
+* **sound:** equalizer and sound filters for every app ([9acf641](https://github.com/maxxxbond/pentad/commit/9acf6415d1682c3a04ee571d5a2c82baa54045f8)), closes [#93](https://github.com/maxxxbond/pentad/issues/93)
+* **sound:** profiles for music, games and calls ([5faf076](https://github.com/maxxxbond/pentad/commit/5faf07699afe2189e8ff5621ed1cf555021d44ba)), closes [#95](https://github.com/maxxxbond/pentad/issues/95)
+* **sound:** signal path, track sample rate and a device for music ([3e0aba0](https://github.com/maxxxbond/pentad/commit/3e0aba0f4677c553600871aae10c79175491ff0e)), closes [#91](https://github.com/maxxxbond/pentad/issues/91) [#92](https://github.com/maxxxbond/pentad/issues/92) [#94](https://github.com/maxxxbond/pentad/issues/94)
+* **sound:** tune the microphone to the voice ([e51d838](https://github.com/maxxxbond/pentad/commit/e51d838f051df368e201957db62fd78871bde842))
+* **stash:** send the selection to the phone or LocalSend from the item menu ([e2dcd2f](https://github.com/maxxxbond/pentad/commit/e2dcd2f0fd4b08c3991d249bc8b4a0fc4c3cad34))
+* **theme:** add the shareable theme format and two example looks ([5b60e0a](https://github.com/maxxxbond/pentad/commit/5b60e0aec208e4011fd500df2669d99649f7b56c))
+
+
+### Fixes
+
+* **games:** find games of Epic's launcher for Linux ([efab7dc](https://github.com/maxxxbond/pentad/commit/efab7dcbbe290444be2339832b56d6a6cd0347cb))
+* **games:** keep launchers out of the game list and game mode ([08b5770](https://github.com/maxxxbond/pentad/commit/08b5770779ba49f8e5a2ca255a0ca737556c8c61))
+* **games:** list games, not launchers, and find Fortnite ([287af78](https://github.com/maxxxbond/pentad/commit/287af78d59d60ff2833949163cf7518a82a0c08e))
+* **packaging:** keep the pacman signing key away from package builds ([64f708c](https://github.com/maxxxbond/pentad/commit/64f708c1e109ed1d3b3a72688d345e0a4dcb7516))
+* **sidebar:** keep the left menu to the chat, the tools and Stash ([c42ff22](https://github.com/maxxxbond/pentad/commit/c42ff22a915e4daa37ee2ff6a1cd95c81401847f))
+
 ## [0.4.2](https://github.com/maxxxbond/pentad/compare/v0.4.1...v0.4.2) (2026-12-23)
 
 ### Highlights
