@@ -53,7 +53,7 @@ export const CAPABILITIES = Object.freeze([
     actions: [], features: ['Phone link'], notify: [] },
 ].map(function(item) { return Object.freeze(item); }));
 
-const FOLDER_REASONS = ['link', 'file', 'readonly'];
+const FOLDER_REASONS = ['file', 'readonly'];
 export const LAYOUT_KEYS = Object.freeze(['kb_layout', 'kb_variant', 'kb_options']);
 export const MAX_SEEN = 100;
 export const MAX_PACKAGES = 16;
@@ -69,7 +69,7 @@ export function doctorFeatures() {
 
 // ---- the helper's reply ----
 
-// { missing: { label: [{ name, packages }] }, canInstall, keyboard, folders: { name: { reason, path, target } } }, or null when it did not answer.
+// { missing: { label: [{ name, packages }] }, canInstall, keyboard, folders: { name: { reason, path } } }, or null when it did not answer.
 // A feature the reply does not name counts as working, so a failed look-up raises no false alarm.
 export function parseReply(reply) {
   if (!isObject(reply) || reply.ok !== true || !isObject(reply.missing)) return null;
@@ -90,7 +90,7 @@ export function parseReply(reply) {
     for (const name of Object.keys(reply.folders)) {
       const problem = reply.folders[name];
       if (isObject(problem) && FOLDER_REASONS.indexOf(problem.reason) >= 0 && typeof problem.path === 'string')
-        folders[name] = { reason: problem.reason, path: problem.path, target: typeof problem.target === 'string' ? problem.target : '' };
+        folders[name] = { reason: problem.reason, path: problem.path };
     }
   }
   return { missing: missing, canInstall: reply.canInstall === true, keyboard: keyboard, folders: folders };
@@ -156,10 +156,9 @@ export function findIssues(facts) {
     for (const name of list(item.folders)) {
       const problem = reply ? reply.folders[name] : null;
       if (!problem) continue;
-      // A link is the person's own arrangement, and its disk may be away on purpose: the list only.
       issues.push({ id: 'folder:' + name, capability: item.id, kind: 'folder',
-        notify: problem.reason !== 'link' && (name !== 'clips' || facts.replayOn === true),
-        reason: problem.reason, path: problem.path, target: problem.target });
+        notify: name !== 'clips' || facts.replayOn === true,
+        reason: problem.reason, path: problem.path });
     }
     if (!status) continue;
     for (const id of item.actions) {
@@ -218,10 +217,9 @@ export function detail(issue, t) {
   if (issue.kind === 'key') return issue.holder ? t('{key} is taken by “{shortcut}”.', { key: issue.combo, shortcut: issue.holder })
     : t('{key} is taken by another shortcut.', { key: issue.combo });
   if (issue.kind === 'programs') return t('Needs {programs}.', { programs: issue.programs.join(', ') });
-  if (issue.kind === 'folder') return issue.reason === 'link'
-    ? t('{path} leads to {target}, which is not there. Is the disk connected?', { path: issue.path, target: issue.target })
-    : issue.reason === 'file' ? t('{path} is a file, not a folder.', { path: issue.path })
-      : t('Pentad cannot write to {path}.', { path: issue.path });
+  if (issue.kind === 'folder') return issue.reason === 'file'
+    ? t('{path} is a file, not a folder.', { path: issue.path })
+    : t('Pentad cannot write to {path}.', { path: issue.path });
   if (issue.kind === 'layout') return issue.live && issue.saved
     ? t('The keyboard uses {live}, Settings has {saved}.', { live: issue.live, saved: issue.saved })
     : t('Something outside Pentad changed it.');

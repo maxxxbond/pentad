@@ -121,13 +121,6 @@ test('a folder Pentad cannot save to is told with its cause', () => {
   assert.deepEqual(Check.allPackages(issues), []);
 });
 
-test('a link the person made is named in the list, never in a notification', () => {
-  const place = { reason: 'link', path: '/home/user/Pictures', target: '/media/usb/Pictures' };
-  const issues = Check.findIssues(facts([altTab], hotkeyDefaults, { reply: reply({ folders: { clips: place, screenshots: place } }), replayOn: true }));
-  assert.deepEqual(issues.map(issue => issue.notify), [false, false]);
-  assert.equal(Check.detail(issues[1], t), '/home/user/Pictures leads to /media/usb/Pictures, which is not there. Is the disk connected?');
-});
-
 test('two features that save to one broken folder read as one line', () => {
   const place = { reason: 'readonly', path: '/home/user/Pictures' };
   const issues = Check.findIssues(facts([altTab], hotkeyDefaults, { reply: reply({ folders: { screenshots: place, recordings: place, other: { reason: 'x' } } }) }));

@@ -74,11 +74,10 @@ class SelfCheckTest(unittest.TestCase):
         self.assertEqual(self.folders(home, screenshots='', recordings='', clips=''), {})
         self.assertEqual(list(home.iterdir()), [])
 
-    def test_a_link_to_a_disk_that_is_not_there(self):
+    def test_a_link_that_leads_nowhere_is_left_to_the_person(self):
         home = self.home()
-        (home / 'Pictures').symlink_to(home / 'usb/Pictures')
-        self.assertEqual(self.folders(home, screenshots='', clips=''), {
-            'screenshots': {'reason': 'link', 'path': str(home / 'Pictures'), 'target': str(home / 'usb/Pictures')}})
+        (home / 'Pictures').symlink_to(home / 'missing')
+        self.assertEqual(self.folders(home, screenshots='', recordings=''), {})
 
     def test_a_file_in_the_way(self):
         home = self.home()

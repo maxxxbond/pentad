@@ -7,7 +7,7 @@ One JSON request line on stdin, one JSON reply line on stdout:
    "folders": {"screenshots": "", "recordings": "", "clips": ""}}
   {"ok": true, "missing": {"Screenshots": [{"name": "grim", "packages": ["grim"]}]},
    "canInstall": true, "keyboard": {"kb_layout": "<hyprctl's JSON>", …},
-   "folders": {"screenshots": {"reason": "link", "path": "/home/user/Pictures", "target": "/media/usb/Pictures"}}}
+   "folders": {"screenshots": {"reason": "readonly", "path": "/home/user/Pictures"}}}
 
 The features are the rows of `pentad doctor` (FEATURES in pentad_doctor.py), so both name the same
 programs. `missing` holds only the features that lack something. With `keyboard`, the layout Hyprland
@@ -15,8 +15,8 @@ uses now is read through hyprctl.
 
 `folders` are the places Pentad saves to; a value is the folder chosen in Settings, "" the usual one
 (screenshots and recordings in Pictures/Pentad, clips in Videos/Clips). The reply holds only those
-Pentad could not write to and why: a "link" to a place that is not there (a disk that is not
-connected), a "file" in the way, or a folder that is "readonly". Nothing is created to find out.
+Pentad could not write to and why: a "file" in the way or a folder that is "readonly". A link that
+leads nowhere is the person's own arrangement and is left out. Nothing is created to find out.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def folder_problem(folder: Path) -> dict | None:
     while not os.path.lexists(place) and place != place.parent:
         place = place.parent
     if place.is_symlink() and not place.exists():
-        return {"reason": "link", "path": str(place), "target": os.path.realpath(place)}
+        return None  # The person's own link; where it leads is not for Pentad to judge.
     if not place.is_dir():
         return {"reason": "file", "path": str(place)}
     if not os.access(place, os.W_OK | os.X_OK):
