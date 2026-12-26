@@ -14,8 +14,8 @@ test('the Ukrainian journal, privacy and capture states do not fall back to Engl
   assert.equal(shortAgo(120000, uk.text), '2 хв');
   assert.equal(privacyHint({ camera: { active: true, apps: [{ label: 'OBS' }] } }, uk.text), 'Камера: OBS');
   assert.equal(feedbackFor('record', { ok: false, reason: 'no-screen' }, uk.text, uk.plural).title, 'Немає екрана для захоплення');
-  const results = count => uk.plural(count, '{count} result', '{count} results');
-  assert.deepEqual([1, 2, 5, 21].map(results), ['1 результат', '2 результати', '5 результатів', '21 результат']);
+  const apps = count => uk.plural(count, '{count} app', '{count} apps');
+  assert.deepEqual([1, 2, 5, 21].map(apps), ['1 застосунок', '2 застосунки', '5 застосунків', '21 застосунок']);
 });
 
 test('file tool labels keep English defaults and distinguish Ukrainian actions by role', () => {

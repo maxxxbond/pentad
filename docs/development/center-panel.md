@@ -11,7 +11,7 @@ The bar splits its jobs by one rule: things on the left, what goes on now in the
 the right. The center panel therefore shows processes: the player, the sound mix and a focus session while
 it or its break runs. Weather and sending are not placed by default (sending moves to the left). The calendar and tasks are in the right
 panel's organizer (pinned to its bottom, where focus sessions also start), and the Stash stands at the top
-of the left drawer, with the tools sheet resting at the bottom under it. The island takes no drag: a file is
+of the left drawer, above the AI chat and the tools. The island takes no drag: a file is
 dropped on the bar's left group, which opens the left drawer (`DragIngress`). The panel lays out `nowSheet()`; the agenda is still a widget a sheet
 can place. Its Soon tab keeps four rows and uses the overflow count to open Calendar at the first day that has an omitted event.
 

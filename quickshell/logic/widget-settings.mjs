@@ -1,9 +1,10 @@
 // Builds the settings page of one widget from its manifest: General (manifest fields + Frame)
-// and Placement (sections and per-section Size; the order is set in Edit layout). Output items use the shape of the
-// settings catalog (see settings-schema.mjs) so every item can go through SettingsField.
+// and Placement (sections and per-section Size; the order is set in Edit layout). A tool of the left
+// panel stands in no section, so it has neither a frame nor a placement. Output items use the shape of
+// the settings catalog (see settings-schema.mjs) so every item can go through SettingsField.
 // Placement values live in placement.settings of the layout document, under reserved `_` keys
 // (see pentads.mjs), so pathPrefix is e.g. `widgets.3.settings`.
-import { zones, zonesForSlots, normalizeZones, frameLimits, backgrounds, sizesForWidget, defaultSizeForWidget, defaultBackground, resolvePlacement } from './pentads.mjs';
+import { openZones, frameLimits, backgrounds, sizesForWidget, defaultSizeForWidget, defaultBackground, resolvePlacement } from './pentads.mjs';
 import { settingDefault } from './plugin-manifest.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -65,7 +66,7 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
   const allowed = resolved.allowed;
   // A legacy placement has no _zones key. Its picker falls back to placement.slot,
   // independently of later edits to _zones.
-  const defaultZones = normalizeZones([], allowed, zonesForSlots([slot])[0]);
+  const defaultZones = resolvePlacement(manifest, {}, slot).zones;
   // No object spread here: the QML JavaScript engine cannot parse it.
   const pathOf = key => `${pathPrefix}.${key}`;
   const sections = [];
@@ -77,6 +78,12 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
     groups.get(id).items.push(fieldItem(field, manifest, where));
   }
   for (const group of groups.values()) sections.push({ id: `group-${group.id}`, tab: 'general', label: group.label, collapsible: true, items: group.items });
+
+  const page = {
+    id: `widget-${manifest.id}`, group: 'shell', label: manifest.name, keywords: [],
+    tabs: [{ id: 'general', label: 'General' }], sections,
+  };
+  if (!allowed.length) return page;
 
   const frameItems = [
     { key: '_framePreview', kind: 'integer', control: 'framePreview', document, path: pathOf('_margin'), default: frameLimits.margin.default,
@@ -96,13 +103,13 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
 
   sections.push({ id: 'placement', tab: 'placement', label: 'Where it lives', items: [
     { key: '_zones', kind: 'select', control: 'pentads', document, path: pathOf('_zones'), default: defaultZones, allowed: [...allowed],
-      label: 'Sections', help: 'A widget lives in at least one of the five sections.' },
+      label: 'Sections', help: 'A widget stands in one or more sections. The left menu is fixed: it holds the chat, the tools and Stash.' },
     // The order within a section is a drag in Edit layout, where the widget is seen among its neighbours.
     { key: '_arrange', kind: 'text', control: 'link', action: 'layout.edit', label: 'Arrange on the desktop',
       icon: 'material/controls/edit-symbolic.svg', help: 'Drag it along the bar or into a menu, and change its settings there.' },
   ] });
-  for (const zone of zones) {
-    if (!allowed.includes(zone.id) || !resolved.zones.includes(zone.id)) continue;
+  for (const zone of openZones) {
+    if (!resolved.zones.includes(zone.id)) continue;
     sections.push({ id: `zone-${zone.id}`, tab: 'placement', label: zone.label, items: [
       { key: `_size_${zone.id}`, kind: 'select', control: 'segmented', document, path: pathOf(`_size_${zone.id}`), default: defaultSizeForWidget(manifest, zone.id),
         label: 'Size',
@@ -110,9 +117,6 @@ export function widgetSettingsPage(manifest, { document = 'layout', pathPrefix =
     ] });
   }
 
-  return {
-    id: `widget-${manifest.id}`, group: 'shell', label: manifest.name, keywords: [],
-    tabs: [{ id: 'general', label: 'General' }, { id: 'placement', label: 'Placement' }],
-    sections,
-  };
+  page.tabs.push({ id: 'placement', label: 'Placement' });
+  return page;
 }

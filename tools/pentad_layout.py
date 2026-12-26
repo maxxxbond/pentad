@@ -13,9 +13,9 @@ from __future__ import annotations
 import json
 import sys
 
-ZONES = ("left-menu", "left", "center", "right", "right-menu")
+ZONES = ("left", "center", "right", "right-menu")
+FIXED_ZONE = "left-menu"
 ZONE_NAMES = {
-    "left-menu": "Left menu",
     "left": "Left section",
     "center": "Center",
     "right": "Right section",
@@ -33,7 +33,7 @@ USAGE = """Usage:
   pentad layout export [--name NAME] [--with-settings] > pentad-layout.json
   pentad layout import FILE [--skip-missing]
 
-SECTION is one of: left-menu, left, center, right, right-menu.
+SECTION is one of: left, center, right, right-menu. The left menu is fixed: the chat, the tools and Stash.
 WIDGET is an instance id from `pentad layout list`, or a module id while one copy of it is on.
 SIZE is icon, label or full on the bar; icon, row or tile in a menu."""
 
@@ -93,6 +93,8 @@ def _options(args: list[str], allowed: tuple[str, ...]) -> tuple[list[str], dict
         words.append(arg)
         index += 1
     for name in ("to", "from", "in"):
+        if options.get(name) == FIXED_ZONE:
+            raise UsageError("The left menu is fixed: it holds the chat, the tools and Stash, and takes no widgets")
         if name in options and options[name] not in ZONES:
             raise UsageError(f"Unknown section: {options[name]}")
     return words, options

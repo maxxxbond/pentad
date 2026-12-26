@@ -1,16 +1,16 @@
-// The layout editor: what each of the five sections holds, and the moves a drag makes. A widget
-// may sit in any section its manifest names; the section decides its size there. Every function
-// returns a new widgets list (or the same one when nothing changes) for the layout document.
+// The layout editor: what each section a person arranges holds (all but the fixed left panel), and
+// the moves a drag makes. A widget may sit in any section its manifest names; the section decides its
+// size there. Every function returns a new widgets list (or the same one when nothing changes) for
+// the layout document.
 // Pure: no QML, no config access.
 
 import { occupiedSlots, placementsForSlot } from './placement.mjs';
-import { cellSlots, defaultSizeForWidget, frameLimits, resolvePlacement, sizesForWidget, zoneIds, zoneOf, zoneSlots, zonesForSlots } from './pentads.mjs';
+import { cellSlots, defaultSizeForWidget, frameLimits, openZoneIds, placeableZones, resolvePlacement, sizesForWidget, slotIn, zoneOf, zoneSlots } from './pentads.mjs';
 import { setWidget, widgetMeta } from './welcome.mjs';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const listOf = value => (Array.isArray(value) ? value : []);
 const manifestOf = (catalog, moduleId) => (isObject(catalog) && isObject(catalog[moduleId]) && isObject(catalog[moduleId].manifest) ? catalog[moduleId].manifest : null);
-const allowedZones = manifest => (manifest && Array.isArray(manifest.pentads) && manifest.pentads.length ? manifest.pentads : zonesForSlots(manifest ? manifest.allowedSlots : []));
 
 // A section holds at most this many widgets: its Position setting runs 1..9.
 export const sectionLimit = frameLimits.position.max;
@@ -28,7 +28,7 @@ export function sectionEntries(widgets, catalog, zone) {
       entries.push({
         instanceId: placement.instanceId, moduleId: placement.moduleId, slot,
         name: manifest ? manifest.name : placement.moduleId, icon: meta.icon, purpose: meta.purpose,
-        size: placement.size || defaultSizeForWidget(manifest, zone), zones: allowedZones(manifest),
+        size: placement.size || defaultSizeForWidget(manifest, zone), zones: placeableZones(manifest),
         // On the island panel the widget's cell sizes (more than one to choose from); elsewhere the
         // section's sizes, or none when this widget looks the same in every size here.
         sizes: cellSlots.includes(slot)
@@ -44,7 +44,7 @@ export function sectionEntries(widgets, catalog, zone) {
 // Every section's entries, keyed by section id.
 export function sections(widgets, catalog) {
   const result = {};
-  for (const zone of zoneIds) result[zone] = sectionEntries(widgets, catalog, zone);
+  for (const zone of openZoneIds) result[zone] = sectionEntries(widgets, catalog, zone);
   return result;
 }
 
@@ -64,11 +64,12 @@ export function trayEntries(widgets, catalog) {
   const result = [];
   for (const id of Object.keys(isObject(catalog) ? catalog : {}).sort()) {
     const manifest = manifestOf(catalog, id);
-    if (!manifest || manifest.tool) continue;
+    // A widget made only for the left panel has no section to go to.
+    if (!manifest || manifest.tool || !placeableZones(manifest).length) continue;
     const meta = widgetMeta(manifest);
     const zones = placements.get(id);
-    const placed = zones ? zoneIds.filter(zone => zones.has(zone)) : [];
-    result.push({ moduleId: id, name: manifest.name, icon: meta.icon, purpose: meta.purpose, zones: allowedZones(manifest), placed });
+    const placed = zones ? openZoneIds.filter(zone => zones.has(zone)) : [];
+    result.push({ moduleId: id, name: manifest.name, icon: meta.icon, purpose: meta.purpose, zones: placeableZones(manifest), placed });
   }
   return result;
 }
@@ -84,7 +85,7 @@ export function addable(widgets, catalog, zone) {
 // not name the section) or 'full'. A widget already there may always be moved within it.
 export function dropVerdict(widgets, catalog, moduleId, zone) {
   const manifest = manifestOf(catalog, moduleId);
-  if (!manifest || !zoneOf(zone) || !allowedZones(manifest).includes(zone)) return { ok: false, reason: 'unsupported' };
+  if (!manifest || !zoneOf(zone) || !placeableZones(manifest).includes(zone)) return { ok: false, reason: 'unsupported' };
   const entries = sectionEntries(widgets, catalog, zone);
   if (!entries.some(entry => entry.moduleId === moduleId) && entries.length >= sectionLimit) return { ok: false, reason: 'full' };
   return { ok: true, reason: '' };
@@ -157,7 +158,7 @@ export function move(widgets, catalog, instanceId, fromZone, toZone, index) {
   // The same widget already sits in the target section: this one just leaves its own.
   if (sectionEntries(list, catalog, toZone).some(entry => entry.moduleId === placement.moduleId)) return remove(list, catalog, instanceId, fromZone);
   const current = resolvePlacement(manifest, placement.settings, placement.slot).zones;
-  const zones = zoneIds.filter(zone => (current.includes(zone) && zone !== fromZone) || zone === toZone);
+  const zones = openZoneIds.filter(zone => (current.includes(zone) && zone !== fromZone) || zone === toZone);
   const slot = (zoneSlots[zones[0]] || []).find(candidate => listOf(manifest.allowedSlots).includes(candidate));
   const next = list.map(item => (item.instanceId === instanceId ? Object.assign(withSettings(item, { _zones: zones }), slot === undefined ? {} : { slot }) : item));
   return reorder(next, catalog, toZone, instanceId, index);
@@ -177,6 +178,19 @@ export function remove(widgets, catalog, instanceId, zone) {
     if (!rest.length) return Object.assign({}, item, { enabled: false });
     const slot = (zoneSlots[rest[0]] || []).find(candidate => listOf(manifest.allowedSlots).includes(candidate));
     return Object.assign(withSettings(item, { _zones: rest }), slot === undefined ? {} : { slot });
+  });
+}
+
+// Switches one placement on or off where it stands. One that stands nowhere (an older layout kept it
+// in the left panel) goes to the first section its widget takes.
+export function switchWidget(widgets, catalog, instanceId, on) {
+  return listOf(widgets).map(item => {
+    if (!item || item.instanceId !== instanceId) return item;
+    const manifest = manifestOf(catalog, item.moduleId);
+    const next = Object.assign({}, item, { enabled: on });
+    if (!on || !manifest || occupiedSlots(manifest, item).length) return next;
+    const zone = placeableZones(manifest)[0];
+    return zone === undefined ? next : Object.assign(withSettings(next, { _zones: [zone] }), { slot: slotIn(manifest, zone) });
   });
 }
 

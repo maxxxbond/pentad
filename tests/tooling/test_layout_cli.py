@@ -18,7 +18,6 @@ LISTING = {
     "reason": "accepted",
     "layout": {
         "sections": {
-            "left-menu": [],
             "left": [{"instanceId": "telemetry-main", "moduleId": "pentad.telemetry", "name": "Telemetry", "size": "label", "sizes": []}],
             "center": [],
             "right": [{"instanceId": "weather-1", "moduleId": "pentad.weather", "name": "Weather", "size": "label", "sizes": ["icon", "label", "full"]}],
@@ -40,9 +39,11 @@ class PayloadTests(unittest.TestCase):
             {"action": "apply", "operations": [{"op": "add", "module": "pentad.weather", "zone": "right", "before": "clock-main"}]},
         )
         self.assertEqual(
-            LAYOUT.payload(["move", "weather-main", "--from", "left-menu", "--to", "left"]),
-            {"action": "apply", "operations": [{"op": "move", "widget": "weather-main", "to": "left", "from": "left-menu"}]},
+            LAYOUT.payload(["move", "weather-main", "--from", "right-menu", "--to", "left"]),
+            {"action": "apply", "operations": [{"op": "move", "widget": "weather-main", "to": "left", "from": "right-menu"}]},
         )
+        with self.assertRaisesRegex(LAYOUT.UsageError, "left menu is fixed"):
+            LAYOUT.payload(["add", "pentad.weather", "--to", "left-menu"])
         self.assertEqual(LAYOUT.payload(["remove", "clock-main"])["operations"], [{"op": "remove", "widget": "clock-main"}])
         self.assertEqual(LAYOUT.payload(["size", "weather-1", "full", "--in", "right"])["operations"],
                          [{"op": "size", "widget": "weather-1", "size": "full", "zone": "right"}])
@@ -85,7 +86,7 @@ class PayloadTests(unittest.TestCase):
 
 
 class ShowTests(unittest.TestCase):
-    """The reply is printed as the five sections, or as one plain sentence when the shell refused."""
+    """The reply is printed section by section, or as one plain sentence when the shell refused."""
 
     def run_show(self, reply, as_json=False):
         out, err = io.StringIO(), io.StringIO()
@@ -97,7 +98,8 @@ class ShowTests(unittest.TestCase):
         status, out, _ = self.run_show(LISTING)
         self.assertEqual(status, 0)
         self.assertIn("Right section (right)\n  weather-1  Weather (pentad.weather, size label of icon/label/full)", out)
-        self.assertIn("Left menu (left-menu)\n  (empty)", out)
+        self.assertIn("Right menu (right-menu)\n  (empty)", out)
+        self.assertNotIn("Left menu", out)
         self.assertIn("telemetry-main  Telemetry (pentad.telemetry, size label)", out)
 
     def test_a_refusal_is_a_sentence_on_stderr_with_status_one(self):

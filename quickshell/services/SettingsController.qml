@@ -26,7 +26,7 @@ QtObject {
     property string flow: ''
     // The welcome tour (shell/WelcomeWindow.qml): open on a fresh start or from Settings → About.
     property bool welcomeOpen: false
-    // Edit layout (shell/LayoutEditWindow.qml): the five sections as drop targets over the desktop.
+    // Edit layout (shell/LayoutEditWindow.qml): the bar's sections and the right menu as drop targets over the desktop.
     property bool layoutEditOpen: false
     // The first open creates the write queue. Settings owns it across window closes.
     property LayoutEditSession _layoutEditSession: null

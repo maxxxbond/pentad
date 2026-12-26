@@ -63,9 +63,7 @@ Item {
     readonly property bool warmWanted: presented && engaged && registrySource && !!availability && availability.available === true
     width: 350
     implicitWidth: width
-    // The conversation takes the room the drawer gives it (SidebarView fills the card down to the
-    // tools); the history grows between the header and the composer, which stays at the bottom.
-    readonly property bool fillsHeight: true
+    // The history grows between the header and the composer, which stays at the bottom.
     readonly property real historyMin: root.chatState.messages.length > 0 ? Math.max(96, Math.min(220, history.implicitHeight)) : 64
     readonly property real fixedHeight: header.height
         + (statusLine.visible ? statusLine.height + content.spacing : 0)

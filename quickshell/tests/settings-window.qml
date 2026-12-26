@@ -65,7 +65,14 @@ ShellRoot {
 
     QtObject {
         id: fakeConfig
-        property var documents: JSON.parse(JSON.stringify(ConfigLogic.defaults))
+        property var documents: {
+            const value = JSON.parse(JSON.stringify(ConfigLogic.defaults));
+            // The default weather placement only keeps settings; here it stands in the bar.
+            const weather = value.layout.widgets.find(function(entry) { return entry.instanceId === "weather-main"; });
+            weather.slot = "system";
+            weather.settings._zones = ["right"];
+            return value;
+        }
         signal commandFinished(string requestId, var result)
         function save(name, document) {
             const requestId = "fixture-save-" + (root.saves.length + 1);
@@ -83,7 +90,7 @@ ShellRoot {
         property var catalog: ({
             "pentad.weather": { manifest: {
                 id: "pentad.weather", name: "Weather", version: "1.0.0", apiVersion: 1, entry: "View.qml",
-                allowedSlots: ["sidebar-left", "sidebar-right"], pentads: ["left-menu", "right-menu"],
+                allowedSlots: ["system", "sidebar-right"], pentads: ["right", "right-menu"],
                 settingsFields: [{ key: "units", label: "Units", kind: "select",
                     options: [{ value: "celsius", label: "Celsius" }, { value: "fahrenheit", label: "Fahrenheit" }] }]
             } }
@@ -437,13 +444,13 @@ ShellRoot {
                 const weatherCard = root.findNamed(page, "widgetCard_weather-main");
                 const glyph = weatherCard ? root.findNamed(weatherCard, "pentadGlyph") : null;
                 root.check("widget-card-shows-placement-art", glyph !== null && glyph.visible
-                    && JSON.stringify(glyph.zones) === JSON.stringify(["left-menu"]), glyph ? JSON.stringify(glyph.zones) : "no glyph");
+                    && JSON.stringify(glyph.zones) === JSON.stringify(["right"]), glyph ? JSON.stringify(glyph.zones) : "no glyph");
                 const weatherName = weatherCard ? root.findNamed(weatherCard, "widgetName") : null;
                 root.check("widget-card-uses-manifest-name", weatherName !== null && weatherName.text === "Weather", weatherName ? weatherName.text : "no name");
                 const weatherModule = weatherCard ? root.findNamed(weatherCard, "widgetModule") : null;
                 root.check("widget-card-keeps-module-id-as-caption", weatherModule !== null && weatherModule.visible && weatherModule.text === "pentad.weather");
                 const weatherZones = weatherCard ? root.findNamed(weatherCard, "widgetZones") : null;
-                root.check("widget-card-names-its-section", weatherZones !== null && weatherZones.text === "Left menu", weatherZones ? weatherZones.text : "no zones");
+                root.check("widget-card-names-its-section", weatherZones !== null && weatherZones.text === "Right", weatherZones ? weatherZones.text : "no zones");
                 const gear = weatherCard ? root.findNamed(weatherCard, "configureButton") : null;
                 root.check("widget-card-with-manifest-has-gear", gear !== null && gear.visible === true);
                 const plainCard = root.findNamed(page, "widgetCard_clock-main");
@@ -482,8 +489,8 @@ ShellRoot {
                 if (picker) picker.toggle("right-menu");
                 const zoneSave = root.saves.length === 5 ? root.saves[4] : null;
                 root.check("picker-saves-zones-under-reserved-key", zoneSave !== null
-                    && JSON.stringify(zoneSave.document.widgets[1].settings._zones) === JSON.stringify(["left-menu", "right-menu"]),
-                    zoneSave ? JSON.stringify(zoneSave.document.widgets[1].settings._zones) : "no save");
+                    && JSON.stringify(zoneSave.document.widgets[0].settings._zones) === JSON.stringify(["right", "right-menu"]),
+                    zoneSave ? JSON.stringify(zoneSave.document.widgets[0].settings._zones) : "no save");
                 root.settle("fixture-save-5");
                 widgetPage.back();
                 wait(50);
@@ -509,7 +516,7 @@ ShellRoot {
                 root.check("widget-card-off-shows-off-label", clockZones !== null && clockZones.text === "Off", clockZones ? clockZones.text : "none");
 
                 // Dragging a card by its grip one column to the right swaps it with its neighbour.
-                const firstCard = root.findNamed(page, "widgetCard_workspaces-main");
+                const firstCard = root.findNamed(page, "widgetCard_weather-main");
                 const catalog = firstCard ? firstCard.parent : null;
                 const grip = firstCard ? root.findNamed(firstCard, "dragHandle") : null;
                 root.check("catalog-card-has-grip", grip !== null && catalog !== null && typeof catalog.cardWidth === "number");
@@ -521,7 +528,7 @@ ShellRoot {
                 }
                 saved = root.lastSave();
                 root.check("dragging-a-card-reorders-placements", saved !== null && saved.name === "layout"
-                    && saved.document.widgets[0].instanceId === "weather-main" && saved.document.widgets[1].instanceId === "workspaces-main",
+                    && saved.document.widgets[0].instanceId === "chat-main" && saved.document.widgets[1].instanceId === "weather-main",
                     saved ? saved.document.widgets.slice(0, 2).map(function(entry) { return entry.instanceId; }).join(",") : "no save");
                 root.settle(saved.requestId);
                 wait(100);
@@ -542,7 +549,7 @@ ShellRoot {
                 const added = saved ? saved.document.widgets[saved.document.widgets.length - 1] : null;
                 root.check("picking-a-card-adds-an-instance-in-its-first-section", saved !== null && saved.name === "layout"
                     && saved.document.widgets.length === countBefore + 1 && added !== null && added.instanceId === "weather-1"
-                    && added.moduleId === "pentad.weather" && added.slot === "sidebar-left" && added.enabled === true,
+                    && added.moduleId === "pentad.weather" && added.slot === "system" && added.enabled === true,
                     saved ? JSON.stringify(added) : "no save");
                 root.settle(saved.requestId);
                 wait(100);

@@ -6,17 +6,18 @@ import qs.components
 import qs.theme
 import "../../logic/pentads.mjs" as Pentads
 
-// Checkbox group for the five sections. Cells outside `allowed` are disabled; the last active
-// section cannot be cleared and a short error is shown instead.
+// Checkbox group for the sections a widget can stand in; the left menu is fixed, so it has no cell.
+// Cells outside `allowed` are disabled; the last active section cannot be cleared and a short error
+// is shown instead.
 ColumnLayout {
     id: root
-    property var allowed: Pentads.zoneIds
+    property var allowed: Pentads.openZoneIds
     property var value: []
     property string accessibleName: ""
     property var services: null
     signal activated(var zones)
 
-    readonly property var active: Pentads.normalizeZones(value, allowed)
+    readonly property var active: Pentads.pickedZones(value, allowed)
     property string error: ""
     readonly property real inset: 3
 
@@ -40,7 +41,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Metrics.space2
         Repeater {
-            model: Pentads.zones
+            model: Pentads.openZones
             delegate: Control {
                 id: cell
                 required property var modelData

@@ -7,7 +7,6 @@ import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/file-tools.mjs' as Files
 import '../../logic/settings-catalog.mjs' as SettingsCatalog
 import '../../logic/settings-search.mjs' as SettingsSearch
-import '../../logic/activity-feed.mjs' as Feed
 import '../../logic/models-settings.mjs' as ModelRules
 
 Item {
@@ -21,16 +20,16 @@ Item {
     readonly property var pendingTiles: state.pendingInput ? Files.quickActions(state.pendingInput.value || [], sidebar.toolIds) : []
     readonly property var pinned: resting ? Tools.pinnedTools(sidebar.toolEntries, state.favorites, state.recent)
         .map(entry => ({ toolId: entry.manifest.id, label: root.t(entry.manifest.name), symbol: sidebar.toolSymbol(entry.manifest.id), purpose: root.t(sidebar.toolPurpose(entry.manifest)) })) : []
-    // What the open sheet shows: the Activity feed, the tool catalog, one assistant thread or the list
+    // What the sheet shows: the Activity feed, the tool catalog, one assistant thread or the list
     // of threads. A search always shows the catalog's results.
     property string page: 'feed'
     property string threadId: ''
     readonly property var assistant: sidebar.services.assistant || null
     readonly property var jobsService: sidebar.services.jobs || null
-    // The open sheet lands on the journal and its field, also while nothing is in it yet: the
+    // The sheet lands on the journal and its field, also while nothing is in it yet: the
     // panel is where you talk to Pentad; the catalog is one icon away.
-    readonly property bool feedShown: open && page === 'feed' && !state.searchQuery && !state.pendingInput && (canAsk || feedCount > 0)
-    readonly property bool threadShown: open && (page === 'thread' || page === 'chats')
+    readonly property bool feedShown: page === 'feed' && !state.searchQuery && !state.pendingInput && (canAsk || feedCount > 0)
+    readonly property bool threadShown: page === 'thread' || page === 'chats'
     readonly property int threadCount: assistant ? assistant.threads.length : 0
     readonly property int feedCount: activityFeed.count
     readonly property bool showFeedControls: feedShown && !dragging
@@ -54,9 +53,6 @@ Item {
     // The search can become a question: the last row offers it whenever the assistant runs.
     readonly property bool askOffered: canAsk && !!state.searchQuery.trim() && !state.pendingInput
     readonly property var settingHits: state.searchQuery.trim() ? SettingsSearch.bestHits(SettingsCatalog.pages, state.searchQuery, sidebar.services.i18n, 4) : []
-    // At rest, one line above the search: a thread that waits for a click, or a result nobody saw.
-    readonly property var unseenJobs: jobsService ? jobsService.jobs.filter(job => (job.state === 'done' || job.state === 'failed') && job.finishedAt > jobsService.seenAt) : []
-    readonly property var peek: sidebar.sheetRests ? Feed.restingPeek(canAsk ? assistant.threads : [], unseenJobs) : null
     onCanAskChanged: if (!canAsk && threadShown) leaveThread()
     onShowFeedModelChanged: if (!showFeedModel) feedResponsePanel.close()
     onFeedShownChanged: if (feedShown && jobsService) jobsService.markSeen()
@@ -72,32 +68,8 @@ Item {
     // Something is dragged over the drawer: the drop plan takes the whole catalog, with only the
     // tools that take the input (DropPlanView).
     readonly property bool dragging: !!sidebar.dragHover.mime
-    // The tools are a sheet under the info widgets. At rest it shows the search and the pinned
-    // tiles; it opens over the widgets for the whole catalog, and stays open while it is in use.
-    property bool expanded: false
-    // A keyboard-focused catalog stays in the same position while the Stash covers it.
-    property bool heldOpen: false
-    readonly property bool open: !sidebar.sheetRests || expanded || heldOpen || !resting || search.activeFocus || !!search.text
-    // Over the widgets: the sheet is open or the drop plan is shown.
-    readonly property bool covering: open || dragging
-    // At rest: the grip and what waits on top, the pinned tools, and the field at the bottom.
-    readonly property real restingHeight: sidebar.sheetRests
-        ? sheetTop.implicitHeight + restingTools.implicitHeight + Metrics.space3 + search.height
-            + (feedRail.visible ? feedRail.height + Metrics.space1 : 0)
-            + (firstAttachments.visible ? firstAttachments.height + Metrics.space1 : 0)
-        : height
     objectName: 'sidebar-catalog'
 
-    function collapse() {
-        feedResponsePanel.close();
-        expanded = false;
-        page = 'feed';
-        threadId = '';
-        state.searchQuery = '';
-        state.catalogView = 'all';
-        state.catalogCategory = '';
-        search.focus = false;
-    }
     // Filter chips: the views, then the categories. One is chosen at a time.
     readonly property var chipModel: [{ id: 'all', kind: 'view', text: t('All', { context: 'tool view' }) }]
         .concat(state.favorites.length || state.catalogView === 'favorites' ? [{ id: 'favorites', kind: 'view', text: t('Favorites') }] : [])
@@ -123,7 +95,6 @@ Item {
     }
     function showFeed() {
         page = 'feed';
-        expanded = true;
     }
     // The island, the activity widget, the panel's card and the shortcut ask for the feed through the
     // tool workspace (showActivity). A panel built by that same request takes it when it appears.
@@ -138,18 +109,15 @@ Item {
     Component.onCompleted: if (state && state.activityRequest > 0 && Date.now() - state.activityRequestedAt < 2000) showRequestedFeed()
     function showCatalog() {
         page = 'catalog';
-        expanded = true;
     }
     function openThread(id) {
         feedResponsePanel.close();
         threadId = id;
         page = 'thread';
-        expanded = true;
     }
     function showThreads() {
         feedResponsePanel.close();
         page = 'chats';
-        expanded = true;
     }
     // A first-message draft stays in the panel until the person sends it.
     function ask() {
@@ -219,14 +187,6 @@ Item {
             return;
         openThread(assistant.start());
         Qt.callLater(() => threadView.field.forceActiveFocus());
-    }
-    function openPeek() {
-        if (!peek)
-            return;
-        if (peek.kind === 'thread')
-            openThread(peek.thread.id);
-        else
-            showFeed();
     }
     function moveSelection(delta) {
         if (!results.count) return;
@@ -381,8 +341,8 @@ Item {
         sidebar: root.sidebar
         active: root.dragging
     }
-    // The tools are a card like the Stash and the widgets: 8 px around the sheet's content, so the
-    // card's 22 px corners are concentric with the 14 px tiles. It follows the sheet as it opens.
+    // The tools are a card like the Stash: 8 px around the sheet's content, so the
+    // card's 22 px corners are concentric with the 14 px tiles.
     ContinuousSurface {
         objectName: 'sidebar-tool-card'
         x: sheet.x - Metrics.space2
@@ -398,165 +358,11 @@ Item {
         id: sheet
         objectName: 'sidebar-tool-sheet'
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: root.covering ? root.height : root.restingHeight
-        Behavior on height { enabled: root.sidebar.sheetRests; PentadSpatialAnimation {} }
+        height: root.height
         clip: true
         opacity: root.dragging ? 0 : 1
         visible: opacity > 0
         Behavior on opacity { PentadEffectsAnimation { speed: 'fast' } }
-        Column {
-            id: sheetTop
-            width: parent.width
-            spacing: Metrics.space2
-            // The grip that opens the sheet over the widgets and closes it again.
-            Item {
-                id: grip
-                objectName: 'sidebar-sheet-grip'
-                visible: root.sidebar.sheetRests
-                width: parent.width
-                height: 20
-                Accessible.role: Accessible.Button
-                Accessible.name: root.open ? root.t('Show widgets') : root.t('Show all tools')
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 36; height: 4
-                    radius: Metrics.radiusPill
-                    color: gripArea.containsMouse ? Theme.tokens.textMuted : Theme.tokens.outline
-                    Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
-                }
-                MouseArea {
-                    id: gripArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.open ? root.collapse() : root.showFeed()
-                }
-            }
-            // At rest: one line for what waits, a thread that needs a click or a result nobody saw.
-            AbstractButton {
-                id: peekRow
-                objectName: 'sidebar-peek'
-                visible: !!root.peek && !root.open
-                width: parent.width
-                height: visible ? Math.max(Metrics.controlMedium, peekLabel.implicitHeight + 2 * Metrics.space2) : 0
-                hoverEnabled: true
-                padding: 0
-                horizontalPadding: 0
-                readonly property bool needs: !!root.peek && root.peek.kind === 'thread'
-                readonly property string label: !root.peek ? ''
-                    : needs ? root.peek.thread.title
-                    : root.peek.count > 1 ? root.plural(root.peek.count, '{count} result', '{count} results')
-                    : root.peek.job.state === 'failed' ? root.t('Failed') : root.t('Done')
-                Accessible.name: needs ? root.t('{title} needs you', { title: label }) : label
-                onClicked: root.openPeek()
-                background: ContinuousSurface {
-                    fill: peekRow.down ? Theme.tokens.layerPressed : peekRow.hovered || peekRow.visualFocus ? Theme.tokens.layerHover : 'transparent'
-                    extent: Metrics.radiusMedium
-                    Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
-                }
-                contentItem: Item {
-                    Rectangle {
-                        id: peekDot
-                        x: Metrics.space2 + 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 8; height: 8; radius: Metrics.radiusPill
-                        color: peekRow.needs ? Theme.tokens.warning : root.peek && root.peek.kind === 'job' && root.peek.job.state === 'failed' ? Theme.tokens.error : Theme.tokens.accent
-                    }
-                    PentadText {
-                        id: peekLabel
-                        x: Metrics.space6 + Metrics.space4
-                        width: parent.width - x - (peekHint.visible ? peekHint.implicitWidth : 0) - Metrics.space4
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: peekRow.label
-                        textFormat: Text.PlainText
-                        color: Theme.tokens.textStrong; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    }
-                    PentadText {
-                        id: peekHint
-                        anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
-                        visible: peekRow.needs
-                        text: root.t('Needs you')
-                        role: 'caption'; color: peekRow.needs ? Theme.tokens.warning : Theme.tokens.textMuted
-                    }
-                }
-            }
-        }
-        // At rest: the pinned tools and the way into the whole catalog.
-        Column {
-            id: restingTools
-            objectName: 'sidebar-resting-tools'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom }
-            topPadding: Metrics.space2
-            spacing: Metrics.space2
-            opacity: root.open ? 0 : 1
-            visible: opacity > 0
-            Behavior on opacity { PentadEffectsAnimation {} }
-            Grid {
-                objectName: 'sidebar-resting-pinned'
-                width: parent.width
-                columns: 2; rowSpacing: 8; columnSpacing: 8
-                Repeater {
-                    model: root.pinned
-                    delegate: QuickTile {
-                        required property var modelData
-                        width: (restingTools.width - 8) / 2
-                        sidebar: root.sidebar
-                        tile: modelData
-                        description: modelData.purpose
-                    }
-                }
-            }
-            // The way into the whole catalog, built like a pinned tile across the card: the same 48 px
-            // height, 14 px corners, wash and 32 px glyph well, so the resting card is one grid.
-            AbstractButton {
-                id: allTools
-                objectName: 'sidebar-all-tools'
-                width: parent.width; height: 48
-                hoverEnabled: true
-                padding: 0
-                horizontalPadding: 0
-                Accessible.name: root.t('Show all tools')
-                onClicked: root.showCatalog()
-                scale: down ? 0.97 : 1
-                Behavior on scale { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.press } }
-                background: ContinuousSurface {
-                    fill: allTools.down ? Theme.tokens.layerPressed
-                        : allTools.hovered || allTools.visualFocus ? Theme.tokens.layerHover : Theme.tokens.layerWash
-                    extent: Metrics.radiusCard
-                    Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
-                }
-                contentItem: Item {
-                    Rectangle {
-                        id: well
-                        x: Metrics.space2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 32; height: 32
-                        radius: Metrics.radiusSmall
-                        color: Theme.tokens.layerWell
-                        PentadChevron {
-                            anchors.centerIn: parent
-                            direction: 'up'
-                            opticallyCentred: true
-                            pixelSize: Metrics.chevronIcon
-                            color: Theme.tokens.textStrong
-                            engaged: allTools.hovered || allTools.visualFocus
-                        }
-                    }
-                    PentadText {
-                        x: well.x + well.width + Metrics.space2
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.t('All tools', { context: 'tool view' })
-                        color: allTools.visualFocus ? Theme.tokens.text : Theme.tokens.textStrong
-                        font.weight: Font.Medium
-                    }
-                    PentadText {
-                        anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
-                        text: String(root.sidebar.toolEntries.length)
-                        role: 'caption'; color: Theme.tokens.textMuted; font.features: ({ tnum: 1 })
-                    }
-                }
-            }
-        }
         AssistantComposerField {
             id: search
             objectName: 'sidebar-tool-search'
@@ -604,7 +410,6 @@ Item {
                 if (firstAttachments.menuOpened) firstAttachments.close();
                 else if (feedResponsePanel.opened) feedResponsePanel.back();
                 else if (text) root.state.searchQuery = '';
-                else if (root.sidebar.sheetRests && root.open) root.collapse();
                 else event.accepted = false;
             }
         }
@@ -662,7 +467,7 @@ Item {
             objectName: 'sidebar-start-model-menu'
             z: 20
             anchors { left: parent.left; right: parent.right; bottom: root.composerTop.top; bottomMargin: Metrics.space2 }
-            height: Math.max(0, Math.min(implicitHeight, root.composerTop.y - sheetTop.height - Metrics.space2))
+            height: Math.max(0, Math.min(implicitHeight, root.composerTop.y - Metrics.space2))
             services: root.sidebar.services
             standalone: true
             sections: [{ key: 'model', label: root.t('Model') }]
@@ -680,8 +485,8 @@ Item {
         Item {
             id: openTools
             objectName: 'sidebar-open-tools'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: root.composerTop.top; bottomMargin: Metrics.space3 }
-            readonly property bool shown: root.open && !root.feedShown && !root.threadShown
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Metrics.space3; bottom: root.composerTop.top; bottomMargin: Metrics.space3 }
+            readonly property bool shown: !root.feedShown && !root.threadShown
             opacity: shown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
@@ -1172,7 +977,7 @@ Item {
         Item {
             id: feedPage
             objectName: 'sidebar-feed-page'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space3; bottom: root.composerTop.top; bottomMargin: Metrics.space3 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Metrics.space3; bottom: root.composerTop.top; bottomMargin: Metrics.space3 }
             opacity: root.feedShown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
@@ -1310,7 +1115,7 @@ Item {
         Item {
             id: threadPage
             objectName: 'sidebar-thread-page'
-            anchors { left: parent.left; right: parent.right; top: sheetTop.bottom; topMargin: Metrics.space2; bottom: parent.bottom }
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Metrics.space2; bottom: parent.bottom }
             opacity: root.threadShown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }

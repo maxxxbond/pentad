@@ -1,12 +1,12 @@
 // The welcome tour: a short sequence of cards on the first start that sets the language, the look,
-// the widgets of the five sections, the keyboard and the clock, and shows the few shortcuts worth
+// the widgets of each section, the keyboard and the clock, and shows the few shortcuts worth
 // knowing, recommends how bar menus are built for this computer, and offers a shell, terminal,
 // browser, file manager and media player (welcome-apps.mjs; nothing installs without a confirmation). Each card edits the same settings as the Settings window (through the settings
 // controller or the layout document), so nothing here is new state except interface.welcomed,
 // written when the tour ends or is skipped.
 
 import { occupiedSlots } from './placement.mjs';
-import { zoneIds, zoneSlots, zoneOf } from './pentads.mjs';
+import { fixedZoneIds, openZoneIds, placeableZones, zoneSlots, zoneOf } from './pentads.mjs';
 import { buildPlacement } from './settings-widget-flow.mjs';
 import { barTools } from './bar-tools.mjs';
 
@@ -71,13 +71,12 @@ export function stackShortcutRow(width, keyWidth, gap) {
 }
 
 // ---- the widgets card ----
-// One card for all five sections: a map of the desktop picks the section, and below it the
+// One card for every section a person arranges: a map of the desktop picks the section, and below it the
 // section's widgets switch on and off. Widgets come from the installed catalog, so a widget someone
 // else wrote shows up here as soon as its manifest names the section. Bar tools and the control
 // center's quick controls are smaller pieces of one widget each and show as chips under it.
 
 export const sections = Object.freeze([
-  { id: 'left-menu', purpose: 'Your tools for files and text, with glance widgets above them.' },
   { id: 'left', purpose: 'Where you are: workspaces, the window title and how the system is doing.' },
   { id: 'center', purpose: 'What is going on right now: music, timers, recordings and downloads.' },
   { id: 'right', purpose: 'Quick tools for what is on screen, one click away.' },
@@ -136,14 +135,12 @@ const manifestOf = (catalog, moduleId) => (isObject(catalog) && isObject(catalog
 const zoneOfPlacement = (catalog, placement) => occupiedSlots(manifestOf(catalog, placement.moduleId), placement).map(item => item.zone);
 
 // Widgets that can live in a section: every catalog widget whose manifest names it, except tools,
-// which belong to the tools sheet. A tool already placed as a widget (the chat) stays listed.
-function widgetsFor(zone, catalog, widgets) {
-  const placed = new Set((Array.isArray(widgets) ? widgets : []).map(placement => placement.moduleId));
+// which belong to the left panel.
+function widgetsFor(zone, catalog) {
   const list = [];
   for (const id of Object.keys(isObject(catalog) ? catalog : {}).sort()) {
     const manifest = manifestOf(catalog, id);
-    if (!manifest || !Array.isArray(manifest.pentads) || !manifest.pentads.includes(zone)) continue;
-    if (manifest.tool && !placed.has(manifest.id)) continue;
+    if (!manifest || manifest.tool || !placeableZones(manifest).includes(zone)) continue;
     list.push(manifest);
   }
   // Built-in widgets first, in the order of the table above, then the rest by id.
@@ -165,7 +162,7 @@ export function sectionChoices(zone, catalog, layout) {
   if (zone === 'left')
     for (const item of barSwitches)
       choices.push({ id: item.key, kind: 'switch', label: item.label, purpose: item.purpose, icon: item.icon, on: doc[item.key] !== false });
-  for (const manifest of widgetsFor(zone, catalog, doc.widgets)) {
+  for (const manifest of widgetsFor(zone, catalog)) {
     const known = builtin[manifest.id];
     choices.push({
       id: manifest.id, kind: 'widget', label: manifest.name,
@@ -195,8 +192,9 @@ export function sectionChips(zone, layout) {
 }
 
 // Turns a widget on or off in one section and returns the new widgets list. On reuses a switched-off
-// placement of the same widget in that section before it adds a new one; off leaves the widget's
-// other sections alone.
+// placement of the same widget in that section, then one that stands nowhere (an older layout kept
+// it in the left panel), so its settings come along, before it adds a new one; off leaves the
+// widget's other sections alone.
 export function setWidget(widgets, catalog, moduleId, zone, on) {
   const list = Array.isArray(widgets) ? widgets : [];
   if (widgetOn(list, catalog, moduleId, zone) === on) return list;
@@ -207,15 +205,19 @@ export function setWidget(widgets, catalog, moduleId, zone, on) {
     const manifest = manifestOf(catalog, moduleId);
     const allowed = manifest && Array.isArray(manifest.allowedSlots) ? manifest.allowedSlots : [];
     const slot = (zoneSlots[zone] || []).find(candidate => allowed.includes(candidate));
-    if (!manifest || slot === undefined) return list;
+    if (!manifest || slot === undefined || !openZoneIds.includes(zone)) return list;
+    const idle = list.findIndex(placement => placement.moduleId === moduleId && !zoneOfPlacement(catalog, placement).length);
+    if (idle >= 0) return list.map((placement, i) => (i === idle ? Object.assign({}, placement, { slot, enabled: true,
+      settings: Object.assign({}, isObject(placement.settings) ? placement.settings : {}, { _zones: [zone] }) }) : placement));
     const added = buildPlacement({ moduleId, slot, settings: isObject(manifest.defaults) ? manifest.defaults : {}, existing: list.map(placement => placement.instanceId) });
     return list.concat([added]);
   }
   return list.map(placement => {
     if (placement.moduleId !== moduleId || placement.enabled !== true || !zoneOfPlacement(catalog, placement).includes(zone)) return placement;
     const stored = isObject(placement.settings) && Array.isArray(placement.settings._zones) ? placement.settings._zones : null;
-    if (stored && stored.length > 1)
-      return Object.assign({}, placement, { settings: Object.assign({}, placement.settings, { _zones: stored.filter(id => id !== zone) }) });
+    const rest = stored ? stored.filter(id => id !== zone && !fixedZoneIds.includes(id)) : [];
+    if (rest.length)
+      return Object.assign({}, placement, { settings: Object.assign({}, placement.settings, { _zones: rest }) });
     return Object.assign({}, placement, { enabled: false });
   });
 }
@@ -248,6 +250,9 @@ export function sectionIcons(zone, catalog, layout) {
   return zone === 'right-menu' ? ['material/speed-symbolic.svg'].concat(icons) : icons;
 }
 
-export const isSection = id => zoneIds.includes(id);
+// What the fixed left menu holds, for the map: the chat, the tools and the Stash.
+export const fixedMenuIcons = Object.freeze(['material/tools/chat-bubble-symbolic.svg', 'material/window/grid-view-symbolic.svg', 'material/stash/push-pin-symbolic.svg']);
+
+export const isSection = id => openZoneIds.includes(id);
 export const sectionLabel = id => (zoneOf(id) ? zoneOf(id).label : '');
 export const sectionPurpose = id => (sections.find(section => section.id === id) || { purpose: '' }).purpose;

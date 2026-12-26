@@ -19,6 +19,14 @@ export const zones = Object.freeze([
 ]);
 export const zoneIds = Object.freeze(zones.map(zone => zone.id));
 
+// The left menu is a fixed panel: the AI chat, the tools and the Stash, and nothing else. It stays a
+// known section because a tool's manifest names it (that is how a tool joins the catalog) and older
+// layouts store it, but no widget stands there and nothing can be placed into it.
+export const fixedZoneIds = Object.freeze(['left-menu']);
+// The sections a person arranges. Editors, presets and shared layouts work with these only.
+export const openZones = Object.freeze(zones.filter(zone => !fixedZoneIds.includes(zone.id)));
+export const openZoneIds = Object.freeze(openZones.map(zone => zone.id));
+
 // The ONLY place that maps the five sections to the existing widgetSlots: menus = sidebars,
 // center = the bar's center and the island panel under it, and the bar slots split as
 // left = navigation + telemetry, right = tools + system.
@@ -71,6 +79,13 @@ export function zonesForSlots(slotList) {
   return zoneIds.filter(id => Array.isArray(slotList) && zoneSlots[id].some(slot => slotList.includes(slot)));
 }
 
+// The sections a widget may be placed into: the ones its manifest names (or that own one of its
+// slots) without the fixed panel. A tool names only that panel, so it has none.
+export function placeableZones(manifest) {
+  const named = Array.isArray(manifest?.pentads) && manifest.pentads.length ? manifest.pentads : zonesForSlots(manifest?.allowedSlots);
+  return openZoneIds.filter(id => named.includes(id));
+}
+
 // Keeps known, allowed, unique ids in canonical order. Falls back to one section, never empty when any is allowed.
 export function normalizeZones(value, allowed = zoneIds, fallback) {
   const plain = listLike(value);
@@ -87,9 +102,18 @@ export function canClear(selected, id) {
   return !(Array.isArray(list) && list.includes(id) && list.length <= 1);
 }
 
-// Toggles one section. Refuses unknown/unsupported sections and clearing the last one.
+// The sections a picker shows as chosen for a stored list: none while the widget stands nowhere.
+export function pickedZones(value, allowed = openZoneIds) {
+  const plain = listLike(value);
+  const open = (Array.isArray(plain) ? plain : []).filter(id => !fixedZoneIds.includes(id));
+  return open.length ? normalizeZones(open, allowed) : [];
+}
+
+// Toggles one section. Refuses unknown/unsupported sections and clearing the last one. The first
+// section of a widget that stands nowhere is the one that is switched on.
 export function toggleZone(selected, id, allowed = zoneIds) {
-  const current = normalizeZones(selected, allowed);
+  const plain = listLike(selected);
+  const current = Array.isArray(plain) && !plain.length ? [] : normalizeZones(selected, allowed);
   if (!isZone(id) || !allowed.includes(id)) return { ok: false, zones: current, error: 'unsupported' };
   if (current.includes(id)) {
     if (!canClear(current, id)) return { ok: false, zones: current, error: 'last' };
@@ -172,15 +196,19 @@ export function repairPlacementSettings(settings, { allowed = zoneIds } = {}) {
 
 // Full resolved placement of a widget instance (defaults filled in) for UI and consumers.
 // fallbackSlot: the legacy placement.slot, used when _zones was never stored.
+// `allowed` and `zones` leave out the fixed left panel. A widget an older layout kept only there
+// stands nowhere (`zones` is empty) with its settings intact until it is given a section.
 export function resolvePlacement(manifest, settings = {}, fallbackSlot) {
-  const allowed = Array.isArray(manifest?.pentads) && manifest.pentads.length ? manifest.pentads : zonesForSlots(manifest?.allowedSlots);
+  const allowed = placeableZones(manifest);
+  const known = allowed.concat(fixedZoneIds);
   const stored = object(settings) ? settings : {};
-  const legacy = fallbackSlot !== undefined ? zonesForSlots([fallbackSlot]).find(id => allowed.includes(id)) : undefined;
-  const valid = (key, v) => validatePlacementSettings({ [key]: v }, { allowed }).ok;
+  const legacy = fallbackSlot !== undefined ? zonesForSlots([fallbackSlot]).find(id => known.includes(id)) : undefined;
+  const fallback = legacy !== undefined ? legacy : allowed[0];
+  const valid = (key, v) => validatePlacementSettings({ [key]: v }, { allowed: known }).ok;
   const pick = (key, fallback) => (own(stored, key) && valid(key, stored[key]) ? stored[key] : fallback);
   const result = {
     allowed,
-    zones: normalizeZones(valid('_zones', stored._zones) ? stored._zones : undefined, allowed, legacy),
+    zones: normalizeZones(valid('_zones', stored._zones) ? stored._zones : undefined, known, fallback).filter(id => allowed.includes(id)),
     margin: pick('_margin', frameLimits.margin.default),
     padding: pick('_padding', frameLimits.padding.default),
     bg: pick('_bg', defaultBackground),

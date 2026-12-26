@@ -106,8 +106,8 @@ FocusScope {
         if (!held)
             return null;
         const result = {};
-        for (let i = 0; i < Pentads.zoneIds.length; i++)
-            result[Pentads.zoneIds[i]] = Edit.dropPlaces(layout.widgets, catalog, held.moduleId, Pentads.zoneIds[i]);
+        for (let i = 0; i < Pentads.openZoneIds.length; i++)
+            result[Pentads.openZoneIds[i]] = Edit.dropPlaces(layout.widgets, catalog, held.moduleId, Pentads.openZoneIds[i]);
         return result;
     }
     // A free place on the bar is a small disc; the pointed one grows to the widget's own capsule.
@@ -156,8 +156,8 @@ FocusScope {
         barGaps(gapRequest)
 
     readonly property int inset: Metrics.space4
-    // The menus open as wide as the real ones (shell/SurfaceHost.qml panelWidth), each card with
-    // the left menu's corner, and a free place is one row tall until a widget is pointed at it.
+    // The menu opens as wide as the real one (shell/SurfaceHost.qml panelWidth), its card with
+    // the drawer's corner, and a free place is one row tall until a widget is pointed at it.
     readonly property int panelWidth: Math.min(390, Math.floor((width - 4 * inset) / 3))
     readonly property real panelCardRadius: Metrics.radiusCard + Metrics.space2
     readonly property int placeRow: 48
@@ -254,7 +254,7 @@ FocusScope {
         heldPoint = root.mapFromItem(null, scenePoint.x, scenePoint.y);
         let zone = "";
         let index = -1;
-        const zones = [leftZone, centerZone, rightZone, leftMenu, rightMenu];
+        const zones = [leftZone, centerZone, rightZone, rightMenu];
         for (let i = 0; i < zones.length; i++) {
             const local = zones[i].mapFromItem(root, heldPoint);
             if (zones[i].contains(local)) {
@@ -304,7 +304,7 @@ FocusScope {
             apply(Edit.move(layout.widgets, catalog, entry.instanceId, zone, zone, list.indexOf(entry) + step));
             return;
         }
-        const order = Pentads.zoneIds;
+        const order = Pentads.openZoneIds;
         for (let i = order.indexOf(zone) + step; i >= 0 && i < order.length; i += step) {
             if (!Edit.dropVerdict(layout.widgets, catalog, entry.moduleId, order[i]).ok)
                 continue;
@@ -582,24 +582,7 @@ FocusScope {
                     }
                 }
             }
-            // The two menus: a row for each widget.
-            Column {
-                visible: !!preset.shape
-                x: Metrics.space2
-                anchors.top: miniBar.bottom
-                anchors.topMargin: Metrics.space1 + 2
-                width: Math.round(parent.width * 0.3)
-                spacing: Metrics.space1 - 1
-                Repeater {
-                    model: preset.marks("left-menu")
-                    delegate: Rectangle {
-                        width: parent.width
-                        height: Metrics.space2
-                        radius: Metrics.space1 - 1
-                        color: Theme.tokens.layerWell
-                    }
-                }
-            }
+            // The right menu: a row for each widget.
             Column {
                 visible: !!preset.shape
                 anchors.right: parent.right
@@ -1067,14 +1050,7 @@ FocusScope {
         id: rightZone
         zone: "right"
     }
-    // The two menus, on the sides they open from.
-    MenuZone {
-        id: leftMenu
-        zone: "left-menu"
-        x: root.inset
-        y: root.barHeight + Metrics.space6
-        height: Math.max(0, trayCard.y - y - Metrics.space3)
-    }
+    // The right menu, on the side it opens from. The left menu is fixed, so it is not drawn here.
     MenuZone {
         id: rightMenu
         zone: "right-menu"
@@ -1336,9 +1312,9 @@ FocusScope {
                         for (let i = 0; i < modelData.zones.length; i++)
                             if (["left", "center", "right"].indexOf(modelData.zones[i]) >= 0)
                                 return modelData.zones[i];
-                        return modelData.zones[0] || "left-menu";
+                        return modelData.zones[0] || "right-menu";
                     }
-                    readonly property bool menu: home === "left-menu" || home === "right-menu"
+                    readonly property bool menu: home === "right-menu"
                     width: root.tileWidth
                     height: tiles.height
                     opacity: lifted ? Metrics.stateDisabled : 1

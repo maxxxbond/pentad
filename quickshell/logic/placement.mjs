@@ -1,7 +1,7 @@
 // Applies widget placement: which enabled widgets a slot shows, in what order, with what frame.
 // Pure (no QML, no config access). A widget with no stored `_zones` keeps its legacy single
 // `slot` and renders exactly as before; frame defaults are neutral (0 / 0 / none).
-import { listLike, resolvePlacement, zoneOf, zoneSlots, zonesForSlots } from './pentads.mjs';
+import { fixedZoneIds, listLike, resolvePlacement, zoneOf, zoneSlots, zonesForSlots } from './pentads.mjs';
 
 const manifestOf = (catalog, moduleId) => {
   const entry = catalog && catalog[moduleId];
@@ -9,12 +9,13 @@ const manifestOf = (catalog, moduleId) => {
 };
 
 // Slots a placement occupies, one per active section. A section maps to the first of its slots
-// that the widget's manifest allows; sections without such a slot are skipped.
+// that the widget's manifest allows; sections without such a slot are skipped. The fixed left panel
+// holds no widgets, so a placement an older layout kept there occupies nothing.
 export function occupiedSlots(manifest, placement) {
   const stored = placement.settings && Array.isArray(listLike(placement.settings._zones));
   if (!manifest || !stored) {
     const zone = zonesForSlots([placement.slot])[0];
-    return [{ zone, slot: placement.slot }];
+    return fixedZoneIds.includes(zone) ? [] : [{ zone, slot: placement.slot }];
   }
   const allowedSlots = Array.isArray(manifest.allowedSlots) ? manifest.allowedSlots : [];
   const resolved = resolvePlacement(manifest, placement.settings, placement.slot);

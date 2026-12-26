@@ -1,6 +1,6 @@
 # Widgets: visual rules
 
-A widget is described by `quickshell/widgets/<name>/manifest.json` (schema and validation live in `quickshell/logic/plugin-manifest.mjs`, `apiVersion: 1`) and draws its QML `entry` file. `allowedSlots` decides where it can be placed: on the bar (`navigation`, `telemetry`, `center`, `tools`, `system`), inside the side panels (`sidebar-left`, `sidebar-right`) or on the panel that opens from the island (`island-panel`, sized in cells by `cardSizes`; see [the API README](../../packages/widget-api/v1/README.md#island-panel)). A widget in a panel slot is rendered inside the panel's surface, so it has to look like the rest of that surface: the same icons, sizes, radii and animations. What follows is what that means for an author.
+A widget is described by `quickshell/widgets/<name>/manifest.json` (schema and validation live in `quickshell/logic/plugin-manifest.mjs`, `apiVersion: 1`) and draws its QML `entry` file. `allowedSlots` decides where it can be placed: on the bar (`navigation`, `telemetry`, `center`, `tools`, `system`), inside the right menu (`sidebar-right`), in the left menu's tool catalog (`sidebar-left`, for a manifest with a `tool` block) or on the panel that opens from the island (`island-panel`, sized in cells by `cardSizes`; see [the API README](../../packages/widget-api/v1/README.md#island-panel)). A widget in a panel slot is rendered inside the panel's surface, so it has to look like the rest of that surface: the same icons, sizes, radii and animations. What follows is what that means for an author.
 
 ## Create an external widget
 
@@ -17,8 +17,8 @@ An external widget does not need a Pentad source change or a build step. Create 
   "version": "1.0.0",
   "apiVersion": 1,
   "entry": "View.qml",
-  "allowedSlots": ["sidebar-left", "system"],
-  "pentads": ["left-menu", "right"],
+  "allowedSlots": ["sidebar-right", "system"],
+  "pentads": ["right", "right-menu"],
   "defaults": { "message": "" },
   "settingsFields": [
     {
@@ -60,7 +60,7 @@ Item {
 Pentad finds the new folder while it runs; changed QML loads after a restart. Add the widget in Settings → Widgets. Discovery makes a widget available; it does not enable a placement automatically. Each placement has a unique `instanceId` and its own settings. For a manually edited layout, add an entry like this to the existing `widgets` array, preserving the other entries:
 
 ```json
-{ "instanceId": "greeting-1", "moduleId": "example.greeting", "slot": "sidebar-left", "enabled": true, "settings": {} }
+{ "instanceId": "greeting-1", "moduleId": "example.greeting", "slot": "sidebar-right", "enabled": true, "settings": {} }
 ```
 
 The host supplies all five properties and merges settings before loading the view. An external widget's `services` holds only the documented members (`apiVersion`, `preview`, `safeMode`, `text`, `audio`, `media`, `toolWorkspace`, `capabilities`); everything else is host-internal and `undefined` for it. This is an API boundary, not a sandbox: see [Isolation (TODO)](../../packages/widget-api/v1/README.md#isolation-todo). A controller is optional: `controller` is `null` when absent or not yet loaded. Use `qs.components` and `qs.theme` imports for shared UI; do not use relative paths into the Pentad source tree from an external widget. The [API reference](../../packages/widget-api/v1/README.md) covers tool inputs, services and validation, and the [external fixture](../../quickshell/tests/fixtures/external-widget/) demonstrates shared media access.
@@ -83,7 +83,7 @@ A shared layout is the file `pentad-layout.json`: the widgets of each section in
 {
   "format": "pentad-layout", "version": 1, "name": "Desk",
   "zones": {
-    "left-menu": [{ "moduleId": "pentad.workspaces" }],
+    "left": [{ "moduleId": "pentad.telemetry" }],
     "right": [{ "moduleId": "someone.rates", "size": "label", "frame": { "margin": 4, "background": "subtle" } }, { "moduleId": "pentad.clock" }]
   },
   "sources": { "someone.rates": { "url": "https://github.com/someone/widgets", "path": "rates" } }
@@ -101,14 +101,14 @@ Pressing a widget in Edit layout chooses it: the tray shows its size and Take of
 
 ## Edit the layout in Settings
 
-Settings → Widgets → Layout lists the five sections in the order the bar and the menus draw them. Choosing a widget opens, under its row, Move up and Move down (within its own slot), Move to… (the other sections its manifest names), its size and the same card as in Edit layout. Each section's Add a widget list holds the installed widgets that may go there and do not stand there yet. All of it goes through the layout editor's session (`quickshell/services/LayoutEditSession.qml`), so Edit layout, this list and `pentad layout` share one Undo. The Catalog below it is unchanged.
+Settings → Widgets → Layout lists the bar's three sections and the right menu in the order they are drawn; the left menu is fixed and not listed. Choosing a widget opens, under its row, Move up and Move down (within its own slot), Move to… (the other sections its manifest names), its size and the same card as in Edit layout. Each section's Add a widget list holds the installed widgets that may go there and do not stand there yet. All of it goes through the layout editor's session (`quickshell/services/LayoutEditSession.qml`), so Edit layout, this list and `pentad layout` share one Undo. The Catalog below it is unchanged.
 
 ## Edit the layout from a terminal
 
 `pentad layout` changes the layout through the running shell, with the same checks and the same Undo as Edit layout:
 
 ```sh
-pentad layout list                                  # the five sections, with instance ids and sizes
+pentad layout list                                  # each section, with instance ids and sizes
 pentad layout add pentad.weather --to right --before clock-main
 pentad layout move weather-main --to left           # --from SECTION when it stands in several
 pentad layout size weather-1 full                   # --in SECTION when it stands in several
@@ -120,7 +120,7 @@ pentad layout export --name Desk > pentad-layout.json   # see Share a layout
 pentad layout import pentad-layout.json
 ```
 
-A widget is named by its instance id or, while one placement of it is on, by its module id. Sections are `left-menu`, `left`, `center`, `right` and `right-menu`. Add `--json` for the shell's reply as JSON; a refusal exits with status 1 and one sentence on stderr, a usage error with status 2.
+A widget is named by its instance id or, while one placement of it is on, by its module id. Sections are `left`, `center`, `right` and `right-menu`; `left-menu` is refused, because the left menu is fixed. Add `--json` for the shell's reply as JSON; a refusal exits with status 1 and one sentence on stderr, a usage error with status 2.
 
 - The command builds a request (`tools/pentad_layout.py`) and the shell does the work: the `layout` IPC command in `shell/IpcBridge.qml` applies operations from `logic/layout-ops.mjs` through `services.settings.layoutSession()`. The live editor uses the same session, so one Undo walks back changes made either way, and it survives closing the editor.
 - Operations are `add`, `move`, `remove`, `size`, `set` and `frame`, applied all or none; a failure names its `reason`, a `detail` and the operation's `index`. Placement keys that start with `_` stay with the editor; `set` changes declared settings only and types text the way the field needs it.
@@ -146,12 +146,14 @@ Credentials stay out of settings. A text setting whose key looks like a credenti
 
 Pentad splits the layout into five sections: `left-menu`, `left`, `center`, `right` and `right-menu` (left menu, left section, center, right section, right menu). A new or updated widget declares a `pentads` array in `manifest.json`: unique, non-empty, known ids only. Old manifests without `pentads` stay valid (`validateManifest(m, { requirePentads: true })` requires the field); all built-in widgets already have it. Setting keys that start with `_` are reserved by the framework.
 
+The left menu is fixed: it holds the AI chat, the tools and the Stash, and draws no other widget. `left-menu` stays a known section (`fixedZoneIds` in `quickshell/logic/pentads.mjs`) because a tool's manifest names it to join the catalog and older layouts store it, but no editor, preset, shared layout or `pentad layout` command places a widget there (`openZoneIds`, `placeableZones`). A placement an older layout kept only there stands nowhere: it is not drawn, its settings stay in the document, and switching the widget on or adding it to another section uses that same placement. `weather-main` and `chat-main` start this way on a clean install: they hold the city for the island panel's forecast and the chat's model.
+
 The framework adds two blocks to every widget's settings page (`widgetSettingsPage` in `quickshell/logic/widget-settings.mjs`):
 
-- **Placement**: the sections the widget is active in (at least one always stays enabled), an Arrange on the desktop link to Edit layout, and for each active section `Size`: Icon/Row/Tile for menus, Icon/Label/Full for bar sections. The order within a section is set by dragging in Edit layout, which writes `_order_<section>`; the page no longer offers it as a number.
+- **Placement**: the sections the widget is active in (at least one always stays enabled), an Arrange on the desktop link to Edit layout, and for each active section `Size`: Icon/Row/Tile for the right menu, Icon/Label/Full for bar sections. The order within a section is set by dragging in Edit layout, which writes `_order_<section>`; the page no longer offers it as a number.
 - **Frame** (the "General" tab): outer margin 0–16 and inner padding 0–12 in steps of 4, background None/Subtle/Solid. Beside the page stands the live stand (`SettingsWidgetStand` on the shared `PentadStand`): the widget's own view in each of its sections, at its size and in its frame, on a strip of the bar or a menu's sheet, in the states Active, Unavailable and Error when the view draws them. A window too narrow for the stand shows a scaled drawing of the frame instead. The inner radius is `Metrics.radiusCard − margin`.
 
-The values are stored in `layout.widgets[i].settings` under the keys `_zones`, `_margin`, `_padding`, `_bg`, `_order_<section>` and `_size_<section>`. They are checked by `validatePlacementSettings` (`quickshell/logic/pentads.mjs`), `config.mjs` and `validateSettings`, and applied by `logic/placement.mjs` (`placementsForSlot`): `BarSlot`, `SidebarView` and `RightPanel` show the widget in the slot of its first allowed section, order widgets by `_order_*`, add the outer margin and inner padding (`WidgetSurface` draws the `subtle`/`solid` background) and pass the `placementZone` and `placementSize` fields in `context` (widgets may take them into account). The default frame values are neutral (0 / 0 / `none`), so a widget with no stored keys looks the same as before; without `_zones` the old `slot` applies.
+The values are stored in `layout.widgets[i].settings` under the keys `_zones`, `_margin`, `_padding`, `_bg`, `_order_<section>` and `_size_<section>`. They are checked by `validatePlacementSettings` (`quickshell/logic/pentads.mjs`), `config.mjs` and `validateSettings`, and applied by `logic/placement.mjs` (`placementsForSlot`): `BarSlot` and `RightPanel` show the widget in the slot of its first allowed section, order widgets by `_order_*`, add the outer margin and inner padding (`WidgetSurface` draws the `subtle`/`solid` background) and pass the `placementZone` and `placementSize` fields in `context` (widgets may take them into account). The default frame values are neutral (0 / 0 / `none`), so a widget with no stored keys looks the same as before; without `_zones` the old `slot` applies.
 
 The bar's right side used to draw the pinned control center tiles, the tray and the status row (keyboard layout, updates, network, sound, battery and the next meeting) itself. They are built-in widgets now: `pentad.pinned-tiles`, `pentad.tray` and `pentad.status` (`quickshell/widgets/`), placed in the right section's `system` slot in front of focus, work and the clock, and allowed in the left section too. `config.mjs` adds them once to a layout saved before, where they stood; one taken off (`enabled: false`) stays off. The window title and the workspace strip stay parts of the bar for now: the bar plans its wings around their width (`BarFace.leftRestingWidth`, `titleRoom`). The bar's keyboard stops find the status row, the next meeting and the clock through `BarSlot.viewFor(moduleId)`.
 

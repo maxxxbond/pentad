@@ -6,7 +6,7 @@ import qs.features.layout
 import "../../logic/layout-edit.mjs" as Edit
 import "../../logic/pentads.mjs" as Pentads
 
-// Settings → Widgets → Layout: the five sections as lists, in the order the bar and the menus draw
+// Settings → Widgets → Layout: the sections a person arranges, as lists in the order the shell draws
 // them. Choosing a widget opens, under it, its moves (up, down, to another section), its size and
 // the same card Edit layout shows (features/layout/WidgetCard.qml). Every change goes through the
 // layout editor's session, so the studio, Edit layout and `pentad layout` share one Undo.
@@ -124,7 +124,7 @@ Item {
         id: sections
         width: parent.width
         Repeater {
-            model: Pentads.zoneIds
+            model: Pentads.openZoneIds
             delegate: Column {
                 id: section
                 required property string modelData

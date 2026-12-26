@@ -31,7 +31,7 @@
   },
   "additionalProperties": true,
   "definitions": {
-    "zone": { "enum": ["left-menu", "left", "center", "right", "right-menu"] },
+    "zone": { "description": "left-menu is fixed (the chat, the tools and Stash): a widget kept there by an older layout is not drawn.", "enum": ["left-menu", "left", "center", "right", "right-menu"] },
     "placement": {
       "type": "object",
       "required": ["instanceId", "moduleId", "slot", "enabled", "settings"],

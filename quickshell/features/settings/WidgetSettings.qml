@@ -30,7 +30,7 @@ Item {
     readonly property var page: {
         if (!manifest || !placement) return null;
         return Builder.widgetSettingsPage(manifest, { pathPrefix: "widgets." + index + ".settings",
-            settings: { _zones: zonesKey.split(",") }, slot: placement.slot, framePreview: !standBeside });
+            settings: zonesKey ? { _zones: zonesKey.split(",") } : ({}), slot: placement.slot, framePreview: !standBeside });
     }
 
     // The page keeps at least this much beside the stand, or the stand steps aside.

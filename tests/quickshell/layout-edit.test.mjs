@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { addable, dropPlaces, dropVerdict, move, place, remove, resize, sectionEntries, sectionLimit, sections, settle, trayEntries } from '../../quickshell/logic/layout-edit.mjs';
+import { addable, dropPlaces, dropVerdict, move, place, remove, resize, sectionEntries, sectionLimit, sections, settle, switchWidget, trayEntries } from '../../quickshell/logic/layout-edit.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
-import { zoneIds } from '../../quickshell/logic/pentads.mjs';
+import { openZoneIds } from '../../quickshell/logic/pentads.mjs';
 
 const widgetsDir = new URL('../../quickshell/widgets/', import.meta.url);
 const catalog = {};
@@ -15,10 +15,11 @@ const fresh = () => JSON.parse(JSON.stringify(defaults.layout.widgets));
 const names = (widgets, zone) => sectionEntries(widgets, catalog, zone).map(entry => entry.moduleId.replace('pentad.', ''));
 const valid = widgets => parseDocument('layout', JSON.stringify(Object.assign({}, defaults.layout, { widgets })));
 
-test('the default layout reads as five sections', () => {
+test('the default layout reads as the sections a person arranges, and none is the fixed left panel', () => {
   const all = sections(fresh(), catalog);
-  assert.deepEqual(Object.keys(all), zoneIds);
-  assert.deepEqual(names(fresh(), 'left-menu'), ['workspaces', 'weather', 'chat']);
+  assert.deepEqual(Object.keys(all), openZoneIds);
+  assert.ok(!openZoneIds.includes('left-menu'));
+  assert.deepEqual(names(fresh(), 'left-menu'), []);
   assert.deepEqual(names(fresh(), 'left'), ['telemetry']);
   assert.deepEqual(names(fresh(), 'center'), ['activity', 'player'], 'the island, then the player on its panel');
   assert.deepEqual(names(fresh(), 'right'), ['tools', 'pinned-tiles', 'tray', 'status', 'focus', 'work', 'clock']);
@@ -33,19 +34,19 @@ test('the tray lists widgets, not tools, with where each may go', () => {
   assert.ok(ids.includes('pentad.weather') && ids.includes('pentad.clock'));
   assert.ok(!ids.includes('pentad.json'), 'tools stay in the tools sheet');
   const weather = tray.find(entry => entry.moduleId === 'pentad.weather');
-  assert.deepEqual(weather.zones, ['left-menu', 'left', 'right', 'right-menu']);
-  assert.deepEqual(weather.placed, ['left-menu']);
+  assert.deepEqual(weather.zones, ['left', 'right', 'right-menu']);
+  assert.deepEqual(weather.placed, []);
   const clock = tray.find(entry => entry.moduleId === 'pentad.clock');
-  assert.deepEqual(clock.zones, ['left-menu', 'left', 'right', 'right-menu']);
+  assert.deepEqual(clock.zones, ['left', 'right', 'right-menu']);
   assert.ok(tray.every(entry => entry.icon && entry.name));
 });
 
 test('a section offers to add only widgets that may go there and are not there yet', () => {
   const left = addable(fresh(), catalog, 'left').map(entry => entry.moduleId);
-  assert.ok(left.includes('pentad.weather'), 'weather stands only in the left menu');
+  assert.ok(left.includes('pentad.weather'), 'weather stands nowhere yet');
   assert.ok(!left.includes('pentad.json'), 'tools stay in the tools sheet');
-  const menu = addable(fresh(), catalog, 'left-menu').map(entry => entry.moduleId);
-  assert.ok(!menu.includes('pentad.weather'), 'weather already stands in the left menu');
+  assert.ok(!addable(fresh(), catalog, 'right').some(entry => entry.moduleId === 'pentad.clock'), 'the clock already stands there');
+  assert.deepEqual(addable(fresh(), catalog, 'left-menu'), [], 'the left panel is fixed');
   for (const entry of addable(fresh(), catalog, 'center'))
     assert.ok(entry.zones.includes('center'));
 });
@@ -62,23 +63,23 @@ test('the widget tray visits active placements once and lists all of a widget’
     { moduleId: 'example.missing', instanceId: 'unknown', enabled: true, slot: 'left' },
   ];
   const weather = trayEntries(widgets, catalog).find(entry => entry.moduleId === 'pentad.weather');
-  assert.deepEqual(weather.placed, ['left-menu', 'right', 'right-menu']);
+  assert.deepEqual(weather.placed, ['right', 'right-menu']);
   assert.equal(reads, 1);
 });
 
 test('a widget moves to another section and keeps a valid document', () => {
-  const moved = move(fresh(), catalog, 'weather-main', 'left-menu', 'right', 0);
-  assert.deepEqual(names(moved, 'left-menu'), ['workspaces', 'chat']);
-  assert.ok(names(moved, 'right').includes('weather'));
+  const moved = move(fresh(), catalog, 'telemetry-main', 'left', 'right', 0);
+  assert.deepEqual(names(moved, 'left'), []);
+  assert.ok(names(moved, 'right').includes('telemetry'));
   assert.equal(valid(moved).ok, true, JSON.stringify(valid(moved)));
-  const back = move(moved, catalog, 'weather-main', 'right', 'left-menu', 0);
-  assert.deepEqual(names(back, 'left-menu'), ['weather', 'workspaces', 'chat']);
+  const back = move(moved, catalog, 'telemetry-main', 'right', 'left', 0);
+  assert.deepEqual(names(back, 'left'), ['telemetry']);
   assert.equal(valid(back).ok, true);
 });
 
 test('the clock can live in a menu', () => {
-  const moved = move(fresh(), catalog, 'clock-main', 'right', 'left-menu', 1);
-  assert.deepEqual(names(moved, 'left-menu'), ['workspaces', 'clock', 'weather', 'chat']);
+  const moved = move(fresh(), catalog, 'clock-main', 'right', 'right-menu', 0);
+  assert.deepEqual(names(moved, 'right-menu'), ['clock']);
   assert.deepEqual(names(moved, 'right'), ['tools', 'pinned-tiles', 'tray', 'status', 'focus', 'work']);
   assert.equal(valid(moved).ok, true);
 });
@@ -93,11 +94,14 @@ test('a section refuses a widget its manifest does not name', () => {
 });
 
 test('reordering inside a section writes positions', () => {
-  const moved = move(fresh(), catalog, 'chat-main', 'left-menu', 'left-menu', 0);
-  assert.deepEqual(names(moved, 'left-menu'), ['chat', 'workspaces', 'weather']);
-  const last = move(moved, catalog, 'chat-main', 'left-menu', 'left-menu', 99);
-  assert.deepEqual(names(last, 'left-menu'), ['workspaces', 'weather', 'chat']);
-  const same = move(last, catalog, 'chat-main', 'left-menu', 'left-menu', 2);
+  const start = ['weather', 'telemetry', 'clock'].reduce((list, id) => place(list, catalog, 'pentad.' + id, 'right-menu', 99), fresh());
+  assert.deepEqual(names(start, 'right-menu'), ['weather', 'telemetry', 'clock']);
+  const id = start.find(item => item.moduleId === 'pentad.clock' && item.instanceId !== 'clock-main').instanceId;
+  const moved = move(start, catalog, id, 'right-menu', 'right-menu', 0);
+  assert.deepEqual(names(moved, 'right-menu'), ['clock', 'weather', 'telemetry']);
+  const last = move(moved, catalog, id, 'right-menu', 'right-menu', 99);
+  assert.deepEqual(names(last, 'right-menu'), ['weather', 'telemetry', 'clock']);
+  const same = move(last, catalog, id, 'right-menu', 'right-menu', 2);
   assert.equal(same, last, 'no change returns the same list');
 });
 
@@ -127,7 +131,7 @@ test('removing leaves other sections alone and switches off the last one', () =>
 });
 
 test('a dropped widget takes the drop size where it draws sizes', () => {
-  const moved = settle(move(fresh(), catalog, 'weather-main', 'left-menu', 'right', 0), catalog, 'pentad.weather', 'right');
+  const moved = settle(place(fresh(), catalog, 'pentad.weather', 'right', 0), catalog, 'pentad.weather', 'right');
   const weather = sectionEntries(moved, catalog, 'right').find(entry => entry.moduleId === 'pentad.weather');
   assert.deepEqual([weather.size, weather.sizes, weather.sizeStored], ['label', ['icon', 'label', 'full'], true]);
   assert.equal(settle(moved, catalog, 'pentad.weather', 'right'), moved, 'a chosen size stays');
@@ -170,11 +174,40 @@ test('a carried widget gets one place between each pair of its slot and one at t
     assert.equal(system.indexOf('pentad.weather'), spot.at, 'dropping on a place lands there');
   }
 
-  const menu = dropPlaces(fresh(), catalog, 'pentad.weather', 'left-menu');
-  assert.deepEqual(menu.places.map(spot => [spot.before, spot.own]), [['workspaces-main', false], ['chat-main', true], ['', false]]);
+  const two = place(place(fresh(), catalog, 'pentad.telemetry', 'right-menu', 0), catalog, 'pentad.weather', 'right-menu', 99);
+  const menu = dropPlaces(two, catalog, 'pentad.weather', 'right-menu');
+  assert.deepEqual(menu.places.map(spot => [spot.before, spot.own]), [['telemetry-1', false], ['', true]]);
 });
 
 test('a section that refuses a widget has no places', () => {
-  const refused = dropPlaces(fresh(), catalog, 'pentad.activity', 'left-menu');
+  const refused = dropPlaces(fresh(), catalog, 'pentad.activity', 'right-menu');
   assert.deepEqual([refused.ok, refused.reason, refused.places.length], [false, 'unsupported', 0]);
+});
+
+test('nothing can be put into the left panel, by any move', () => {
+  const list = fresh();
+  for (const id of Object.keys(catalog)) {
+    assert.deepEqual(dropVerdict(list, catalog, id, 'left-menu'), { ok: false, reason: 'unsupported' }, id);
+    assert.equal(place(list, catalog, id, 'left-menu', 0), list, id);
+  }
+  assert.equal(move(list, catalog, 'clock-main', 'right', 'left-menu', 0), list);
+  assert.ok(trayEntries(list, catalog).every(entry => entry.zones.length && !entry.zones.includes('left-menu')));
+});
+
+test('a widget an older layout kept in the left panel comes back with its settings', () => {
+  const old = [
+    { instanceId: 'weather-main', moduleId: 'pentad.weather', slot: 'sidebar-left', enabled: true, settings: { city: 'Oslo', '_order_left-menu': 2 } },
+    { instanceId: 'telemetry-2', moduleId: 'pentad.telemetry', slot: 'sidebar-left', enabled: true, settings: { _zones: ['left-menu', 'right'], _bg: 'solid' } },
+  ];
+  assert.equal(valid(old).ok, true);
+  assert.deepEqual([names(old, 'left-menu'), names(old, 'right')], [[], ['telemetry']], 'its other sections stay');
+  const placed = place(old, catalog, 'pentad.weather', 'right-menu', 0);
+  assert.equal(placed.length, 2, 'the same placement is used');
+  assert.deepEqual([placed[0].slot, placed[0].settings.city, placed[0].settings._zones], ['sidebar-right', 'Oslo', ['right-menu']]);
+  assert.equal(valid(placed).ok, true);
+
+  const on = switchWidget(old, catalog, 'weather-main', true);
+  assert.deepEqual([names(on, 'left'), on[0].settings.city], [['weather'], 'Oslo'], 'switched on in Settings it takes its first section');
+  assert.equal(switchWidget(on, catalog, 'weather-main', false)[0].enabled, false);
+  assert.deepEqual(switchWidget(on, catalog, 'weather-main', true)[0].settings, on[0].settings, 'one that stands somewhere stays there');
 });

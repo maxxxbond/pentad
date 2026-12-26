@@ -31,7 +31,7 @@ Item {
     // The stand-in face's size; "" keeps the editor's row in a menu and label on the bar.
     property string faceSize: ""
 
-    readonly property bool menu: zone === "left-menu" || zone === "right-menu"
+    readonly property bool menu: zone === "right-menu"
     // The view has something to show; otherwise the face stands in.
     readonly property bool drawn: host.view !== null && host.diagnostic === "" && host.implicitWidth > 0 && host.implicitHeight > 0
     // A view is any widget's own type, so it is read as a plain value.

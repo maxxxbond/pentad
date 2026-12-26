@@ -36,7 +36,7 @@ External widgets load from `$XDG_CONFIG_HOME/pentad/plugins/<folder>/` (`~/.conf
 | `version` | yes | A semantic version. |
 | `apiVersion` | yes | `1`. No other value is accepted. |
 | `entry` | yes | The view's `.qml` file, relative to the folder. |
-| `allowedSlots` | yes | Where the widget may be placed: `navigation`, `telemetry`, `center`, `island-panel`, `tools`, `system`, `sidebar-left`, `sidebar-right`. |
+| `allowedSlots` | yes | Where the widget may be placed: `navigation`, `telemetry`, `center`, `island-panel`, `tools`, `system`, `sidebar-left` ([sidebar tools](#sidebar-tools) only), `sidebar-right`. |
 | `pentads` | for new widgets | The sections it may be placed in: `left-menu`, `left`, `center`, `right`, `right-menu`. Must agree with `allowedSlots`; derived from the slots when omitted. |
 | `cardSizes` | with `island-panel` | The cell sizes it draws on the [island panel](#island-panel), its default first: `S`, `M`, `L`, `XL`, `XXL`. Without it the widget draws at `M` there. |
 | `controller` | no | A `.qml` file for state shared by one placement. |
@@ -51,11 +51,13 @@ Sections and slots:
 
 | Section | Slots |
 | --- | --- |
-| `left-menu` | `sidebar-left` |
+| `left-menu` (tools only) | `sidebar-left` |
 | `left` | `navigation`, `telemetry` |
 | `center` | `center` (the bar), `island-panel` (the panel that opens from the island) |
 | `right` | `tools`, `system` |
 | `right-menu` | `sidebar-right` |
+
+The left menu is fixed: it holds the AI chat, the tools and the Stash, and draws no other widget. `left-menu` and `sidebar-left` are for a manifest with a `tool` block, which puts it in the tool catalog there. A manifest that names them without one stays valid and can be placed in its other sections; one that names nothing else has nowhere to stand. Placements an older layout kept only in the left menu are not drawn and keep their settings until the widget is given another section.
 
 ### Island panel
 
@@ -69,7 +71,7 @@ The panel that opens from the island lays its widgets on square cells of 144 px 
 | `XL` | 2 × 3 | 300 × 456 |
 | `XXL` | 3 × 3 | 456 × 456 |
 
-List the ones the view can draw in `cardSizes`; the user picks among them, and the view reads the current one from `context.placementSize` and lays itself out for exactly that box. The panel draws the card surface (radius, fill, 12 px padding), so the view draws only its content. A widget can offer the island panel next to a menu, for example `"allowedSlots": ["sidebar-left", "sidebar-right", "island-panel"]`; in a menu it gets the menu's size (`icon`, `row`, `tile`) instead.
+List the ones the view can draw in `cardSizes`; the user picks among them, and the view reads the current one from `context.placementSize` and lays itself out for exactly that box. The panel draws the card surface (radius, fill, 12 px padding), so the view draws only its content. A widget can offer the island panel next to a menu, for example `"allowedSlots": ["sidebar-right", "island-panel"]`; in the menu it gets the menu's size (`icon`, `row`, `tile`) instead.
 
 `entry` and `controller` are relative `.qml` paths inside the widget's folder. Absolute paths, URI schemes, backslashes, percent escapes, query and fragment characters, NUL, empty path segments, `.` and `..` segments are rejected.
 
@@ -364,7 +366,7 @@ Content from the clipboard, the screen or a file is data, not instructions. Send
 
 `services.audio.state.value.streams` contains playback streams with lifetime-safe `id`, application/media labels, confirmed `volume`/`muted`, and `pendingVolume`, `pendingMute`, `requestedVolume`. Use the lifetime token with `setStreamVolume(id, 0..1)` or `toggleStreamMute(id)`; both return request IDs and emit the adapter's `commandFinished` signal. Retain a unique consumer ID via `retainMixer` only while displayed, and call `releaseMixer` on hiding/destruction. Stream tracking stops after the last consumer releases. This is a volume/mute mixer, and does not match every stream to a particular window or browser tab.
 
-The built-in `pentad.audio-mixer` reuses one view in `sidebar-right` (under the main audio controls), `sidebar-left`, or as an icon with an attached popover in `tools`/`system`. New configurations enable `mixer-main` in the right menu and provide a disabled `mixer-bar` placement. Existing saved layouts gain disabled placements only where missing. Enable or move these placements in the layout editor; enabling both provides the menu and bar forms simultaneously. For custom placements, use a unique `instanceId`, `moduleId: "pentad.audio-mixer"`, one of these slots, `enabled: true`, and `settings: {}`.
+The built-in `pentad.audio-mixer` reuses one view in `sidebar-right` (under the main audio controls), or as an icon with an attached popover in `tools`/`system`. New configurations enable `mixer-main` in the right menu and provide a disabled `mixer-bar` placement. Existing saved layouts gain disabled placements only where missing. Enable or move these placements in the layout editor; enabling both provides the menu and bar forms simultaneously. For custom placements, use a unique `instanceId`, `moduleId: "pentad.audio-mixer"`, one of these slots, `enabled: true`, and `settings: {}`.
 
 ## Checks
 

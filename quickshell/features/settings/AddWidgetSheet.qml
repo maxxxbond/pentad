@@ -6,8 +6,9 @@ import qs.theme
 import "../../logic/settings-widget-flow.mjs" as WidgetFlow
 import "../../logic/pentads.mjs" as Pentads
 
-// One card per installed widget. New cards add directly; a widget already placed offers
-// its existing settings and a separate Add another action. No change until the user adds.
+// One card per installed widget that has a section to stand in (the left menu's tools have none).
+// New cards add directly; a widget already placed offers its existing settings and a separate
+// Add another action. No change until the user adds.
 FocusScope {
     id: root
     required property var services
@@ -17,7 +18,7 @@ FocusScope {
         services.plugins.revision;
         return WidgetFlow.registryFromCatalog(services.plugins.catalog).slice().sort(function(a, b) {
             return String(a.name || a.id).localeCompare(String(b.name || b.id));
-        });
+        }).filter(function(entry) { return root.zonesFor(entry).length > 0; });
     }
     readonly property var syntheticItem: ({ key: "widgets", kind: "select", control: "options", document: "layout", path: "widgets" })
     property string pendingRequest: ""
@@ -37,9 +38,7 @@ FocusScope {
         return entry && entry.manifest ? entry.manifest : null;
     }
     function zonesFor(entry) {
-        const manifest = manifestOf(entry.id);
-        if (manifest && Array.isArray(manifest.pentads) && manifest.pentads.length) return manifest.pentads;
-        return Pentads.zonesForSlots(entry.allowedSlots);
+        return Pentads.placeableZones(manifestOf(entry.id) || entry);
     }
     function zoneLabel(zones) {
         return zones.map(function(id) {
@@ -49,9 +48,7 @@ FocusScope {
     }
     function compactZones(zones) {
         if (zones.length < 2) return zoneLabel(zones);
-        const menu = zones.some(function(zone) { return zone === "left-menu" || zone === "right-menu"; });
-        const bar = zones.some(function(zone) { return zone === "left" || zone === "center" || zone === "right"; });
-        return menu ? (bar ? t("Bar and side menus") : t("Both side menus")) : t("Bar sections");
+        return zones.indexOf("right-menu") >= 0 ? t("Bar and right menu") : t("Bar sections");
     }
     function instancesFor(entry) {
         return placements.filter(function(placement) { return placement.moduleId === entry.id; });

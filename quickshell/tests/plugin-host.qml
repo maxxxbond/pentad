@@ -93,7 +93,7 @@ ShellRoot {
                 root.registry.registerManifest(Object.assign(JSON.parse(root.externalManifest.text()), { capabilities: ['image.barcode'] }), Qt.resolvedUrl('tests/external-example/'), false);
                 // A built-in instance with more rights than the external widget, bound by the host.
                 root.fakeServices.capabilities.attach('victim', { capabilities: ['image.ocr', 'llm.chat'] }, true);
-                root.third = root.viewComponent.createObject(root, { instanceId: 'example-placement', moduleId: 'example.hello', context: { outputId: 'example-B', slot: 'sidebar-left', compact: false, preview: true }, settings: {}, services: root.fakeServices, registry: root.registry });
+                root.third = root.viewComponent.createObject(root, { instanceId: 'example-placement', moduleId: 'example.hello', context: { outputId: 'example-B', slot: 'sidebar-right', compact: false, preview: true }, settings: {}, services: root.fakeServices, registry: root.registry });
             } else if (root.step === 2) {
                 if (!root.first.view || !root.second.view || !root.third.view) { root.step--; return; }
                 root.first.view.togglePlayback();

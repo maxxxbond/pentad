@@ -75,7 +75,7 @@ Pentad replaces the pieces a bare Hyprland session is missing with one consisten
 
 ## Why "Pentad"
 
-The shell has five sections, and every widget lives in one of them. The logo is cut the same way: five pieces around a core, and the core is your work.
+The shell has five sections. The left menu holds the AI chat, the tools and the Stash; your widgets go in the other four. The logo is cut the same way: five pieces around a core, and the core is your work.
 
 <p align="center">
 <picture>
@@ -114,7 +114,7 @@ Most of a working day is moving something from where it is to where it needs to 
 </tr>
 <tr>
 <td><img src="docs/assets/readme/settings.png" alt="The Sound page of Settings: a large volume card above the microphone and output cards"><br><b>Settings.</b> Every page starts with the control you came for.</td>
-<td><img src="docs/assets/readme/welcome.png" alt="The welcome tour on the step that chooses widgets for each of the five sections"><br><b>First start.</b> A short tour where you pick your widgets.</td>
+<td><img src="docs/assets/readme/welcome.png" alt="The welcome tour on the step that chooses widgets for the bar and the right menu"><br><b>First start.</b> A short tour where you pick your widgets.</td>
 </tr>
 </table>
 
@@ -305,7 +305,7 @@ Packagers: see [packaging](packaging/README.md) for the install layout and the f
 
    A default takes its key only when your config leaves it free. Settings → Shortcuts gives any feature, capture mode, text action or tool its own key and shows which bind holds a taken one; Pentad applies them while it runs, without editing your files.
 
-3. **Welcome tour.** On a first start Pentad opens a short tour: the language, the look, your widgets for each of the five sections, keyboard layouts and the keys worth knowing. Skip leaves at any time, and Settings → About opens it again.
+3. **Welcome tour.** On a first start Pentad opens a short tour: the language, the look, your widgets for the bar and the right menu, keyboard layouts and the keys worth knowing. Skip leaves at any time, and Settings → About opens it again.
 4. **Settings.** Click the clock to open the control center, then the gear for Settings: wallpaper, appearance, language, bar layout, control center tiles, widgets and games. Until you choose a wallpaper, Pentad draws one of its own (Emerald, or Mist in the light theme); put your pictures in `~/Pictures/Wallpapers`, or pick another folder in Settings → Wallpaper.
 
 Settings are saved as JSON in `~/.config/pentad`, and history such as notifications and Spotlight pins in `~/.local/state/pentad`.
@@ -316,7 +316,7 @@ The interface is written in English. It follows the system language when a trans
 
 ## Widgets
 
-Every part of the bar and the side menus is a widget described by a `manifest.json`. Your own widgets go in `~/.config/pentad/plugins/<id>/`, next to the QML file that draws them:
+Every part of the bar and the right menu is a widget described by a `manifest.json`. Your own widgets go in `~/.config/pentad/plugins/<id>/`, next to the QML file that draws them:
 
 ```json
 {
@@ -325,7 +325,7 @@ Every part of the bar and the side menus is a widget described by a `manifest.js
   "version": "1.0.0",
   "apiVersion": 1,
   "entry": "View.qml",
-  "allowedSlots": ["sidebar-left"]
+  "allowedSlots": ["sidebar-right"]
 }
 ```
 

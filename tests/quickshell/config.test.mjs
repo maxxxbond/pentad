@@ -38,7 +38,7 @@ test('invalid reload produces an error, never a substituted successful config', 
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, clockLayout: 'diagonal' })).ok, false);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, clockLayout: 'emphasis' })).ok, true);
   assert.equal(parseDocument('layout', JSON.stringify({ ...defaults.layout, clockSize: 30 })).ok, false);
-  assert.equal(parseDocument('layout', '{"schemaVersion":1,"barHeight":40}').value.widgets[8].instanceId, 'clock-main');
+  assert.ok(parseDocument('layout', '{"schemaVersion":1,"barHeight":40}').value.widgets.some(widget => widget.instanceId === 'clock-main'));
 });
 test('clock, battery, workspace, interface and Spotlight options are validated and default for old documents', () => {
   const layout = parseDocument('layout', '{"schemaVersion":1,"barHeight":40}').value;
@@ -255,7 +255,7 @@ test('old layout gains menu defaults in memory and preserves widget identity', (
   assert.equal(result.value.audioPresentation, 'range-horizontal');
   assert.equal(result.value.clockLayout, 'stacked');
   assert.equal(result.value.clockSize, 18);
-  assert.equal(result.value.widgets[8].instanceId, 'clock-main');
+  assert.ok(result.value.widgets.some(widget => widget.instanceId === 'clock-main'));
 });
 
 test('appearance changes are validated without changing device state or widget settings', () => {

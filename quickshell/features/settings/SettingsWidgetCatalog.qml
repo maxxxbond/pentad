@@ -245,6 +245,7 @@ FocusScope {
                 spacing: Metrics.space1
                 PentadToggle {
                     objectName: "enableToggle"
+                    visible: card.modelData.fixed !== true
                     anchors.right: parent.right
                     implicitHeight: Metrics.controlSmall
                     checked: card.widgetEnabled
@@ -268,6 +269,7 @@ FocusScope {
                     }
                     GhostButton {
                         objectName: "removeButton"
+                        visible: card.modelData.fixed !== true
                         iconSource: Qt.resolvedUrl("../../assets/icons/material/close-symbolic.svg")
                         accessibleName: root.removeLabel + " " + card.modelData.label
                         requestedEnabled: root.enabled

@@ -110,8 +110,9 @@ Item {
         locationMessage = 'Saving…';
         locationSaveRequestId = services.config.save('layout', Object.assign({}, layout, { widgets: widgets }));
     }
+    // `config` follows `settings` after its handler has run: attach once the new city is in it.
+    onConfigChanged: attach()
     onSettingsChanged: {
-        attach();
         if (locationSearchLoader.item) locationSearchLoader.item.settings = settings;
     }
     onServicesChanged: {

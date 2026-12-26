@@ -129,7 +129,8 @@ SettingsRow {
     }
     function zonesOf(entry, manifest) {
         if (manifest) return Pentads.resolvePlacement(manifest, entry.settings, entry.slot).zones;
-        return entry && entry.slot !== undefined ? Pentads.zonesForSlots([entry.slot]) : [];
+        return entry && entry.slot !== undefined
+            ? Pentads.zonesForSlots([entry.slot]).filter(function(id) { return Pentads.openZoneIds.indexOf(id) >= 0; }) : [];
     }
     function zoneLabel(zones) {
         return zones.map(function(id) {
