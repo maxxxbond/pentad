@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
+  activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength, cutCommand, cutPath,
   copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, versionsForKey, groupVersions, replayLabelNotes, trashCommand, pruneList, sortedPlace, soundSource,
-  parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
+  parseCaptures, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailMade, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES, saveTimeoutMs,
 } from '../../quickshell/logic/instant-replay.mjs';
 import { parseDocument, defaults } from '../../quickshell/logic/config.mjs';
@@ -17,7 +17,7 @@ test('instant replay is off on a clean install and keeps 30 s of games when turn
   assert.equal(defaults.interface.replayBuffer, false);
   const settings = replaySettings({});
   assert.deepEqual(settings, { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
-      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark', shoutMarks: false });
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark', shoutMarks: false, momentFrames: true });
   assert.equal(shouldRecord(settings, true), false);
   const on = replaySettings({ replayBuffer: true });
   assert.equal(shouldRecord(on, false), false, 'no game open, nothing kept');
@@ -30,7 +30,7 @@ test('wrong replay values fall back for the service and are refused in the docum
     replayMic: 'on', replayQuality: 'best', replayFps: 144, replayCodec: 'vp9', replayAudioSource: 'chat', replayPerGame: 'yes',
     replayFolderLimit: 7, replayCopy: 1, replaySound: 'on', replayIndicator: null, replayBrand: 'gold' }),
     { enabled: false, when: 'games', seconds: 30, audio: true, mic: false, quality: 'high', fps: 60, codec: 'h264',
-      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark', shoutMarks: false });
+      audioSource: 'everything', perGame: true, folderLimit: 0, copy: false, sound: true, indicator: true, brand: 'hallmark', shoutMarks: false, momentFrames: true });
   assert.equal(parseDocument('interface', JSON.stringify({ replayBuffer: true, replayLength: 1200, replayMic: true,
     replayQuality: 'ultra', replayFps: 120, replayCodec: 'av1' })).ok, true);
   assert.equal(parseDocument('interface', JSON.stringify({ replayFps: 144 })).ok, false);
@@ -94,6 +94,7 @@ test('bitrate follows screen, frame rate, quality and format; long buffers move 
   assert.equal(formatLength(30), '30 s');
   assert.equal(formatLength(1200), '20 min');
   assert.equal(formatLength(90), '1:30 min');
+  assert.equal(formatLength(120, (source, args) => '[' + source.replace('{count}', args.count) + ']'), '[2 min]');
 });
 
 test('a lone recording and a game screenshot write to stamped files', () => {
@@ -110,9 +111,6 @@ test('a lone recording and a game screenshot write to stamped files', () => {
 });
 
 test('quick saves offer the recorder\'s fixed stretches shorter than the buffer', () => {
-  assert.deepEqual(quickSaves(30).map(item => item.seconds), [10]);
-  assert.deepEqual(quickSaves(120).map(item => item.seconds), [10, 30, 60]);
-  assert.deepEqual(quickSaves(1200).map(item => item.seconds), [60, 300, 600]);
   assert.equal(saveSignal(30), SIGRTMIN + 2);
   assert.equal(saveSignal(600), SIGRTMIN + 5);
   assert.equal(saveSignal(0), SIGUSR1, 'the whole buffer');
@@ -539,4 +537,15 @@ test('a repeated version switch can keep the same group key, including a dotted 
   assert.equal(versionKey(paths[2]), key);
   assert.deepEqual(versionsForKey(captures, key).map(item => item.path), [paths[0], paths[2], paths[1]]);
   assert.deepEqual(versionsOf(captures, paths[2]), versionsForKey(captures, key));
+});
+
+test('a stretch is cut out of a saved clip by its distance from the end', () => {
+  assert.deepEqual(cutCommand('/h/pentad_clip_cut.py', '/c/Replay_x.mp4', { back: 40.25, length: 15, end: 1800000000000.4 }),
+    ['python3', '/h/pentad_clip_cut.py', '/c/Replay_x.mp4', '--back', '40.250', '--length', '15.000', '--end', '1800000000000']);
+  assert.equal(cutCommand('/h/x.py', '/c/a.mp4', { back: 5, length: 15, end: 1 }), null);
+  assert.equal(cutCommand('', '/c/a.mp4', { back: 20, length: 15, end: 1 }), null);
+  assert.equal(cutPath('{"ok": true, "path": "/c/Replay_y.mp4"}', '/c'), '/c/Replay_y.mp4');
+  assert.equal(cutPath('{"ok": true, "path": "/etc/y.mp4"}', '/c'), '');
+  assert.equal(cutPath('{"ok": false, "reason": "gone"}', '/c'), '');
+  assert.equal(cutPath('Traceback', '/c'), '');
 });

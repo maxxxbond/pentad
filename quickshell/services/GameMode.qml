@@ -80,6 +80,16 @@ QtObject {
     onPresenceChanged: publish()
     property string picked: ""
     readonly property var pickedGame: games.find(game => game.address === picked) || games[0] || null
+    // The picked game is what the screen shows, also while a panel over it has the keyboard and `playing`
+    // is false: its window stands on the workspace in view.
+    readonly property bool pickedOnScreen: {
+        if (!pickedGame || !root.compositor.focusedWorkspace) return false;
+        const toplevels = root.compositor.toplevels.values;
+        for (let i = 0; i < toplevels.length; i++)
+            if (address(toplevels[i]) === pickedGame.address)
+                return !!toplevels[i].workspace && String(toplevels[i].workspace.id) === String(root.compositor.focusedWorkspace.id);
+        return false;
+    }
     readonly property int pickedIndex: pickedGame ? games.indexOf(pickedGame) : -1
     readonly property int pickedElapsed: pickedGame ? Rules.gameElapsedSeconds({ phase: "away", since: pickedGame.since }, now) : 0
     // What the mode changed for the game on screen, and so what to put back; null while it is off.

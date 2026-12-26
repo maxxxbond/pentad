@@ -80,6 +80,7 @@ export const replayDefaults = Object.freeze({
   replayIndicator: true,
   replayBrand: 'hallmark',
   replayShoutMarks: false,
+  replayMomentFrames: true,
 });
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -97,7 +98,7 @@ export function validateReplay(value) {
   if (!AUDIO_SOURCES.includes(value.replayAudioSource)) throw new Error('Invalid instant replay sound source');
   if (!FOLDER_LIMITS.includes(value.replayFolderLimit)) throw new Error('Invalid clips folder limit');
   if (!BRANDS.includes(value.replayBrand)) throw new Error('Invalid mark on vertical clips');
-  for (const key of ['replayPerGame', 'replayCopy', 'replaySound', 'replayIndicator', 'replayShoutMarks']) {
+  for (const key of ['replayPerGame', 'replayCopy', 'replaySound', 'replayIndicator', 'replayShoutMarks', 'replayMomentFrames']) {
     if (typeof value[key] !== 'boolean') throw new Error('Invalid instant replay toggle ' + key);
   }
 }
@@ -124,6 +125,7 @@ export function replaySettings(preferences) {
     indicator: flag(value.replayIndicator, replayDefaults.replayIndicator),
     brand: pick(value.replayBrand, BRANDS, replayDefaults.replayBrand),
     shoutMarks: flag(value.replayShoutMarks, replayDefaults.replayShoutMarks),
+    momentFrames: flag(value.replayMomentFrames, replayDefaults.replayMomentFrames),
   };
 }
 
@@ -189,12 +191,13 @@ export function formatBytes(bytes) {
 }
 
 // "45 s", "2 min" or "20 min".
-export function formatLength(seconds) {
+export function formatLength(seconds, text) {
+  const say = typeof text === 'function' ? text : (source, args) => source.replace('{count}', args.count);
   const value = Math.max(0, Math.round(seconds || 0));
-  if (value < 60) return value + ' s';
-  if (value >= 3600 && value % 3600 === 0) return (value / 3600) + ' h';
-  if (value % 60 === 0) return (value / 60) + ' min';
-  return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0') + ' min';
+  if (value < 60) return say('{count} s', { count: value });
+  if (value >= 3600 && value % 3600 === 0) return say('{count} h', { count: value / 3600 });
+  if (value % 60 === 0) return say('{count} min', { count: value / 60 });
+  return say('{count} min', { count: Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0') });
 }
 
 // The folder clips go to: Clips in the Videos folder that xdg-user-dir reported, else ~/Videos/Clips.
@@ -348,13 +351,6 @@ export function clipSeconds(seconds, startedAt, now) {
   return Math.max(1, Math.min(seconds, Math.floor((now - startedAt) / 1000)));
 }
 
-// The quick saves a buffer of `seconds` offers besides the whole buffer: up to three of the fixed
-// stretches the recorder knows, shorter than the buffer, longest last.
-export function quickSaves(seconds) {
-  const shorter = SAVE_WINDOWS.filter(window => window.seconds < seconds);
-  return shorter.slice(Math.max(0, shorter.length - 3));
-}
-
 export function saveSignal(seconds) {
   const window = SAVE_WINDOWS.find(item => item.seconds === seconds);
   return window ? window.signal : SIGUSR1;
@@ -426,6 +422,22 @@ export function sortedPlace(path, directory, title) {
 // source actually moved; an older namesake must never acquire this capture's audio roles.
 export function moveCommand(path, folder) {
   return ['sh', '-c', 'mkdir -p -- "$1" && mv -n -- "$2" "$1"/ && [ ! -e "$2" ]', 'pentad-clips', String(folder), String(path)];
+}
+
+// Cuts a saved clip down to the stretch chosen on the game hub's strip (tools/pentad_clip_cut.py):
+// `back` and `length` in seconds, `back` counted from the clip's end, `end` the stretch's end in ms.
+export function cutCommand(helper, path, { back = 0, length = 0, end = 0 } = {}) {
+  if (!helper || !path || !(length > 0) || !(back >= length) || !(end > 0)) return null;
+  return ['python3', String(helper), String(path), '--back', back.toFixed(3), '--length', length.toFixed(3), '--end', String(Math.round(end))];
+}
+// The helper's answer: the cut clip's path inside the clips folder, or '' when the clip stayed whole.
+export function cutPath(text, directory) {
+  try {
+    const answer = JSON.parse(String(text || ''));
+    return answer && answer.ok === true ? savedClip(answer.path, directory) : '';
+  } catch (error) {
+    return '';
+  }
 }
 
 // A capture exactly as Pentad or the recorder named it; an edit (…-trimmed.mp4) or a renamed file is not.
@@ -801,7 +813,7 @@ export function overlayStatus({ settings = null, enabled = false, gameOpen = fal
   if (recording) return { tone: 'recording', title: say('Recording the game'), detail: formatClock(recordingSeconds) };
   if (skipped && enabled) return { tone: 'off', title: say('Not recorded for this game'), detail: say('Settings → Games → Each game') };
   const state = saveState({ settings: enabled ? settings : null, gameOpen, available, running: active, failed });
-  const length = settings ? formatLength(settings.seconds) : '';
+  const length = settings ? formatLength(settings.seconds, say) : '';
   switch (state) {
     case 'save': return { tone: 'active', title: say('Instant replay is on'),
       detail: storage === 'disk' ? say('Last {length} · {size} on the disk', { length, size: formatBytes(bytes) })

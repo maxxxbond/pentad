@@ -200,7 +200,10 @@ def shout(folder=TIMELINE):
             count += 1
             start = finder.take(level_db(samples), at)
             if start is not None:
-                append(make_mark('shout', 'Loud moment', start * 1000, 'microphone'), folder)
+                mark = make_mark('shout', 'Loud moment', start * 1000, 'microphone')
+                append(mark, folder)
+                # The shell takes a small picture of the moment (services/InstantReplay.qml).
+                print(json.dumps(mark), flush=True)
     except KeyboardInterrupt:
         pass
     finally:

@@ -86,6 +86,10 @@ QtObject {
     property int savingSeconds: 0
     // A save made to be watched at once (the killcam): where to start in it, -1 for a plain save.
     property real savingWatchFrom: -1
+    // A stretch chosen on the hub's strip ({ start, end } in ms), cut out of the clip once it is saved
+    // (saveRange()), and when that save was asked for: the clip ends there.
+    property var savingRange: null
+    property double savingAt: 0
     // What an automatic highlight caught ('3k', 'ace'…), for the island; '' for a clip saved by key.
     property string savingLabel: ""
     // The screen the buffer and a recording of its own keep, for the privacy blur.
@@ -111,6 +115,9 @@ QtObject {
 
     // The game hub (shell/GameOverlayHost.qml), its tab and the capture its editor shows.
     property bool overlayOpen: false
+    // When the hub opened over the game: the strip on Now ends there (logic/timeline.mjs stripWindow).
+    property double overlayOpenedAt: 0
+    onOverlayOpenChanged: if (overlayOpen) overlayOpenedAt = Date.now()
     property string hubTab: "now"
     property string editing: ""
     // The newest captures in the clips folder ({ path, kind, modified, bytes }), newest first.
@@ -167,7 +174,7 @@ QtObject {
         if (!monitor) return null;
         const details = monitor.lastIpcObject || ({});
         return { name: String(monitor.name || ""), width: Number(monitor.width || details.width || 0),
-            height: Number(monitor.height || details.height || 0) };
+            height: Number(monitor.height || details.height || 0), scale: Number(monitor.scale || details.scale) || 1 };
     }
 
     function command() {
@@ -239,6 +246,7 @@ QtObject {
             saving = false;
             savingLabel = "";
             savingWatchFrom = -1;
+            savingRange = null;
             saveDeadline.stop();
         }
         if (desktop && desktop.toolWorking === kind) desktop.toolWorking = "";
@@ -254,6 +262,18 @@ QtObject {
                 editingFrom = watchFrom;
             }
         }
+    }
+
+    // Cuts the clip just saved down to the stretch asked for, then delivers it. A clip that cannot be
+    // cut (no ffmpeg) is delivered whole: too long is better than lost.
+    function cutAndDeliver(result, title, span, range, savedAt) {
+        const length = (range.end - range.start) / 1000;
+        const command = Rules.cutCommand(helpersDir ? helpersDir + "/pentad_clip_cut.py" : "", result.path,
+            { back: (savedAt - range.start) / 1000, length: length, end: range.end });
+        const cutter = command ? cutterComponent.createObject(root, { command: command, result: result, title: title, span: span,
+            cutSpan: Object.assign({}, span, { start: range.start, end: range.end }), seconds: length }) : null;
+        if (cutter) cutter.running = true;
+        else deliver("replay", result, title, span);
     }
 
     // A saved capture: popups and password prompts that showed while it was recorded are blurred out
@@ -331,6 +351,13 @@ QtObject {
         return true;
     }
 
+    // Turns the replay on from the game hub, as the switch in Settings does.
+    function turnOn() {
+        if (!live || enabled || !config || typeof config.save !== "function") return false;
+        config.save("interface", Object.assign({}, documentValue, { replayBuffer: true }));
+        return true;
+    }
+
     // The save key: writes the whole buffer to a clip, or says why it cannot.
     function save() { return saveLast(0, ""); }
 
@@ -351,9 +378,22 @@ QtObject {
         savingLabel = label || "";
         savingWatchFrom = typeof watchFrom === "number" && watchFrom >= 0 ? watchFrom : -1;
         savingSeconds = seconds > 0 && seconds < settings.seconds ? seconds : 0;
+        savingRange = null;
+        savingAt = Date.now();
         if (desktop) desktop.toolWorking = "replay";
         saveDeadline.restart();
         recorder.signal(savingSeconds > 0 ? Rules.saveSignal(savingSeconds) : Rules.SIGUSR1);
+        return true;
+    }
+
+    // Saves one stretch of the buffer, `start` to `end` in ms: the shortest save that reaches back to it,
+    // cut to it afterwards.
+    function saveRange(start, end) {
+        const now = Date.now();
+        if (!(end > start)) return false;
+        const seconds = Timeline.saveWindowCovering((now - start) / 1000 + 1, settings.seconds);
+        if (!saveLast(seconds, "")) return false;
+        savingRange = { start: start, end: Math.min(end, now) };
         return true;
     }
 
@@ -657,8 +697,9 @@ QtObject {
                 if (root.savingLabel) result.highlight = root.savingLabel;
                 // Still "saving" until it has moved, so a second press waits.
                 root.saveDeadline.stop();
-                root.deliver("replay", result, root.gameTitle(),
-                    { output: root.bufferOutput, start: now - seconds * 1000, end: now, audioRoles: root.recorder.audioRoles });
+                const span = { output: root.bufferOutput, start: now - seconds * 1000, end: now, audioRoles: root.recorder.audioRoles };
+                if (root.savingRange) root.cutAndDeliver(result, root.gameTitle(), span, root.savingRange, root.savingAt);
+                else root.deliver("replay", result, root.gameTitle(), span);
             }
         }
         stderr: SplitParser {
@@ -735,6 +776,29 @@ QtObject {
             // grim never started.
             root.finish("game-shot", { ok: false, reason: "missing-grim", message: "" });
             path = "";
+        }
+    }
+
+    // Cuts one clip to a stretch (tools/pentad_clip_cut.py) and passes on what it is then.
+    property Component cutterComponent: Component {
+        Process {
+            id: cutter
+            property var result: null
+            property string title: ""
+            property var span: null
+            property var cutSpan: null
+            property real seconds: 0
+            property bool done: false
+            stdout: StdioCollector { id: cutterOut; waitForEnd: true }
+            stderr: StdioCollector {}
+            // Also when python never started: the whole clip goes on.
+            onRunningChanged: if (!running && !cutter.done) {
+                cutter.done = true;
+                const path = Rules.cutPath(cutterOut.text, root.directory);
+                if (path) root.deliver("replay", Object.assign({}, cutter.result, { path: path, seconds: Math.round(cutter.seconds) }), cutter.title, cutter.cutSpan);
+                else root.deliver("replay", cutter.result, cutter.title, cutter.span);
+                cutter.destroy();
+            }
         }
     }
 
@@ -909,10 +973,21 @@ QtObject {
         const command = Timeline.markCommand(timelineHelper, kind, label, Object.assign({ source: kind === "highlight" ? "adapter" : "player" }, settingsOf, { at: at }));
         if (!command) return false;
         Quickshell.execDetached(command);
+        if (Timeline.wantsFrame(kind)) takeFrame(at);
         freshMarks = freshMarks.filter(mark => at - mark.t < 1800000).concat([{ t: Math.round(at), kind: kind, label: label || Timeline.kindName(kind),
             source: "", detail: settingsOf.detail || null }]);
         bufferMarks = Timeline.parseMarks(JSON.stringify(bufferMarks.concat([freshMarks[freshMarks.length - 1]])));
         return true;
+    }
+    // A small picture of the game as a moment is marked, for the strip on the hub's Now tab. Only while
+    // the buffer runs and the game has the screen, so nothing else is ever in it, and never of the hub.
+    readonly property string frameDirectory: thumbnailDirectory.replace(/clips$/, "moments")
+    function takeFrame(at) {
+        if (!settings.momentFrames || !active || overlayOpen || !gameMode || gameMode.playing !== true) return;
+        const screen = focusedScreen();
+        const command = screen ? Timeline.frameCommand({ output: screen.name, path: Timeline.framePath(frameDirectory, at),
+            screenWidth: screen.width / screen.scale }) : null;
+        if (command) Quickshell.execDetached(command);
     }
     // The mark key (Alt+F8): this moment, to find on the clip later.
     function placeMark() {
@@ -983,12 +1058,17 @@ QtObject {
         return true;
     }
 
-    // Loud moments: the helper listens while a game is open and writes its own marks.
+    // Loud moments: the helper listens while a game is open, writes its own marks and tells of each one.
     readonly property bool shoutWanted: live && settings.shoutMarks === true && gameOpen && timelineHelper !== ""
     property Process shoutListener: Process {
         running: root.shoutWanted
         command: Timeline.shoutCommand(root.timelineHelper) || []
-        stdout: StdioCollector {}
+        stdout: SplitParser {
+            onRead: function(line) {
+                const at = Timeline.shoutTime(line);
+                if (at > 0) root.takeFrame(at);
+            }
+        }
         stderr: StdioCollector {}
     }
 

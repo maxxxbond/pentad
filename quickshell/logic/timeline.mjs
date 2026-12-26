@@ -1,5 +1,5 @@
 // Marks on the replay timeline (tools/pentad_timeline.py writes and reads them; the clip editor's
-// TrimBar draws them, the game hub's Now tab lists the ones still in the replay buffer).
+// TrimBar draws them, the game hub's Now tab puts the ones still in the replay buffer on its strip).
 //
 // A mark is { t (unix ms), kind, label, source, detail? }. Marks are kept by time, not by clip: a
 // clip's own stretch of time is [modified − length, modified] (the file is last written when it is
@@ -110,24 +110,154 @@ export function rangeAround(at, seconds) {
   return { start, end: Math.max(end, Math.min(seconds, start + 1)) };
 }
 
-// The marks still in the replay buffer, newest first: { …mark, ago (seconds), save (seconds to save,
-// 0 = the whole buffer) }. `buffer` is the buffer's length, `filledSince` when it began filling (ms).
-export function bufferMoments(marks, now, buffer, filledSince, limit = 4) {
-  if (!Array.isArray(marks) || !(buffer > 0)) return [];
-  const oldest = Math.max(now - buffer * 1000, Number.isFinite(filledSince) && filledSince > 0 ? filledSince : 0);
-  return marks.filter(mark => mark.t >= oldest && mark.t <= now)
-    .sort((a, b) => b.t - a.t).slice(0, limit)
-    .map(mark => {
-      const ago = (now - mark.t) / 1000;
-      return Object.assign({}, mark, { ago, save: saveWindowFor(ago, buffer) });
-    });
+// --- The strip of the game hub's Now tab ----------------------------------------------------------------
+
+// The strip draws the replay buffer as one line that ends when the hub opened, so a clip saved from it
+// shows the game and not the hub over it. Meanwhile the buffer moves on and its oldest part goes; once
+// less than STRIP_LEFT seconds of the line are left, it ends at `now` again.
+const STRIP_LEFT = 5;
+// Up to this length the line is even. A longer buffer gives its last minutes more room (a square-root
+// scale), so a clip of a few seconds is still something to take hold of in a two-hour buffer.
+const STRIP_EVEN = 600;
+// Two moments closer than this are one frame on the strip: the later one, such as the third kill.
+const STRIP_SAME = 4000;
+// The stretch chosen when no moment is fresh (STRIP_FRESH seconds before the line's end).
+export const STRIP_DEFAULT = 30;
+const STRIP_FRESH = 60;
+
+// { end, start, kept } in ms: the line, and since when the buffer still holds it. null without a buffer.
+export function stripWindow({ opened = 0, now = 0, buffer = 0, filledSince = 0 } = {}) {
+  if (!(buffer > 0) || !(now > 0)) return null;
+  const oldest = Math.max(now - buffer * 1000, filledSince > 0 ? filledSince : 0);
+  const end = opened > 0 && opened <= now && opened - oldest >= Math.min(STRIP_LEFT, buffer / 2) * 1000 ? opened : now;
+  const start = end - buffer * 1000;
+  return { start, end, kept: Math.min(end, Math.max(start, oldest)) };
+}
+
+// Where a moment `ago` seconds before the line's end sits, 0 (the oldest) to 1 (the end), and back.
+export function stripPlace(ago, total) {
+  if (!(total > 0)) return 1;
+  const share = Math.max(0, Math.min(1, ago / total));
+  return 1 - (total > STRIP_EVEN ? Math.sqrt(share) : share);
+}
+export function stripAgo(place, total) {
+  const share = 1 - Math.max(0, Math.min(1, place));
+  return total * (total > STRIP_EVEN ? share * share : share);
+}
+
+// The times written under the strip, in seconds before its end, oldest first: round steps, never
+// closer than `spacing` of the strip's length.
+export function stripTicks(total, spacing = 0.14) {
+  if (!(total > 0)) return [];
+  const ticks = [total];
+  const steps = total > STRIP_EVEN ? [total / 2, 3600, 1800, 900, 600, 300, 60] : [];
+  if (!steps.length) {
+    const step = [5, 10, 15, 30, 60, 120, 300].find(item => total / item <= 6) || total;
+    for (let at = Math.ceil(total / step) * step - step; at > 0; at -= step) steps.push(at);
+  }
+  for (const at of steps) {
+    const place = stripPlace(at, total);
+    if (at < ticks[ticks.length - 1] && place - stripPlace(ticks[ticks.length - 1], total) >= spacing && 1 - place >= spacing) ticks.push(at);
+  }
+  return ticks.concat([0]);
+}
+
+// The moments on the line, oldest first: { ...mark, ago (seconds before its end) }. State marks belong
+// to the band under a clip; moments within a breath of each other are one.
+export function stripMoments(marks, line) {
+  if (!line || !Array.isArray(marks)) return [];
+  const out = [];
+  for (const mark of marks.filter(item => item.kind !== 'state' && item.t >= line.kept && item.t <= line.end).sort((a, b) => a.t - b.t)) {
+    const last = out[out.length - 1];
+    if (last && last.kind === mark.kind && mark.t - last.t < STRIP_SAME) out.pop();
+    out.push(Object.assign({}, mark, { ago: (line.end - mark.t) / 1000 }));
+  }
+  return out;
+}
+
+// The stretch the strip opens with: around the newest moment when it is fresh, else the last
+// STRIP_DEFAULT seconds. { start, end (ms), t (the moment's time, 0 without one) }.
+export function stripChoice(moments, line) {
+  if (!line) return null;
+  const newest = Array.isArray(moments) && moments.length ? moments[moments.length - 1] : null;
+  if (newest && newest.ago <= STRIP_FRESH) return stripAround(newest, line);
+  return Object.assign(stripClamp({ start: line.end - STRIP_DEFAULT * 1000, end: line.end }, line), { t: 0 });
+}
+// The stretch around a moment, LEAD_SECONDS before it and TAIL_SECONDS after.
+export function stripAround(moment, line) {
+  return Object.assign(stripClamp({ start: moment.t - LEAD_SECONDS * 1000, end: moment.t + TAIL_SECONDS * 1000 }, line), { t: moment.t });
+}
+// A stretch kept inside what the buffer still holds, at least `minimum` seconds long.
+export function stripClamp(range, line, minimum = 1) {
+  const least = Math.min(minimum * 1000, line.end - line.kept);
+  const start = Math.max(line.kept, Math.min(range.start, line.end - least));
+  return { start, end: Math.min(line.end, Math.max(range.end, start + least)) };
+}
+
+// Where the moments' frames stand over the strip, `width` wide: [{ index, x, width }], oldest first.
+// Each frame is centred over its moment and moves aside only as far as its neighbours need. When they
+// do not all fit, the oldest go, never the one chosen (`selected`, an index or -1).
+export function stripFrames(places, { width = 0, frame = 0, chosen = 0, gap = 0, selected = -1 } = {}) {
+  const list = Array.isArray(places) ? places : [];
+  if (!list.length || !(frame > 0) || width < frame) return [];
+  const big = Math.min(width, Math.max(frame, chosen));
+  let room = width + gap;
+  const kept = [];
+  if (selected >= 0 && selected < list.length) {
+    kept.push(selected);
+    room -= big + gap;
+  }
+  for (let index = list.length - 1; index >= 0; index--) {
+    if (index === selected) continue;
+    if (room < frame + gap) break;
+    kept.push(index);
+    room -= frame + gap;
+  }
+  kept.sort((a, b) => a - b);
+  const frames = kept.map(index => {
+    const size = index === selected ? big : frame;
+    return { index, width: size, x: Math.max(0, Math.min(width - size, list[index] * width - size / 2)) };
+  });
+  for (let index = 1; index < frames.length; index++)
+    frames[index].x = Math.max(frames[index].x, frames[index - 1].x + frames[index - 1].width + gap);
+  let limit = width;
+  for (let index = frames.length - 1; index >= 0; index--) {
+    frames[index].x = Math.round(Math.min(frames[index].x, limit - frames[index].width));
+    limit = frames[index].x - gap;
+  }
+  return frames;
+}
+
+// Whether a mark gets a picture of the screen when it is placed: a moment the strip shows. A stutter
+// or a crash is told about later, a screenshot is a picture already.
+export function wantsFrame(kind) {
+  return kind === 'highlight' || kind === 'player' || kind === 'shout' || kind === 'note';
+}
+export function framePath(folder, t) {
+  return folder && Number.isFinite(t) ? String(folder).replace(/\/+$/, '') + '/' + Math.round(t) + '.jpg' : '';
+}
+// A small picture of one screen, taken at the lowest priority so the game keeps its share, and gone
+// from the cache once no buffer (two hours at most) can hold its moment. grim scales from the
+// screen's logical size, so `screenWidth` is in logical pixels.
+export const FRAME_WIDTH = 720;
+export function frameCommand({ output = '', path = '', screenWidth = 0 } = {}) {
+  if (!output || /\s/.test(output) || !/^\/.+\/\d+\.jpg$/.test(path)) return null;
+  const scale = screenWidth > FRAME_WIDTH ? FRAME_WIDTH / screenWidth : 1;
+  return ['sh', '-c', 'mkdir -p -- "${2%/*}" && find "${2%/*}" -maxdepth 1 -name "*.jpg" -mmin +125 -delete; '
+    + 'exec nice -n 19 grim -t jpeg -q 80 -s "$3" -o "$1" "$2"', 'pentad-moment', String(output), String(path), scale.toFixed(4)];
+}
+// What the shout helper prints for each loud moment it marked: its time in ms, or 0.
+export function shoutTime(line) {
+  const mark = parseMarks('[' + String(line || '').trim() + ']')[0];
+  return mark && mark.kind === 'shout' ? mark.t : 0;
 }
 
 // The shortest stretch the recorder saves that still holds a moment `ago` seconds back, with
 // LEAD_SECONDS before it; 0 (the whole buffer) when none of the fixed stretches is long enough.
-export function saveWindowFor(ago, buffer) {
-  const wanted = ago + LEAD_SECONDS;
-  const window = SAVE_WINDOWS.find(item => item.seconds >= wanted && item.seconds < buffer);
+export function saveWindowFor(ago, buffer) { return saveWindowCovering(ago + LEAD_SECONDS, buffer); }
+// The shortest of those stretches that reaches `seconds` back; 0 for the whole buffer.
+export function saveWindowCovering(seconds, buffer) {
+  const window = SAVE_WINDOWS.find(item => item.seconds >= seconds && item.seconds < buffer);
   return window ? window.seconds : 0;
 }
 

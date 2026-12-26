@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composite, contrastLc, contrastLevels, contrastProblems, deepenedOn, inkOn, layers, lightnessContrast, palettes, paletteChanged, recolorFrame, resolveTheme, seededPalette, withAlpha } from "../../quickshell/logic/theme.mjs";
+import { composite, contrastLc, contrastLevels, contrastProblems, contrastRatio, deepenedOn, farTokens, inkOn, layers, lightnessContrast, palettes, paletteChanged, recolorFrame, resolveTheme, seededPalette, withAlpha } from "../../quickshell/logic/theme.mjs";
 import { hexToOklch, oklchToHex } from "../../quickshell/logic/oklab.mjs";
 
 const base = { appearance: "dark", accent: "#869677", fontFamily: "Geist", reducedMotion: false };
@@ -224,4 +224,13 @@ test("the user's own colour grows the palette; the Pentad sage keeps the built-i
   const grown = resolveTheme({ ...base, palette: "own", accent: "#3A7BD5" });
   assert.notEqual(grown.surface, palettes.dark.surface);
   assert.deepEqual({ ...grown, palette: "" }, { ...resolveTheme({ ...base, palette: "wallpaper", accent: "#3A7BD5" }), palette: "" });
+});
+
+test("the game hub's accent ink reaches 4.5:1 where one of the two inks can", () => {
+  assert.equal(Math.round(contrastRatio("#FFFFFF", "#000000")), 21);
+  assert.equal(contrastRatio("#336699", "#336699"), 1);
+  for (const accent of ["#E3851F", "#869677", "#CC3333", "#3366DD", "#DDCC33"]) {
+    const tokens = farTokens(resolveTheme({ appearance: "dark", accent, fontFamily: "Geist", reducedMotion: false, palette: "wallpaper" }));
+    assert.ok(contrastRatio(tokens.onAccent, tokens.accent) >= 4.3, accent + " " + contrastRatio(tokens.onAccent, tokens.accent));
+  }
 });

@@ -24,7 +24,7 @@ Control {
     // 0 shows the tab list alone, for a page that swaps its own content when the tab changes.
     property real panelHeight: 220
     property color fill: Theme.tokens.surface
-    // The current tab's pill and its label; the game hub fills it with the game's colour.
+    // The current tab's pill and its label; the game hub draws it on its own ground.
     property color pillFill: Theme.tokens.surfaceOverlay
     property color selectedInk: Theme.tokens.text
     property color focusColor: Theme.tokens.accent

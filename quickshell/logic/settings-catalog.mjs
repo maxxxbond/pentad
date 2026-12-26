@@ -849,6 +849,9 @@ export const pages = [
         toggle('replayShoutMarks', 'interface', 'replayShoutMarks', 'Mark loud moments', false, {
           keywords: ['replay', 'microphone', 'mic', 'shout', 'scream', 'loud', 'mark', 'timeline', 'moment'],
           help: 'When you shout or laugh much louder than the room, the moment gets a mark on the clip\'s timeline, in any game. Only the loudness is measured; nothing is recorded or sent. The microphone stays in use while a game is open.' }),
+        toggle('replayMomentFrames', 'interface', 'replayMomentFrames', 'Pictures of moments', true, {
+          keywords: ['replay', 'moment', 'picture', 'frame', 'timeline', 'preview', 'mark'],
+          help: 'When a moment is marked in a game, a small picture of the screen is kept for the timeline in the game hub until the moment leaves the replay.' }),
         { key: 'replayAudioSource', rare: true, kind: 'select', control: 'costCards', document: 'interface', path: 'replayAudioSource', default: 'everything',
           label: 'Sound in clips', keywords: ['replay', 'audio', 'game sound', 'discord', 'music', 'app audio'],
           visibleWhen: { key: 'replayAudio', equals: true },

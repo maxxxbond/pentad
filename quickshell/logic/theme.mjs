@@ -227,6 +227,23 @@ export function inkOn(fill, first, second) {
   return contrastLc(first, fill) >= contrastLc(second, fill) ? first : second;
 }
 
+// The WCAG 2 ratio of two colours, 1 to 21.
+export function contrastRatio(one, other) {
+  const light = hex => channels(hex).map(value => value / 255)
+    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  const a = light(one), b = light(other);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+// The tokens for a page seen from the sofa over a moving game (the game hub): the ink on the accent
+// also has the 4.5:1 of WCAG where the palette's other ink reaches it, as dark does on orange or sage.
+export function farTokens(tokens) {
+  const ratio = ink => contrastRatio(ink, tokens.accent);
+  const other = tokens.onAccent === tokens.text ? tokens.surface : tokens.text;
+  if (ratio(tokens.onAccent) >= 4.5 || ratio(other) <= ratio(tokens.onAccent)) return tokens;
+  return Object.assign({}, tokens, { onAccent: other });
+}
+
 // The roles computed from the base ones. Inks and layers are `text` at a strength; the faint ink is
 // the weakest strength that still has the faint level on every tonal level, so it differs per palette.
 export function derivedRoles(base) {

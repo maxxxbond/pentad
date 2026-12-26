@@ -44,12 +44,21 @@ Loader {
                 window.screen = Workspaces.focusedScreen(window.services.hyprland?.state, Quickshell.screens);
             }
 
-            // The game shows through faintly, so the hub reads as a layer over it. The surface color is
+            // The game shows through faintly, so the hub reads as a layer over it; on Now, over the game that
+            // runs, the sheet goes and the view shades only what it stands on. The surface color is
             // made solid first: a translucent theme surface would let the windows behind read through.
             Rectangle {
                 anchors.fill: parent
                 color: Qt.alpha(Theme.tokens.surface, 1)
-                opacity: 0.97 * reveal.value
+                opacity: 0.97 * reveal.value * sheet
+                property real sheet: view.overGame ? 0 : 1
+                Behavior on sheet {
+                    enabled: !Theme.tokens.reducedMotion
+                    NumberAnimation {
+                        duration: Motion.short
+                        easing.type: Motion.easeStandard
+                    }
+                }
             }
             QtObject {
                 id: reveal

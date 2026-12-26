@@ -35,17 +35,18 @@ Item {
     readonly property var hubSettings: Hub.hubSettings(services.config && services.config.documents ? services.config.documents.interface : null)
 
     // ---- the colour of the hub ----
-    // On Games the page takes the main colour of the shown game's art (Settings → Games → Colour of a
+    // On Now and Games the page takes the main colour of the shown game's art (Settings → Games → Colour of a
     // game's page): the shell's palette grown from that colour, as the wallpaper's colours grow it, so
     // every contrast rule still holds. A grey picture, or "From the shell", keeps the shell's colours.
     readonly property var shownGame: tab === 'games' ? gamesTab.shown : null
-    readonly property string colourSource: shownGame ? (shownGame.hero || shownGame.cover || shownGame.image || '') : ''
+    readonly property var colourGame: tab === 'now' ? nowTab.art : shownGame
+    readonly property string colourSource: colourGame ? (colourGame.hero || colourGame.cover || colourGame.image || '') : ''
     property var colours: ({})
     readonly property string gameColour: hubSettings.colour === 'game' && colourSource !== '' ? (colours[colourSource] || '') : ''
     readonly property var tokens: {
-        if (gameColour === '') return Theme.tokens;
+        if (gameColour === '') return ThemeLogic.farTokens(Theme.tokens);
         try {
-            return ThemeLogic.resolveTheme(Object.assign({}, Theme.config, { accent: gameColour, palette: 'wallpaper' }));
+            return ThemeLogic.farTokens(ThemeLogic.resolveTheme(Object.assign({}, Theme.config, { accent: gameColour, palette: 'wallpaper' })));
         } catch (error) {
             return Theme.tokens;
         }
@@ -75,6 +76,9 @@ Item {
             asked = '';
         }
     }
+    // On Now the running game stays in view: the hub is only a deck over its lower part, and
+    // shell/GameOverlayHost.qml leaves its sheet out. The settings and the other tabs stand on the sheet.
+    readonly property bool overGame: tab === 'now' && nowTab.onScreen && !settingsOpen
     // The settings sheet of the tab in view (GameHubSettingsSheet.qml); Menu or ≡ opens it.
     property bool settingsOpen: false
     // The row the sheet opens at (GameHubSettingsSheet.qml startRow), for this opening only.
@@ -115,7 +119,7 @@ Item {
     // pick up), for the button hints; '' when it has nothing to say, 'none' when A does nothing.
     readonly property string focusHint: current.focusedItem && typeof current.focusedItem.hint === 'string' ? current.focusedItem.hint : ''
     function hintText(hint) {
-        return hint === 'play' ? t('Play the clip') : hint === 'pause' ? t('Pause the clip') : hint === 'move' ? t('Pick up') : hint === 'done' ? t('Put down') : hint === 'copy' ? t('Copy') : '';
+        return hint === 'play' ? t('Play the clip') : hint === 'pause' ? t('Pause the clip') : hint === 'move' ? t('Pick up') : hint === 'done' ? t('Put down') : hint === 'save' ? t('Save clip') : hint === 'adjust' ? t('Adjust') : hint === 'copy' ? t('Copy') : '';
     }
     function showTab(name) {
         capture.hubTab = Library.hubTab(name) || 'now';
@@ -276,6 +280,56 @@ Item {
         }
     }
 
+    // ---- on Now, the shade under the header and the deck ----
+    // Over the game itself, or over the art of the game last played when no game has the screen.
+    Item {
+        id: shade
+        objectName: 'game-hub-shade'
+        anchors.fill: parent
+        visible: root.tab === 'now'
+        readonly property color ground: Qt.alpha(root.tokens.surface, 1)
+        readonly property var game: root.overGame ? null : nowTab.art
+        readonly property string art: game ? (game.hero || game.image || '') : ''
+        // Where the deck starts, on this screen.
+        readonly property real deck: (page.y + nowTab.deckTop) * stage.zoom
+        Rectangle {
+            anchors.fill: parent
+            visible: !root.overGame
+            color: shade.ground
+        }
+        Image {
+            id: cover
+            anchors.fill: parent
+            source: shade.art
+            visible: cover.status === Image.Ready && !root.overGame
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            sourceSize.width: Math.ceil(width)
+        }
+        Rectangle {
+            width: parent.width
+            height: (stage.compact ? 120 : 250) * stage.zoom
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(shade.ground, 0.93) }
+                GradientStop { position: 0.36; color: Qt.alpha(shade.ground, 0.84) }
+                GradientStop { position: 1; color: Qt.alpha(shade.ground, 0) }
+            }
+        }
+        Rectangle {
+            id: fade
+            readonly property real reach: 190 * stage.zoom
+            width: parent.width
+            y: Math.max(0, shade.deck - reach)
+            height: parent.height - y
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(shade.ground, 0) }
+                GradientStop { position: Math.min(0.5, 0.92 * fade.reach / Math.max(1, fade.height)); color: Qt.alpha(shade.ground, 0.74) }
+                GradientStop { position: Math.min(0.75, 1.7 * fade.reach / Math.max(1, fade.height)); color: Qt.alpha(shade.ground, 0.95) }
+                GradientStop { position: 1; color: Qt.alpha(shade.ground, 0.985) }
+            }
+        }
+    }
+
     // The hub is laid out for a 1920×1080 screen and scaled up as one picture on a larger one, so a
     // 1440p or 4K screen sees the same proportions instead of small type in empty space.
     Item {
@@ -335,8 +389,10 @@ Item {
                         scale: stage.compact ? 1 : header.couchTabScale
                         rasterScale: stage.zoom * scale
                         transformOrigin: Item.TopLeft
-                        pillFill: root.tokens.accent
-                        selectedInk: root.tokens.onAccent
+                        // Quiet, so the accent on each tab is left to its own main action.
+                        fill: 'transparent'
+                        pillFill: Qt.alpha(root.tokens.text, 0.14)
+                        selectedInk: root.tokens.text
                         focusColor: root.tokens.accent
                         panelHeight: 0
                         activateOnPress: true
@@ -375,6 +431,7 @@ Item {
                 width: controlHeight
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/controls/settings-symbolic.svg')
                 iconRasterScale: stage.zoom
+                restFill: root.tab === 'now' ? Qt.alpha(root.tokens.text, 0.12) : Theme.tokens.surfaceRaised
                 accessibleName: root.t('{tab} settings', { tab: root.tabLabels[root.tab] || '' })
                 checked: root.settingsOpen
                 onClicked: root.settingsOpen = !root.settingsOpen
@@ -395,7 +452,7 @@ Item {
                     readonly property string charge: hasBattery ? pad.battery + '%' : ''
                     anchors.verticalCenter: parent.verticalCenter
                     visible: text !== ''
-                    width: Math.min(implicitWidth, stage.compact ? 96 : Math.max(0, header.width - settingsButton.x - settingsButton.width - clock.width - 2 * status.spacing))
+                    width: Math.min(implicitWidth, stage.compact ? 96 : Math.max(0, header.width - settingsButton.x - settingsButton.width - clock.width - (way.visible ? way.width + status.spacing : 0) - 2 * status.spacing))
                     role: stage.compact ? 'caption' : 'body'
                     solid: true
                     color: low ? Theme.tokens.error : Theme.tokens.text
@@ -405,12 +462,53 @@ Item {
                     wrapMode: Text.NoWrap
                     Accessible.name: [name, charge].filter(Boolean).join(', ')
                 }
-                PentadText {
+                // The way back, with its key; the pad's hints tell it at the bottom.
+                Item {
+                    id: way
+                    objectName: 'game-hub-back'
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !root.padConnected && !stage.compact
+                    width: wayRow.width
+                    height: Metrics.controlLarge
+                    Accessible.role: Accessible.Button
+                    Accessible.name: wayWords.text
+                    Accessible.onPressAction: root.command('back')
+                    Row {
+                        id: wayRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Metrics.space3
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: wayKey.implicitWidth + 2 * Metrics.space2 + 2
+                            height: Metrics.controlSmall
+                            radius: Metrics.radiusMedium
+                            color: Qt.alpha(root.tokens.text, wayHover.hovered ? 0.24 : 0.16)
+                            HubCentredText {
+                                id: wayKey
+                                anchors.centerIn: parent
+                                font.pixelSize: Metrics.textBody + 1
+                                font.weight: Font.Medium
+                                color: root.tokens.text
+                                text: 'Esc'
+                            }
+                        }
+                        HubCentredText {
+                            id: wayWords
+                            anchors.verticalCenter: parent.verticalCenter
+                            font.pixelSize: Metrics.textTitle
+                            color: root.tokens.text
+                            text: root.capture.editing || root.settingsOpen ? root.t('Back') : root.overGame ? root.t('Back to the game') : root.t('Close')
+                        }
+                    }
+                    HoverHandler { id: wayHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.command('back') }
+                }
+                HubCentredText {
                     id: clock
                     anchors.verticalCenter: parent.verticalCenter
-                    role: stage.compact ? 'body' : 'title'
-                    solid: true
+                    font.pixelSize: stage.compact ? Metrics.textBody : Metrics.textTitle
                     font.weight: Font.DemiBold
+                    font.features: { 'tnum': 1 }
                     color: Qt.alpha(Theme.tokens.textStrong, 1)
                     text: Qt.formatTime(new Date(root.now), 'hh:mm')
                 }
@@ -430,6 +528,10 @@ Item {
             GameHubNow {
                 id: nowTab
                 zoom: stage.zoom
+                tokens: root.tokens
+                compact: stage.compact
+                padConnected: root.padConnected
+                padFamily: root.padFamily
                 anchors.fill: parent
                 visible: root.tab === 'now'
                 services: root.services
@@ -534,7 +636,7 @@ Item {
                 disc: stage.compact ? Metrics.controlSmall : Metrics.space6 + Metrics.space2
                 showLabel: footer.showWords
                 onClicked: root.command('secondary')
-                label: root.settingsOpen ? '' : root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : root.tab === 'now' && root.capture.enabled ? root.t('Save replay') : ''
+                label: root.settingsOpen ? '' : root.current.secondaryHint && root.current.secondaryHint === root.focusHint ? '' : root.current.secondaryHint ? root.hintText(root.current.secondaryHint) : root.tab === 'games' ? root.t('Clips') : ''
                 visible: label !== ''
             }
             // The pad's menu key opens the settings; told here with the other keys, not beside the

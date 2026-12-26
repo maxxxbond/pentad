@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
 import {
-  KINDS, markIcon, markTone, stateBand, clipEnd, angleCandidates, anglePosition, bufferMoments, clipWindow, markCommand, marksInClip, markText, notePath, noteCommand, parseMarks, playFrom, rangeAround,
-  readCommand, saveWindowFor, shoutCommand, stepMark, tone,
+  KINDS, markIcon, markTone, stateBand, clipEnd, angleCandidates, anglePosition, clipWindow, markCommand, marksInClip, markText, notePath, noteCommand, parseMarks, playFrom, rangeAround,
+  frameCommand, framePath, shoutTime, stripAgo, stripAround, stripChoice, stripClamp, stripFrames, stripMoments, stripPlace, stripTicks, stripWindow, wantsFrame,
+  readCommand, saveWindowFor, saveWindowCovering, shoutCommand, stepMark, tone,
 } from '../../quickshell/logic/timeline.mjs';
 
 const at = 1800000000000;
@@ -73,12 +74,67 @@ test('a clip cut around a mark keeps ten seconds before and five after', () => {
   assert.deepEqual(rangeAround(0.2, 0.5), { start: 0, end: 0.5 });
 });
 
-test('moments in the buffer pick the shortest save that still holds them', () => {
-  const marks = [{ t: at - 5000, kind: 'player' }, { t: at - 45000, kind: 'shout' }, { t: at - 200000, kind: 'highlight' }, { t: at - 400000, kind: 'player' }, { t: at + 1000, kind: 'player' }];
-  const moments = bufferMoments(marks, at, 300, at - 250000);
-  assert.deepEqual(moments.map(item => [item.kind, item.ago, item.save]), [['player', 5, 30], ['shout', 45, 60], ['highlight', 200, 0]]);
-  assert.deepEqual(bufferMoments(marks, at, 0, 0), []);
-  assert.equal(bufferMoments(marks, at, 1200, 0, 2).length, 2);
+test('the strip ends when the hub opened, until the buffer has moved past it', () => {
+  assert.deepEqual(stripWindow({ opened: at - 20000, now: at, buffer: 300 }), { end: at - 20000, start: at - 320000, kept: at - 300000 });
+  assert.deepEqual(stripWindow({ opened: at - 28000, now: at, buffer: 30 }), { end: at, start: at - 30000, kept: at - 30000 });
+  assert.equal(stripWindow({ opened: at, now: at, buffer: 300, filledSince: at - 60000 }).kept, at - 60000);
+  assert.equal(stripWindow({ opened: at, now: at, buffer: 0 }), null);
+});
+
+test('the strip is even up to ten minutes and gives the last minutes more room beyond', () => {
+  assert.equal(stripPlace(75, 300), 0.75);
+  assert.equal(stripAgo(0.75, 300), 75);
+  assert.equal(stripPlace(1800, 7200), 0.5);
+  assert.equal(stripAgo(0.5, 7200), 1800);
+  assert.equal(stripPlace(999, 300), 0);
+  assert.deepEqual(stripTicks(300), [300, 240, 180, 120, 60, 0]);
+  assert.deepEqual(stripTicks(30), [30, 25, 20, 15, 10, 5, 0]);
+  assert.deepEqual(stripTicks(7200), [7200, 3600, 1800, 900, 300, 0]);
+  assert.deepEqual(stripTicks(0), []);
+});
+
+test('the strip shows each moment still in the buffer once, the latest of a burst', () => {
+  const line = { start: at - 300000, end: at, kept: at - 250000 };
+  const moments = stripMoments([{ t: at - 5000, kind: 'player' }, { t: at - 45000, kind: 'highlight', label: '2 kills' },
+    { t: at - 43000, kind: 'highlight', label: '3 kills' }, { t: at - 42000, kind: 'state' }, { t: at - 280000, kind: 'player' },
+    { t: at + 1000, kind: 'player' }], line);
+  assert.deepEqual(moments.map(item => [item.kind, item.ago]), [['highlight', 43], ['player', 5]]);
+  assert.deepEqual(stripChoice(moments, line), { start: at - 15000, end: at, t: at - 5000 });
+  assert.deepEqual(stripChoice(moments.slice(0, 1).map(item => ({ ...item, ago: 80 })), line), { start: at - 30000, end: at, t: 0 });
+  assert.deepEqual(stripAround({ t: at - 245000 }, line), { start: at - 250000, end: at - 240000, t: at - 245000 });
+  assert.deepEqual(stripClamp({ start: at, end: at }, line), { start: at - 1000, end: at });
+  assert.deepEqual(stripMoments(null, line), []);
+  assert.equal(stripChoice([], null), null);
+});
+
+test('frames stand over their moments without covering each other', () => {
+  const sizes = { width: 1000, frame: 200, chosen: 300, gap: 10 };
+  assert.deepEqual(stripFrames([0.5], sizes), [{ index: 0, width: 200, x: 400 }]);
+  assert.deepEqual(stripFrames([0.5, 0.98], { ...sizes, selected: 1 }), [{ index: 0, width: 200, x: 400 }, { index: 1, width: 300, x: 700 }]);
+  const close = stripFrames([0.8, 0.85, 0.99], { ...sizes, selected: 2 });
+  assert.deepEqual(close.map(item => item.x), [280, 490, 700]);
+  // Six do not fit: the oldest go, the chosen one stays.
+  const many = stripFrames([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], { ...sizes, selected: 0 });
+  assert.deepEqual(many.map(item => item.index), [0, 3, 4, 5]);
+  for (let index = 1; index < many.length; index++) assert.ok(many[index].x >= many[index - 1].x + many[index - 1].width + 10);
+  assert.ok(many[0].x >= 0 && many[3].x + many[3].width <= 1000);
+  assert.deepEqual(stripFrames([0.5], { ...sizes, width: 100 }), []);
+});
+
+test('a moment gets one small picture, named by its time', () => {
+  assert.equal(framePath('/cache/moments/', at + 0.4), '/cache/moments/' + at + '.jpg');
+  const command = frameCommand({ output: 'DP-1', path: framePath('/cache/moments', at), screenWidth: 2880 });
+  assert.deepEqual(command.slice(3), ['pentad-moment', 'DP-1', '/cache/moments/' + at + '.jpg', '0.2500']);
+  assert.equal(frameCommand({ output: 'DP-1', path: '/cache/a b.png', screenWidth: 100 }), null);
+  assert.equal(frameCommand({ output: '', path: framePath('/cache', at) }), null);
+  assert.deepEqual(['highlight', 'player', 'state', 'shot', 'stutter'].filter(wantsFrame), ['highlight', 'player']);
+  assert.equal(shoutTime('{"t": ' + at + ', "kind": "shout", "label": "Loud moment"}'), at);
+  assert.equal(shoutTime('{"ok": false}'), 0);
+});
+
+test('a save reaches back far enough for a moment with the shortest stretch', () => {
+  assert.equal(saveWindowCovering(29, 300), 30);
+  assert.equal(saveWindowCovering(31, 60), 0);
   assert.equal(saveWindowFor(0, 30), 10);
   assert.equal(saveWindowFor(25, 30), 0);
   assert.equal(saveWindowFor(500, 1200), 600);

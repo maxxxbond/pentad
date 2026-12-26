@@ -7,102 +7,35 @@ import "../../logic/sound-mix.mjs" as MixLogic
 // The island's sound mix: one level for each kind of sound that plays (the game, voice chat, music),
 // with the role's icon as its mute button and, at the end of the capsule, the output device it plays
 // on; pressing the device sends the whole role to the next one. Rows come from logic/sound-mix.mjs.
-// Applications outside these roles keep their own levels in the sound popup's app list.
+// Applications outside these roles keep their own levels in the sound popup's app list. The levels and the
+// calls that change them are SoundMixModel.qml's.
 Column {
     id: root
     required property var services
     property string consumerId: "sound-mix"
     property bool presented: false
-    readonly property var audio: services && services.audio ? services.audio : null
-    readonly property var audioState: audio && audio.state && audio.state.kind === "ready" ? audio.state.value : null
-    readonly property var streams: audioState && Array.isArray(audioState.streams) ? audioState.streams : []
-    readonly property var outputs: audioState && Array.isArray(audioState.outputs) ? audioState.outputs : []
-    readonly property var games: services && services.gameMode && Array.isArray(services.gameMode.audioGames)
-        ? services.gameMode.audioGames : []
-    readonly property var groups: MixLogic.mixGroups(streams, games)
-    readonly property bool writable: !!audio && audio.active === true && audio.safeMode !== true
-    readonly property bool hasGame: groups.some(function (group) { return group.role === "game"; })
-    property string errorText: ""
-    // Rows keep their delegate while the role stays, so a passing snapshot never replaces a level under a drag.
-    property var roles: []
-    onGroupsChanged: syncRoles()
-    function syncRoles() {
-        const next = groups.map(function (group) { return group.role; });
-        if (next.join(",") !== roles.join(",")) roles = next;
-    }
-    property var heldAudio: null
-    property string heldConsumerId: ""
+    readonly property alias audio: mix.audio
+    readonly property alias audioState: mix.audioState
+    readonly property alias streams: mix.streams
+    readonly property alias outputs: mix.outputs
+    readonly property alias groups: mix.groups
+    readonly property alias roles: mix.roles
+    readonly property alias writable: mix.writable
+    readonly property alias hasGame: mix.hasGame
+    readonly property alias errorText: mix.errorText
+    function tr(source, args) { return mix.tr(source, args); }
+    function icon(path) { return mix.icon(path); }
 
     spacing: Metrics.space1
     visible: groups.length > 0
     Accessible.role: Accessible.Grouping
     Accessible.name: tr("Sound mix")
 
-    function tr(source, args) {
-        return services && typeof services.text === "function" ? services.text(source, args) : source;
-    }
-    function outputFor(id) {
-        return outputs.find(function (output) { return String(output.id) === String(id); }) || null;
-    }
-    function icon(path) {
-        return Qt.resolvedUrl("../../assets/icons/" + path).toString();
-    }
-    function remember(request) {
-        errorText = "";
-        if (request) pending = Object.assign({}, pending, { [String(request)]: true });
-    }
-    property var pending: ({})
-    function setLevel(group, value) {
-        if (!writable) return;
-        for (let i = 0; i < group.ids.length; ++i) remember(audio.setStreamVolume(group.ids[i], value));
-    }
-    function toggleMute(group) {
-        if (!writable) return;
-        const ids = MixLogic.muteTargets(group, streams);
-        for (let i = 0; i < ids.length; ++i) remember(audio.toggleStreamMute(ids[i]));
-    }
-    function switchOutput(group, step) {
-        if (!writable || typeof audio.setStreamOutput !== "function") return;
-        const fallback = audioState && audioState.output ? audioState.output.id : "";
-        const next = MixLogic.nextOutput(outputs, group.outputId || fallback, step);
-        if (!next) return;
-        for (let i = 0; i < group.ids.length; ++i) remember(audio.setStreamOutput(group.ids[i], next));
-    }
-
-    function syncConsumer() {
-        const wanted = presented && audio && consumerId;
-        if (heldAudio && (!wanted || heldAudio !== audio || heldConsumerId !== consumerId)) {
-            if (typeof heldAudio.releaseMixer === "function") heldAudio.releaseMixer(heldConsumerId);
-            heldAudio = null;
-            heldConsumerId = "";
-        }
-        if (wanted && !heldAudio && typeof audio.retainMixer === "function") {
-            audio.retainMixer(consumerId);
-            heldAudio = audio;
-            heldConsumerId = consumerId;
-        }
-    }
-    onPresentedChanged: syncConsumer()
-    onAudioChanged: syncConsumer()
-    onConsumerIdChanged: syncConsumer()
-    Component.onCompleted: { syncRoles(); syncConsumer(); }
-    Component.onDestruction: {
-        if (heldAudio && typeof heldAudio.releaseMixer === "function") heldAudio.releaseMixer(heldConsumerId);
-    }
-
-    Connections {
-        target: root.audio
-        ignoreUnknownSignals: true
-        function onCommandFinished(requestId, result) {
-            const request = String(requestId);
-            if (!root.pending[request]) return;
-            const next = Object.assign({}, root.pending);
-            delete next[request];
-            root.pending = next;
-            if (result && !result.ok && result.reason !== "superseded")
-                root.errorText = result.reason === "timeout" ? root.tr("The device did not answer in time.")
-                    : root.tr("Could not change the sound mix.");
-        }
+    SoundMixModel {
+        id: mix
+        services: root.services
+        consumerId: root.consumerId
+        presented: root.presented
     }
 
     Repeater {
@@ -112,7 +45,7 @@ Column {
             required property var modelData
             readonly property var group: root.groups.find(function (item) { return item.role === row.modelData; }) || null
             readonly property var view: MixLogic.groupPresentation(group, root.tr)
-            readonly property var output: group ? root.outputFor(group.outputId) : null
+            readonly property var output: group ? mix.outputFor(group.outputId) : null
             readonly property string name: view ? (view.detail || view.title) : ""
             readonly property string outputName: output ? output.shortLabel : group && group.mixed
                 ? root.tr("Several devices") : root.tr("Default output")
@@ -140,14 +73,14 @@ Column {
                 iconButtonEnabled: root.writable
                 iconButtonName: row.group && row.group.muted ? root.tr("Unmute {name}", { name: row.name })
                     : root.tr("Mute {name}", { name: row.name })
-                onIconPressed: if (row.group) root.toggleMute(row.group)
+                onIconPressed: if (row.group) mix.toggleMute(row.group)
                 muted: !!row.group && row.group.muted
                 label: row.name
                 valueText: Math.round(value * 100) + "%"
                 accessibleName: row.view ? row.view.title + ": " + row.name : ""
                 Accessible.description: root.outputs.length > 1 ? root.tr("Plays on {device}", { device: row.outputName }) : ""
                 enabled: root.writable
-                onMoved: function (next) { if (row.group) root.setLevel(row.group, next); }
+                onMoved: function (next) { if (row.group) mix.setLevel(row.group, next); }
                 Binding {
                     target: level
                     property: "value"
@@ -186,11 +119,11 @@ Column {
                 }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 PentadToolTip { visible: device.hovered; text: row.outputName }
-                onClicked: if (row.group) root.switchOutput(row.group, 1)
+                onClicked: if (row.group) mix.switchOutput(row.group, 1)
                 WheelHandler {
                     acceptedDevices: PointerDevice.Mouse
                     onWheel: function (event) {
-                        if (row.group && event.angleDelta.y !== 0) root.switchOutput(row.group, event.angleDelta.y < 0 ? 1 : -1);
+                        if (row.group && event.angleDelta.y !== 0) mix.switchOutput(row.group, event.angleDelta.y < 0 ? 1 : -1);
                     }
                 }
             }
