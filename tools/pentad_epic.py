@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The Epic Games Launcher for Linux, installed for the user from Epic's own download.
 
-  pentad_epic.py status     {"installed": bool, "ours": bool, "path": str}
+  pentad_epic.py status     {"installed": bool, "ours": bool, "path": str, "needs": [package]}; needs lists
+                            what the launcher expects from the system and does not find
   pentad_epic.py install    downloads Epic's official AppImage, checks it, adds it to the app menu;
                             prints one JSON line per step: {"step": "download", "done": n, "total": n},
                             then {"step": "done", "path": ...} or {"step": "failed", "reason": ...}
@@ -82,7 +83,8 @@ def status(env) -> dict:
     ours = appimage_path(env).is_file() and desktop_path(env).is_file()
     other = "" if ours else other_install(env)
     return {"installed": ours or bool(other), "ours": ours,
-            "path": str(appimage_path(env)) if ours else other}
+            "path": str(appimage_path(env)) if ours else other,
+            "needs": ["libatomic"] if ours and not has_library("libatomic.so.1") else []}
 
 
 def is_appimage(head: bytes) -> bool:
@@ -154,9 +156,13 @@ def extract_icon(appimage: Path, folder: Path) -> Path | None:
         return icon
 
 
-def has_fuse2() -> bool:
-    return any(Path(directory, "libfuse.so.2").exists()
+def has_library(name: str) -> bool:
+    return any(Path(directory, name).exists()
                for directory in ("/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/lib/x86_64-linux-gnu"))
+
+
+def has_fuse2() -> bool:
+    return has_library("libfuse.so.2")
 
 
 def desktop_entry(appimage: Path, icon: Path | None, fuse2: bool) -> str:

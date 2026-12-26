@@ -22,6 +22,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+# The first choice of each row is the one Pentad recommends (logic/welcome-apps.mjs says why).
 # Each choice: the pacman package, and how it is found: a shell by its program, the rest by desktop id
 # (the first id that exists wins; packages renamed theirs over the years).
 CHOICES = {
@@ -46,6 +47,7 @@ CHOICES = {
         {'id': 'dolphin', 'name': 'Dolphin', 'package': 'dolphin', 'desktop': ('org.kde.dolphin.desktop',)},
     ),
     'media': (
+        {'id': 'haruna', 'name': 'Haruna', 'package': 'haruna', 'desktop': ('org.kde.haruna.desktop',)},
         {'id': 'mpv', 'name': 'mpv', 'package': 'mpv', 'desktop': ('mpv.desktop',)},
         {'id': 'vlc', 'name': 'VLC', 'package': 'vlc', 'desktop': ('vlc.desktop', 'org.videolan.VLC.desktop')},
         {'id': 'celluloid', 'name': 'Celluloid', 'package': 'celluloid',

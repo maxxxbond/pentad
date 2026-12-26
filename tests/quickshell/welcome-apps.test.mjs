@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { categories, confirmation, outcome, plan, rowOptions, survey } from '../../quickshell/logic/welcome-apps.mjs';
+import { readFileSync } from 'node:fs';
+import { categories, confirmation, outcome, plan, recommendedChoice, recommendedPicks, rowOptions, survey } from '../../quickshell/logic/welcome-apps.mjs';
 
 const reply = {
   ok: true, canInstall: true,
@@ -26,7 +27,27 @@ test('each box starts on keep, marks the current app and hides what cannot be in
   const web = state.rows.find(row => row.category === 'web');
   assert.deepEqual(rowOptions(web, true).map(option => [option.value, option.label]),
     [['', 'Keep as it is'], ['firefox', '{name} (now)'], ['chromium', '{name}, installs']]);
+  assert.deepEqual(rowOptions(state.rows[0], true).map(option => option.label), ['Keep as it is', '{name}, recommended, installs', '{name} (now)']);
+  assert.equal(rowOptions(state.rows[1], true)[1].label, '{name}, recommended');
   assert.deepEqual(rowOptions(web, false).map(option => option.value), ['', 'firefox']);
+});
+
+test('every row recommends one app the helper knows, listed first, and says why', () => {
+  const helper = readFileSync(new URL('../../tools/pentad_apps.py', import.meta.url), 'utf8');
+  for (const category of categories) {
+    assert.match(helper, new RegExp(`'${category.id}': \\(\\n\\s+\\{'id': '${category.recommended}'`), category.id);
+    assert.match(category.why, /\.$/);
+  }
+});
+
+test('the recommended picks leave out what is the default already or cannot be had', () => {
+  const state = survey(reply);
+  assert.deepEqual(recommendedPicks(state), { shell: 'fish', terminal: 'kitty' });
+  assert.equal(plan(state, recommendedPicks(state)).password, true);
+  const fixed = survey(Object.assign({}, reply, { canInstall: false }));
+  assert.deepEqual(recommendedPicks(fixed), { terminal: 'kitty' });
+  assert.equal(recommendedChoice(fixed.rows[0], false), null);
+  assert.deepEqual(recommendedPicks(survey(null)), {});
 });
 
 test('leaving every row on keep, or picking what is already the default, changes nothing', () => {

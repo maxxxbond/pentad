@@ -59,6 +59,7 @@ ContinuousSurface {
     }
 
     signal finished(bool openSettings)
+    signal appsRequested
 
     function t(source, args) {
         return card.services.text(source, args);
@@ -206,8 +207,28 @@ ContinuousSurface {
                 width: body.width
                 active: card.step.id === "apps"
                 visible: active
-                sourceComponent: WelcomeApps {
+                sourceComponent: SettingsRecommendedApps {
                     services: card.services
+                }
+            }
+
+            // Games come last: their install opens a terminal, which the tour would cover.
+            SettingsRowCard {
+                id: gamesCard
+                visible: card.last
+                width: body.width
+                SettingsRow {
+                    objectName: "welcome-games"
+                    width: gamesCard.width
+                    label: card.t("Do you play games?")
+                    PentadButton {
+                        objectName: "welcome-games-open"
+                        anchors.right: parent ? parent.right : undefined
+                        controlHeight: Metrics.controlSmall
+                        restFill: Theme.tokens.surfaceOverlay
+                        text: card.t("Set up games")
+                        onClicked: card.appsRequested()
+                    }
                 }
             }
 

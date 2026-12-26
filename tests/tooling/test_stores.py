@@ -105,6 +105,14 @@ class StoresTest(unittest.TestCase):
         self.assertEqual(stores.gaming_set(self.env, 'amd')['missing'], ['steam', 'lib32-vulkan-radeon'])
         self.assertEqual(stores.gaming_set(self.env, 'nvidia')['missing'], ['steam'])
 
+    def test_the_library_epic_expects_comes_with_the_set_where_a_repository_has_it(self):
+        self.conf.write_text('[cachyos]\n[extra]\n[multilib]\n')
+        self.pacman(['libatomic'], ['libatomic'])
+        self.assertEqual(stores.gaming_set(self.env, 'amd')['missing'], ['libatomic'])
+        # An older Arch has it inside gcc-libs: nothing to install, and the set still counts as complete.
+        self.pacman(['libatomic'], [])
+        self.assertEqual(stores.gaming_set(self.env, 'amd'), {'installed': True, 'missing': [], 'cachyos': True})
+
     def test_the_set_is_installed_together_with_updates(self):
         self.conf.write_text('[extra]\n[multilib]\n')
         self.pacman(['steam', 'lutris'], ['steam', 'lutris'])
