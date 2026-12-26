@@ -40,7 +40,8 @@ QtObject {
         keysError: hotkeys ? hotkeys.lastError : '',
         reply: reply,
         overrides: services.inputSettings ? services.inputSettings.overrides : ({}),
-        replayOn: interfaceDocument.replayBuffer === true
+        // Instant replay that saves elsewhere for now has said so itself; the list still names the cause.
+        replayOn: interfaceDocument.replayBuffer === true && !(services.instantReplay && services.instantReplay.standInFolder === true)
     })
     readonly property bool ready: reply !== null && (!runtime || (!!hotkeys && (hotkeys.bindsRead || hotkeys.lastError !== '')))
     readonly property bool waiting: !config || !config.settled || Welcome.shouldWelcome(config) || (!!services.settings && services.settings.welcomeOpen) || (!!services.gameMode && services.gameMode.holdBackground)

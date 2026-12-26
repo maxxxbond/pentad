@@ -132,7 +132,8 @@ function bindName(label) {
 }
 
 // `facts`: { status, binds, actions, keysError (Hotkeys.qml; status null when Pentad does not manage
-// the keys here), reply (parseReply), overrides, replayOn (instant replay is switched on) }.
+// the keys here), reply (parseReply), overrides, replayOn (instant replay is on and
+// saves to its usual folder) }.
 // Each issue: { id, capability, kind: key | programs | folder | switcher | layout | keys, notify, ... }.
 export function findIssues(facts) {
   const issues = [];
