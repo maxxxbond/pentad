@@ -198,10 +198,11 @@ export function nextScheduleChange(date, from, to) {
 
 // The automatic state now. `snoozed` is the reason the user switched off for this time; it holds
 // until that reason ends, so the next fullscreen game or the next evening starts it again.
-export function focusState({ settings, minutes = 0, fullscreen = false, screenShare = false, session = false, game = false, snoozed = '' } = {}) {
+export function focusState({ settings, minutes = 0, fullscreen = false, screenShare = false, session = false, game = false, mode = false, snoozed = '' } = {}) {
   const options = settings || focusSettings({});
   const reasons = [];
   // A focus session the person started always counts; it ends with the session.
+  if (mode) reasons.push('mode');
   if (session) reasons.push('focus-session');
   // Game mode holds popups while a game has the screen (services.gameMode); its own switch decides.
   if (game) reasons.push('game');

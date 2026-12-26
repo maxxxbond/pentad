@@ -59,6 +59,16 @@ QtObject {
                 return JSON.stringify({ ok: false, reason: 'invalid-payload' });
             return JSON.stringify({ ok: services.settings.openPage(data.page) });
         }
+        if (command === 'modes') {
+            const modes = services.modes;
+            if (data.action === 'list') return JSON.stringify({ ok: true, activeId: modes.activeId,
+                pending: modes.busy || modes.recovering, error: modes.lastError, skipped: modes.skipped,
+                modes: modes.items.map(mode => ({ id: mode.id, name: mode.name })) });
+            if (!['on', 'off', 'retry'].includes(data.action) || (data.action === 'on' && typeof data.name !== 'string'))
+                return JSON.stringify({ ok: false, reason: 'invalid-payload' });
+            const accepted = data.action === 'off' ? modes.turnOff() : data.action === 'retry' ? modes.retry() : modes.turnOn(data.name);
+            return JSON.stringify({ ok: accepted, reason: accepted ? 'accepted' : 'unavailable' });
+        }
         if (command === 'layout') return JSON.stringify(layoutRequest(data));
         if (command === 'stash') {
             const action = data.action === undefined ? 'toggle' : data.action;

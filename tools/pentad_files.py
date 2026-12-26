@@ -17,8 +17,8 @@ from pathlib import Path
 
 MAX_BYTES = 1024 * 1024
 LOCK_TIMEOUT_SECONDS = 5
-CONFIG_NAMES = frozenset({"theme", "layout", "interface", "session", "spotlight", "plugin-state", "screenshots", "wallpaper", "models", "displays", "input", "calendars", "hotkeys", "ring", "snippets", "sound"})
-STATE_NAMES = frozenset({"notifications", "shelf", "activity", "organizer", "changes", "cases", "threads"})
+CONFIG_NAMES = frozenset({"theme", "layout", "interface", "session", "spotlight", "plugin-state", "screenshots", "wallpaper", "models", "displays", "input", "calendars", "hotkeys", "ring", "snippets", "modes", "sound"})
+STATE_NAMES = frozenset({"mode-state", "notifications", "shelf", "activity", "organizer", "changes", "cases", "threads"})
 DOCUMENT_NAMES = CONFIG_NAMES | STATE_NAMES
 ARTWORK_MAX_BYTES = 4 * 1024 * 1024
 ARTWORK_CACHE_MAX_BYTES = 16 * 1024 * 1024

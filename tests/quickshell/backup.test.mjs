@@ -57,3 +57,12 @@ test('the confirmation summary counts what the file holds', () => {
   assert.match(failure('too-new'), /newer Pentad/);
   assert.match(failure('?'), /Nothing was changed/);
 });
+
+test('mode pictures follow the copied backup files while active mode state stays local', () => {
+  const modes = { schemaVersion: 1, items: [{ id: 'desk', name: 'Desk', wallpaper: '/pictures/desk.png' }] };
+  const plan = restorePlan({ modes: JSON.stringify(modes) }, { '/pictures/desk.png': '~/Pictures/desk.png' }, parseDocument);
+  assert.equal(plan.save[0].value.items[0].wallpaper, '~/Pictures/desk.png');
+  assert.ok(!DOCUMENTS.includes('mode-state'));
+  const broken = restorePlan({ modes: '{"schemaVersion":1,"items":[null]}' }, {}, parseDocument);
+  assert.deepEqual(broken.skipped.map(item => item.name), ['modes']);
+});

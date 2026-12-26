@@ -52,7 +52,7 @@ from pentad_updates import UpdatesError, aur_helper, terminal_command  # noqa: E
 FORMAT = "pentad-backup"
 VERSION = 1
 EXPORTED = ("theme", "layout", "interface", "session", "spotlight", "screenshots", "wallpaper", "models",
-            "input", "calendars", "hotkeys", "ring", "snippets", "sound")
+            "input", "calendars", "hotkeys", "ring", "snippets", "modes", "sound")
 DOCUMENT_LIMIT = 1024 * 1024
 MANIFEST_LIMIT = 2 * 1024 * 1024
 WALLPAPER_LIMIT = 200 * 1024 * 1024
@@ -121,7 +121,7 @@ def expand(path: str, env=os.environ) -> Path | None:
     return Path(path) if path.startswith("/") else None
 
 
-def wallpaper_files(document: dict, env=os.environ) -> list[tuple[str, Path]]:
+def wallpaper_files(document: dict, env=os.environ, modes=None) -> list[tuple[str, Path]]:
     """(stored path, file) for each wallpaper the settings name: the pictures first, then the folder."""
     found: list[tuple[str, Path]] = []
     seen = set()
@@ -137,6 +137,11 @@ def wallpaper_files(document: dict, env=os.environ) -> list[tuple[str, Path]]:
         seen.add(str(path))
         found.append((stored, path))
 
+    if isinstance(modes, dict) and isinstance(modes.get('items'), list):
+        for mode in modes['items'][:12]:
+            if isinstance(mode, dict):
+                stored = mode.get('wallpaper', '')
+                add(stored, expand(stored, env))
     if isinstance(document, dict):
         add(document.get("path", ""), expand(document.get("path", ""), env))
         outputs = document.get("outputs") if isinstance(document.get("outputs"), dict) else {}
@@ -225,8 +230,8 @@ def export(request: dict, env=os.environ, apps=installed_apps, now: datetime | N
         if value is not None:
             documents[name] = scrub(value)
     wallpapers, skipped, total = [], [], 0
-    if request.get("wallpapers", True) is True and isinstance(documents.get("wallpaper"), dict):
-        for stored, path in wallpaper_files(documents["wallpaper"], env):
+    if request.get("wallpapers", True) is True:
+        for stored, path in wallpaper_files(documents.get("wallpaper", {}), env, documents.get("modes")):
             try:
                 size = path.stat().st_size
             except OSError:

@@ -48,6 +48,7 @@ User data: config documents in `$XDG_CONFIG_HOME/pentad/*.json`, state (notifica
 | Settings window page or control | `quickshell/logic/settings-catalog.mjs`, `settings-schema.mjs`, views in `quickshell/features/settings/`; see `docs/development/settings.md` |
 | Default placement of a widget | `defaults.layout.widgets` in `quickshell/logic/config.mjs`, plus `config.test.mjs` expectations |
 | Shared control behaviour | `quickshell/components/`, then `docs/development/controls.md` |
+| Personal desktop modes | `logic/modes.mjs`, `services/Modes.qml` (`services.modes`, withheld from widgets), `features/settings/SettingsModes.qml` / `SettingsModeEditor.qml`, `features/system/ModeChoices.qml`; config `modes`, state `mode-state`; see [modes](../development/modes.md) |
 | System integration | an adapter in `quickshell/services/`, pure parsing in `logic/`, a fake in the fixture |
 | Wallpaper and its palette | `services/Wallpaper.qml`, `shell/WallpaperHost.qml`/`WallpaperWindow.qml`, `logic/wallpaper.mjs`, `logic/wallpaper-palette.mjs`, `features/settings/SettingsWallpaperGallery.qml`, `tools/pentad_recolor_wallpaper.py`, transition shaders `assets/shaders/wallpaper-*.frag` (rebuild with `scripts/build-shaders.mjs`); fixture `wallpaper` |
 | New Python helper module | `tools/pentad_<name>.py`; the entry appends its own directory to `sys.path` (see [before splitting](#before-splitting-a-file)); add it to the helper lists in `scripts/test-quickshell.mjs` |

@@ -28,6 +28,7 @@ usage() {
     '  pentad cheatsheet <open|close|toggle> [--development | --path INSTALL_ROOT]' \
     '  pentad window-switcher <all|application> <next|previous|commit|cancel> [--development | --path INSTALL_ROOT]' \
     '  pentad hotkey <action>   (runs an action of Settings > Shortcuts; for compositor key binds) [--development | --path INSTALL_ROOT]' \
+    '  pentad mode [list|NAME|off|retry] [--json] [--development | --path INSTALL_ROOT]' \
     '  pentad layout <list|add|move|remove|size|set|undo> ... [--json]   (pentad layout help) [--development | --path INSTALL_ROOT]'
 }
 
@@ -158,9 +159,13 @@ fi
 ipc_payload='{}'
 layout_json=0
 case "$command_name" in
-  layout)
-    command -v python3 >/dev/null 2>&1 || { echo 'Python 3 is required for pentad layout.' >&2; exit 127; }
-    layout_helper=$(helper_path pentad_layout.py "$default_root") || exit 1
+  layout|mode)
+    command -v python3 >/dev/null 2>&1 || { printf 'Python 3 is required for pentad %s.\n' "$command_name" >&2; exit 127; }
+    if [ "$command_name" = mode ]; then
+      layout_helper=$(helper_path pentad_modes.py "$default_root") || exit 1
+    else
+      layout_helper=$(helper_path pentad_layout.py "$default_root") || exit 1
+    fi
     # The launcher's own options go back to the loop below; the rest describe the change.
     launcher_mode= launcher_root=
     remaining=$#
@@ -289,7 +294,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$command_name" in
-  start|stop|restart|status|logs|lock|doctor|setup|ping|calendar|panel|workspace-super|workspace-slot|overview|cheatsheet|window-switcher|hotkey|screenshot|wallpaper|layout) ;;
+  start|stop|restart|status|logs|lock|doctor|setup|ping|calendar|panel|workspace-super|workspace-slot|overview|cheatsheet|window-switcher|hotkey|screenshot|wallpaper|layout|mode) ;;
   *) usage >&2; exit 2 ;;
 esac
 case "$command_name" in
@@ -481,13 +486,15 @@ $install_root" ;;
   done
 else
   rc=0
-  reply=$("$qs_binary" ipc --path "$install_root" call pentad request "$command_name" "$ipc_payload") || rc=$?
+  ipc_command=$command_name
+  [ "$command_name" != mode ] || ipc_command=modes
+  reply=$("$qs_binary" ipc --path "$install_root" call pentad request "$ipc_command" "$ipc_payload") || rc=$?
   if [ "$rc" -ne 0 ]; then
     [ "$command_name" != calendar ] || echo 'Pentad Calendar needs the running Pentad shell. Start your Pentad session first.' >&2
     [ "$command_name" != layout ] || echo 'pentad layout needs the running Pentad shell; layout.json can still be edited by hand.' >&2
     exit "$rc"
   fi
-  if [ "$command_name" = layout ]; then
+  if [ "$command_name" = layout ] || [ "$command_name" = mode ]; then
     if [ "$layout_json" -eq 1 ]; then
       printf '%s\n' "$reply" | python3 "$layout_helper" show --json
     else

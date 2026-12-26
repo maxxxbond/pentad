@@ -215,8 +215,10 @@ test("changing the column count keeps each control's kind and round-trips", () =
     assert.equal(there.columns, columns);
     assert.equal(validateMenuLayout(there).ok, true, validateMenuLayout(there).errors.join(", "));
     assert.ok(there.items.slice(0, 4).every(entry => entry.template === "row"));
-    assert.ok(there.items.slice(4, 11).every(entry => entry.template === "icon" && entry.columnSpan === 1));
-    assert.ok(there.items.slice(11).every(entry => entry.template === "range-horizontal" && entry.columnSpan === columns));
+    assert.ok(there.items.filter(entry => !levelControlIds.includes(entry.definitionId)).slice(4)
+      .every(entry => entry.template === "icon" && entry.columnSpan === 1));
+    assert.ok(there.items.filter(entry => levelControlIds.includes(entry.definitionId))
+      .every(entry => entry.template === "range-horizontal" && entry.columnSpan === columns));
     assert.deepEqual(rescaleMenu(there, 6), JSON.parse(JSON.stringify(defaultQuickMenu)));
   }
   const full = rescaleMenu({ version: 1, items: [item({ template: "row", columnSpan: 4, rowSpan: 1 })] }, 6);

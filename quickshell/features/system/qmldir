@@ -40,3 +40,4 @@ SignalPath 1.0 SignalPath.qml
 QuickTiles 1.0 QuickTiles.qml
 PhoneDevice 1.0 PhoneDevice.qml
 NetworkCopyButton 1.0 NetworkCopyButton.qml
+ModeChoices 1.0 ModeChoices.qml

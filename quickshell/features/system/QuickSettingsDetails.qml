@@ -219,6 +219,7 @@ Item {
                     : root.section === "network-details" ? root.services.text("Network details")
                     : root.section === "bluetooth" ? "Bluetooth"
                     : root.section === "vpn" ? "VPN"
+                    : root.section === "modes" ? root.services.text("Modes")
                     : root.section === "energy" ? root.services.text("Power profile")
                     : root.section === "session" ? root.services.text("Session and power")
                     : root.section === "audio-input" ? root.services.text("Microphone")
@@ -258,7 +259,7 @@ Item {
                 id: headerAction
                 objectName: "control-center-details-toggle"
                 // The VPN page switches each connection on its own row.
-                visible: root.section !== "energy" && root.section !== "session" && root.section !== "vpn"
+                visible: root.section !== "modes" && root.section !== "energy" && root.section !== "session" && root.section !== "vpn"
                     && root.section !== "network-details" && !root.wifiPasswordPage
                 width: visible ? implicitWidth : 0
                 height: 36
@@ -360,6 +361,14 @@ Item {
                                 live: root.presented && root.section === "audio-output"
                             }
                         }
+                    }
+                }
+                Loader {
+                    width: details.width
+                    active: root.section === "modes"
+                    visible: active
+                    sourceComponent: Component {
+                        ModeChoices { services: root.services }
                     }
                 }
                 Loader {

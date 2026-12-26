@@ -96,3 +96,5 @@ SettingsMovePanel 1.0 SettingsMovePanel.qml
 SettingsDesktopHero 1.0 SettingsDesktopHero.qml
 SettingsTransitionDemo 1.0 SettingsTransitionDemo.qml
 SettingsLookDemo 1.0 SettingsLookDemo.qml
+SettingsModes 1.0 SettingsModes.qml
+SettingsModeEditor 1.0 SettingsModeEditor.qml

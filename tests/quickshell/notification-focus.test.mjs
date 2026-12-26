@@ -138,3 +138,12 @@ test('the four levels are the app rules, and the important list lifts a notifica
   assert.deepEqual(levelCounts([{ rule: 'through' }, { rule: 'show' }, { rule: 'show' }, { rule: 'off' }]),
     { important: 1, normal: 2, quiet: 0, off: 1 });
 });
+
+
+test('a personal mode is a separate automatic reason and keeps other reasons intact', () => {
+  const state = focusState({ mode: true, session: true });
+  assert.equal(state.reason, 'mode');
+  assert.deepEqual(state.reasons, ['mode', 'focus-session']);
+  assert.equal(focusState({ mode: false, session: true }).reason, 'focus-session');
+  assert.equal(focusState({ mode: true, snoozed: 'mode' }).active, false);
+});

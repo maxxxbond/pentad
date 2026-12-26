@@ -350,6 +350,7 @@ SettingsRow {
                 : field.item.panel === "widget-sources" ? widgetSourcesComponent
                 : field.item.panel === "layout-studio" ? layoutStudioComponent
                 : field.item.panel === "move" ? movePanelComponent
+                : field.item.panel === "modes" ? modesComponent
                 : field.item.panel === "snippets" ? snippetsComponent
                 : String(field.item.panel).indexOf("hotkeys-") === 0 ? hotkeysComponent
                 : String(field.item.panel).indexOf("ring-") === 0 ? ringComponent
@@ -449,6 +450,10 @@ SettingsRow {
             services: field.services
             group: String(field.item.panel).slice(8)
         }
+    }
+    Component {
+        id: modesComponent
+        SettingsModes { services: field.services }
     }
     Component {
         id: snippetsComponent

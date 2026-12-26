@@ -1000,6 +1000,14 @@ export const pages = [
     ],
   },
   {
+    id: 'modes', group: 'system', icon: 'material/activity/target-symbolic.svg', label: 'Modes',
+    summary: 'Your desktop for work, play and study',
+    keywords: ['mode', 'work', 'play', 'study', 'wallpaper', 'layout', 'apps', 'restore'],
+    sections: [{ id: 'modes-list', label: 'Modes', items: [
+      { key: 'modesPanel', kind: 'text', control: 'panel', panel: 'modes', label: 'Modes' },
+    ] }],
+  },
+  {
     id: 'snippets', group: 'system', icon: 'material/tools/text-snippet-symbolic.svg', label: 'Snippets',
     summary: 'Type a short keyword and get the whole text',
     keywords: ['snippet', 'text', 'expand', 'expander', 'autotext', 'abbreviation', 'keyword', 'template', 'signature',

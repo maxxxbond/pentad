@@ -123,6 +123,7 @@ export function actionForTile(key, snapshot) {
   if (key === 'inhibit') return { kind: 'inhibit' };
   if (key === 'overnight') return { kind: 'overnight' };
   if (key === 'dnd') return { kind: 'dnd', enabled: state.active !== true };
+  if (key === 'modes') return { kind: 'details', section: 'modes' };
   if (key === 'energy') return { kind: 'details', section: 'energy' };
   if (key === 'appearance') return { kind: 'appearance', appearance: state.active === true ? 'light' : 'dark' };
   if (key === 'screenshot') return { kind: 'screenshot' };

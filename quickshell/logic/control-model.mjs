@@ -137,6 +137,9 @@ export const builtinDefinitions = {
     range: { from: 0, to: 1, step: 0.01, unit: "%", scale: 100, action: "level" },
     details: false,
   }, ["compact", "tile", "row", "range-horizontal", "range-vertical"]),
+  modes: definition("modes", "Modes", "preferences-desktop-symbolic", {
+    primary: "modes", details: true,
+  }, ["icon", "compact", "tile", "row", "vertical"]),
   dnd: definition("dnd", "Do not disturb", "notifications-disabled-symbolic", {
     toggle: "toggle",
     details: false,
@@ -250,6 +253,7 @@ export const defaultQuickMenu = {
     quickIcon("screenshot"),
     // Listed so the editor can offer it, hidden so the line of round toggles stays full.
     quickIcon("overnight", false),
+    quickIcon("modes", false),
     ...levelControlIds.map(id => quickLevel(id)),
   ],
 };

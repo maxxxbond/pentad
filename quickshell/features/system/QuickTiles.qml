@@ -47,7 +47,9 @@ QtObject {
         const overnight = services.overnight || null;
         const overnightOn = !!overnight && overnight.active === true;
         const overnightEnd = overnightOn && overnight.endsAt > 0 ? Qt.formatTime(new Date(overnight.endsAt), "HH:mm") : "";
+        const modes = services.modes || null;
         return [
+            { key: "modes", title: t("Modes"), subtitle: modes && modes.activeId ? modes.activeName : t("Off"), icon: "activity/target-symbolic.svg", available: !!modes && modes.writable, active: !!modes && !!modes.activeId, pending: !!modes && modes.busy, section: "modes" },
             { key: "tailscale", title: "Tailscale", subtitle: services.desktop && services.desktop.tailscaleAvailable ? t("Open Trayscale") : t("Trayscale unavailable"), icon: "shield-symbolic.svg", available: !!services.desktop && services.desktop.tailscaleAvailable === true, active: false, pending: !!tailscaleRequest, error: tailscaleError },
             { key: "network", title: "Wi-Fi", subtitle: wifi.subtitle, icon: "controls/wifi-symbolic.svg", available: wifi.available && !services.network.safeMode && (!networkOp || networkOp.kind === "wifi"), active: wifi.active, pending: !!networkOp && networkOp.kind === "wifi", section: "network" },
             { key: "bluetooth", title: "Bluetooth", subtitle: bluetoothAvailable ? (ready.bluetooth ? ((ready.bluetoothDevices || []).find(function(item) { return item.connected; })?.label || t("Not connected")) : "") : t("Unavailable"), icon: "controls/bluetooth-symbolic.svg", available: bluetoothAvailable && canIssue("bluetooth"), active: ready.bluetooth === true, pending: ready.busy && quickSettings.operation && quickSettings.operation.kind === "bluetooth", error: ready.errorSetting === "bluetooth" ? ready.error : "", section: "bluetooth" },
@@ -72,6 +74,7 @@ QtObject {
         if (reason === "screen-share") return services.text("While sharing the screen");
         if (reason === "schedule") return services.text("Scheduled");
         if (reason === "focus-session") return services.text("Focus session");
+        if (reason === "mode") return services.text("Modes");
         if (reason === "game") return services.text("While playing");
         return services.text("Automatic");
     }

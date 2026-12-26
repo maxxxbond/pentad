@@ -66,6 +66,20 @@ class BackupTests(unittest.TestCase):
     def export(self, **request):
         return backup.export(dict({"operation": "export"}, **request), self.env_old, NO_APPS, self.stamp)
 
+    def test_modes_and_their_pictures_travel_but_the_active_snapshot_does_not(self):
+        picture = self.old / 'mode.png'
+        picture.write_bytes(b'mode picture')
+        config = self.old / '.config/pentad'
+        write_json(config / 'modes.json', {'schemaVersion': 1, 'items': [
+            {'id': 'study', 'name': 'Study', 'wallpaper': '~/mode.png'}]})
+        write_json(self.old / '.local/state/pentad/mode-state.json', {'activeId': 'study'})
+        reply = self.export()
+        self.assertEqual(reply['wallpapers'], 3)
+        with tarfile.open(reply['path']) as archive:
+            self.assertIn('config/modes.json', archive.getnames())
+            self.assertNotIn('config/mode-state.json', archive.getnames())
+            self.assertTrue(any(name.endswith('-mode.png') for name in archive.getnames()))
+
     def test_export_writes_one_file_without_secrets_or_machine_documents(self):
         reply = self.export()
         self.assertTrue(reply["ok"])
