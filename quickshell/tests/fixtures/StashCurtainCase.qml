@@ -40,6 +40,10 @@ SidebarView {
             property var downloads: ({})
             signal commandFinished(string requestId, var result)
         }
+        readonly property QtObject jobs: QtObject {
+            property var jobs: []
+            function markSeen() {}
+        }
         readonly property QtObject assistant: QtObject {
             property bool active: true
             property var threads: []

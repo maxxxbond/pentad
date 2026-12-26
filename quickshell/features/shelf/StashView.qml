@@ -11,6 +11,7 @@ import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/stash-view.mjs" as StashLogic
 import "../../logic/stash-actions.mjs" as StashActions
 import "../../logic/drag-chip.mjs" as Chip
+import "../../logic/quick-look.mjs" as Preview
 import "../sidebar"
 
 // The Stash: header, search, type filters, a time-ordered list and the composer. All state
@@ -25,6 +26,7 @@ FocusScope {
     // In the left panel the strip is already the header. It owns closing, and must never
     // hide or raise the user's independent Stash window.
     property string sidebarOutput: ''
+    property Item previewArea: root
     readonly property bool inSidebar: sidebarOutput !== ''
     readonly property var stash: services.stash
     readonly property var shelf: services.shelf
@@ -73,6 +75,12 @@ FocusScope {
     readonly property var visibleSelection: stash.selectedIds.filter(id => navigationOrder.indexOf(id) >= 0)
     onVisibleSelectionChanged: copyChoice = null
     readonly property alias itemMenu: contextMenu
+    readonly property alias filePreview: quickLook
+    readonly property var previewFiles: navigationOrder.map(id => {
+        const entry = entryById(id);
+        const info = infoFor(entry);
+        return entry ? Preview.stashPreviewFile(entry, info, StashLogic.entryType(entry, info) === 'photo') : { id };
+    })
     // "Send to": the paired phone through KDE Connect, or LocalSend, the way the send card goes
     // (Settings → Network → Sending files). The phone list is read only while the menu is open.
     readonly property var phoneService: services.phone || null
@@ -125,6 +133,11 @@ FocusScope {
     }
     function selectedEntries() { return shelf.entries.filter(entry => visibleSelection.indexOf(entry.id) >= 0); }
     function focusList() { listFocus.forceActiveFocus(); }
+    function previewEntry(id, origin, reason) {
+        if (!quickLook.showFile(id, origin, reason)) return false;
+        if (visibleSelection.indexOf(id) < 0) selectEntry(id, Qt.NoModifier);
+        return true;
+    }
     function selectEntry(id, modifiers) {
         const order = navigationOrder;
         const index = order.indexOf(id);
@@ -234,9 +247,10 @@ FocusScope {
         const days = stash.expandedDays;
         stash.expandedDays = days.indexOf(id) >= 0 ? days.filter(day => day !== id) : days.concat([id]);
     }
-    function showContext(id, item, position) {
+    function showContext(id, item, position, origin) {
         if (stash.selectedIds.indexOf(id) < 0) selectEntry(id, Qt.NoModifier);
         contextMenu.entryId = id;
+        contextMenu.origin = origin;
         const point = item.mapToItem(root, position.x, position.y);
         contextMenu.popup(Math.max(0, Math.min(point.x, root.width - contextMenu.width)), point.y);
     }
@@ -264,6 +278,11 @@ FocusScope {
     }
     function handleKey(event) {
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+        if (event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier && listFocus.activeFocus) {
+            const id = visibleSelection.includes(cursorId) ? cursorId : visibleSelection[visibleSelection.length - 1];
+            event.accepted = !event.isAutoRepeat && previewEntry(id, listFocus);
+            return;
+        }
         if (event.key === Qt.Key_Escape) {
             if (stash.query && !inSidebar) stash.query = '';
             else root.closeRequested();
@@ -355,7 +374,7 @@ FocusScope {
         fill: Theme.tokens.surface
         extent: Metrics.radiusPopover
     }
-    Item { id: listFocus; focus: true }
+    Item { id: listFocus; objectName: 'stash-list-keys'; focus: true }
 
     Item {
         id: header
@@ -489,7 +508,8 @@ FocusScope {
                             onExpandRequested: root.toggleDay(slot.modelData.sectionId)
                             onActivated: (id, modifiers) => { root.selectEntry(id, modifiers); root.focusList(); }
                             onOpened: id => root.openEntry(id)
-                            onContextRequested: (id, position) => root.showContext(id, strip, position)
+                            onPreviewRequested: (id, origin) => root.previewEntry(id, origin)
+                            onContextRequested: (id, position, origin) => root.showContext(id, strip, position, origin)
                         }
                     }
                 }
@@ -507,7 +527,8 @@ FocusScope {
                         dragUris: root.dragUrisFor(row.entry)
                         onActivated: modifiers => { root.selectEntry(row.entry.id, modifiers); root.focusList(); }
                         onOpened: root.openEntry(row.entry.id)
-                        onContextRequested: position => root.showContext(row.entry.id, row, position)
+                        onPreviewRequested: root.previewEntry(row.entry.id, row)
+                        onContextRequested: position => root.showContext(row.entry.id, row, position, row)
                         onPinToggled: root.shelf.pin(row.entry.id, !row.entry.pinned)
                         onCopyRequested: root.copyEntry(row.entry.id)
                     }
@@ -648,9 +669,19 @@ FocusScope {
         point: Qt.point(dropArea.drag.x, dropArea.drag.y)
         items: dropArea.heldItems
     }
+    QuickLookPopup {
+        id: quickLook
+        parent: root.previewArea
+        owner: root
+        restoreFallback: listFocus
+        services: root.services
+        files: root.previewFiles
+        horizontalNavigation: !!file?.grid
+    }
     PentadMenu {
         id: contextMenu
         property string entryId: ''
+        property Item origin
         // Opened at a click, not under an anchor: its bounds are window-local, which the cursor
         // poll's output coordinates never match, so leaving-by-pointer would close it at once.
         pointerDismiss: false
@@ -667,6 +698,8 @@ FocusScope {
             const result = [{ text: root.services.text('Open'), action: 'open', enabled: !(info && info.available === false) },
                 { text: root.services.text(root.visibleSelection.length > 1 ? 'Copy selection' : 'Copy'), action: 'copy' },
                 { text: entry.pinned ? root.services.text('Unpin') : root.services.text('Pin'), action: 'pin', enabled: root.writable }];
+            if (Preview.previewUri(Preview.stashPreviewFile(entry, info, false)))
+                result.splice(1, 0, { text: root.services.text('Preview'), action: 'preview' });
             if (local) result.push({ text: root.services.text('Show folder'), action: 'folder' });
             if (entry.kind === 'image' && !entry.localUri)
                 result.push({ text: root.services.text('Download'), action: 'download', enabled: root.writable && !(root.shelf.downloads[entry.id] && root.shelf.downloads[entry.id].pending) });
@@ -688,6 +721,7 @@ FocusScope {
         }
         onActivated: entry => {
             if (entry.action === 'open') root.openEntry(contextMenu.entryId);
+            else if (entry.action === 'preview') root.previewEntry(contextMenu.entryId, contextMenu.origin || listFocus, Qt.MouseFocusReason);
             else if (entry.action === 'copy') root.copySelection(contextMenu.entryId);
             else if (entry.action === 'pin') root.pinSelected();
             else if (entry.action === 'folder') root.showFolder(contextMenu.entryId);

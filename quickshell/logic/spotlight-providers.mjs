@@ -319,8 +319,10 @@ export function fileRevealCommands(result) {
 }
 
 export function quickLookUri(result) {
-  const uri = selectionUri(result), file = result?.preview;
-  return uri && ['image', 'pdf'].includes(file.kind) && fileKind(file.path.split('/').pop()) === file.kind ? uri : '';
+  const uri = selectionUri(result);
+  if (!uri) return '';
+  const kind = fileKind(result.preview.path.split('/').pop());
+  return ['image', 'pdf', 'text', 'audio', 'video', 'other'].includes(kind) ? uri : '';
 }
 
 export function formatFileSize(bytes, units = ['B', 'KB', 'MB', 'GB', 'TB']) {

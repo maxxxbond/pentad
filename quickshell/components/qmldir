@@ -76,3 +76,6 @@ PentadTextArea 1.0 PentadTextArea.qml
 PentadTextStage 1.0 PentadTextStage.qml
 SettledValue 1.0 SettledValue.qml
 KeyedRows 1.0 KeyedRows.qml
+QuickLookContent 1.0 QuickLookContent.qml
+QuickLookMedia 1.0 QuickLookMedia.qml
+QuickLookPopup 1.0 QuickLookPopup.qml

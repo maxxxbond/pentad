@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import qs.components
@@ -15,6 +16,7 @@ Item {
     // What a tile shows under a photo that has not loaded: one step above the surface it lies on.
     property color tileFill: Theme.tokens.surfaceRaised
     property bool expanded: false
+    property bool focusTilesOnClick: false
     property var selectedIds: []
     // 64 in the window; the quick tab passes 56.
     property int tileHeight: 64
@@ -26,7 +28,8 @@ Item {
     signal expandRequested
     signal activated(string id, int modifiers)
     signal opened(string id)
-    signal contextRequested(string id, point position)
+    signal previewRequested(string id, Item origin)
+    signal contextRequested(string id, point position, Item origin)
 
     implicitHeight: flow.implicitHeight
 
@@ -41,7 +44,7 @@ Item {
         spacing: root.spacing
         Repeater {
             model: root.photos.slice(0, root.shownCount)
-            delegate: Item {
+            delegate: Control {
                 id: tile
                 required property var modelData
                 readonly property var info: root.infoFor(modelData)
@@ -52,6 +55,16 @@ Item {
                 objectName: 'stash-photo-' + modelData.id
                 width: root.tileHeight
                 height: root.tileHeight
+                focusPolicy: tile.available ? Qt.TabFocus : Qt.NoFocus
+                Keys.onPressed: event => {
+                    if (!tile.activeFocus || event.modifiers !== Qt.NoModifier) return;
+                    if (event.key === Qt.Key_Space && tile.available) {
+                        if (!event.isAutoRepeat) root.previewRequested(tile.modelData.id, tile);
+                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        if (!event.isAutoRepeat) root.opened(tile.modelData.id);
+                    } else return;
+                    event.accepted = true;
+                }
                 Accessible.role: Accessible.ListItem
                 Accessible.name: modelData.label
                 Accessible.selected: tile.selected
@@ -67,6 +80,8 @@ Item {
                     anchors.margins: tile.selected ? 4 : 0
                     extent: tile.selected ? Metrics.radiusSmall : Metrics.radiusPopover - 6
                     fill: root.tileFill
+                    edge: tile.visualFocus ? Theme.tokens.accent : 'transparent'
+                    edgeWidth: Metrics.focusRing
                     Image {
                         anchors.fill: parent
                         visible: tile.available
@@ -86,13 +101,17 @@ Item {
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: (eventPoint, button) => root.contextRequested(tile.modelData.id, tile.mapToItem(root, eventPoint.position))
+                    onTapped: (eventPoint, button) => root.contextRequested(tile.modelData.id, tile.mapToItem(root, eventPoint.position), tile)
                 }
                 FileDragSource {
                     id: drag
                     services: root.services
                     uris: tile.dragUri ? [tile.dragUri] : []
-                    onClicked: mouse => { if (!exporting) root.activated(tile.modelData.id, mouse.modifiers); }
+                    onClicked: mouse => {
+                        if (exporting) return;
+                        if (root.focusTilesOnClick && tile.available) tile.forceActiveFocus(Qt.MouseFocusReason);
+                        root.activated(tile.modelData.id, mouse.modifiers);
+                    }
                     onDoubleClicked: root.opened(tile.modelData.id)
                     // The Stash ignores its own drag from the threshold on; the overlay lets input
                     // through only while the native drag itself runs.

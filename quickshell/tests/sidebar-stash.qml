@@ -11,6 +11,9 @@ ShellRoot {
     property var checks: []
     property int step: 0
     property bool runningStep: false
+    // Set by a step that opens or closes a popup: the next one waits for the transition.
+    property var settling: null
+    property int settleTicks: 0
     property var before: []
     readonly property string draft: "Leave this unsent"
     function check(name, passed) { checks.push({ name, passed: !!passed }); }
@@ -29,7 +32,9 @@ ShellRoot {
         running: true
         interval: 100
         onTriggered: {
-            if (root.runningStep) return;
+            if (root.runningStep || (root.settling && !root.settling() && ++root.settleTicks < 20)) return;
+            root.settling = null;
+            root.settleTicks = 0;
             root.runningStep = true;
             const curtain = sidebar.get('sidebar-stash'), handle = sidebar.get('sidebar-stash-grip');
             const catalog = sidebar.get('sidebar-catalog'), field = sidebar.get('thread-reply');
@@ -68,12 +73,39 @@ ShellRoot {
                     && field.cursorPosition === 4 && catalog.page === 'thread' && catalog.threadId === 'demo' && root.sameBounds());
                 sidebar.get('sidebar-stash-quick').openEntry('one');
                 root.check('strip-note-selects-inline-not-a-window', curtain.level === 2 && stash.selectedIds[0] === 'one' && !stash.visible);
+                sidebar.services.shelf.entries = sidebar.services.shelf.entries.concat([
+                    { id: 'preview-a', uri: 'file:///examples/first.txt', label: 'First file', addedAt: '' },
+                    { id: 'preview-b', uri: 'file:///examples/second.txt', label: 'Second file', addedAt: '' }
+                ]);
+                root.step = 29;
+            } else if (root.step === 30) {
                 const view = sidebar.get('sidebar-stash-body').item;
+                const focus = sidebar.get('stash-list-keys');
+                const ids = view.navigationOrder.filter(id => id.startsWith('preview-'));
+                stash.selectOnly(ids[0]);
+                focus.forceActiveFocus(Qt.TabFocusReason);
+                root.pointer.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.check('sidebar-space-opens-preview-in-place', view.filePreview.fileId === ids[0] && !stash.visible);
+                root.settling = () => view.filePreview.opened;
+            } else if (root.step === 31) {
+                const view = sidebar.get('sidebar-stash-body').item;
+                const first = view.filePreview.fileId;
+                root.pointer.keyClick(Qt.Key_Down, Qt.NoModifier, 0);
+                root.check('sidebar-preview-down-moves-to-next-file',
+                    view.filePreview.opened && !!view.filePreview.fileId && view.filePreview.fileId !== first);
+                root.pointer.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.settling = () => !view.filePreview.visible;
+            } else if (root.step === 32) {
+                const view = sidebar.get('sidebar-stash-body').item;
+                const focus = sidebar.get('stash-list-keys');
+                root.check('sidebar-preview-escape-returns-to-selection',
+                    !view.filePreview.visible && focus.activeFocus && curtain.level === 2);
                 view.stash.query = 'note';
                 sidebar.get('stash-composer').pickFiles();
                 root.check('file-chooser-returns-to-this-output-not-a-window',
                     sidebar.services.filePicker.request.outputId === sidebar.outputId && !stash.visible);
                 root.pointer.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.step = 3;
             } else if (root.step === 4) {
                 root.check('inline-close-preserves-stash-query-and-chat', curtain.level === 0 && stash.query === 'note' && root.sameBounds());
                 sidebar.services.shelf.entries = [];
@@ -130,6 +162,32 @@ ShellRoot {
                 sidebar.openConversation();
             } else if (root.step === 8) {
                 root.check('returning-to-the-first-thread-restores-its-draft', field.text === root.draft);
+                const now = Date.now();
+                sidebar.services.jobs.jobs = [
+                    { id: 'preview-job', state: 'done', label: 'Format', actionId: 'format',
+                        finishedAt: now, inputs: [], outputs: [
+                            { kind: 'file', uri: 'file:///examples/result-a.txt', name: 'Result A' },
+                            { kind: 'file', uri: 'file:///examples/result-b.txt', name: 'Result B' }
+                        ] }
+                ];
+                catalog.searchField.text = '';
+                catalog.showFeed();
+            } else if (root.step === 9) {
+                const row = sidebar.get('activity-file-job:preview-job');
+                if (row) row.forceActiveFocus(Qt.TabFocusReason);
+                root.pointer.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.settling = () => sidebar.get('sidebar-activity').filePreview.opened;
+            } else if (root.step === 10) {
+                const popup = sidebar.get('sidebar-activity').filePreview;
+                root.check('activity-space-opens-focused-job-result', popup.opened && popup.file?.title === 'Result A');
+                root.pointer.keyClick(Qt.Key_Down, Qt.NoModifier, 0);
+                root.check('activity-down-previews-next-output', popup.file?.title === 'Result B');
+                root.pointer.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.settling = () => !popup.visible;
+            } else if (root.step === 11) {
+                const row = sidebar.get('activity-file-job:preview-job');
+                root.check('activity-space-closes-and-restores-job-row-focus',
+                    !sidebar.get('sidebar-activity').filePreview.visible && !!row?.activeFocus);
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(c => c.passed) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();

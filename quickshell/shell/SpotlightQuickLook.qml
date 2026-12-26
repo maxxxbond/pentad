@@ -1,6 +1,5 @@
 import QtQuick
 import qs.components
-import qs.services
 import qs.theme
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/stash-view.mjs' as Stash
@@ -37,36 +36,18 @@ Item {
                 || sheet.services.text('Could not add this to Stash.');
         }
     }
-    SpotlightFilePreview {
+    function scrollKey(key) { return preview.scrollKey(key); }
+
+    onUriChanged: {
+        requestId = '';
+        added = false;
+        failure = '';
+    }
+    QuickLookContent {
         id: preview
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top; margins: Metrics.space2 }
         services: sheet.services
         uri: sheet.uri
-    }
-    Item {
-        id: stage
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top; margins: Metrics.space2 }
-        Image {
-            id: picture
-            objectName: 'spotlight-quick-look-image'
-            anchors.fill: parent
-            source: preview.reply?.image || ''
-            asynchronous: true
-            cache: false
-            fillMode: Image.PreserveAspectFit
-        }
-        PentadText {
-            objectName: 'spotlight-quick-look-status'
-            anchors.centerIn: parent
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            textFormat: Text.PlainText
-            color: Theme.tokens.textMuted
-            visible: picture.status !== Image.Ready
-            text: !preview.reply || picture.status === Image.Loading ? sheet.services.text('Loading…')
-                : preview.reply.reason === 'too-large' ? sheet.services.text('This file is too large to preview.')
-                : preview.reply.reason === 'unsupported-format' ? sheet.services.text('This file format cannot be previewed.')
-                : sheet.services.text('Preview unavailable')
-        }
     }
     Item {
         id: footer

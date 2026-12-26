@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import qs.components
@@ -6,6 +7,7 @@ import "../../logic/shelf.mjs" as ShelfLogic
 import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/stash-view.mjs" as StashLogic
 import "../../logic/drag-chip.mjs" as Chip
+import "../../logic/quick-look.mjs" as Preview
 import "../sidebar"
 
 // The Activity menu's Stash tab: drop something in, grab something recent out, or open the
@@ -16,6 +18,7 @@ Item {
     id: root
     required property var services
     property bool readOnly: true
+    property Item previewArea: root
     // Also set by the bar's drag ingress when a drop it routes here is refused.
     property string message: ''
     property var pendingRequests: []
@@ -68,6 +71,15 @@ Item {
     readonly property int stripChips: Math.max(0, Math.floor((stripChipRoom + Metrics.space2) / (stripSize + Metrics.space2)))
     readonly property var stripRows: latest.filter(entry => !root.isPhoto(entry)).slice(0, stripChips)
 
+    readonly property var previewFiles: {
+        const pictures = strip ? photos.slice(0, stripPhotos) : photos;
+        const others = strip ? stripRows : rows;
+        const describe = (entry, grid) => Preview.stashPreviewFile(entry, infoFor(entry), grid);
+        const start = !strip && leadWithRow ? others.slice(0, 1) : [];
+        return start.map(entry => describe(entry, false)).concat(pictures.map(entry => describe(entry, true)),
+            others.slice(start.length).map(entry => describe(entry, false)));
+    }
+
     implicitWidth: 392
     implicitHeight: strip ? stripSize : layout.implicitHeight
     onVisibleChanged: {
@@ -83,6 +95,13 @@ Item {
     }
     function isPhoto(entry) {
         return StashLogic.entryType(entry, infoFor(entry)) === 'photo';
+    }
+    function showContext(id, item, point, origin) {
+        if (!Preview.previewUri(previewFiles.find(entry => entry.id === id))) return;
+        contextMenu.entryId = id;
+        contextMenu.origin = origin;
+        const at = item.mapToItem(root, point.x, point.y);
+        contextMenu.popup(at.x, at.y);
     }
     function failureMessage(reason) {
         return StashLogic.stashFailureText(reason, services.i18n) || services.text('Could not add this to Stash.');
@@ -151,6 +170,29 @@ Item {
             root.receiveDrop(drop);
         }
     }
+    QuickLookPopup {
+        id: quickLook
+        parent: root.previewArea
+        owner: root
+        services: root.services
+        files: root.previewFiles
+        horizontalNavigation: root.strip || !!file?.grid
+    }
+    PentadMenu {
+        id: contextMenu
+        property string entryId: ''
+        property Item origin
+        pointerDismiss: false
+        entries: [
+            { text: root.services.text('Open'), action: 'open' },
+            { text: root.services.text('Preview'), action: 'preview' }
+        ]
+        onActivated: entry => {
+            if (entry.action === 'open') root.openEntry(entryId);
+            else quickLook.showFile(entryId, origin, Qt.MouseFocusReason);
+        }
+    }
+
     Component {
         id: quickRow
         StashRow {
@@ -167,6 +209,8 @@ Item {
             surfaceExtent: root.headed ? Metrics.radiusCard : Metrics.radiusPopover - 6
             now: root.now
             onOpened: root.openEntry(row.entry.id)
+            onPreviewRequested: quickLook.showFile(row.entry.id, row)
+            onContextRequested: point => root.showContext(row.entry.id, row, point, row)
         }
     }
     Column {
@@ -278,6 +322,7 @@ Item {
         }
         // Inset like the rows' leads, so photos and row thumbnails share one edge.
         StashPhotoStrip {
+            id: quickPhotos
             objectName: 'stash-quick-photos'
             x: 6
             width: parent.width - 12
@@ -288,6 +333,9 @@ Item {
             // Six photos fill the line exactly, so none wraps alone onto a second line.
             tileHeight: root.headed ? Math.floor((width + Metrics.space1) / 6 - Metrics.space1) : 56
             slots: 6
+            focusTilesOnClick: true
+            onPreviewRequested: (id, origin) => quickLook.showFile(id, origin)
+            onContextRequested: (id, point, origin) => root.showContext(id, quickPhotos, point, origin)
             onOpened: id => root.openEntry(id)
         }
         Column {
@@ -338,6 +386,7 @@ Item {
             }
         }
         StashPhotoStrip {
+            id: shelfPhotos
             objectName: 'stash-shelf-photos'
             anchors.verticalCenter: parent.verticalCenter
             visible: root.stripPhotos > 0
@@ -348,6 +397,9 @@ Item {
             tileHeight: root.stripSize
             tileFill: Theme.tokens.surfaceOverlay
             slots: Math.max(1, root.stripPhotos)
+            focusTilesOnClick: true
+            onPreviewRequested: (id, origin) => quickLook.showFile(id, origin)
+            onContextRequested: (id, point, origin) => root.showContext(id, shelfPhotos, point, origin)
             onOpened: id => root.openEntry(id)
         }
         Repeater {
@@ -356,7 +408,7 @@ Item {
                 id: chipRow
                 required property var modelData
                 objectName: 'stash-shelf-chip-' + modelData.id
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                 width: implicitWidth
                 services: root.services
                 entry: modelData
@@ -366,6 +418,8 @@ Item {
                 chip: true
                 now: root.now
                 onOpened: root.openEntry(chipRow.entry.id)
+                onPreviewRequested: quickLook.showFile(chipRow.entry.id, chipRow)
+                onContextRequested: point => root.showContext(chipRow.entry.id, chipRow, point, chipRow)
             }
         }
         PentadText {

@@ -1,4 +1,5 @@
 import QtQuick
+import QtTest
 import Quickshell
 import qs.theme
 import "../shell" as Shell
@@ -6,7 +7,9 @@ import "../logic/i18n.mjs" as I18nLogic
 
 ShellRoot {
     id: root
+    property TestEvent keys: TestEvent {}
     property var checks: []
+    property int previewWait: 0
     property int phase: 0
     readonly property string artifact: Quickshell.env('PENTAD_ARTIFACT_PATH')
     readonly property var apps: [
@@ -18,6 +21,7 @@ ShellRoot {
         { id: 'app-org.kde.dolphin.desktop', category: 'app', title: 'Dolphin', subtitle: 'File manager', icon: 'org.kde.dolphin' }
     ]
     property QtObject spotlight: QtObject {
+        id: fixtureSpotlight
         property bool visible: true
         property string outputName: ''
         property string query: ''
@@ -63,7 +67,7 @@ ShellRoot {
         function back() { if (page === 'results') return false; page = 'results'; return true; }
         function runAction(id) {}
         function showActions() { page = page === 'actions' ? 'results' : 'actions'; }
-        function showDetails() {}
+        function showDetails() { page = 'details'; }
         function activate(index) { return false; }
         function appWindowsFor(result) { return []; }
         function switchToWindow(result, address) { return false; }
@@ -77,6 +81,12 @@ ShellRoot {
     }
     property QtObject services: QtObject {
         property var spotlight: root.spotlight
+        property var shelf: QtObject {
+            signal commandFinished(string id, var reply)
+            readonly property var files: ({
+                helperPath: decodeURIComponent(Qt.resolvedUrl('helpers/pentad_shelf_preview.py').toString().replace(/^file:\/\//, ''))
+            })
+        }
         property var popups: QtObject { function hostVisibility(name, visible) {} }
         property var config: ({ documents: { interface: { language: 'auto' }, layout: { barHeight: 40 } } })
         function text(source, args) { return I18nLogic.english.text(source, args); }
@@ -236,6 +246,37 @@ ShellRoot {
                 root.spotlight.history = { pinned: [], recent: root.spotlight.results.slice(0, 15) };
                 root.spotlight.selectedIndex = 0;
                 root.phase = 8; step.restart();
+            } else if (root.phase === 9) {
+                host.search.forceActiveFocus();
+                host.search.cursorPosition = host.search.length;
+                root.keys.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.check('spotlight-search-keeps-space', host.search.text.endsWith(' ') && fixtureSpotlight.page === 'results');
+                fixtureSpotlight.query = 'sunset';
+                host.resultKeys.forceActiveFocus(Qt.TabFocusReason);
+                root.keys.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.check('spotlight-space-opens-quick-look', fixtureSpotlight.page === 'details');
+                root.phase = 10; step.restart();
+            } else if (root.phase === 10) {
+                const content = root.find(host.contentItem, 'quick-look-content');
+                if (!content?.reply && ++root.previewWait < 12) { step.restart(); return; }
+                const body = root.find(content, 'quick-look-text-body');
+                root.check('spotlight-text-preview-is-plain-and-bounded', content?.kind === 'text'
+                    && content.reply.truncated && body?.text.startsWith('<b>') && body.textFormat === Text.PlainText);
+                const view = root.find(content, 'quick-look-text');
+                root.keys.keyClick(Qt.Key_PageDown, Qt.NoModifier, 0);
+                root.check('spotlight-page-down-scrolls-text', view?.contentY > 0);
+                root.keys.keyClick(Qt.Key_Down, Qt.NoModifier, 0);
+                root.check('spotlight-preview-navigation-skips-folders',
+                    fixtureSpotlight.selectedIndex === 2 && host.previewFile?.id === 'picture');
+                root.keys.keyClick(Qt.Key_Up, Qt.NoModifier, 0);
+                root.check('spotlight-preview-navigates-back', fixtureSpotlight.selectedIndex === 0);
+                root.keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.check('spotlight-escape-restores-result-focus',
+                    fixtureSpotlight.page === 'results' && host.resultKeys.activeFocus && fixtureSpotlight.selectedIndex === 0);
+                root.keys.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.keys.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.check('spotlight-second-space-closes-preview', fixtureSpotlight.page === 'results');
+                root.finish();
             } else {
                 const heading = root.find(host.contentItem, 'spotlight-tile-heading');
                 const repeated = root.find(host.contentItem, 'spotlight-section-6');
@@ -245,7 +286,18 @@ ShellRoot {
                     root.check('spotlight-stays-in-home-on-down-to-' + index,
                         root.spotlight.selectedIndex === index && !host.browseAll);
                 }
-                root.finish();
+                const home = Quickshell.env('HOME');
+                fixtureSpotlight.query = 'sunset';
+                fixtureSpotlight.results = [
+                    { id: 'notes', category: 'file', title: 'Sunset notes.txt',
+                        preview: { type: 'file', kind: 'text', path: home + '/Pictures/Sunset notes.txt' } },
+                    { id: 'folder', category: 'file', title: 'Sunsets',
+                        preview: { type: 'file', kind: 'folder', path: home + '/Pictures' } },
+                    { id: 'picture', category: 'file', title: 'Sea Sunset.png',
+                        preview: { type: 'file', kind: 'image', path: home + '/Pictures/Sea Sunset.png' } }
+                ];
+                fixtureSpotlight.selectedIndex = 0;
+                root.phase = 9; step.restart();
             }
         }
     }

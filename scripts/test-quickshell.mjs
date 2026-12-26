@@ -122,6 +122,13 @@ export async function main(args = process.argv.slice(2)) {
         if (scenario === 'shelf' || scenario === 'stash-window')
           await cp(path.join(repo, 'tests', 'quickshell', 'fake-stash-clipboard.py'), path.join(helpers, 'pentad_stash_clipboard.py'));
       }
+      if (['spotlight-host', 'stash-window'].includes(scenario)) {
+        const helpers = path.join(stagedConfig, 'helpers');
+        await mkdir(helpers, { recursive: true, mode: 0o700 });
+        const previewHelpers = scenario === 'spotlight-host'
+          ? ['pentad_shelf_preview.py', 'pentad_read_input.py'] : ['pentad_read_input.py'];
+        await Promise.all(previewHelpers.map(name => cp(path.join(repo, 'tools', name), path.join(helpers, name))));
+      }
       let fakeBin;
       if (scenario === 'tool-context') {
         const helpers = path.join(stagedConfig, 'helpers');
@@ -242,6 +249,8 @@ export async function main(args = process.argv.slice(2)) {
         // HOME is the scratch directory: one picture for the file preview pane.
         const folder = path.join(scratch, 'Pictures');
         await mkdir(folder, { recursive: true, mode: 0o700 });
+        if (scenario === 'spotlight-host')
+          await writeFile(path.join(folder, 'Sunset notes.txt'), '<b>Sunset notes</b>\n'.repeat(5000));
         await writeFixturePng(path.join(folder, 'Sea Sunset.png'), 320, 200, (x, y) => y < 120
           ? [240 - y, 120 + Math.round(x / 8) - y / 2, 90 + y / 2]
           : [20, 40 + Math.round((y - 120) / 4), 70 + Math.round(x / 10)]);

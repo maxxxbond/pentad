@@ -223,9 +223,112 @@ def local_source(uri):
     finally:
         os.close(fd)
 
-def quick_look(uri):
-    """A bounded, ephemeral preview. Never pass the original file or a cache path to the view."""
+TEXT_LIMIT = 64 * 1024
+PNG_LIMIT = 3 * 1024 * 1024
+MEDIA_SUFFIXES = {
+    'video': {'.mp4', '.mkv', '.webm', '.mov', '.avi', '.m4v', '.mpg', '.mpeg', '.ogv'},
+    'audio': {'.mp3', '.flac', '.ogg', '.opus', '.wav', '.m4a', '.aac', '.aiff', '.aif', '.wma'},
+}
+# These demuxers read a single file. Do not follow playlists or open secondary inputs.
+MEDIA_FORMATS = 'mov,matroska,webm,avi,mpeg,ogg,mp3,flac,wav,aac,aiff,asf'
+MEDIA_INPUT = ['-protocol_whitelist', 'file', '-format_whitelist', MEDIA_FORMATS,
+               '-probesize', '2000000', '-analyzeduration', '2000000']
+
+
+def text_prefix(raw, truncated):
+    import codecs
+    import unicodedata
+    encoding = 'utf-8-sig'
+    if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        encoding = 'utf-32'
+    elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        encoding = 'utf-16'
+    try:
+        # A partial code point at the byte limit is omitted.
+        value = codecs.getincrementaldecoder(encoding)().decode(raw, final=not truncated)
+    except UnicodeError:
+        return None
+    if any(char not in '\t\r\n\f' and unicodedata.category(char) == 'Cc' for char in value):
+        return None
+    return value
+
+
+def preview_png(raw):
     import base64
+    if raw.startswith(b'\x89PNG\r\n\x1a\n') and len(raw) <= PNG_LIMIT:
+        return {'image': 'data:image/png;base64,' + base64.b64encode(raw).decode('ascii')}
+    return {}
+
+
+def media_frame(fd, stream):
+    import subprocess
+    try:
+        render = subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-threads', '1',
+                                 '-filter_threads', '1', *MEDIA_INPUT, '-i', f'/proc/self/fd/{fd}',
+                                 '-map', stream, '-frames:v', '1',
+                                 '-vf', 'scale=768:768:force_original_aspect_ratio=decrease',
+                                 '-c:v', 'png', '-threads', '1', '-f', 'image2pipe', 'pipe:1'],
+                                pass_fds=(fd,), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=2, check=True)
+        return preview_png(render.stdout)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+
+
+def media_preview(source, kind):
+    import math
+    import subprocess
+    fd = source.fileno()
+    pinned = f'/proc/self/fd/{fd}'
+    reply = {'available': True, 'kind': kind}
+    try:
+        probe = subprocess.run(['ffprobe', '-v', 'error', *MEDIA_INPUT,
+                                '-show_entries', 'format=duration,size:format_tags=title,artist:'
+                                'stream=index,codec_type,width,height,duration:'
+                                'stream_disposition=attached_pic:stream_tags=title,artist',
+                                '-of', 'json', pinned],
+                               pass_fds=(fd,), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, timeout=2, check=True)
+        facts = json.loads(probe.stdout)
+    except FileNotFoundError:
+        # ffmpeg can still draw the first picture when ffprobe is absent.
+        return dict(reply, **media_frame(fd, '0:v:0'))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return reply
+    streams = facts.get('streams', [])
+    picture = next((stream for stream in streams if stream.get('codec_type') == 'video'
+                    and not stream.get('disposition', {}).get('attached_pic')), None)
+    audio = next((stream for stream in streams if stream.get('codec_type') == 'audio'), None)
+    cover = next((stream for stream in streams if stream.get('disposition', {}).get('attached_pic')), None)
+    if not picture and not audio:
+        return reply
+    info = facts.get('format', {})
+    for candidate in (info.get('duration'), (picture or audio).get('duration')):
+        try:
+            duration = float(candidate)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(duration) and duration > 0:
+            reply['duration'] = duration
+            break
+    reply.update(kind='video' if picture else 'audio', playable=True)
+    if picture:
+        size = info.get('size', '')
+        reply.update(width=picture.get('width', 0), height=picture.get('height', 0),
+                     size=int(size) if isinstance(size, str) and size.isdecimal() else os.fstat(fd).st_size)
+    else:
+        tags = {key.lower(): value for item in (audio, info) for key, value in item.get('tags', {}).items()}
+        for key in ('title', 'artist'):
+            if isinstance(tags.get(key), str):
+                reply[key] = ' '.join(tags[key][:256].split())
+    frame = picture or cover
+    if frame:
+        reply.update(media_frame(fd, f'0:{frame["index"]}'))
+    return reply
+
+
+def quick_look(uri, hold_media=False):
+    """Render a bounded sample. A playback request keeps only the validated file descriptor open."""
     import subprocess
     sys.path.append(str(Path(__file__).resolve().parent))  # The worker runs under python -I.
     from pentad_read_input import sniff
@@ -236,41 +339,73 @@ def quick_look(uri):
     except (OSError, ValueError):
         return {'available': False}
     with source:
-        if os.fstat(source.fileno()).st_size >= 64_000_000:
-            return {'available': True, 'reason': 'too-large'}
-        mime = sniff(os.pread(source.fileno(), 32, 0)) or ''
-        try:
-            if mime == 'application/pdf':
-                png = subprocess.run(first_page(768) + ['-'], stdin=source, stdout=subprocess.PIPE,
-                                     stderr=subprocess.DEVNULL, check=True, timeout=4).stdout
-            elif mime.startswith('image/'):
-                import gi
-                gi.require_version('GdkPixbuf', '2.0')
-                picture = scaled_picture(f'/proc/self/fd/{source.fileno()}', 768)
-                if not picture:
-                    return {'available': True}
-                _, png = picture.save_to_bufferv('png', [], [])
-            else:
-                return {'available': True, 'reason': 'unsupported-format'}
-        except (ImportError, OSError, ValueError, subprocess.SubprocessError):
-            return {'available': True}
-        if not png.startswith(b'\x89PNG\r\n\x1a\n') or len(png) > 3 * 1024 * 1024:
-            return {'available': True}
-        return {'available': True, 'image': 'data:image/png;base64,' + base64.b64encode(png).decode('ascii')}
+        size = os.fstat(source.fileno()).st_size
+        raw = os.pread(source.fileno(), TEXT_LIMIT, 0)
+        mime = sniff(raw[:32]) or ''
+        # A text file can begin with “BM”; the reserved BMP header bytes must be zero.
+        if mime == 'image/bmp' and raw[6:10] != b'\0' * 4:
+            mime = ''
+        suffix = Path(file_path(uri)).suffix.lower()
+        kind = 'pdf' if mime == 'application/pdf' else mime.partition('/')[0]
+        if not mime:
+            kind = next((key for key, suffixes in MEDIA_SUFFIXES.items() if suffix in suffixes), '')
+        if kind in MEDIA_SUFFIXES:
+            reply = media_preview(source, kind)
+            if hold_media and reply.get('playable'):
+                emit(dict(reply, playbackUri=f'file:///proc/{os.getpid()}/fd/{source.fileno()}'))
+                # EOF or SIGTERM releases the file when the preview goes away.
+                sys.stdin.buffer.read(1)
+                return None
+            return reply
+        if kind in ('pdf', 'image'):
+            reply = {'available': True, 'kind': kind}
+            if size >= 64_000_000:
+                return dict(reply, reason='too-large')
+            try:
+                if kind == 'pdf':
+                    png = subprocess.run(first_page(768) + ['-'], stdin=source, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL, check=True, timeout=4).stdout
+                else:
+                    import gi
+                    gi.require_version('GdkPixbuf', '2.0')
+                    picture = scaled_picture(f'/proc/self/fd/{source.fileno()}', 768)
+                    if not picture:
+                        return reply
+                    _, png = picture.save_to_bufferv('png', [], [])
+            except (ImportError, OSError, ValueError, subprocess.SubprocessError):
+                return reply
+            return dict(reply, **preview_png(png))
+        truncated = size > len(raw)
+        value = text_prefix(raw, truncated) if not mime else None
+        if value is not None:
+            return {'available': True, 'kind': 'text', 'text': value, 'truncated': truncated}
+        return {'available': True, 'reason': 'unsupported-format'}
 
 def main():
-    raw = sys.stdin.buffer.read(1024 * 1024 + 1)
+    hold_media = sys.argv[1:] == ['--hold-media']
+    read = sys.stdin.buffer.readline if hold_media else sys.stdin.buffer.read
+    raw = read(1024 * 1024 + 1)
     if len(raw) > 1024 * 1024:
         raise ValueError('Input exceeds limit')
     request = json.loads(raw)
     if 'quickLook' in request:
         # Bound decoder allocations even for a small file with a huge declared resolution.
         import resource
-        cap = 512 * 1024 * 1024
+        cap = 1024 * 1024 * 1024  # A 4K photo needs more than 512 MB of address space with current decoders.
         soft, hard = resource.getrlimit(resource.RLIMIT_AS)
         if soft == resource.RLIM_INFINITY or soft > cap:
             resource.setrlimit(resource.RLIMIT_AS, (cap, hard))
-        emit(quick_look(request['quickLook']))
+        if hold_media:
+            import signal
+
+            def terminate(signum, frame):
+                # Unwind subprocess.run so it kills and reaps any decoder in flight.
+                raise SystemExit(0)
+
+            signal.signal(signal.SIGTERM, terminate)
+        reply = quick_look(request['quickLook'], hold_media)
+        if reply is not None:
+            emit(reply)
         return
     uris = request.get('uris')
     if not isinstance(uris, list) or len(uris) > 350 or any(not isinstance(u, str) or len(u) > 8192 for u in uris):
