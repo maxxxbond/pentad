@@ -92,6 +92,7 @@ GameAdapters 1.0 GameAdapters.qml
 GameDiagnostics 1.0 GameDiagnostics.qml
 DragMotion 1.0 DragMotion.qml
 Gamepad 1.0 Gamepad.qml
+WindowBorders 1.0 WindowBorders.qml
 WindowMode 1.0 WindowMode.qml
 Sounds 1.0 Sounds.qml
 Privacy 1.0 Privacy.qml

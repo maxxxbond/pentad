@@ -584,6 +584,13 @@ export const pages = [
             + 'With Hyprland\'s usual mouse keys, hold Super and drag a window to move it, or drag with the right button to resize it. '
             + 'Pentad sets this in Hyprland while it runs; your Hyprland config is not changed.' },
       ] },
+      { id: 'borders', label: 'Borders', items: [
+        { key: 'windowBorders', kind: 'select', control: 'segmented', document: 'interface', path: 'windowBorders', default: 'own',
+          label: 'Window borders', keywords: ['border', 'outline', 'frame', 'colour', 'color', 'gradient'],
+          options: [opt('own', 'From Hyprland'), opt('pentad', 'Pentad')],
+          help: 'Pentad draws a thin quiet line around the window in use and a fainter one around the rest. '
+            + 'From Hyprland keeps the borders your Hyprland config sets.' },
+      ] },
     ],
   },
   {

@@ -15,7 +15,7 @@ test('the widget services facade forwards every container member except the work
   assert.ok(properties.includes('worker') && properties.includes('capabilities') && properties.includes('audio'));
   assert.deepEqual(functions.sort(), ['brightnessFor', 'plural', 'releaseBrightness', 'text']);
 
-  assert.deepEqual([...withheld], ['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'soundFilters', 'soundProfiles', 'soundPath', 'ring', 'snippets', 'pip', 'pointerShelf', 'steamDownloads', 'assistantToolRunner', 'resourceWatch', 'backup'],
+  assert.deepEqual([...withheld], ['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'windowBorders', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'soundFilters', 'soundProfiles', 'soundPath', 'ring', 'snippets', 'pip', 'pointerShelf', 'steamDownloads', 'assistantToolRunner', 'resourceWatch', 'backup'],
     'only the worker, the Models page state, drag motion, the game launch option, the window mode, game adapters, the interface sounds, the firewall, privacy, compressed memory, the Ring, picture in picture, the shelf at the pointer the internal Steam poller, the assistant tool runner, the resource warnings and the backup file are withheld');
   assert.deepEqual([...builtinOnly], ['chat', 'assistant', 'changeJournal', 'gameDiagnostics']);
   assert.deepEqual([...forwarded, ...builtinOnly, ...withheld, 'capabilities'].sort(), [...properties].sort(),

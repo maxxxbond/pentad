@@ -172,6 +172,12 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property WindowBorders windowBorders: WindowBorders {
+        compositor: container.compositor
+        config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     readonly property WindowMode windowMode: WindowMode {
         compositor: container.compositor
         config: container.config
