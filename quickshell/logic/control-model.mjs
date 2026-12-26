@@ -152,6 +152,9 @@ export const builtinDefinitions = {
     toggle: "toggle",
     details: false,
   }, ["icon", "compact", "tile", "row", "vertical"]),
+  lighting: definition("lighting", "Lighting", "lighting-symbolic", {
+    toggle: "toggle", details: true,
+  }, ["icon", "compact", "tile", "row", "vertical"]),
   screenshot: definition("screenshot", "Screenshot", "camera-photo-symbolic", {
     primary: "screenshot.capture",
     details: false,
@@ -250,7 +253,8 @@ export const defaultQuickMenu = {
     quickIcon("night"),
     quickIcon("inhibit"),
     quickIcon("appearance"),
-    quickIcon("screenshot"),
+    quickIcon("lighting"),
+    quickIcon("screenshot", false),
     // Listed so the editor can offer it, hidden so the line of round toggles stays full.
     quickIcon("overnight", false),
     quickIcon("modes", false),

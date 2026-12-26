@@ -44,6 +44,7 @@ QtObject {
         const vpn = vpnProfiles.find(function(item) { return item.active; }) || vpnProfiles[0];
         const profiles = profileState.kind === "ready" ? profileState.value.profiles : [];
         const actual = profileState.kind === "ready" ? profileState.value.actual : "";
+        const lighting = services.lighting || null;
         const overnight = services.overnight || null;
         const overnightOn = !!overnight && overnight.active === true;
         const overnightEnd = overnightOn && overnight.endsAt > 0 ? Qt.formatTime(new Date(overnight.endsAt), "HH:mm") : "";
@@ -61,6 +62,7 @@ QtObject {
             { key: "dnd", title: t("Do not disturb"), subtitle: notifyState.status === "available" ? (notifyState.dnd !== true && notifyState.focus === true ? focusReasonLabel(notifyState.focusReason) : "") : notifyState.status === "another-server" ? t("Other service") : t("No service"), reason: notifyState.status === "another-server" ? t("Another service manages notifications") : t("Notification service unavailable"), icon: "controls/notifications-off-symbolic.svg", available: notifyState.status === "available", active: notifyState.status === "available" && (notifyState.dnd === true || notifyState.focus === true), pending: false },
             { key: "energy", title: t("Energy"), subtitle: actual ? profileLabel(actual) : t("No service"), icon: actual === "power-saver" || actual === "powersave" ? "controls/eco-symbolic.svg" : "controls/speed-symbolic.svg", available: profiles.length > 0, active: false, pending: profileState.kind === "ready" && profileState.value.pending, section: "energy" },
             { key: "appearance", title: t("Dark theme"), subtitle: themeDocument.appearance === "auto" ? t("Automatic") : Theme.config.appearance === "light" ? t("Off") : t("On"), icon: "controls/contrast-symbolic.svg", available: !services.preview, active: Theme.config.appearance !== "light", pending: !!themeRequest },
+            { key: "lighting", title: t("Lighting"), subtitle: lighting && lighting.connected ? t("{count} devices", { count: lighting.devices.length }) : t("Set up"), icon: "lighting-symbolic.svg", available: !!lighting, active: !!lighting && lighting.lit.length > 0, pending: !!lighting && lighting.busy, canMaster: !!lighting && lighting.canMaster, section: "lighting" },
             { key: "screenshot", title: t("Screenshot"), subtitle: "", icon: "controls/screenshot-region-symbolic.svg", available: !!screenshot && !screenshot.active && !screenshot.busy, active: false, pending: false },
             { key: "brightness", title: t("Brightness"), subtitle: "", icon: "controls/light-mode-symbolic.svg", available: true, active: false, pending: false },
             { key: "audio-output", title: t("Volume"), subtitle: "", icon: "volume-up-symbolic.svg", available: true, active: false, pending: false },
@@ -96,6 +98,7 @@ QtObject {
         else if (action.kind === "toggle" && action.setting === "night") quickSettings.toggleNight();
         else if (action.kind === "vpn") quickSettings.toggleVpn(action.uuid);
         else if (action.kind === "inhibit") services.desktop.command("inhibit");
+        else if (action.kind === "lighting-power") services.lighting.master();
         else if (action.kind === "overnight") services.overnight.toggle();
         else if (action.kind === "dnd") services.notifications.toggleDnd(action.enabled);
         else if (action.kind === "appearance" && !themeRequest)

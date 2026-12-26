@@ -237,3 +237,9 @@ test('a probe whose program is not installed rests, then is tried again', () => 
   assert.equal(toolRests({}, 'toString', 2000), false);
   assert.equal(toolRests(null, 'tailscale', 2000), false);
 });
+
+test("lighting enters setup until a reversible power action is available", () => {
+  assert.deepEqual(actionForTile("lighting",{available:true, canMaster:false}),{kind:"details",section:"lighting"});
+  assert.deepEqual(actionForTile("lighting",{available:true, canMaster:true}),{kind:"lighting-power"});
+  assert.equal(actionForTile("lighting",{available:true,canMaster:true,pending:true}),null);
+});

@@ -243,9 +243,9 @@ test("editor moves, hides and adds controls without touching other placements", 
   const placed = layoutMenu(items, 6).items;
   const later = dropIndex(items, placed, 2, 4, 6, "airplane");
   assert.deepEqual(moveItem(items, "airplane", later).slice(4, 10).map(entry => entry.instanceId),
-    ["dnd", "night", "inhibit", "appearance", "airplane", "screenshot"]);
-  const earlier = dropIndex(items, placed, 0, 0, 6, "screenshot");
-  assert.equal(moveItem(items, "screenshot", earlier)[0].instanceId, "screenshot");
+    ["dnd", "night", "inhibit", "appearance", "airplane", "lighting"]);
+  const earlier = dropIndex(items, placed, 0, 0, 6, "lighting");
+  assert.equal(moveItem(items, "lighting", earlier)[0].instanceId, "lighting");
   assert.equal(dropIndex(items, placed, 9, 0, 6, "network"), items.length - 1);
 
   const hidden = setItemVisible(items, "dnd", false);
@@ -368,4 +368,14 @@ test("a control joins the grid in the shape its content needs", () => {
   const back = offeredPlacement(tall, "audio-output", 6);
   assert.deepEqual([back.template, back.columnSpan, back.rowSpan], ["range-vertical", 1, 3]);
   assert.equal(offeredPlacement([], "no-such-control", 6), null);
+});
+
+test("only fresh/reset layouts trade Capture for Lighting; both remain choices", () => {
+  const fresh = layoutMenu(defaultQuickMenu.items, 6).items.map(x=>x.definitionId);
+  assert.ok(fresh.includes("lighting") && !fresh.includes("screenshot"));
+  assert.equal(addControl(defaultQuickMenu.items,"screenshot",6).at(-1).visible,true);
+  const old = { version: 1, columns: 6, items: defaultQuickMenu.items.filter(x=>x.definitionId!=="lighting")
+    .map(x=>x.definitionId==="screenshot"?{...x, visible:true}:x) };
+  assert.deepEqual(withLevelControls(validateMenuLayout(old).value), old);
+  assert.equal(addControl(old.items,"lighting",6).at(-1).definitionId,"lighting");
 });

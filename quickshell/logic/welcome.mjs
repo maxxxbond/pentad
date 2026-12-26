@@ -128,7 +128,7 @@ const barSwitches = Object.freeze([
 // The control center's quick controls, as the chips show them.
 const quickControls = Object.freeze({
   network: 'Wi-Fi', bluetooth: 'Bluetooth', vpn: 'VPN', energy: 'Energy', airplane: 'Airplane mode', dnd: 'Do not disturb',
-  night: 'Night light', inhibit: 'Keep awake', appearance: 'Dark theme', screenshot: 'Screenshot', overnight: 'Overnight mode',
+  night: 'Night light', inhibit: 'Keep awake', appearance: 'Dark theme', lighting: 'Lighting', screenshot: 'Screenshot', overnight: 'Overnight mode',
   brightness: 'Brightness', 'audio-output': 'Volume', 'audio-input': 'Microphone',
 });
 

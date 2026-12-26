@@ -381,6 +381,7 @@ Item {
                 definition: root.definitionFor(cell.placement.definitionId)
                 controlState: root.stateFor(cell.placement.definitionId)
                 presentation: cell.placement.template
+                holdForDetails: !root.editing && cell.placement.definitionId === "lighting"
                 function setNames() {
                     const prefix = cell.shelved ? "control-center-shelf-" : "control-center-";
                     primaryButton.objectName = !cell.shelved && cell.placement.definitionId === "energy" ? "control-center-tile-energy"

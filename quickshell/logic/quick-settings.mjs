@@ -121,6 +121,7 @@ export function actionForTile(key, snapshot) {
     return profile ? { kind: 'vpn', uuid: profile.uuid } : null;
   }
   if (key === 'inhibit') return { kind: 'inhibit' };
+  if (key === 'lighting') return state.canMaster === true ? { kind: 'lighting-power' } : { kind: 'details', section: 'lighting' };
   if (key === 'overnight') return { kind: 'overnight' };
   if (key === 'dnd') return { kind: 'dnd', enabled: state.active !== true };
   if (key === 'modes') return { kind: 'details', section: 'modes' };
