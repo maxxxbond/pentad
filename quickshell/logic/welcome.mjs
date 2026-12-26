@@ -18,6 +18,7 @@ export const steps = Object.freeze([
   { id: 'performance', title: 'Speed or memory', items: ['barMenus'] },
   { id: 'apps', title: 'Your apps', items: [] },
   { id: 'keys', title: 'A few keys to know', items: [] },
+  { id: 'features', title: 'What Pentad can do', items: [] },
   { id: 'done', title: 'Pentad is ready', items: [] },
 ]);
 

@@ -1103,6 +1103,22 @@ export const pages = [
     ],
   },
   {
+    id: 'setup', group: 'system', icon: 'material/activity/check-circle-symbolic.svg', label: 'Setup check',
+    summary: 'What Pentad can do, and what still needs setup',
+    keywords: ['setup', 'check', 'features', 'broken', 'missing', 'not working', 'problem', 'fix', 'install', 'programs', 'packages',
+      'print screen', 'conflict', 'doctor', 'health', 'diagnose'],
+    sections: [
+      { id: 'setup-list', untitled: true, label: 'Features', items: [
+        { key: 'setupCheckPanel', kind: 'text', control: 'panel', panel: 'setup-check', label: 'Features' },
+      ] },
+      { id: 'setup-notices', half: true, label: 'Notifications', items: [
+        toggle('setupNotices', 'interface', 'setupNotices', 'Tell me about setup problems', true, {
+          keywords: ['notification', 'problem', 'setup'],
+          help: 'One notification when another shortcut takes a Pentad key, a program is missing, Pentad cannot save to its folder or the keyboard layout changes. Each problem is told once, and never during a game.' }),
+      ] },
+    ],
+  },
+  {
     id: 'about', group: 'system', icon: 'pentad/info-symbolic.svg', label: 'About',
     summary: 'This computer and this copy of Pentad',
     keywords: ['about', 'system', 'hostname', 'kernel', 'cpu', 'memory', 'version', 'uptime', 'welcome', 'tour', 'first start'],

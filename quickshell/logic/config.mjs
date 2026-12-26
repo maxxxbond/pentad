@@ -43,6 +43,7 @@ import { soundDefaults, validateSounds } from './sounds.mjs';
 import { changesDefaults, parseChanges } from './change-journal.mjs';
 import { casesDefaults, parseCases } from './assistant-cases.mjs';
 import { threadsDefaults, parseThreads } from './assistant-threads.mjs';
+import { validSeen } from './self-check.mjs';
 
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
@@ -83,7 +84,7 @@ export const defaults = {
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
     focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
     focusSummary: focusDefaults.focusSummary, dndMode: focusDefaults.dndMode,
-    batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask', resourceWarnings: true,
+    batteryWarnings: true, batteryScreenOff: 'same', sessionRestore: 'ask', resourceWarnings: true, setupNotices: true,
     focusLength: 25, screenTime: true,
     gameMode: gameDefaults.gameMode, gamePlaySpace: gameDefaults.gamePlaySpace,
     gameHoldNotifications: gameDefaults.gameHoldNotifications, gameKeepAwake: gameDefaults.gameKeepAwake,
@@ -283,6 +284,9 @@ export function parseDocument(name, text) {
       if (!dndModes.includes(value.dndMode)) throw new Error('Invalid Do not disturb mode');
       if (typeof value.batteryWarnings !== 'boolean') throw new Error('Invalid battery warnings toggle');
       if (typeof value.resourceWarnings !== 'boolean') throw new Error('Invalid resource warnings toggle');
+      if (typeof value.setupNotices !== 'boolean') throw new Error('Invalid setup notifications toggle');
+      // The problems the self-check already told about (logic/self-check.mjs); absent until the first one.
+      if (value.setupSeen !== undefined && !validSeen(value.setupSeen)) throw new Error('Invalid list of setup notices');
       if (!batteryScreenOffChoices.includes(value.batteryScreenOff)) throw new Error('Invalid battery screen-off delay');
       if (!sessionRestoreModes.includes(value.sessionRestore)) throw new Error('Invalid session restore mode');
       if (!FOCUS_CHOICES.includes(value.focusLength)) throw new Error('Invalid focus session length');

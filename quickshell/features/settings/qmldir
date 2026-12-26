@@ -52,6 +52,7 @@ SettingsGameApps 1.0 SettingsGameApps.qml
 SettingsGameLaunch 1.0 SettingsGameLaunch.qml
 SettingsGameStores 1.0 SettingsGameStores.qml
 SettingsRecommendedApps 1.0 SettingsRecommendedApps.qml
+SettingsSetupCheck 1.0 SettingsSetupCheck.qml
 SettingsGameArt 1.0 SettingsGameArt.qml
 SettingsGameProfiles 1.0 SettingsGameProfiles.qml
 SettingsDragMotion 1.0 SettingsDragMotion.qml
