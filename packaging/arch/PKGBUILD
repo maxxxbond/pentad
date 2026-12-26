@@ -36,6 +36,8 @@ optdepends=(
   'zram-generator: compressed memory (zram) settings'
   'noise-suppression-for-voice: noise suppression for the microphone'
   'swh-plugins: noise gate, compressor and limiter in sound filters'
+  'lsp-plugins-ladspa: automatic loudness and de-esser for the microphone'
+  'deepfilternet-ladspa: stronger noise suppression for the microphone'
   'pacman-contrib: update checks'
   'upower: battery status, warnings and charge limit'
   'power-profiles-daemon: power profiles'

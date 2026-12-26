@@ -232,6 +232,10 @@ QtObject {
         const node = findNode("output", id);
         return node ? String(node.name || "") : "";
     }
+    function inputName(id) {
+        const node = findNode("input", id);
+        return node ? String(node.name || "") : "";
+    }
     function requestId() { return `audio-${nextRequestId++}`; }
     function finishLater(id, result) {
         Qt.callLater(function() { root.commandFinished(id, result); });

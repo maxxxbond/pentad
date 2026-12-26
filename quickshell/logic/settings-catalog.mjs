@@ -333,8 +333,16 @@ export const pages = [
         { key: 'outputFiltersPanel', kind: 'text', control: 'panel', panel: 'sound-filters-output', label: 'Output filters',
           keywords: ['equalizer', 'eq', 'bass', 'treble', 'headphones', 'autoeq', 'correction', 'compressor', 'limiter', 'gain', 'filter', 'effect', 'ladspa', 'footsteps'] },
       ] },
-      { tab: 'microphone', id: 'microphone-filters', label: 'Microphone filters', summary: 'Every app hears you through these: calls, games, recordings', items: [
-        { key: 'microphoneFiltersPanel', kind: 'text', control: 'panel', panel: 'sound-filters-mic', label: 'Microphone filters',
+      { tab: 'microphone', id: 'voice', label: 'Your voice', summary: 'Every app hears you like this: calls, games, recordings', items: [
+        { key: 'voicePanel', kind: 'text', control: 'panel', panel: 'sound-voice', label: 'Tune to my voice',
+          keywords: ['voice', 'microphone', 'tune', 'set up', 'clean up', 'sample', 'record', 'before', 'after', 'obs', 'quiet', 'loud'] },
+      ] },
+      { tab: 'microphone', id: 'voice-tuning', label: 'Fine tuning', items: [
+        { key: 'voiceTuningPanel', kind: 'text', control: 'panel', panel: 'sound-voice-tuning', label: 'Fine tuning',
+          keywords: ['noise suppression', 'noise', 'clicks', 'keyboard', 'loudness', 'automatic gain', 'agc', 'tone', 'bright', 'warm', 'de-esser', 'sibilance', 'deepfilternet', 'rnnoise'] },
+      ] },
+      { tab: 'microphone', id: 'microphone-filters', label: 'All filters', summary: 'Each filter with its numbers and order', items: [
+        { key: 'microphoneFiltersPanel', kind: 'text', control: 'panel', panel: 'sound-filters-mic', label: 'All filters',
           keywords: ['noise suppression', 'noise', 'gate', 'compressor', 'limiter', 'gain', 'voice', 'obs', 'rnnoise', 'filter', 'echo', 'hear yourself', 'ladspa'] },
       ] },
       { tab: 'profiles', id: 'sound-profiles', label: 'Switch by itself', summary: 'When a game or a call starts, and back when it ends', items: [

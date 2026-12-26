@@ -339,6 +339,8 @@ SettingsRow {
                 : String(field.item.panel).indexOf("sound-filters-") === 0 ? soundFiltersComponent
                 : field.item.panel === "sound-profiles" ? soundProfilesComponent
                 : field.item.panel === "sound-quality" ? soundQualityComponent
+                : field.item.panel === "sound-voice" ? soundVoiceComponent
+                : field.item.panel === "sound-voice-tuning" ? voiceTuningComponent
                 : field.item.panel === "gamepad" ? gamepadComponent
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
@@ -456,6 +458,17 @@ SettingsRow {
             side: String(field.item.panel).slice("sound-filters-".length)
             headerSlot: field.headerSlot
         }
+    }
+    Component {
+        id: soundVoiceComponent
+        SettingsSoundVoice {
+            services: field.services
+            headerSlot: field.headerSlot
+        }
+    }
+    Component {
+        id: voiceTuningComponent
+        SettingsVoiceTuning { services: field.services }
     }
     Component {
         id: soundQualityComponent

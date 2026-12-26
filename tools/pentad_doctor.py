@@ -75,6 +75,8 @@ FEATURES = (
     Feature("Noise gate, compressor and limiter", (ladspa("sc4_1882", "swh-plugins"),
                                                    ladspa("sc4m_1916", "swh-plugins"),
                                                    ladspa("gate_1410", "swh-plugins"))),
+    Feature("Automatic loudness and de-esser", (ladspa("lsp-plugins-ladspa", "lsp-plugins-ladspa"),)),
+    Feature("DeepFilterNet noise suppression", (ladspa("libdeep_filter_ladspa", "deepfilternet-ladspa"),)),
     Feature("Network and VPN", (program("nmcli", "networkmanager"),)),
     Feature("Mobile modem", (program("mmcli", "modemmanager"),)),
     Feature("Bluetooth", (program("bluetoothctl", "bluez-utils"),)),

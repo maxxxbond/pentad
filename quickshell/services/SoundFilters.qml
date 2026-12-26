@@ -4,6 +4,7 @@ import QtQml
 import Quickshell.Io
 import "../logic/sound-filters.mjs" as Rules
 import "../logic/status-reads.mjs" as StatusReads
+import "../logic/voice.mjs" as Voice
 
 // Sound filters at runtime (logic/sound-filters.mjs): the `sound` config document, and one
 // `pipewire` process for every chain that is on and whose device is connected, started through
@@ -107,15 +108,19 @@ QtObject {
     }
     function release(id) {
         consumers = StatusReads.withoutConsumer(consumers, id);
-        if (!held)
+        if (!held) {
             listening = false;
+            forgetSample();
+        }
     }
     function probe(again) {
         if (preview || probing || (capabilities.known && !again))
             return;
         probing = true;
         request({
-            operation: "probe"
+            operation: "probe",
+            // A shell that ended while a page was open could not remove its sample.
+            first: !capabilities.known
         }, 15000, function (reply) {
             root.probing = false;
             root.capabilities = Rules.parseProbe(reply);
@@ -246,7 +251,7 @@ QtObject {
 
     function reconcile() {
         const runs = !preview && !safeMode && audioReady && capabilities.known;
-        const wantedChains = runs ? Rules.runningChains(playing, outputs, capabilities) : [];
+        const wantedChains = runs ? Rules.runningChains(playing, outputs, capabilities, sampling) : [];
         const next = Object.assign({}, running);
         const keep = {};
         for (let i = 0; i < wantedChains.length; i++) {
@@ -315,6 +320,8 @@ QtObject {
         item.started = true;
         running = Object.assign({}, running);
         applyControls(id, item);
+        if (id === Rules.SAMPLE_CHAIN)
+            startPlayer(true);
     }
     function ended(id, process, reason) {
         const item = running[id];
@@ -323,6 +330,11 @@ QtObject {
         const next = Object.assign({}, running);
         delete next[id];
         running = next;
+        if (id === Rules.SAMPLE_CHAIN) {
+            stopSample();
+            sampleError = "io";
+            return;
+        }
         const count = item.started && process.age() > Rules.STABLE_MS ? 1 : ((failures[id] && failures[id].count) || 0) + 1;
         failures = Object.assign({}, failures, {
             [id]: {
@@ -424,6 +436,157 @@ QtObject {
                     root.tuned(process.chainId, process)
             }
         }
+    }
+
+    // ---- a sample of the voice ----
+
+    // The microphone is recorded once, first the quiet room and then speech, measured, and its filters
+    // are set to fit (logic/voice.mjs). The recording stays in memory while a page holds the service, so
+    // it can be played as it was and through the filters as they are now.
+    // "" | "record": the microphone's filters wait | "filtered": the sample plays through its own chain.
+    property string sampling: ""
+    onSamplingChanged: soon.restart()
+    readonly property bool canSample: writable && !preview && capabilities.sample && audioReady
+    // "" | "quiet" | "speech" | "measuring": what the person should do now, and the seconds left of it.
+    property string phase: ""
+    property int secondsLeft: 0
+    property bool sampleReady: false
+    property string sampleError: ""
+    readonly property bool samplePlaying: player.running || sampling === "filtered"
+
+    function recordSample() {
+        if (!canSample || phase !== "")
+            return;
+        stopSample();
+        listening = false;
+        sampleReady = false;
+        sampleError = "";
+        phase = "quiet";
+        secondsLeft = Voice.QUIET_SECONDS;
+        sampling = "record";
+        quietStart.restart();
+    }
+    // The filters need a moment to leave the microphone.
+    property Timer quietStart: Timer {
+        interval: 500
+        onTriggered: root.recorder.running = true
+    }
+    property Timer clock: Timer {
+        property double since: 0
+        interval: 100
+        repeat: true
+        onTriggered: {
+            const passed = (Date.now() - since) / 1000, total = Voice.QUIET_SECONDS + Voice.SPEECH_SECONDS;
+            root.phase = passed < Voice.QUIET_SECONDS ? "quiet" : passed < total ? "speech" : "measuring";
+            root.secondsLeft = Math.max(0, Math.ceil((passed < Voice.QUIET_SECONDS ? Voice.QUIET_SECONDS : total) - passed));
+        }
+    }
+    property Process recorder: Process {
+        property var reply: null
+        command: ["python3", "-I", root.helperPath]
+        stdinEnabled: true
+        onStarted: {
+            reply = null;
+            root.clock.since = Date.now();
+            root.clock.start();
+            write(JSON.stringify({
+                operation: "sample",
+                quiet: Voice.QUIET_SECONDS,
+                speech: Voice.SPEECH_SECONDS
+            }) + "\n");
+            stdinEnabled = false;
+        }
+        stdout: SplitParser {
+            onRead: function (line) {
+                try {
+                    root.recorder.reply = JSON.parse(line);
+                } catch (error) {}
+            }
+        }
+        stderr: SplitParser {}
+        onRunningChanged: {
+            if (running)
+                return;
+            stdinEnabled = true;
+            root.recorded(reply);
+        }
+    }
+    function recorded(reply) {
+        clock.stop();
+        // A stopped recording has nothing to say.
+        if (phase === "")
+            return;
+        phase = "";
+        sampling = "";
+        sampleReady = !!reply && reply.ok === true;
+        if (sampleReady)
+            setChain(Rules.MIC_CHAIN, Voice.tunedChain(chain(Rules.MIC_CHAIN), reply, capabilities));
+        else
+            sampleError = (reply && reply.reason) || "io";
+    }
+    function cancelSample() {
+        phase = "";
+        quietStart.stop();
+        recorder.running = false;
+        if (sampling === "record")
+            sampling = "";
+    }
+
+    function playSample(filtered) {
+        if (!sampleReady || phase !== "")
+            return;
+        stopSample();
+        sampleError = "";
+        const through = filtered && !!Rules.buildGraph(Object.assign({}, chain(Rules.MIC_CHAIN), {
+            on: true
+        }), 1, capabilities);
+        if (through)
+            sampling = "filtered";
+        else
+            startPlayer(false);
+    }
+    // Through the filters it starts once their chain is up (settled()).
+    function startPlayer(filtered) {
+        if (filtered && sampling !== "filtered")
+            return;
+        player.filtered = filtered;
+        player.running = true;
+    }
+    function stopSample() {
+        player.running = false;
+        if (sampling === "filtered")
+            sampling = "";
+    }
+    property Process player: Process {
+        property bool filtered: false
+        command: ["python3", "-I", root.helperPath]
+        stdinEnabled: true
+        onStarted: {
+            write(JSON.stringify({
+                operation: "play",
+                filters: filtered
+            }) + "\n");
+            stdinEnabled = false;
+        }
+        stdout: SplitParser {}
+        stderr: SplitParser {}
+        onRunningChanged: {
+            if (running)
+                return;
+            stdinEnabled = true;
+            if (root.sampling === "filtered")
+                root.sampling = "";
+        }
+    }
+    function forgetSample() {
+        cancelSample();
+        stopSample();
+        if (sampleReady)
+            request({
+                operation: "forget"
+            }, 5000, function () {});
+        sampleReady = false;
+        sampleError = "";
     }
 
     // ---- hearing yourself ----

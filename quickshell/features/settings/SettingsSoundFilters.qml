@@ -44,7 +44,11 @@ Item {
     property bool choosingEffect: false
     property string effectQuery: ""
     objectName: "settings-panel-sound-filters-" + side
-    implicitHeight: cards.implicitHeight
+    // The microphone's list is for people who want every number: plain sliders stand above it
+    // (SettingsVoiceTuning.qml), so it opens on request.
+    property bool unfolded: !mic || !headerSlot
+    // Folded, a little height keeps the section's card under its heading.
+    implicitHeight: unfolded ? cards.implicitHeight : Metrics.space2
 
     function t(source, args) {
         return services.text(source, args);
@@ -78,9 +82,20 @@ Item {
     Component.onDestruction: if (held)
         held.release("settings-" + side)
 
+    PentadButton {
+        objectName: "settings-filters-unfold"
+        visible: root.mic && !!root.headerSlot
+        parent: root.headerSlot ? root.headerSlot : root
+        controlHeight: Metrics.controlSmall
+        restFill: Theme.tokens.surfaceOverlay
+        text: root.unfolded ? root.t("Hide") : root.t("Show")
+        accessibleName: root.unfolded ? root.t("Hide all filters") : root.t("Show all filters")
+        onClicked: root.unfolded = !root.unfolded
+    }
     Column {
         id: cards
         width: root.width
+        visible: root.unfolded
 
         Column {
             id: head
@@ -117,9 +132,10 @@ Item {
             }
             PentadToggle {
                 objectName: "settings-filters-switch"
+                visible: !root.mic
                 parent: root.headerSlot ? root.headerSlot : switchFallback
                 implicitHeight: Metrics.controlSmall
-                accessibleName: root.mic ? root.t("Microphone filters") : root.t("Output filters")
+                accessibleName: root.t("Output filters")
                 checked: root.chain.on
                 requestedEnabled: root.editable && !root.empty
                 onToggled: {
@@ -133,7 +149,7 @@ Item {
             }
             // Outside a section (no heading to hold it) the switch keeps a row of its own.
             SettingsRow {
-                visible: !root.headerSlot
+                visible: !root.headerSlot && !root.mic
                 width: head.width
                 label: root.t("Filters")
                 Row {
@@ -141,7 +157,7 @@ Item {
                 }
             }
             SettingsRow {
-                visible: root.failure !== ""
+                visible: root.failure !== "" && !root.mic
                 width: head.width
                 label: root.t(Rules.errorText(root.failure))
                 PentadButton {
@@ -158,20 +174,9 @@ Item {
                 label: root.t("A sound profile plays its own equalizer here now. Yours returns when it ends.")
             }
             SettingsRow {
-                visible: !!root.filters && root.filters.saveError !== ""
+                visible: !!root.filters && root.filters.saveError !== "" && !root.mic
                 width: head.width
                 label: root.t("Could not save the filters.")
-            }
-            SettingsRow {
-                visible: root.mic && !!root.filters && !root.filters.preview && root.filters.statusOf(Rules.MIC_CHAIN) === "on"
-                width: head.width
-                label: root.t("What apps hear")
-                controlWidth: Metrics.settingsFieldWidth
-                SoundLevel {
-                    objectName: "settings-filters-level"
-                    width: parent ? parent.width : implicitWidth
-                    nodeName: Rules.nodeName(Rules.MIC_CHAIN)
-                }
             }
             SettingsRow {
                 visible: root.mic && !!root.filters && root.filters.canListen
@@ -190,22 +195,6 @@ Item {
                             return !!root.filters && root.filters.listening;
                         });
                     }
-                }
-            }
-            SettingsRow {
-                visible: root.mic && root.empty
-                width: head.width
-                label: root.t("Clean up my voice")
-                helpText: root.t("Removes noise, evens out loud and quiet words and makes speech clearer. You can change every step afterwards.")
-                infoAccessibleName: root.t("About this setting")
-                PentadButton {
-                    objectName: "settings-filters-voice"
-                    controlHeight: Metrics.controlSmall
-                    variant: "primary"
-                    text: root.t("Set up")
-                    accessibleName: root.t("Clean up my voice")
-                    requestedEnabled: root.editable && !!root.capabilities && root.capabilities.known
-                    onClicked: root.apply(Rules.voiceChain(root.capabilities))
                 }
             }
         }

@@ -5,7 +5,8 @@ import { parseDocument } from '../../quickshell/logic/config.mjs';
 import { profileDefaults } from '../../quickshell/logic/sound-profiles.mjs';
 import { qualityDefaults } from '../../quickshell/logic/signal-path.mjs';
 
-const all = F.parseProbe({ ok: true, pipewire: true, version: [1, 4], live: true, libraries: { rnnoise: true, sc4: true, sc4m: true, gate: true } });
+const all = F.parseProbe({ ok: true, pipewire: true, version: [1, 4], live: true, sample: true,
+  libraries: { rnnoise: true, sc4: true, sc4m: true, gate: true, deepfilter: true, lsp: true } });
 const bare = F.parseProbe({ ok: true, pipewire: true, version: [1, 4], live: true, libraries: {} });
 const empty = { on: false, modules: [] };
 const build = (...modules) => modules.reduce((chain, [type, extra]) => F.addModule(chain, type, extra), empty);
@@ -65,13 +66,30 @@ test('a device keeps its own chain and its name', () => {
 
 test('filters without their package are left out and named once per package', () => {
   assert.deepEqual(F.missingPackages('mic', bare), [
-    { name: 'noise-suppression-for-voice', types: ['noise'] }, { name: 'swh-plugins', types: ['gate', 'compressor', 'limiter'] }]);
+    { name: 'noise-suppression-for-voice', types: ['noise'] }, { name: 'deepfilternet-ladspa', types: ['deep'] },
+    { name: 'swh-plugins', types: ['gate', 'compressor', 'limiter'] }, { name: 'lsp-plugins-ladspa', types: ['autogain', 'deesser'] }]);
   assert.deepEqual(F.missingPackages('mic', all), []);
   assert.deepEqual(F.missingPackages('mic', F.parseProbe(null)), [], 'nothing is claimed before the look');
-  assert.deepEqual(F.voiceChain(bare).modules.map(item => item.type), ['eq']);
-  assert.deepEqual(F.voiceChain(all).modules.map(item => item.type), ['noise', 'eq', 'compressor', 'limiter']);
   const doc = F.withChain(F.parseSound({}), 'mic', build(['gate'], ['gain']));
   assert.deepEqual(F.runningChains(doc, [], bare)[0].graph.nodes.map(node => node.label), ['linear']);
+});
+
+test('the recorded sample plays through a chain of its own', () => {
+  const doc = F.withChain(F.parseSound({}), 'mic', build(['deep'], ['autogain'], ['deesser'], ['gain']));
+  assert.deepEqual(F.runningChains(doc, [], all).map(item => item.id), ['mic']);
+  assert.deepEqual(F.runningChains(doc, [], all, 'record'), [], 'a recording hears the bare microphone');
+  assert.deepEqual(F.runningChains(doc, [], all, 'filtered').map(item => item.id), ['sample', 'mic']);
+  const off = F.withChain(doc, 'mic', Object.assign({}, doc.mic, { on: false }));
+  const [chain, ...others] = F.runningChains(off, [], all, 'filtered');
+  assert.equal(chain.id, 'sample', 'it can be heard before the filters are switched on');
+  assert.equal(others.length, 0);
+  const args = F.chainConfig(chain.target, chain.graph, 'x')['context.modules'].at(-1).args;
+  assert.equal(args['capture.props']['media.class'], 'Audio/Sink');
+  assert.equal(args['capture.props']['filter.smart'], undefined, 'apps never play into it');
+  assert.equal(args['audio.channels'], 1);
+  assert.equal(args['audio.rate'], 48000, 'DeepFilterNet works at one rate');
+  assert.ok(F.isFilterNode(F.nodeName(F.SAMPLE_CHAIN)));
+  assert.deepEqual(chain.graph.nodes.map(node => node.label.split('/').at(-1)), ['deep_filter_mono', 'autogain_mono', 'deesser_mono', 'linear']);
 });
 
 test('the graph runs mono filters once per channel and stereo ones once', () => {

@@ -1,7 +1,9 @@
 import importlib.util
 import json
+import math
 import os
 import pathlib
+import random
 import subprocess
 import sys
 import tempfile
@@ -42,7 +44,62 @@ class SoundHelperTest(unittest.TestCase):
         (self.root / 'ladspa' / 'sc4_1882.so').write_text('')
         reply = ask({'operation': 'probe'}, **self.env())
         self.assertEqual((reply['ok'], reply['pipewire'], reply['version']), (True, True, [1, 4]))
-        self.assertEqual(reply['libraries'], {'rnnoise': False, 'sc4': True, 'sc4m': False, 'gate': False})
+        self.assertEqual(reply['libraries'], {'rnnoise': False, 'sc4': True, 'sc4m': False, 'gate': False,
+                                              'deepfilter': False, 'lsp': False})
+        self.assertIn('sample', reply)
+
+    def voice(self, loud=0.1, room=0.0005, bright=0.02, quiet=3, speech=8):
+        """A room, then words of 0.6 s with short pauses."""
+        rate, noise = sound.SAMPLE_RATE_HZ, random.Random(1)
+        samples = []
+        for at in range(int((quiet + speech) * rate)):
+            seconds = at / rate - quiet
+            talks = seconds > 0 and seconds % 0.8 < 0.6
+            samples.append(noise.uniform(-room, room) + (loud * math.sin(2 * math.pi * 200 * seconds)
+                                                         + bright * math.sin(2 * math.pi * 5000 * seconds) if talks else 0))
+        return samples
+
+    def test_measuring_tells_the_voice_from_the_room(self):
+        usual, quiet = sound.measure(self.voice(), 3), sound.measure(self.voice(loud=0.01, bright=0.0001), 3)
+        self.assertTrue(usual['ok'])
+        self.assertAlmostEqual(usual['speech'], -23, delta=1.5)
+        self.assertAlmostEqual(usual['noise'], -71, delta=2)
+        self.assertAlmostEqual(usual['speech'] - quiet['speech'], 20, delta=1.5)
+        self.assertGreater(usual['bright'], quiet['bright'] + 15)
+        self.assertLess(usual['soft'], usual['speech'] + 0.1)
+        self.assertEqual(sound.measure(self.voice(loud=0, bright=0), 3)['reason'], 'silent')
+        self.assertEqual(sound.measure([0.0] * 1000, 3)['reason'], 'short')
+
+    def test_a_sample_is_recorded_measured_played_and_removed(self):
+        recording, path = self.root / 'recording.wav', self.root / 'pentad' / 'sound' / 'sample.wav'
+        sound.write_wav(str(recording), self.voice(quiet=1, speech=3))
+        # The recorder writes to its last argument until it is interrupted.
+        self.program('pw-record', f'for last; do :; done\ncp {recording} "$last"\ntrap "exit 0" INT\nwhile :; do sleep 0.05; done\n')
+        self.program('pw-play', f'echo "$@" > {self.root}/args\n')
+        reply = ask({'operation': 'sample', 'quiet': 1, 'speech': 2}, **self.env())
+        self.assertTrue(reply['ok'], reply)
+        self.assertAlmostEqual(len(sound.read_wav(str(path))) / sound.SAMPLE_RATE_HZ, 3 + sound.LEAD_IN, delta=0.01)
+        self.assertIsNone(ask({'operation': 'play', 'filters': True}, **self.env()))
+        self.assertIn(f'--target {sound.SAMPLE_NODE} {path}', (self.root / 'args').read_text())
+        self.assertIsNone(ask({'operation': 'play', 'filters': False}, **self.env()))
+        self.assertNotIn('--target', (self.root / 'args').read_text())
+        self.assertEqual(ask({'operation': 'forget'}, **self.env()), {'ok': True})
+        self.assertFalse(path.exists())
+        path.write_bytes(b'left by an earlier shell')
+        ask({'operation': 'probe'}, **self.env())
+        self.assertTrue(path.exists())
+        ask({'operation': 'probe', 'first': True}, **self.env())
+        self.assertFalse(path.exists())
+        self.assertEqual(ask({'operation': 'play', 'filters': False}, **self.env())['reason'], 'missing')
+
+    def test_a_sample_without_a_voice_is_not_kept(self):
+        recording = self.root / 'recording.wav'
+        sound.write_wav(str(recording), self.voice(loud=0, bright=0, quiet=1, speech=3))
+        self.program('pw-record', f'for last; do :; done\ncp {recording} "$last"\ntrap "exit 0" INT\nwhile :; do sleep 0.05; done\n')
+        self.assertEqual(ask({'operation': 'sample', 'quiet': 1, 'speech': 2}, **self.env()), {'ok': False, 'reason': 'silent'})
+        self.program('pw-record', 'exit 1\n')
+        self.assertEqual(ask({'operation': 'sample', 'quiet': 1, 'speech': 2}, **self.env())['reason'], 'io')
+        self.assertFalse((self.root / 'pentad' / 'sound' / 'sample.wav').exists())
 
     def test_headphones_are_found_the_way_people_type_them(self):
         for query, name in (('wh1000xm4', 'WH-1000XM4'), ('hd 600', 'HD 600'), ('sony xm5', 'XM5')):

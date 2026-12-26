@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Sound filters and the equalizer: everything around PipeWire that the shell cannot do itself.
 
-  probe       {"operation": "probe"}
+  probe       {"operation": "probe", "first": true}
   headphones  {"operation": "headphones", "query": "hd 600", "limit": 20}
   plugins     {"operation": "plugins"}
   run         {"operation": "run", "name": "mic", "config": {...}}
   listen      {"operation": "listen"}
+  sample      {"operation": "sample", "quiet": 3, "speech": 8}
+  play        {"operation": "play", "filters": true}
+  forget      {"operation": "forget"}
   path        {"operation": "path"}
   follow      {"operation": "follow", "on": true, "before": [48000]}
 
-One JSON request line on stdin. Every operation but `run` and
-`listen` prints one JSON reply line.
+One JSON request line on stdin. Every operation but `run`, `listen` and `play` prints one JSON
+reply line.
 
 `probe` reports whether PipeWire can run filters here and which LADSPA plugins the built-in modules
-use are installed. `headphones` searches the bundled AutoEq presets. `plugins` lists the installed
+use are installed; the `first` one also removes a sample an earlier shell left.
+`headphones` searches the bundled AutoEq presets. `plugins` lists the installed
 LADSPA effects a chain can hold, with their controls; each library is opened in a child process, so
 a broken one cannot take the reply down.
 
@@ -23,12 +27,18 @@ The kernel stops it too when the shell dies, and sound then goes straight to the
 Nothing under ~/.config/pipewire is read or written. `listen` becomes `pw-loopback` in the same way: it
 plays the default microphone, filters included, on the default output.
 
+`sample` records the microphone, first the quiet room and then speech, and measures both. The recording
+stays in the runtime directory, which is memory, until `forget` removes it. `play` becomes `pw-play` with
+it: as it was recorded, or into the sample chain the shell runs for the comparison.
+
 `path` reads what plays now, in which format, and what reaches the device. `follow` lets PipeWire run
 at the sample rate of what plays, through its settings metadata, or puts the rates in `before` back.
 """
 
 from __future__ import annotations
 
+import array
+import cmath
 import ctypes
 import json
 import math
@@ -38,10 +48,13 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
+import wave
 
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}$')
 # The LADSPA libraries the built-in modules use.
-LIBRARIES = {'rnnoise': 'librnnoise_ladspa', 'sc4': 'sc4_1882', 'sc4m': 'sc4m_1916', 'gate': 'gate_1410'}
+LIBRARIES = {'rnnoise': 'librnnoise_ladspa', 'sc4': 'sc4_1882', 'sc4m': 'sc4m_1916', 'gate': 'gate_1410',
+             'deepfilter': 'libdeep_filter_ladspa', 'lsp': 'lsp-plugins-ladspa'}
 PRESETS = ('assets', 'sound', 'headphones.tsv')
 MAX_CONFIG = 256 * 1024
 MAX_CONTROLS = 24
@@ -49,6 +62,14 @@ SCAN_TIMEOUT = 5
 
 # The sample rates music comes in.
 RATES = (44100, 48000, 88200, 96000, 176400, 192000)
+
+SAMPLE_RATE_HZ = 48000
+SAMPLE_FILE = 'sample.wav'
+SAMPLE_NODE = 'pentad.fx.sample'
+# How much of the quiet room stays before the voice when the sample is played, in seconds.
+LEAD_IN = 0.7
+# Samples per measured frame (21 ms).
+FRAME = 1024
 
 # ladspa.h
 PORT_INPUT, PORT_OUTPUT, PORT_CONTROL, PORT_AUDIO = 1, 2, 4, 8
@@ -104,6 +125,7 @@ def probe():
     version = pipewire_version()
     return {'ok': True, 'pipewire': version is not None, 'version': version or [0, 0],
             'live': shutil.which('pw-cli') is not None, 'listen': shutil.which('pw-loopback') is not None,
+            'sample': shutil.which('pw-record') is not None and shutil.which('pw-play') is not None,
             'pacman': shutil.which('pacman') is not None,
             'libraries': {key: find_library(name, dirs) for key, name in LIBRARIES.items()}}
 
@@ -322,6 +344,167 @@ def run(request):
     os.execve(program, [program, '-c', path], environ)
 
 
+def read_wav(path):
+    """The samples of a 16-bit mono WAV file from -1 to 1, also when its writer never finished the header."""
+    with open(path, 'rb') as source:
+        data = source.read()
+    at = data.find(b'data')
+    if data[:4] != b'RIFF' or at < 0:
+        return []
+    body = data[at + 8:]
+    samples = array.array('h')
+    samples.frombytes(body[:len(body) // 2 * 2])
+    if sys.byteorder == 'big':
+        samples.byteswap()
+    return [value / 32768 for value in samples]
+
+
+def write_wav(path, samples):
+    body = array.array('h', (int(max(-1, min(1, value)) * 32767) for value in samples))
+    if sys.byteorder == 'big':
+        body.byteswap()
+    with wave.open(path, 'wb') as target:
+        target.setnchannels(1)
+        target.setsampwidth(2)
+        target.setframerate(SAMPLE_RATE_HZ)
+        target.writeframes(body.tobytes())
+
+
+def spectrum(frame):
+    """The power per frequency bin of one frame whose length is a power of two."""
+    count = len(frame)
+    values = [0j] * count
+    bits = count.bit_length() - 1
+    for index, value in enumerate(frame):
+        values[int(format(index, f'0{bits}b')[::-1], 2)] = complex(value)
+    size = 2
+    while size <= count:
+        half = size // 2
+        turns = [cmath.exp(-2j * math.pi * step / size) for step in range(half)]
+        for start in range(0, count, size):
+            for step in range(half):
+                odd = values[start + step + half] * turns[step]
+                even = values[start + step]
+                values[start + step] = even + odd
+                values[start + step + half] = even - odd
+        size *= 2
+    return [abs(value) ** 2 for value in values[:count // 2]]
+
+
+def loudness(power):
+    return round(10 * math.log10(max(power, 1e-10)), 1)
+
+
+def share(values, part):
+    return sorted(values)[min(len(values) - 1, int(len(values) * part))] if values else 0.0
+
+
+def measure(samples, quiet):
+    """What the microphone picks up, in dB of full scale: `noise` in the quiet part, `speech` while the
+    person talks, `soft` for their quietest words, `peak`, and how strong the `bright` (3 to 8 kHz) and
+    `sharp` (5 to 11 kHz, at its strongest) parts of the voice are against the whole voice."""
+    split = int(quiet * SAMPLE_RATE_HZ)
+    # The first moments hold the click of the button and the device waking up.
+    room, voice = samples[SAMPLE_RATE_HZ // 2:split], samples[split:]
+
+    def frames(part):
+        return [part[at:at + FRAME] for at in range(0, len(part) - FRAME + 1, FRAME)]
+
+    def power(frame):
+        middle = sum(frame) / FRAME
+        return sum((value - middle) ** 2 for value in frame) / FRAME
+
+    still = [power(frame) for frame in frames(room)]
+    spoken = [(power(frame), frame) for frame in frames(voice)]
+    if len(still) < 10 or len(spoken) < 50:
+        return {'ok': False, 'reason': 'short'}
+    # A cough or a bump in the quiet part does not count as the room's noise.
+    noise = share(still, 0.7)
+    top = share([item[0] for item in spoken], 0.95)
+    # Words are louder than the room and not far below the loudest ones.
+    words = [item for item in spoken if item[0] > max(noise * 4, top / 1000)]
+    if len(words) < 25:
+        return {'ok': False, 'reason': 'silent'}
+    window = [0.5 - 0.5 * math.cos(2 * math.pi * index / FRAME) for index in range(FRAME)]
+    step = SAMPLE_RATE_HZ / FRAME
+    total = bright = 0.0
+    sharp = []
+    for _, frame in words[::max(1, len(words) // 150)]:
+        bins = spectrum([value * factor for value, factor in zip(frame, window)])
+        whole = sum(bins[int(100 / step):])
+        total += whole
+        bright += sum(bins[int(3000 / step):int(8000 / step)])
+        sharp.append(sum(bins[int(5000 / step):int(11000 / step)]))
+    average = total / len(sharp)
+    if average <= 0:
+        return {'ok': False, 'reason': 'silent'}
+    levels = [item[0] for item in words]
+    return {'ok': True, 'noise': loudness(noise), 'speech': loudness(sum(levels) / len(levels)), 'soft': loudness(share(levels, 0.1)),
+            'peak': round(20 * math.log10(max(1e-5, max(map(abs, voice)))), 1),
+            'bright': loudness(bright / total), 'sharp': loudness(share(sharp, 0.95) / average)}
+
+
+def sample(quiet, speech):
+    program, folder = shutil.which('pw-record'), runtime_dir()
+    if not program or not folder:
+        return {'ok': False, 'reason': 'missing-pipewire'}
+    if not end_with_shell():
+        return {'ok': False, 'reason': 'stopped'}
+    path = os.path.join(folder, SAMPLE_FILE)
+    forget()
+    recorder = subprocess.Popen([program, '--rate', str(SAMPLE_RATE_HZ), '--channels', '1', '--format', 's16',
+                                 '-P', '{"node.name":"pentad.fx.recorder"}', path],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def stop(*_):
+        recorder.kill()
+        forget()
+        os._exit(1)
+
+    # Stopped by the shell: the recording ends too and nothing of it stays.
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    deadline = time.monotonic() + quiet + speech
+    while time.monotonic() < deadline and recorder.poll() is None:
+        time.sleep(0.05)
+    if recorder.poll() is not None:
+        forget()
+        return {'ok': False, 'reason': 'io'}
+    recorder.send_signal(signal.SIGINT)
+    try:
+        recorder.wait(3)
+    except subprocess.TimeoutExpired:
+        recorder.kill()
+        recorder.wait()
+    samples = read_wav(path)
+    reply = measure(samples, quiet)
+    if reply['ok']:
+        write_wav(path, samples[int(max(0, quiet - LEAD_IN) * SAMPLE_RATE_HZ):])
+    else:
+        forget()
+    return reply
+
+
+def play(filters):
+    program, folder = shutil.which('pw-play'), runtime_dir()
+    path = os.path.join(folder, SAMPLE_FILE) if folder else ''
+    if not program or not path or not os.path.isfile(path):
+        return {'ok': False, 'reason': 'missing'}
+    if not end_with_shell():
+        return {'ok': False, 'reason': 'stopped'}
+    os.execv(program, [program, '-P', '{"node.name":"pentad.fx.player"}'] + (['--target', SAMPLE_NODE] if filters else []) + [path])
+
+
+def forget():
+    folder = runtime_dir()
+    if folder:
+        try:
+            os.unlink(os.path.join(folder, SAMPLE_FILE))
+        except FileNotFoundError:
+            pass
+    return {'ok': True}
+
+
 def dump():
     """PipeWire's objects from one pw-dump, or None when it does not answer."""
     program = shutil.which('pw-dump')
@@ -435,6 +618,8 @@ def main():
         request = json.loads(sys.stdin.readline())
         operation = request['operation']
         if operation == 'probe':
+            if request.get('first') is True:
+                forget()
             reply = probe()
         elif operation == 'headphones':
             reply = headphones(str(request.get('query', ''))[:200], int(request.get('limit', 20)))
@@ -444,6 +629,12 @@ def main():
             reply = run(request)
         elif operation == 'listen':
             reply = listen()
+        elif operation == 'sample':
+            reply = sample(max(1.0, min(10.0, float(request['quiet']))), max(2.0, min(30.0, float(request['speech']))))
+        elif operation == 'play':
+            reply = play(request.get('filters') is True)
+        elif operation == 'forget':
+            reply = forget()
         elif operation == 'path':
             reply = sound_path()
         elif operation == 'follow':

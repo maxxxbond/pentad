@@ -8,6 +8,8 @@ import { parseQuality, qualityDefaults } from './signal-path.mjs';
 
 export const NODE_PREFIX = 'pentad.fx.';
 export const MIC_CHAIN = 'mic';
+// The microphone's filters once more, for playing a recorded sample through them.
+export const SAMPLE_CHAIN = 'sample';
 export const MAX_MODULES = 12;
 const MAX_OUTPUTS = 64;
 // A chain counts as up after START_MS; one that keeps stopping is given up after MAX_RESTARTS, and
@@ -29,11 +31,21 @@ export const moduleTypes = Object.freeze({
   noise: { label: 'Noise suppression', icon: 'tools/filter-list', sides: ['mic'], needs: 'rnnoise',
     help: 'Removes fans, keyboards and street noise and keeps your voice.',
     params: [param('strictness', 'Voice detection', '%', 0, 95, 5, 50), milliseconds('hold', 'Keep open after speech', 0, 1000, 50, 200)] },
+  deep: { label: 'DeepFilterNet', icon: 'tools/filter-list', sides: ['mic'], needs: 'deepfilter', once: true,
+    help: 'A neural network that removes noise and keeps the voice cleaner. It takes much more processor time.',
+    params: [param('limit', 'Strength', '%', 5, 100, 5, 60)] },
   gate: { label: 'Noise gate', icon: 'tools/input', sides: ['mic', 'output'], needs: 'dynamics',
     help: 'Silence until you are loud enough, so quiet sounds between words disappear.',
     params: [decibels('open', 'Opens at', -60, 0, -36),
       milliseconds('attack', 'Attack', 1, 100, 1, 10), milliseconds('hold', 'Hold', 10, 1000, 10, 200),
       milliseconds('release', 'Release', 10, 1000, 10, 150)] },
+  autogain: { label: 'Automatic loudness', icon: 'volume-up', sides: ['mic'], needs: 'studio', once: true,
+    help: 'Raises a quiet voice and lowers a loud one until it is as loud as you set.',
+    params: [param('target', 'Loudness', 'LUFS', -36, -10, 1, -20), decibels('boost', 'Raise by at most', 0, 40, 18),
+      param('floor', 'Leave alone below', 'LUFS', -72, -36, 1, -55)] },
+  deesser: { label: 'De-esser', icon: 'media/graphic-eq', sides: ['mic'], needs: 'studio', once: true,
+    help: 'Softens sharp “s” and “sh” sounds and leaves the rest of the voice alone.',
+    params: [decibels('threshold', 'Starts at', -50, -10, -29), param('ratio', 'Ratio', ':1', 1, 20, 1, 6)] },
   compressor: { label: 'Compressor', icon: 'tools/compress', sides: ['mic', 'output'], needs: 'dynamics',
     help: 'Evens out loud and quiet parts.',
     params: [decibels('threshold', 'Starts at', -30, 0, -18), param('ratio', 'Ratio', ':1', 1, 20, 1, 4),
@@ -52,11 +64,11 @@ export const moduleTypes = Object.freeze({
     help: 'Any LADSPA effect installed on this computer.', params: [] },
 });
 // `icon` is a path under assets/icons/material, without `-symbolic.svg`.
-export const moduleOrder = Object.freeze(['noise', 'gate', 'eq', 'headphones', 'compressor', 'limiter', 'gain', 'plugin']);
+export const moduleOrder = Object.freeze(['noise', 'deep', 'gate', 'eq', 'headphones', 'autogain', 'compressor', 'deesser', 'limiter', 'gain', 'plugin']);
 
 export const modulesFor = side => moduleOrder.filter(type => moduleTypes[type].sides.includes(side));
 
-export const packages = Object.freeze({ rnnoise: 'noise-suppression-for-voice', dynamics: 'swh-plugins' });
+export const packages = Object.freeze({ rnnoise: 'noise-suppression-for-voice', dynamics: 'swh-plugins', deepfilter: 'deepfilternet-ladspa', studio: 'lsp-plugins-ladspa' });
 
 // Ten gains in dB, one per EQ_FREQUENCIES.
 export const eqPresets = Object.freeze([
@@ -258,15 +270,6 @@ export function moveModule(chain, id, index) {
   modules.splice(clamp(index, 0, modules.length), 0, module);
   return Object.assign({}, chain, { modules });
 }
-// The one-click start for a microphone, in the order a sound engineer would use.
-export function voiceChain(capabilities) {
-  let chain = { on: true, modules: [] };
-  for (const type of ['noise', 'eq', 'compressor', 'limiter']) {
-    if (missing(type, capabilities)) continue;
-    chain = addModule(chain, type, type === 'eq' ? { gains: eqPresets.find(preset => preset.id === 'voice').gains.slice() } : {});
-  }
-  return chain;
-}
 export function eqPresetOf(gains) {
   const match = eqPresets.find(preset => preset.gains.every((gain, index) => Math.abs(gain - gains[index]) < 0.01));
   return match ? match.id : '';
@@ -275,13 +278,15 @@ export function eqPresetOf(gains) {
 // ---- What this computer can run ----
 
 export function parseProbe(reply) {
-  if (!object(reply) || reply.ok !== true) return { known: false, pipewire: false, version: [0, 0], live: false, listen: false, pacman: false, rnnoise: false, dynamics: false };
+  if (!object(reply) || reply.ok !== true) return { known: false, pipewire: false, version: [0, 0], live: false, listen: false, sample: false, pacman: false,
+    rnnoise: false, dynamics: false, deepfilter: false, studio: false };
   const libraries = object(reply.libraries) ? reply.libraries : {};
   const version = Array.isArray(reply.version) && reply.version.every(Number.isInteger) ? reply.version.slice(0, 2) : [0, 0];
-  return { known: true, pipewire: reply.pipewire === true, version, live: reply.live === true, listen: reply.listen === true, pacman: reply.pacman === true,
-    rnnoise: libraries.rnnoise === true, dynamics: libraries.sc4 === true && libraries.sc4m === true && libraries.gate === true };
+  return { known: true, pipewire: reply.pipewire === true, version, live: reply.live === true, listen: reply.listen === true, sample: reply.sample === true, pacman: reply.pacman === true,
+    rnnoise: libraries.rnnoise === true, dynamics: libraries.sc4 === true && libraries.sc4m === true && libraries.gate === true,
+    deepfilter: libraries.deepfilter === true, studio: libraries.lsp === true };
 }
-export const sampleCapabilities = Object.freeze({ known: true, pipewire: true, version: [1, 6], live: true, listen: true, pacman: true, rnnoise: true, dynamics: true });
+export const sampleCapabilities = Object.freeze({ known: true, pipewire: true, version: [1, 6], live: true, listen: true, sample: true, pacman: true, rnnoise: true, dynamics: true, deepfilter: true, studio: true });
 // The package a module still needs, or '' when it can run.
 export function missing(type, capabilities) {
   const rule = moduleTypes[type];
@@ -377,6 +382,8 @@ function dynamics(channels, control) {
 const compress = (channels, attack, release, threshold, ratio, knee, makeup, detector) => dynamics(channels, {
   'RMS/peak': detector, 'Attack time (ms)': attack, 'Release time (ms)': release, 'Threshold level (dB)': threshold,
   'Ratio (1:n)': ratio, 'Knee radius (dB)': knee, 'Makeup gain (dB)': makeup });
+// LSP Plugins names an effect by its address. Every control without a default is set here.
+const studio = (name, control) => ladspa('lsp-plugins-ladspa', `http://lsp-plug.in/plugins/ladspa/${name}`, control, ['Input'], ['Output']);
 const level = db => builtin('linear', { Mult: round(toLinear(db), 6), Add: 0 });
 
 // The filters one module becomes, in order.
@@ -385,6 +392,17 @@ function stages(module, channels) {
   switch (module.type) {
     case 'noise': return [ladspa('librnnoise_ladspa', 'noise_suppressor_mono', { 'VAD Threshold (%)': v.strictness,
       'VAD Grace Period (ms)': v.hold, 'Retroactive VAD Grace (ms)': 0 }, ['Input'], ['Output'])];
+    // 100 dB is DeepFilterNet's own "no limit"; from 60 dB on nothing of the noise is left to hear.
+    case 'deep': return [ladspa('libdeep_filter_ladspa', 'deep_filter_mono', { 'Attenuation Limit (dB)': v.limit >= 100 ? 100 : round(v.limit * 0.6) },
+      ['Audio In'], ['Audio Out'])];
+    case 'autogain': return [studio('autogain_mono', { 'Desired loudness level (LUFS)': v.target, 'Level drift (dB)': 6,
+      'The level of silence (LUFS)': v.floor, 'Enable maximum amplification gain limitation': 1, 'The maximum amplification gain (dB)': v.boost,
+      'Enable quick amplifier': 0, 'Long gain grow amount': 6, 'Long gain grow time (ms)': 1000, 'Long gain fall amount': 6,
+      'Long gain fall time (ms)': 500, 'Short gain grow amount': 3, 'Short gain grow time (ms)': 20, 'Short gain fall amount': 3, 'Short gain fall time (ms)': 9 })];
+    // It splits the sound at 4 kHz and turns only the upper part down, while "s" sounds are loud there.
+    case 'deesser': return [studio('deesser_mono', { 'Enable frequency split': 2, 'Frequency split slope': 2, 'Split frequency (Hz)': 4000,
+      'High-pass filter slope': 2, 'High-pass filter frequency (Hz)': 4500, 'Peak filter 1 on': 0, 'Threshold (G)': round(toLinear(v.threshold), 6),
+      'Attack time (ms)': 0.5, 'Release time (ms)': 50, 'Ratio': v.ratio, 'Knee (G)': 0.5 })];
     // PipeWire has a gate of its own, but 1.6 builds of it never open without a level input.
     case 'gate': return [ladspa('gate_1410', 'gate', { 'LF key filter (Hz)': 33.6, 'HF key filter (Hz)': 23520, 'Threshold (dB)': v.open,
       'Attack (ms)': v.attack, 'Hold (ms)': v.hold, 'Decay (ms)': v.release, 'Range (dB)': -90,
@@ -473,18 +491,19 @@ function hash(text) {
   return value.toString(16).padStart(8, '0');
 }
 // The chain's short name: it names the process's config file and the PipeWire nodes.
-export const chainId = target => (target === MIC_CHAIN ? MIC_CHAIN : `out-${hash(target)}`);
+export const chainId = target => (target === MIC_CHAIN || target === SAMPLE_CHAIN ? target : `out-${hash(target)}`);
 export const nodeName = target => NODE_PREFIX + chainId(target);
 
 // The config of the `pipewire` process that runs one chain. WirePlumber's smart filter policy puts it
 // between the apps and the device, so the device stays the default one, its volume keeps working and
-// apps need no setup. An output chain names its device; the microphone's follows the default one.
+// apps need no setup. An output chain names its device; the microphone's follows the default one. The
+// sample chain is an output of its own that only the recorded sample plays into.
 export function chainConfig(target, graph, description) {
-  const mic = target === MIC_CHAIN, name = nodeName(target), channels = mic ? 1 : 2;
-  const main = Object.assign({ 'node.name': name, 'media.class': mic ? 'Audio/Source' : 'Audio/Sink',
-    'filter.smart': true, 'filter.smart.name': name, 'state.restore-props': false },
-    mic ? {} : { 'filter.smart.target': { 'node.name': target } });
-  const stream = { 'node.name': `${name}.stream`, 'node.passive': true, 'state.restore-props': false, 'state.restore-target': false, 'stream.dont-remix': !mic };
+  const mic = target === MIC_CHAIN, sample = target === SAMPLE_CHAIN, name = nodeName(target), channels = mic || sample ? 1 : 2;
+  const main = Object.assign({ 'node.name': name, 'media.class': mic ? 'Audio/Source' : 'Audio/Sink', 'state.restore-props': false },
+    sample ? { 'priority.session': 0 } : { 'filter.smart': true, 'filter.smart.name': name },
+    mic || sample ? {} : { 'filter.smart.target': { 'node.name': target } });
+  const stream = { 'node.name': `${name}.stream`, 'node.passive': true, 'state.restore-props': false, 'state.restore-target': false, 'stream.dont-remix': !mic && !sample };
   return {
     'context.properties': { 'log.level': 1 },
     'context.spa-libs': { 'audio.convert.*': 'audioconvert/libspa-audioconvert', 'support.*': 'support/libspa-support' },
@@ -495,19 +514,26 @@ export function chainConfig(target, graph, description) {
       { name: 'libpipewire-module-adapter' },
       { name: 'libpipewire-module-filter-chain', args: Object.assign({
         'node.description': description, 'media.name': description,
-        'audio.channels': channels, 'audio.position': mic ? ['MONO'] : ['FL', 'FR'], 'filter.graph': graph,
+        'audio.channels': channels, 'audio.position': channels === 1 ? ['MONO'] : ['FL', 'FR'], 'filter.graph': graph,
         'capture.props': mic ? stream : main, 'playback.props': mic ? main : stream,
-      // RNNoise only works at 48 kHz; the other filters follow the device.
-      }, graph.nodes.some(node => node.label === 'noise_suppressor_mono') ? { 'audio.rate': 48000 } : {}) },
+      // Both noise removers only work at 48 kHz; the other filters follow the device.
+      }, graph.nodes.some(node => ['noise_suppressor_mono', 'deep_filter_mono'].includes(node.label)) ? { 'audio.rate': 48000 } : {}) },
     ],
   };
 }
 
 // The chains that should run now: [{ target, id, graph }]. `outputs` are the connected devices' names.
-export function runningChains(document, outputs, capabilities) {
+// `sample`: 'record' keeps the microphone's chain out of the way of a recording, 'filtered' runs the
+// sample chain, which works also while the microphone's filters are off.
+export function runningChains(document, outputs, capabilities, sample = '') {
   if (!capabilities || !capabilities.known || !capabilities.pipewire) return [];
   const targets = [MIC_CHAIN].concat((outputs || []).filter(name => validDevice(name) && own(document.outputs, name)));
   const chains = [];
+  if (sample === 'record') targets.shift();
+  if (sample === 'filtered') {
+    const graph = buildGraph(Object.assign({}, chainOf(document, MIC_CHAIN), { on: true }), 1, capabilities);
+    if (graph) chains.push({ target: SAMPLE_CHAIN, id: SAMPLE_CHAIN, graph });
+  }
   for (const target of targets) {
     const graph = buildGraph(chainOf(document, target), target === MIC_CHAIN ? 1 : 2, capabilities);
     if (graph) chains.push({ target, id: chainId(target), graph });
@@ -539,6 +565,9 @@ export function moduleSummary(module, text = english) {
   const v = module.values;
   switch (module.type) {
     case 'noise': return '';
+    case 'deep': return valueText(moduleTypes.deep.params[0], v.limit);
+    case 'autogain': return valueText(moduleTypes.autogain.params[0], v.target);
+    case 'deesser': return valueText(moduleTypes.deesser.params[0], v.threshold);
     case 'gate': return valueText(moduleTypes.gate.params[0], v.open);
     case 'compressor': return `${v.ratio}:1`;
     case 'limiter': return valueText(moduleTypes.limiter.params[0], v.ceiling);
