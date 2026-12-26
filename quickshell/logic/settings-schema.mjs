@@ -18,7 +18,7 @@ export const heroes = Object.freeze(['sound', 'power', 'bar', 'spotlight', 'game
 export const elsewhere = Object.freeze(['game-hub', 'screenshots']);
 // Live device panels a `panel` item can embed; they talk to services, not to a config document.
 export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
-  'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
+  'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'recommended-apps', 'about', 'idle',
   'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn', 'firewall',
   'notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'displays', 'input-keyboard', 'input-typing', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'layout-studio', 'drag-motion', 'gamepad', 'zram', 'sound-filters-mic', 'sound-filters-output', 'sound-profiles', 'sound-quality', 'sound-voice', 'sound-voice-tuning', 'music-sources',
   'hotkeys-shell', 'hotkeys-capture', 'hotkeys-text', 'hotkeys-system', 'hotkeys-tools', 'ring-keys', 'ring-pieces', 'snippets', 'move']);

@@ -58,6 +58,14 @@ class EpicTest(unittest.TestCase):
         self.assertFalse(epic.is_appimage(b'<html>' + b'\x00' * 60))
         self.assertFalse(epic.is_appimage(b'\x7fELF\x02\x01\x01\x00\x00\x00\x00' + b'\x00' * 53))
 
+    def test_status_names_the_library_the_launcher_misses(self):
+        self.assertEqual(epic.status(self.env)['needs'], [])
+        self.run_install(APPIMAGE_HEAD + b'x' * 200)
+        with patch.object(epic, 'has_library', return_value=False):
+            self.assertEqual(epic.status(self.env)['needs'], ['libatomic'])
+        with patch.object(epic, 'has_library', return_value=True):
+            self.assertEqual(epic.status(self.env)['needs'], [])
+
     def test_install_keeps_an_appimage_and_adds_a_menu_entry(self):
         code, steps = self.run_install(APPIMAGE_HEAD + b'x' * 200)
         self.assertEqual(code, 0)
@@ -68,7 +76,7 @@ class EpicTest(unittest.TestCase):
         self.assertIn(f'Exec=', entry)
         self.assertIn(str(appimage), entry)
         self.assertIn('MimeType=x-scheme-handler/com.epicgames.launcher;', entry)
-        self.assertEqual(epic.status(self.env), {'installed': True, 'ours': True, 'path': str(appimage)})
+        self.assertEqual(epic.status(self.env), {'installed': True, 'ours': True, 'path': str(appimage), 'needs': []})
 
     def test_an_error_page_is_not_kept(self):
         code, steps = self.run_install(b'<html>' + b'x' * 200)
@@ -94,7 +102,7 @@ class EpicTest(unittest.TestCase):
         apps.mkdir(parents=True)
         (apps / 'epic.desktop').write_text('[Desktop Entry]\nExec=/opt/epic-games-launcher/EpicGamesLauncher %u\n')
         (apps / 'heroic.desktop').write_text('[Desktop Entry]\nExec=heroic --epic-games-launcher\n')
-        self.assertEqual(epic.status(self.env), {'installed': True, 'ours': False, 'path': str(apps / 'epic.desktop')})
+        self.assertEqual(epic.status(self.env), {'installed': True, 'ours': False, 'path': str(apps / 'epic.desktop'), 'needs': []})
 
     def test_remove_takes_out_what_install_added(self):
         self.run_install(APPIMAGE_HEAD + b'x' * 200)

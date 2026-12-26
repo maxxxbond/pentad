@@ -238,6 +238,13 @@ QtObject {
         if (thenOpenSettings) open = true;
     }
 
+    // The tour's last card: ends it on the recommended apps and games, where nothing covers the
+    // terminal and the password prompt an install opens.
+    function finishWelcomeAtApps() {
+        finishWelcome(false);
+        return openPage('default-apps');
+    }
+
     function setQuery(text) {
         query = text === undefined || text === null ? '' : String(text);
     }

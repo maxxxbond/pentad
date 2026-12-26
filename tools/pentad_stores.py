@@ -45,6 +45,9 @@ STORES = {
 
 CACHYOS_SET = ("cachyos-gaming-meta", "cachyos-gaming-applications")
 ARCH_SET = ("steam", "lutris", "gamescope", "mangohud", "lib32-mangohud", "umu-launcher")
+# Epic's own launcher is an AppImage that expects this library from the system and closes without it.
+# Arch once shipped it inside gcc-libs, so where no repository has the package nothing is missing.
+LAUNCHER_NEEDS = ("libatomic",)
 # GameMode and ananicy-cpp both set priorities and work against each other, so only one is installed.
 GAMEMODE = ("gamemode", "lib32-gamemode")
 # Steam asks which 32-bit Vulkan driver to use and its first answer fits one maker only. NVIDIA's has to
@@ -112,13 +115,15 @@ def gaming_set(env, vendor: str | None = None) -> dict | None:
     else:
         gamemode = () if which("ananicy-cpp", env) else GAMEMODE
         wanted = ARCH_SET + gamemode + VULKAN.get(gpu_vendor() if vendor is None else vendor, ())
+    wanted += LAUNCHER_NEEDS
     missing = [name for name in pacman_lines(env, "-T", *wanted) if name in wanted]
     if missing:
         # One name the repositories do not have would stop the whole install, so it is left out.
         offered = {line.split(":", 1)[1].strip() for line in pacman_lines(env, "-Si", *missing)
                    if re.match(r"Name\s*:", line)}
+        needed = [name for name in missing if name not in LAUNCHER_NEEDS]
         missing = [name for name in missing if name in offered]
-        if not missing:
+        if needed and not missing:
             return None
     return {"installed": not missing, "missing": missing, "cachyos": cachyos}
 

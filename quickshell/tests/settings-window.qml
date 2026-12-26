@@ -149,6 +149,7 @@ ShellRoot {
         property var time: null
         property var timezones: []
         property var defaultApps: null
+        property var recommendedApps: null
         property var idle: null
         property bool idleRestartRequired: false
         signal commandFinished(string requestId, var result)
@@ -166,6 +167,14 @@ ShellRoot {
                 { category: "web", current: "firefox.desktop", candidates: [{ id: "firefox.desktop", name: "Firefox" }] },
                 { category: "image", current: "", candidates: [{ id: "loupe.desktop", name: "Loupe" }] }] };
         }
+        function refreshRecommendedApps() {
+            record("recommended-apps");
+            recommendedApps = { ok: true, canInstall: true, categories: [
+                { category: "shell", current: "fish", choices: [{ id: "fish", name: "fish", installed: true }] },
+                { category: "files", current: "", choices: [{ id: "nautilus", name: "Files (Nautilus)", installed: true }] },
+                { category: "media", current: "", choices: [{ id: "haruna", name: "Haruna", installed: false }] }] };
+        }
+        function installRecommendedApps(picks) { record("install-apps:" + Object.values(picks).join(",")); return "system-apps"; }
         function setTimezone(zone) { record("set-timezone:" + zone); return "system-1"; }
         function setNtp(on) { record("set-ntp:" + on); return "system-2"; }
         function setDefaultApp(category, id) { record("set-app:" + category + ":" + id); return "system-3"; }

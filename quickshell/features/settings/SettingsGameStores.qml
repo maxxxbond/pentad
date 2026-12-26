@@ -11,9 +11,11 @@ import "../../logic/game-library.mjs" as Library
 // the steps. Epic's launcher needs no password; the check only reads. "Everything for games" installs the
 // whole set at once. Where CachyOS's eac-setup is installed, the anti-cheat row is that setup's next step
 // (logic/game-library.mjs anticheatStep); a step that restarts the computer asks for a second press.
+// With `picksOnly` (the recommended apps on Settings → Default apps) only the set and Epic's launcher show.
 Item {
     id: root
     required property var services
+    property bool picksOnly: false
     readonly property var launch: services.gameLaunch || null
     readonly property var epic: launch ? launch.epic : null
     readonly property bool installed: !!epic && epic.installed === true
@@ -90,7 +92,7 @@ Item {
         required property string storeId
         readonly property var entry: root.store(storeId)
         readonly property bool busy: !!root.launch && root.launch.installingStore === storeId
-        visible: entry !== null
+        visible: entry !== null && (!root.picksOnly || storeId === "steam" && root.gamingSet === null)
         width: column.width
         error: root.storeErrorText(storeId) !== ""
         errorText: root.storeErrorText(storeId)
@@ -106,6 +108,7 @@ Item {
             visible: !!row.entry && !row.entry.installed && row.entry.way !== ""
             anchors.right: parent ? parent.right : undefined
             controlHeight: Metrics.controlSmall
+            restFill: Theme.tokens.surfaceOverlay
             pending: row.busy
             requestedEnabled: !!root.launch && root.launch.installingStore === "" && !root.services.preview
             text: row.busy ? root.t("Installing…") : root.t("Install")
@@ -116,7 +119,10 @@ Item {
         }
     }
 
+    readonly property var needs: epic && Array.isArray(epic.needs) ? epic.needs : []
     function errorText() {
+        if (error === "" && installed && needs.length > 0)
+            return t("It can't start without {list}. Everything for games brings it.", { list: needs.join(", ") });
         if (error === "network")
             return t("Epic's server could not be reached. Check the connection and try again.");
         if (error === "disk")
@@ -150,6 +156,7 @@ Item {
                 visible: !!root.gamingSet && !root.gamingSet.installed
                 anchors.right: parent ? parent.right : undefined
                 controlHeight: Metrics.controlSmall
+                restFill: Theme.tokens.surfaceOverlay
                 pending: setRow.busy
                 requestedEnabled: !!root.launch && root.launch.installingStore === "" && !root.services.preview
                 text: setRow.busy ? root.t("Installing…") : root.t("Install")
@@ -170,7 +177,7 @@ Item {
             width: column.width
             label: root.t("Epic Games Launcher")
             helpText: root.t("Fortnite and your Epic library. Pentad downloads the launcher from Epic.")
-            error: root.error !== ""
+            error: errorText !== ""
             errorText: root.errorText()
             PentadText {
                 visible: root.installed
@@ -193,7 +200,7 @@ Item {
         }
         SettingsRow {
             objectName: "settings-game-store-anticheat"
-            visible: root.report !== null && (root.installed || root.step !== null)
+            visible: !root.picksOnly && root.report !== null && (root.installed || root.step !== null)
             width: column.width
             label: root.t("Easy Anti-Cheat (Fortnite)")
             wideControl: root.step !== null
@@ -214,6 +221,7 @@ Item {
                 visible: root.missing.length > 0 && root.step === null
                 anchors.right: parent ? parent.right : undefined
                 controlHeight: Metrics.controlSmall
+                restFill: Theme.tokens.surfaceOverlay
                 text: root.t("How to fix")
                 onClicked: if (root.report && typeof root.report.guide === "string" && root.report.guide.indexOf("https://") === 0)
                     Qt.openUrlExternally(root.report.guide)
@@ -236,6 +244,7 @@ Item {
                     visible: !!root.step && root.step.action !== ""
                     anchors.right: parent.right
                     controlHeight: Metrics.controlSmall
+                    restFill: Theme.tokens.surfaceOverlay
                     pending: busy
                     requestedEnabled: !busy && !root.services.preview
                     text: root.confirming ? root.t("Restart now?") : root.step ? root.step.label : ""

@@ -962,6 +962,11 @@ export const pages = [
     summary: 'Which app opens each kind of file and link',
     keywords: ['default', 'apps', 'applications', 'browser', 'mail', 'open with', 'mime'],
     sections: [
+      { id: 'recommended', label: 'Recommended',
+        help: 'The apps Pentad suggests, and what a PC needs for games. Nothing installs before you confirm it.', items: [
+        { key: 'recommendedAppsPanel', kind: 'text', control: 'panel', panel: 'recommended-apps', label: 'Recommended apps',
+          keywords: ['recommended', 'install', 'file manager', 'media player', 'video', 'terminal', 'shell', 'games', 'steam', 'epic', 'fish', 'kitty', 'firefox', 'nautilus', 'haruna'] },
+      ] },
       { id: 'apps', label: 'Open with',
         help: 'Saved through xdg-mime, so other apps follow it too.', items: [
         { key: 'defaultAppsPanel', kind: 'text', control: 'panel', panel: 'default-apps', label: 'Default apps' },
