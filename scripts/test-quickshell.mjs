@@ -9,7 +9,7 @@ import { meetsFloor, parseVersion } from './check-quickshell.mjs';
 import { undefinedQmlAssignment } from './qml-runtime-diagnostics.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const known = new Set(['shell-entrypoint', 'lock-entrypoint','runtime', 'output-lifecycle', 'design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'plugin-host', 'config-store', 'organizer', 'bar', 'tray-context-menu', 'menu-pointer-native', 'bar-visual', 'workspace-capsule', 'telemetry-live', 'telemetry-motion', 'media', 'artwork', 'popups', 'menu-motion', 'control-center', 'notification-popup', 'system-controls', 'sidebar', 'sidebar-tools', 'sidebar-file-tools', 'clock-timer', 'shelf', 'shelf-files', 'stash-window', 'sidebar-stash', 'drag-and-drop', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight', 'spotlight-service', 'screenshot-editor', 'replay-copy', 'spotlight-emoji-grid', 'settings-primitives', 'settings-field', 'settings-window', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'spotlight-lifecycle', 'menu-prebuild', 'cheatsheet', 'submap-hint', 'overnight', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'worker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit']);
+  const known = new Set(['shell-entrypoint', 'lock-entrypoint','runtime', 'output-lifecycle', 'design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'plugin-host', 'config-store', 'modes', 'organizer', 'bar', 'tray-context-menu', 'menu-pointer-native', 'bar-visual', 'workspace-capsule', 'telemetry-live', 'telemetry-motion', 'media', 'artwork', 'popups', 'menu-motion', 'control-center', 'notification-popup', 'system-controls', 'sidebar', 'sidebar-tools', 'sidebar-file-tools', 'clock-timer', 'shelf', 'shelf-files', 'stash-window', 'sidebar-stash', 'drag-and-drop', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight', 'spotlight-service', 'screenshot-editor', 'replay-copy', 'spotlight-emoji-grid', 'settings-primitives', 'settings-field', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'spotlight-lifecycle', 'menu-prebuild', 'cheatsheet', 'submap-hint', 'overnight', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'worker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit']);
 
 // A minimal RGB PNG so fixtures need no image tools. pixel(x, y) -> [r, g, b].
 export async function writeFixturePng(file, width, height, pixel) {
@@ -104,6 +104,14 @@ export async function main(args = process.argv.slice(2)) {
     if (report.checks.length === 0) {
       const stagedConfig = path.join(roots.config, 'quickshell-fixture');
       await cp(path.join(repo, 'quickshell'), stagedConfig, { recursive: true, dereference: false });
+      if (scenario === 'catalog' || scenario === 'settings-window')
+        await cp(path.join(repo, 'packages/catalog/v1'), path.join(stagedConfig, 'packages/catalog/v1'), { recursive: true });
+      if (scenario === 'catalog') {
+        const helpers = path.join(stagedConfig, 'helpers');
+        await mkdir(helpers, { recursive: true, mode: 0o700 });
+        await Promise.all(['pentad_catalog.py', 'pentad_widgets.py', 'pentad_game_adapters.py', 'pentad_adapter_rules.py', 'pentad_sources.py']
+          .map(name => cp(path.join(repo, 'tools', name), path.join(helpers, name))));
+      }
       const manifests = (await readdir(path.join(stagedConfig, 'widgets'), { recursive: true }))
         .filter(name => path.basename(name) === 'manifest.json').sort();
       const registry = await Promise.all(manifests.map(async name => ({
@@ -121,6 +129,13 @@ export async function main(args = process.argv.slice(2)) {
         // The shelf service talks to the clipboard through this helper; the fixture gets a recording fake.
         if (scenario === 'shelf' || scenario === 'stash-window')
           await cp(path.join(repo, 'tests', 'quickshell', 'fake-stash-clipboard.py'), path.join(helpers, 'pentad_stash_clipboard.py'));
+      }
+      if (['spotlight-host', 'stash-window'].includes(scenario)) {
+        const helpers = path.join(stagedConfig, 'helpers');
+        await mkdir(helpers, { recursive: true, mode: 0o700 });
+        const previewHelpers = scenario === 'spotlight-host'
+          ? ['pentad_shelf_preview.py', 'pentad_read_input.py'] : ['pentad_read_input.py'];
+        await Promise.all(previewHelpers.map(name => cp(path.join(repo, 'tools', name), path.join(helpers, name))));
       }
       let fakeBin;
       if (scenario === 'tool-context') {
@@ -242,6 +257,8 @@ export async function main(args = process.argv.slice(2)) {
         // HOME is the scratch directory: one picture for the file preview pane.
         const folder = path.join(scratch, 'Pictures');
         await mkdir(folder, { recursive: true, mode: 0o700 });
+        if (scenario === 'spotlight-host')
+          await writeFile(path.join(folder, 'Sunset notes.txt'), '<b>Sunset notes</b>\n'.repeat(5000));
         await writeFixturePng(path.join(folder, 'Sea Sunset.png'), 320, 200, (x, y) => y < 120
           ? [240 - y, 120 + Math.round(x / 8) - y / 2, 90 + y / 2]
           : [20, 40 + Math.round((y - 120) / 4), 70 + Math.round(x / 10)]);
@@ -358,7 +375,7 @@ export async function main(args = process.argv.slice(2)) {
           .includes(process.env.PENTAD_MEDIA_FIXTURE) ? process.env.PENTAD_MEDIA_FIXTURE : 'playing';
         report.environment.mediaFixture = env.PENTAD_MEDIA_FIXTURE;
       }
-      if (['design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'bar', 'bar-visual', 'workspace-capsule', 'media', 'popups', 'control-center', 'window-navigation-visual', 'shelf-files', 'shelf', 'stash-window', 'sidebar-tools', 'sidebar-file-tools', 'screenshot-editor', 'settings-window', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'notification-popup', 'cheatsheet', 'submap-hint', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit'].includes(scenario)) {
+      if (['design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'bar', 'bar-visual', 'workspace-capsule', 'media', 'popups', 'control-center', 'window-navigation-visual', 'shelf-files', 'shelf', 'stash-window', 'sidebar-tools', 'sidebar-file-tools', 'screenshot-editor', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'notification-popup', 'cheatsheet', 'submap-hint', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit'].includes(scenario)) {
         const font = spawnSync('fc-match', ['-f', '%{family}\n%{file}', 'Geist'], { encoding: 'utf8', timeout: 5000 });
         const [family, fontPath] = (font.stdout || '').trim().split('\n');
         report.environment.font = { requested: 'Geist', resolved: family || 'unavailable' };
@@ -471,7 +488,7 @@ export async function main(args = process.argv.slice(2)) {
         report.checks.push({ name: 'qml-runtime-errors', status: 'fail', detail: runtimeErrors.join('\n') });
       } else if (closed.code === 0 && events.length > 0 && checks.length > 0 && checks.every((check) => check.status === 'pass') && events.every((event) => event.status === 'pass')) report.status = 'pass';
       else report.status = events.length ? 'fail' : 'blocked';
-      if (['design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'bar', 'bar-visual', 'workspace-capsule', 'media', 'popups', 'control-center', 'window-navigation-visual', 'shelf-files', 'shelf', 'stash-window', 'sidebar-tools', 'sidebar-file-tools', 'screenshot-editor', 'settings-window', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'cheatsheet', 'submap-hint', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit'].includes(scenario)
+      if (['design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'bar', 'bar-visual', 'workspace-capsule', 'media', 'popups', 'control-center', 'window-navigation-visual', 'shelf-files', 'shelf', 'stash-window', 'sidebar-tools', 'sidebar-file-tools', 'screenshot-editor', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'cheatsheet', 'submap-hint', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit'].includes(scenario)
           && (report.status === 'pass' || scenario === 'bar-visual')) {
         try {
           const capture = path.resolve(`${reportPath}.png`);

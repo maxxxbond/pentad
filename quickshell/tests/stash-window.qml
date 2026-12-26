@@ -154,6 +154,7 @@ ShellRoot {
     function rows() { return view.items.filter(item => item.kind === 'row'); }
     // 'overlay' or 'window' for the frame the host has loaded, '' when the Stash is closed.
     function frameKind() { return host.item ? host.item.kind || '' : ''; }
+    readonly property var hostFrame: host.item
     function rowType(item) {
         return StashLogic.entryType(item.entry, root.services.shelf.files.metadata[item.entry.kind ? item.entry.localUri || '' : item.entry.uri]);
     }
@@ -213,6 +214,24 @@ ShellRoot {
                     && navigable.join(',') === rendered.join(',') && rendered.every(id => !!root.find(strip, 'stash-photo-' + id)),
                     'slots ' + strip.slots + '/' + view.stripSlots + ', navigable ' + navigable.length + ', rendered ' + rendered.length);
                 view.width = 520;
+                const origin = root.find(strip, 'stash-photo-' + rendered[0]);
+                if (origin) origin.forceActiveFocus(Qt.TabFocusReason);
+                root.keys.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.phase = 211;
+            } else if (root.phase === 211 && root.settled(view.filePreview.opened)) {
+                const popup = view.filePreview;
+                const first = popup.fileId;
+                const origin = root.find(view, 'stash-photo-' + first);
+                root.check('stash-space-opens-focused-photo', popup.opened && !!origin);
+                root.keys.keyClick(Qt.Key_Right, Qt.NoModifier, 0);
+                root.check('stash-right-advances-to-next-photo', popup.fileId !== first && popup.file?.grid);
+                root.keys.keyClick(Qt.Key_Left, Qt.NoModifier, 0);
+                root.check('stash-left-restores-first-photo', popup.fileId === first);
+                root.keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.phase = 212;
+            } else if (root.phase === 212 && root.settled(!view.filePreview.visible)) {
+                const origin = root.find(view, 'stash-photo-' + stash.selectedIds[0]);
+                root.check('stash-preview-escape-returns-focus-to-photo', !!origin?.activeFocus && stash.visible);
                 stash.filter = 'link';
                 root.phase = 3;
             } else if (root.phase === 3 && root.settled(root.rows().length > 0 && root.rows().every(item => root.rowType(item) === 'link'))) {
@@ -243,6 +262,7 @@ ShellRoot {
                     JSON.stringify(stash.selectedIds));
                 root.keys.mouseClick(reportRow, 120, 22, Qt.RightButton, Qt.NoModifier, -1);
                 root.check('right-click-opens-menu', view.itemMenu.visible && view.itemMenu.entryId === 'report');
+                root.check('local-stash-item-menu-offers-preview', view.itemMenu.entries.some(entry => entry.action === 'preview'));
                 view.itemMenu.close();
                 view.focusList();
                 root.keys.keyClick(Qt.Key_V, Qt.ControlModifier, 0);
@@ -401,14 +421,25 @@ ShellRoot {
                 const detach = root.find(host.item ? host.item.view : null, 'stash-detach');
                 if (detach) detach.clicked();
                 root.phase = 15;
-            } else if (root.phase === 15 && root.settled(root.frameKind() === 'window' && !!host.item.view.Window.window
-                    && host.item.view.Window.window.visible)) {
-                const floating = host.item;
+            } else if (root.phase === 15 && root.settled(root.frameKind() === 'window'
+                    && root.hostFrame?.view.Window.window?.active)) {
+                const floating = root.hostFrame;
                 root.check('window-frame', root.frameKind() === 'window' && root.hostServices.stash.mode === 'window'
                     && floating.title === 'Stash' && !floating.view.framed,
                     floating ? JSON.stringify({ title: floating.title, size: [floating.width, floating.height] }) : 'no window');
+                floating.view.focusList();
+                root.keys.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.phase = 151;
+            } else if (root.phase === 151 && root.settled(root.hostFrame?.view.filePreview.opened)) {
+                const popup = root.hostFrame?.view.filePreview;
+                root.check('selected-file-opens-quick-look-in-detached-stash',
+                    popup?.opened && popup.fileId === 'host-report' && root.frameKind() === 'window');
+                root.keys.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
                 root.phase = 150;
-            } else if (root.phase === 150 && ++root.ticks > 2) {
+            } else if (root.phase === 150 && root.settled(!root.hostFrame?.view.filePreview.visible)) {
+                const listKeys = root.find(root.hostFrame?.view, 'stash-list-keys');
+                root.check('space-closes-detached-preview-and-keeps-focus-and-selection',
+                    !!listKeys?.activeFocus && root.hostServices.stash.selectedIds[0] === 'host-report');
                 const detach = root.find(host.item ? host.item.view : null, 'stash-detach');
                 if (detach) detach.clicked();
                 root.phase = 16;

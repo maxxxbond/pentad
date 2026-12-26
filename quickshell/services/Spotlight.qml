@@ -87,6 +87,7 @@ QtObject {
     // For query sources: the typed text their items in sourceItems answer.
     property var sourceAnswered: ({})
     readonly property var commands: Sources.shellCommands({ pages: SettingsCatalog.pages, tools: BarTools.barTools,
+        modes: services.modes ? services.modes.items.map(mode => Object.assign({}, mode, { name: services.modes.nameOf(mode) })) : [],
         text: (source, args) => tr(source, args) })
     readonly property bool windowsEnabled: services.config.documents.spotlight?.windows !== false
     // pentad-find, the live file index; false once it turned out not to be installed.
@@ -761,6 +762,10 @@ QtObject {
     }
     function runCommand(run, output) {
         if (run.kind === 'settings') services.settings.openPage(run.page || undefined);
+        else if (run.kind === 'mode') {
+            const accepted = run.id ? services.modes.turnOn(run.id) : services.modes.turnOff();
+            if (!accepted) services.modes.lastError = services.text('Modes unavailable');
+        }
         else if (run.kind === 'session') services.session.request(run.action);
         else if (run.kind === 'shell') request({ operation: 'spawn', argv: run.argv, terminal: run.terminal === true }, reportFailure);
         else if (run.kind === 'bar') runBarAction(run.action, output);

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "pentad.dusk",
+  "name": "Dusk",
+  "theme": {
+    "appearance": "dark",
+    "accent": "#A695BD",
+    "palette": "own",
+    "motionStyle": "smooth"
+  }
+}

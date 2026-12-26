@@ -1,14 +1,16 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import '../../logic/file-tools.mjs' as Files
+import '../../logic/quick-look.mjs' as Preview
 
 // A finished file job, with the result as the card: the first output fills it like a photo, Done
 // and how much smaller sit on top, the name, size and next steps on a dark fade at the bottom.
 // The whole card drags the outputs out. Several outputs stand as a stack behind the first one;
 // an output without a preview shows its kind on the well instead.
-Item {
+Control {
     id: root
     required property var services
     required property var result
@@ -31,6 +33,16 @@ Item {
     visible: outputs.length > 0
     implicitWidth: 330
     implicitHeight: visible ? Math.round(width * 0.62) + stackDepth * stackStep : 0
+    focusPolicy: Preview.previewUri(root.first) ? Qt.TabFocus : Qt.NoFocus
+    Keys.onPressed: event => {
+        if (!root.activeFocus || event.modifiers !== Qt.NoModifier || !Preview.previewUri(root.first)) return;
+        if (event.key === Qt.Key_Space) {
+            if (!event.isAutoRepeat) quickLook.showFile(':0', root);
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (!event.isAutoRepeat) Qt.openUrlExternally(root.first.uri);
+        } else return;
+        event.accepted = true;
+    }
     Accessible.role: Accessible.Grouping
     Accessible.name: [t('Done'), title.text, detail.text].join(', ')
 
@@ -48,6 +60,14 @@ Item {
         id: arrival
         NumberAnimation { target: card; property: 'scale'; from: 0.94; to: 1; duration: Motion.longDuration; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
         NumberAnimation { target: card; property: 'opacity'; from: 0; to: 1; duration: Motion.short }
+    }
+
+    QuickLookPopup {
+        id: quickLook
+        parent: root
+        owner: root
+        services: root.services
+        files: root.visible ? Preview.previewFiles(root.outputs) : []
     }
 
     // The stack: plain sheets behind the card, each a step narrower and lower.
@@ -72,6 +92,8 @@ Item {
         height: root.height - root.stackDepth * root.stackStep
         extent: Metrics.radiusCard
         fill: Theme.tokens.layerWell
+        edge: root.visualFocus ? Theme.tokens.accent : 'transparent'
+        edgeWidth: Metrics.focusRing
         transformOrigin: Item.Bottom
 
         Image {

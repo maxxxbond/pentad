@@ -8,6 +8,7 @@ import '../../logic/assistant-conversation.mjs' as Talk
 import '../../logic/assistant-threads.mjs' as Threads
 import '../../logic/file-tools.mjs' as Files
 import '../../logic/jobs.mjs' as Jobs
+import '../../logic/quick-look.mjs' as Preview
 
 // Overview, not a transcript: current work first, then the latest journal entries. Routine folds
 // into one line; a thread shows its own action rather than repeating the assistant's reply.
@@ -48,11 +49,21 @@ Item {
     // Rows of every kind, whatever the filter hides: the sheet opens on the journal while there are any.
     readonly property int count: allRows.length
     readonly property alias list: feedList
+    readonly property alias filePreview: quickLook
     readonly property var rowsByKey: {
         const index = {};
         for (const row of root.rows)
             index[row.key] = row;
         return index;
+    }
+    readonly property var previewFiles: {
+        if (!root.visible) return [];
+        const files = [];
+        for (const row of root.rows) {
+            if (row.job?.state === 'done')
+                files.push(...Preview.previewFiles(row.job.outputs, row.key));
+        }
+        return files;
     }
     property bool resetScroll: false
     signal openThread(string id)
@@ -152,7 +163,7 @@ Item {
     }
     // One line of the journal. `mark` stands before the words; `edge` reserves room for actions
     // beside the fact and time without hiding them or moving the title on hover.
-    component Line: Item {
+    component Line: Control {
         id: line
         property string title: ''
         property string fact: ''
@@ -170,7 +181,7 @@ Item {
         property color noteColor: Theme.tokens.textMuted
         property alias mark: markSlot.data
         property alias edge: edgeRow.data
-        readonly property bool hovered: lineHover.hovered
+        readonly property bool lineHovered: lineHover.hovered
         readonly property string time: at > 0 ? root.ago(at) : ''
         readonly property real edgeWidth: Math.max(minimumEdgeWidth, edgeRow.implicitWidth)
         // The fact stands at the edge while the words and it share one line; with a long name it
@@ -190,17 +201,20 @@ Item {
             font: edgeWords.font
             text: [line.wholeFact, line.time].filter(Boolean).join(' · ')
         }
-        readonly property bool acting: (hovered || pinEdge) && edgeRow.implicitWidth > 0
+        readonly property bool acting: (lineHovered || pinEdge) && edgeRow.implicitWidth > 0
         signal tapped
         height: Math.max(root.lineHeight, words.y + words.implicitHeight + (noteWords.visible ? noteWords.implicitHeight + Metrics.space1 / 2 : 0) + Metrics.space2)
         HoverHandler {
             id: lineHover
             cursorShape: Qt.PointingHandCursor
         }
-        Rectangle {
+        ContinuousSurface {
             anchors.fill: parent
-            radius: Metrics.radiusMedium
-            color: line.hovered ? Theme.tokens.layerHover : 'transparent'
+            extent: Metrics.radiusMedium
+            clipContent: false
+            fill: line.lineHovered ? Theme.tokens.layerHover : 'transparent'
+            edge: line.visualFocus ? Theme.tokens.accent : 'transparent'
+            edgeWidth: Metrics.focusRing
         }
         Item {
             id: markSlot
@@ -501,6 +515,7 @@ Item {
                 // opens the file and drags it out; its buttons show beside the time.
                 Line {
                     id: done
+                    objectName: 'activity-file-' + slot.rowKey
                     readonly property var job: slot.modelData.job
                     readonly property var view: Jobs.jobPresentation(job, [], root.now, root.t, root.plural) || ({})
                     readonly property var shown: job.outputs.length ? job.outputs[0] : job.inputs[0] || null
@@ -513,6 +528,16 @@ Item {
                     factColor: parts.lead !== '' || job.text ? Theme.tokens.success : Theme.tokens.textMuted
                     at: job.finishedAt
                     pinEdge: stashButton.feedbackActive
+                    focusPolicy: Preview.previewUri(done.job.outputs[0]) ? Qt.TabFocus : Qt.NoFocus
+                    Keys.onPressed: event => {
+                        if (!done.activeFocus || event.modifiers !== Qt.NoModifier || !done.hasFiles) return;
+                        if (event.key === Qt.Key_Space) {
+                            if (!event.isAutoRepeat) quickLook.showFile(slot.rowKey + ':0', done);
+                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            if (!event.isAutoRepeat) Qt.openUrlExternally(done.job.outputs[0].uri);
+                        } else return;
+                        event.accepted = true;
+                    }
                     Accessible.role: Accessible.ListItem
                     Accessible.name: [view.title, view.state, view.detail].filter(Boolean).join(', ')
                     mark: Rectangle {
@@ -590,7 +615,7 @@ Item {
                         },
                         EdgeButton {
                             objectName: 'activity-remove'
-                            visible: stop.hovered
+                            visible: stop.lineHovered
                             symbol: 'close'
                             accessibleName: root.t('Remove from the list')
                             onClicked: root.jobs.remove(stop.job.id)
@@ -873,6 +898,14 @@ Item {
                 }
             }
         }
+    }
+    QuickLookPopup {
+        id: quickLook
+        parent: root
+        owner: root
+        restoreFallback: feedList
+        services: root.services
+        files: root.previewFiles
     }
     ThreadRemovalNotice {
         id: deletionNotice

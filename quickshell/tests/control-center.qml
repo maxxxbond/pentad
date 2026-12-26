@@ -601,8 +601,8 @@ ShellRoot {
                     && grid.menuGrid.resolvedLayout.items.some(function(item) { return item.instanceId === "dnd"; }));
                 root.pointer.mouseRelease(carry, point.x, point.y, Qt.LeftButton, Qt.NoModifier, 0);
             } else if (root.editStep === 9) {
-                // Overnight mode stays on the shelf: the default grid lists it hidden.
-                root.check("shelf-adds-control-back", grid.hiddenTiles.map(function(tile) { return tile.key; }).join(",") === "overnight"
+                // Overnight mode and Modes stay on the shelf: the default grid lists them hidden.
+                root.check("shelf-adds-control-back", grid.hiddenTiles.map(function(tile) { return tile.key; }).join(",") === "overnight,modes"
                     && grid.menuGrid.resolvedLayout.items.some(function(item) { return item.instanceId === "dnd"; })
                     && grid.carryingId === "" && grid.menuGrid.draggingId === "",
                     JSON.stringify({ editing: grid.editing, hidden: grid.hiddenTiles.map(function(tile) { return tile.key; }) }));

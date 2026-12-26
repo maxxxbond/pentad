@@ -34,6 +34,7 @@ import { careDefaults, validCareChoices } from './game-care.mjs';
 import { GUIDE_CHOICES, LIGHTBAR_CHOICES, gamepadDefaults } from './gamepad.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { defaults as ringDefaults, parseRing } from './ring.mjs';
+import { defaults as modeDefaults, parseModes, idleState as idleModeState, parseState as parseModeState } from './modes.mjs';
 import { defaults as snippetDefaults, parseSnippets } from './snippets.mjs';
 import { filterDefaults, parseSound } from './sound-filters.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
@@ -128,6 +129,8 @@ export const defaults = {
   hotkeys: hotkeyDefaults,
   ring: ringDefaults,
   snippets: snippetDefaults,
+  modes: modeDefaults,
+  'mode-state': idleModeState(),
   sound: filterDefaults,
   changes: changesDefaults,
   cases: casesDefaults,
@@ -142,6 +145,8 @@ export function parseDocument(name, text) {
     if (name === 'screenshots') return { ok: true, value: parseScreenshotSettings(input) };
     if (name === 'hotkeys') return { ok: true, value: parseHotkeys(input) };
     if (name === 'ring') return { ok: true, value: parseRing(input) };
+    if (name === 'modes') return { ok: true, value: parseModes(input) };
+    if (name === 'mode-state') return { ok: true, value: parseModeState(input) };
     if (name === 'snippets') return { ok: true, value: parseSnippets(input) };
     if (name === 'sound') return { ok: true, value: parseSound(input) };
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };

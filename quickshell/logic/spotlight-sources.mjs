@@ -304,7 +304,7 @@ export function createWindowsProvider(windows, apps, layoutQueries = []) {
 // { kind: 'settings', page }, { kind: 'session', action }, { kind: 'bar', action } or
 // { kind: 'shell', argv, terminal }. `text` translates English text (services.text); titles are
 // matched in the interface language, keywords stay English.
-export function shellCommands({ pages = [], tools = [], text = english } = {}) {
+export function shellCommands({ pages = [], tools = [], modes = [], text = english } = {}) {
   const t = typeof text === 'function' ? text : english;
   const commands = [];
   const add = (id, title, icon, run, keywords = []) => commands.push({ id: `cmd-${id}`, title, icon, run, keywords });
@@ -319,6 +319,9 @@ export function shellCommands({ pages = [], tools = [], text = english } = {}) {
     const verb = tool.kind === 'toggle' ? t('Toggle {tool}', { tool: t(tool.label).toLowerCase() }) : t(tool.label);
     add(`bar-${tool.id}`, verb, tool.icon ? `asset:material/${tool.icon}` : '', { kind: 'bar', action: barAction(tool.id) });
   }
+  for (const mode of modes) add('mode-' + mode.id, t('{name} mode', { name: mode.name }),
+    'asset:' + mode.icon, { kind: 'mode', id: mode.id }, ['mode', mode.name]);
+  add('mode-off', t('Turn off mode'), 'asset:material/activity/target-symbolic.svg', { kind: 'mode', id: '' });
   add('lock', t('Lock screen'), 'asset:material/lock-symbolic.svg', { kind: 'session', action: 'lock' });
   add('logout', t('Log out'), 'asset:material/logout-symbolic.svg', { kind: 'session', action: 'logout' });
   add('reboot', t('Restart'), 'asset:material/restart-symbolic.svg', { kind: 'session', action: 'reboot' }, ['reboot']);

@@ -468,13 +468,18 @@ test('file results match every word of the name and rank between applications an
   assert.deepEqual(await createSearchDispatcher([provider]).query('= sunset'), [], 'other modes leave files out');
 });
 
-test('Quick Look takes only local PDF/image results and encodes the exact Stash URI', () => {
+test('Quick Look encodes local previewable files with the exact Stash URI', () => {
   const file = (path, kind = 'image') => ({ category: 'file', preview: { path, kind, type: 'file' } });
   assert.equal(quickLookUri(file('/tmp/Sea #3%?.JPG')), 'file:///tmp/Sea%20%233%25%3F.JPG');
   assert.equal(quickLookUri(file('/tmp/notes.pdf', 'pdf')), 'file:///tmp/notes.pdf');
+  assert.equal(quickLookUri(file('/tmp/notes.py', 'text')), 'file:///tmp/notes.py');
+  assert.equal(quickLookUri(file('/tmp/video.mp4', 'video')), 'file:///tmp/video.mp4');
+  assert.equal(quickLookUri(file('/tmp/music.ogg', 'audio')), 'file:///tmp/music.ogg');
+  assert.equal(quickLookUri(file('/tmp/Makefile', 'other')), 'file:///tmp/Makefile');
+  assert.equal(quickLookUri(file('/tmp/backup.zip', 'archive')), '');
   assert.equal(quickLookUri(file('/tmp/' + 'a'.repeat(540) + '.png')).length, 556);
   for (const path of ['//host/share.jpg', 'file:///tmp/a.jpg', 'relative.jpg', '/tmp/../doc.jpg',
-    '/tmp/\0.png', '/tmp/\n.png', '/tmp/\ud800.png', '/tmp/notes.pdf', '/tmp/video.mp4', 'https://host/example.png'])
+    '/tmp/\0.png', '/tmp/\n.png', '/tmp/\ud800.png', 'https://host/example.png'])
     assert.equal(quickLookUri(file(path)), '', path);
   for (const category of ['source', 'clipboard', 'app'])
     assert.equal(quickLookUri({ ...file('/tmp/file.jpg'), category }), '');

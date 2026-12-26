@@ -48,6 +48,7 @@ SettingsModelGrants 1.0 SettingsModelGrants.qml
 SettingsModelWorker 1.0 SettingsModelWorker.qml
 SettingsNotificationApps 1.0 SettingsNotificationApps.qml
 SettingsGameAdapters 1.0 SettingsGameAdapters.qml
+SettingsCatalog 1.0 SettingsCatalog.qml
 SettingsGameApps 1.0 SettingsGameApps.qml
 SettingsGameLaunch 1.0 SettingsGameLaunch.qml
 SettingsGameStores 1.0 SettingsGameStores.qml
@@ -96,3 +97,5 @@ SettingsMovePanel 1.0 SettingsMovePanel.qml
 SettingsDesktopHero 1.0 SettingsDesktopHero.qml
 SettingsTransitionDemo 1.0 SettingsTransitionDemo.qml
 SettingsLookDemo 1.0 SettingsLookDemo.qml
+SettingsModes 1.0 SettingsModes.qml
+SettingsModeEditor 1.0 SettingsModeEditor.qml

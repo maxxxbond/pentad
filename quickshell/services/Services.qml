@@ -447,6 +447,16 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property Modes modes: Modes {
+        config: container.config
+        wallpaper: container.wallpaper
+        notifications: container.notifications
+        plugins: container.plugins
+        compositor: container.compositor
+        i18n: container.i18n
+        preview: container.preview
+        safeMode: container.safeMode
+    }
     // Saved texts behind short keywords, expanded while typing (logic/snippets.mjs).
     readonly property Snippets snippets: Snippets {
         config: container.config

@@ -93,5 +93,6 @@ export function reasonText(reason) {
     symlink: 'The widget contains links to other files.',
     expired: 'Look the link up again.',
     'not-installed': 'This widget was not installed from a link.',
+    'catalog-update': 'Update this package from Catalog.',
   }[reason] || 'Something went wrong.';
 }

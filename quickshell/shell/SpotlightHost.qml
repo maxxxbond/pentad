@@ -7,6 +7,7 @@ import qs.theme
 import qs.components
 import qs.features.sidebar as Sidebar
 import '../logic/spotlight-providers.mjs' as Search
+import '../logic/quick-look.mjs' as Preview
 import '../logic/spotlight-apps.mjs' as Apps
 import '../logic/spotlight-dispatch.mjs' as Dispatch
 import '../logic/spotlight-sources.mjs' as Sources
@@ -110,7 +111,10 @@ PanelWindow {
         }
         function onPageChanged() {
             const result = window.spotlight.selectedResult;
+            const wasPreviewing = !!window.previewFile;
             window.previewFile = window.spotlight.page === 'details' && Search.quickLookUri(result) ? result : null;
+            if (window.previewFile || (wasPreviewing && window.spotlight.page === 'results'))
+                window.resultKeys?.forceActiveFocus(Qt.ShortcutFocusReason);
         }
     }
     // The actions menu opens at the pointer after a right-click or a ⋯ button; from the keyboard,
@@ -144,6 +148,16 @@ PanelWindow {
         // (or no theme at all) gets the bundled glyph, so a result never shows an empty tile.
         return Quickshell.iconPath('application-x-executable', true) || Qt.resolvedUrl('../assets/icons/spotlight/apps.svg');
     }
+    function movePreview(step) {
+        if (spotlight.pending) return;
+        const files = spotlight.results.map((result, index) => ({ id: index, uri: Search.quickLookUri(result) }));
+        const current = spotlight.results.findIndex(result => result.id === previewFile.id);
+        const next = Preview.adjacentPreview(files, current, step);
+        if (!next) return;
+        spotlight.selectedIndex = next.id;
+        previewFile = spotlight.results[next.id];
+        activeContent?.resultList.revealSelection();
+    }
     function handleKey(event) {
         const ctrl = !!(event.modifiers & Qt.ControlModifier);
         const shift = !!(event.modifiers & Qt.ShiftModifier);
@@ -162,6 +176,11 @@ PanelWindow {
                 if (previewFile) spotlight.back();
                 else spotlight.showDetails();
             }
+        } else if (previewFile && event.modifiers === Qt.NoModifier && quickLook?.scrollKey(event.key)) {
+            event.accepted = true;
+            return;
+        } else if (previewFile && event.modifiers === Qt.NoModifier && [Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
+            movePreview(event.key === Qt.Key_Down ? 1 : -1);
         } else if (spotlight.page === 'results' && ctrl && !alt && event.key === Qt.Key_M) {
             if (!event.isAutoRepeat) {
                 if (shift) fileSelection?.clear();
@@ -378,7 +397,10 @@ PanelWindow {
                     window.spotlight.selectedIndex = index;
                     window.pointerPicking = false;
                 }
-                MouseArea { anchors.fill: parent; onClicked: window.spotlight.close() }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: window.previewFile ? window.spotlight.back() : window.spotlight.close()
+                }
                 // The home tiles are a header; row indices start after those tiles in home mode.
                 Component {
                     id: resultRow

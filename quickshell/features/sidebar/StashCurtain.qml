@@ -139,6 +139,7 @@ FocusScope {
             strip: true
             openInline: true
             services: root.services
+            previewArea: root
             readOnly: root.services.preview === true || root.services.safeMode === true
             onExpandRequested: root.settle(2, Qt.OtherFocusReason, true)
         }
@@ -248,6 +249,7 @@ FocusScope {
                 sourceComponent: StashView {
                     services: root.services
                     sidebarOutput: root.outputId
+                    previewArea: root
                     onCloseRequested: root.settle(0, Qt.ShortcutFocusReason, false)
                 }
             }

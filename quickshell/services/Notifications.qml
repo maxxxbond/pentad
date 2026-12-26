@@ -212,7 +212,36 @@ QtObject {
         replyRequest = "";
         return true;
     }
-    function setDnd(enabled) { if (controller) controller.setDnd(enabled); }
+    function setDnd(enabled) {
+        if (modeDnd !== 'leave') { manualDndRequested(enabled); return; }
+        if (controller) controller.setDnd(enabled);
+    }
+    readonly property bool savedDnd: {
+        const revision = localRevision;
+        return revision >= 0 && controller ? controller.savedSwitch() : false;
+    }
+    property string modeDnd: 'leave'
+    signal manualDndRequested(bool enabled)
+    function applyModeDnd(value) {
+        modeDnd = value.policy;
+        if (!controller) return;
+        controller.setSavedDndPaused(value.policy === 'off');
+        controller.setDnd(value.saved);
+    }
+    // Modes must wait for a manual switch edit to reach the archive before committing its
+    // journal. Use the same writer and queue; never race a notification-history save.
+    function persistModeDnd() {
+        if (saving || persistenceDisabled || preview || safeMode || !restoreComplete) return '';
+        saveDebounce.stop();
+        saveQueued = true;
+        saveArchive();
+        return expectedSaveId;
+    }
+    function reportModeProblem(message) {
+        if (!nativeEnabled || !controller || !message) return;
+        controller.notify({ app: 'Pentad', title: words('Modes'), body: message,
+            rule: 'through', actions: [], hints: {}, expireTimeout: -1 });
+    }
     function setCenterOpen(outputId, open) {
         if (!controller) return;
         controller.setCenterOpen(outputId, open);
@@ -452,7 +481,7 @@ QtObject {
     property string snoozed: ""
     readonly property var focus: Focus.focusState({ settings: focusSettings, minutes: clockMinutes,
         fullscreen: !!hyprland && hyprland.activeFullscreen === true,
-        screenShare: !!hyprland && hyprland.screencasting === true, session: focusSession, game: gameMode, snoozed: snoozed })
+        screenShare: !!hyprland && hyprland.screencasting === true, session: focusSession, game: gameMode, mode: modeDnd === 'on', snoozed: snoozed })
     onFocusChanged: {
         const kept = Focus.keepSnooze(root.snoozed, root.focus.reasons);
         if (kept !== root.snoozed) root.snoozed = kept;
@@ -486,6 +515,7 @@ QtObject {
     readonly property bool quiet: state.dnd === true || state.focus === true
     function toggleDnd(enabled) {
         if (!controller) return;
+        if (modeDnd !== 'leave') { manualDndRequested(enabled); return; }
         if (enabled) { controller.setDnd(true); return; }
         if (state.focus === true) root.snoozed = root.focus.reason;
         controller.setDnd(false);

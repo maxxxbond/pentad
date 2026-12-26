@@ -22,6 +22,7 @@ QtObject {
             fontFamily: "Geist",
             reducedMotion: false
         })
+    readonly property string monospaceFamily: "monospace"
     readonly property var tokens: ThemeLogic.resolveTheme(config)
     readonly property bool automatic: document.appearance === "auto"
     // Geist ships with Pentad, so the default face does not depend on the fonts the system has installed.

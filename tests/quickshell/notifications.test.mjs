@@ -558,3 +558,23 @@ test('an important popup shown during Do not disturb still times out', () => {
   advance(60000);
   assert.equal(controller.read().popups.length, 0, 'its timer ran');
 });
+
+
+test('a mode pauses the saved DND switch without persisting its overlay', () => {
+  const { controller, notify } = harness();
+  controller.setDnd(true);
+  controller.setSavedDndPaused(true);
+  assert.equal(controller.read().dnd, false);
+  assert.equal(controller.archive().dnd, true);
+  notify({ title: 'During an off mode' });
+  assert.equal(controller.read().popups.length, 1);
+  controller.setSavedDndPaused(false);
+  assert.equal(controller.read().dnd, true);
+  assert.equal(controller.read().popups.length, 0);
+  controller.setSavedDndPaused(true);
+  controller.restore({ schemaVersion: 1, dnd: true, records: [] });
+  assert.equal(controller.read().dnd, false);
+  controller.setDnd(false);
+  controller.setSavedDndPaused(false);
+  assert.equal(controller.archive().dnd, false);
+});

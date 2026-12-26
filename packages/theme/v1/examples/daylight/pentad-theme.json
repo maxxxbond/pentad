@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "pentad.daylight",
+  "name": "Daylight",
+  "theme": {
+    "appearance": "light",
+    "accent": "#648AA6",
+    "palette": "own",
+    "motionStyle": "smooth"
+  }
+}

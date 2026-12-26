@@ -296,15 +296,21 @@ def inspect(request: dict, env=os.environ) -> dict:
     git.prune_clones(root)
     target = Path(tempfile.mkdtemp(prefix="clone-", dir=root))
     try:
-        args = ["clone", "--depth", "1", "--no-tags", "--single-branch"] + (["--branch", ref] if ref else [])
         try:
-            git.run_git(args + ["--", url, str(target / "tree")])
-            commit = git.run_git(["rev-parse", "HEAD"], cwd=target / "tree").strip()
+            commit = git.clone_repository(url, target / "tree", ref, request.get("commit", ""))
         except git.WidgetError as error:
             raise AdapterError(error.reason, error.detail) from None
-        check_tree(target / "tree")
-        _, checked = read_manifest(target / "tree")
-        (target / "source.json").write_text(json.dumps({"url": url, "ref": ref, "commit": commit}), encoding="utf-8")
+        relative = request.get("path", "")
+        if not isinstance(relative, str) or len(relative) > 240 or relative and any(
+                not re.fullmatch(r"[A-Za-z0-9._-]+", part) or part in (".", "..", ".git") for part in relative.split("/")):
+            raise AdapterError("invalid")
+        tree = target / "tree" / relative
+        check_tree(tree)
+        _, checked = read_manifest(tree)
+        if request.get("expectedId") is not None and checked["id"] != request["expectedId"]:
+            raise AdapterError("wrong-id")
+        (target / "source.json").write_text(json.dumps({"url": url, "ref": ref, "commit": commit,
+                                                        "path": relative, "catalog": bool(request.get("commit"))}), encoding="utf-8")
     except Exception:
         shutil.rmtree(target, ignore_errors=True)
         raise
@@ -327,7 +333,7 @@ def install(request: dict, env=os.environ) -> dict:
         origin = json.loads((clone / "source.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise AdapterError("expired") from None
-    tree = clone / "tree"
+    tree = clone / "tree" / origin.get("path", "")
     check_tree(tree)
     _, checked = read_manifest(tree)
     # The person agreed to the permissions shown; anything else is not installed.
@@ -349,14 +355,19 @@ def install(request: dict, env=os.environ) -> dict:
         old = read_marker(final) if final.exists() else None
         write_marker(staging, {"url": origin.get("url", ""), "ref": origin.get("ref", ""), "commit": origin.get("commit", ""),
                                "installedAt": int(time.time()), "hash": rules.permissions_hash(checked),
-                               "files": file_hashes(staging), "enabled": old.get("enabled") is not False if old else True})
+                               "files": file_hashes(staging), "enabled": old.get("enabled") is not False if old else True,
+                               "catalog": origin.get("catalog", False), "path": origin.get("path", "")})
         if final.exists():
             shutil.rmtree(previous, ignore_errors=True)
             final.rename(previous)
         staging.rename(final)
-    except OSError as error:
+    except Exception as error:
         shutil.rmtree(staging, ignore_errors=True)
-        raise AdapterError("io", str(error)[:200]) from None
+        if previous.exists() and not final.exists():
+            previous.rename(final)
+        if isinstance(error, OSError):
+            raise AdapterError("io", str(error)[:200]) from None
+        raise
     shutil.rmtree(clone, ignore_errors=True)
     log("install", {"id": checked["id"], "version": checked["version"], "url": origin.get("url", ""),
                     "commit": origin.get("commit", ""), "permissions": rules.permissions(checked)}, env)
@@ -371,6 +382,8 @@ def update(request: dict, env=os.environ) -> dict:
     marker = read_marker(directory)
     if marker is None or not marker.get("url"):
         raise AdapterError("local")
+    if marker.get("catalog"):
+        raise AdapterError("catalog-update")
     found = inspect({"url": marker["url"], "ref": marker.get("ref", "")}, env)
     if found["manifest"]["id"] != directory.name:
         shutil.rmtree(clones_root(env) / found["token"], ignore_errors=True)

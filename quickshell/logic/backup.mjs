@@ -6,7 +6,7 @@
 
 // The setting documents a backup carries; monitor profiles and state documents stay on one computer.
 export const DOCUMENTS = Object.freeze(['theme', 'layout', 'interface', 'session', 'spotlight', 'screenshots',
-  'wallpaper', 'models', 'input', 'calendars', 'hotkeys', 'ring', 'snippets', 'sound']);
+  'wallpaper', 'models', 'input', 'calendars', 'hotkeys', 'ring', 'snippets', 'modes', 'sound']);
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -52,6 +52,8 @@ export function restorePlan(texts, moved, parse) {
     if (!isObject(value)) { skipped.push({ name, reason: 'invalid' }); continue; }
     value = scrub(value);
     if (name === 'wallpaper') value = movedWallpaper(value, moved);
+    if (name === 'modes' && Array.isArray(value.items)) value.items = value.items.map(mode => isObject(mode)
+      ? Object.assign({}, mode, { wallpaper: movedWallpaper({ path: mode.wallpaper }, moved).path }) : mode);
     const parsed = parse(name, JSON.stringify(value));
     if (parsed && parsed.ok) save.push({ name, value: parsed.value });
     else skipped.push({ name, reason: parsed && parsed.message ? parsed.message : 'invalid' });

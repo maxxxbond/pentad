@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "url": "https://github.com/maxxxbond/pentad-downloader",
+      "commit": "785f51c2449f17e1fdd08969340fa429cd3b2a21",
+      "license": "GPL-3.0-only",
+      "author": "maxxxbond",
+      "spotlight": true,
+      "id": "maxxxbond.downloader",
+      "kind": "widget",
+      "name": "Download",
+      "summary": "Download videos, music and pictures from a link",
+      "path": ""
+    },
+    {
+      "url": "https://github.com/maxxxbond/pentad",
+      "commit": "5b60e0aec208e4011fd500df2669d99649f7b56c",
+      "license": "GPL-3.0-only",
+      "author": "Pentad",
+      "spotlight": false,
+      "id": "pentad.dusk",
+      "kind": "theme",
+      "name": "Dusk",
+      "summary": "Soft violet at dusk",
+      "path": "packages/theme/v1/examples/dusk"
+    },
+    {
+      "url": "https://github.com/maxxxbond/pentad",
+      "commit": "5b60e0aec208e4011fd500df2669d99649f7b56c",
+      "license": "GPL-3.0-only",
+      "author": "Pentad",
+      "spotlight": false,
+      "id": "pentad.daylight",
+      "kind": "theme",
+      "name": "Daylight",
+      "summary": "A clear blue day",
+      "path": "packages/theme/v1/examples/daylight"
+    }
+  ]
+}

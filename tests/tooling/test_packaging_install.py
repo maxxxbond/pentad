@@ -91,6 +91,10 @@ class InstallPackagingTests(unittest.TestCase):
         self.assertTrue((runtime / "helpers/pentad_doctor.py").is_file())
         self.assertTrue((runtime / "helpers/pentad_setup.py").is_file())
         self.assertTrue((runtime / "helpers/pentad_lua.py").is_file())  # the doctor and setup import it from next to them
+        self.assertTrue((runtime / "helpers/pentad_catalog.py").is_file())
+        self.assertTrue((runtime / "packages/catalog/v1/index.json").is_file())
+        self.assertTrue((runtime / "packages/theme/v1/examples/dusk/pentad-theme.json").is_file())
+        self.assertTrue((runtime / "packages/theme/v1/examples/daylight/pentad-theme.json").is_file())
         self.assertIn("is not in your PATH", result.stdout)
         self.assertIn(f"{launcher} doctor", result.stdout)
         self.assertIn(f"exec-once = {launcher} start", result.stdout)
@@ -141,6 +145,7 @@ class InstallPackagingTests(unittest.TestCase):
         self.install("--prefix", "/opt/pentad", "--runtime", str(destdir / "usr/share/pentad/quickshell"),
                      DESTDIR=str(again))
         self.assertTrue((again / "opt/pentad/share/pentad/quickshell/builtin-registry.json").is_file())
+        self.assertTrue((again / "opt/pentad/share/pentad/quickshell/packages/catalog/v1/index.json").is_file())
 
     def test_failed_runtime_swap_restores_previous_installation(self):
         destdir = self.temp / "root"

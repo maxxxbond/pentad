@@ -31,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -100,7 +101,19 @@ def run_git(args: list[str], cwd: Path | None = None) -> str:
     command = ["git", "-c", "protocol.allow=never", "-c", f"protocol.{ALLOWED_PROTOCOL}.allow=always",
                "-c", "core.symlinks=false", "-c", "core.hooksPath=/dev/null", *args]
     try:
-        done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=CLONE_TIMEOUT, check=False)
+        process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True, start_new_session=True)
+        try:
+            stdout, stderr = process.communicate(timeout=CLONE_TIMEOUT)
+        except BaseException:
+            # Git may own remote helpers. End only this request's process group and reap it.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+            raise
+        done = subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
     except FileNotFoundError:
         raise WidgetError("no-git") from None
     except subprocess.TimeoutExpired:
@@ -208,11 +221,7 @@ def inspect(request: dict, env=os.environ) -> dict:
     prune_clones(root)
     target = Path(tempfile.mkdtemp(prefix="clone-", dir=root))
     try:
-        args = ["clone", "--depth", "1", "--no-tags", "--single-branch"]
-        if ref:
-            args += ["--branch", ref]
-        run_git(args + ["--", url, str(target / "tree")])
-        commit = run_git(["rev-parse", "HEAD"], cwd=target / "tree").strip()
+        commit = clone_repository(url, target / "tree", ref, request.get("commit", ""))
         widgets = manifests_in(target / "tree")
         layouts = layouts_in(target / "tree")
         (target / "source.json").write_text(json.dumps({"url": url, "ref": ref, "commit": commit}), encoding="utf-8")
@@ -223,6 +232,33 @@ def inspect(request: dict, env=os.environ) -> dict:
         shutil.rmtree(target, ignore_errors=True)
         raise WidgetError("no-widget")
     return {"ok": True, "token": target.name, "commit": commit, "widgets": widgets, "layouts": layouts}
+
+
+def clone_repository(url: str, tree: Path, ref: str = "", commit: str = "") -> str:
+    """The catalog fetches only a reviewed commit; link installs keep their branch behavior."""
+    if commit:
+        if not isinstance(commit, str) or not re.fullmatch(r"[a-f0-9]{40}", commit) or commit == "0" * 40:
+            raise WidgetError("invalid-commit")
+        run_git(["init", "--", str(tree)])
+        try:
+            run_git(["fetch", "--depth", "1", "--no-tags", "--", url, commit], cwd=tree)
+        except WidgetError as error:
+            if error.reason in ("offline", "no-git", "timeout"):
+                raise
+            raise WidgetError("commit-unavailable") from None
+        actual = run_git(["rev-parse", "FETCH_HEAD^{commit}"], cwd=tree).strip()
+        if actual != commit:
+            raise WidgetError("wrong-commit")
+        run_git(["checkout", "--detach", actual], cwd=tree)
+        # core.symlinks=false makes links plain files; reject their Git modes as well.
+        if any(line.startswith("120000 ") for line in run_git(["ls-files", "--stage"], cwd=tree).splitlines()):
+            raise WidgetError("symlink")
+        return actual
+    args = ["clone", "--depth", "1", "--no-tags", "--single-branch"]
+    if ref:
+        args += ["--branch", ref]
+    run_git(args + ["--", url, str(tree)])
+    return run_git(["rev-parse", "HEAD"], cwd=tree).strip()
 
 
 def read_marker(directory: Path) -> dict | None:
@@ -248,6 +284,8 @@ def install(request: dict, env=os.environ) -> dict:
     except (OSError, json.JSONDecodeError):
         raise WidgetError("expired") from None
     widget_id = manifest.get("id") if isinstance(manifest, dict) else None
+    if request.get("expectedId") is not None and widget_id != request["expectedId"]:
+        raise WidgetError("wrong-id")
     if not isinstance(widget_id, str) or not ID_PATTERN.match(widget_id) or ".." in widget_id:
         raise WidgetError("invalid-manifest")
     check_tree(source)
@@ -261,13 +299,15 @@ def install(request: dict, env=os.environ) -> dict:
         if marker is None:
             raise WidgetError("exists-local")  # never replace a widget the user put there by hand
     staging = Path(tempfile.mkdtemp(prefix="." + widget_id + ".", dir=root))
+    old = None
     try:
         shutil.rmtree(staging)
         shutil.copytree(source, staging, ignore=shutil.ignore_patterns(".git"), symlinks=True)
         marker = {"url": origin.get("url"), "ref": origin.get("ref", ""), "path": relative,
                   "commit": origin.get("commit", ""), "installedAt": int(time.time())}
+        if request.get("catalog"):
+            marker["catalog"] = True
         (staging / MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
-        old = None
         if final.exists():
             old = root / ("." + widget_id + ".old")
             shutil.rmtree(old, ignore_errors=True)
@@ -275,9 +315,13 @@ def install(request: dict, env=os.environ) -> dict:
         staging.rename(final)
         if old is not None:
             shutil.rmtree(old, ignore_errors=True)
-    except OSError as error:
+    except Exception as error:
         shutil.rmtree(staging, ignore_errors=True)
-        raise WidgetError("io", str(error)) from None
+        if old is not None and old.exists() and not final.exists():
+            old.rename(final)
+        if isinstance(error, OSError):
+            raise WidgetError("io", str(error)) from None
+        raise
     shutil.rmtree(clone, ignore_errors=True)
     return {"ok": True, "id": widget_id, "commit": marker["commit"]}
 
@@ -305,6 +349,8 @@ def update(request: dict, env=os.environ) -> dict:
     marker = read_marker(plugins_root(env) / widget_id)
     if marker is None:
         raise WidgetError("not-installed")
+    if marker.get("catalog"):
+        raise WidgetError("catalog-update")
     found = inspect({"url": marker["url"], "ref": marker.get("ref", "")}, env)
     if found["commit"] == marker.get("commit"):
         shutil.rmtree(clones_root(env) / found["token"], ignore_errors=True)

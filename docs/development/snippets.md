@@ -22,14 +22,14 @@ A seat has one input method. If Fcitx, IBus or a similar program is running or s
 
 ## Where it works
 
-An app must support Wayland text input and report the text around the cursor. Checked in an isolated wlroots session, not yet on Hyprland:
+An app must support Wayland text input and report the text around the cursor. Checked in an isolated Hyprland 0.57.2 session (GTK 4, Qt 6 and Firefox) and a wlroots one (Chromium):
 
 | App | Result |
 | --- | --- |
 | GTK fields, Firefox text fields and text areas | Expands |
-| GTK and Firefox password fields | Never expands |
+| Qt fields | Expands on Hyprland. Not on wlroots, which drops the text that Qt sends late |
+| GTK, Qt and Firefox password fields | Never expands |
 | Chromium 159 | Did not report the text around the cursor, so nothing expands. Apps built on it (Electron) are likely the same |
-| Qt fields | Did not expand there, because wlroots drops the text that Qt sends late. Hyprland's source passes it on; unverified |
 | Apps running through XWayland, terminals | Cannot expand |
 
 Spotlight is the way in for apps where typing does not expand.

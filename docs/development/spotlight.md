@@ -92,9 +92,13 @@ Files arrive after applications, calculator and web results, so a slow disk neve
 
 **Collect files.** Use ↑ or ↓ and Ctrl+M, or click the plus beside a file. Each checkmark tracks the original path even if you refine the query. In the results list, Ctrl+S or **Add to Stash** sends the marked references together and keeps Spotlight open at the current result. The originals are not moved or copied. Ctrl+Shift+M clears the marks; closing Spotlight discards them. Select up to 100 files at once. If Stash cannot save, the selection stays for a retry. Inside Quick Look, Ctrl+S still applies only to the previewed file.
 
-**Quick Look.** Use ↑ or ↓ to select a local image or PDF, then press Space. While editing the query, Space still types a space. Ctrl+Space or **Preview** also works without moving to the list. Escape returns to the same result. **Show in folder** (Shift+Enter) opens the containing folder; **Add to Stash** (Ctrl+S) saves a reference to the original, not a copy.
+**Quick Look.** Use ↑ or ↓ to select a local file, then press Space. Space still types in the search field. Ctrl+Space or **Preview** also works from the field. In the preview, ↑ and ↓ move between files. Press Space, Escape or click outside to close it. **Show in folder** (Shift+Enter) opens the containing folder. **Add to Stash** (Ctrl+S) saves a reference to the original.
 
-Quick Look uses the Stash renderer in a separate process, not another index. It reads a picture with GdkPixbuf or the first page of a PDF with `pdftoppm`. The preview is optional: missing decoders, unsupported formats, files of 64 MB or more, links, network mounts and unavailable files do not block search. The request times out after five seconds and is canceled when the preview closes.
+In Stash and Activity, focus a file row or a Stash photo tile and press Space. In Stash you can also select a file and use Space, or choose **Preview** from its context menu. ↑ and ↓ browse the available files, and ← and → also work in the Stash photo grid. Closing Quick Look returns focus to the row or tile it opened from. Enter opens a focused file as usual. These previews stay inside their existing window, including the sidebar and the detached Stash.
+
+Quick Look shows images, the first PDF page, a video still or audio cover when available, and plain text or code. Use the wheel, Page Up, Page Down, Home or End to read text. The helper samples at most 64 KiB, so large text files work. Media plays only when you choose the play button. Closing the preview stops playback and releases the file.
+
+The existing Stash renderer handles each preview in a separate process with a five-second load deadline and a memory limit. GdkPixbuf renders images, `pdftoppm` renders PDFs, `ffprobe` reads media metadata and `ffmpeg` extracts frames and covers. QtMultimedia handles playback from the validated file descriptor. Missing tools, unreadable files and unsupported formats degrade to the available metadata or an unavailable state. The helper skips network mounts, symbolic links, special files and images or PDFs of 64 MB or more.
 
 ## Emoji languages
 

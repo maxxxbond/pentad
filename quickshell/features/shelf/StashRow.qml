@@ -1,16 +1,18 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import Quickshell
 import qs.components
 import qs.theme
 import "../sidebar"
 import "../../logic/shelf.mjs" as ShelfLogic
 import "../../logic/stash-view.mjs" as StashLogic
+import "../../logic/quick-look.mjs" as Preview
 
 // One Stash entry as a 44 px row: a 32 px lead (a thumbnail of the photo, video or page, or a type
 // badge until one exists), the title over a muted
 // subtitle, and the time on the right. Hovered or selected, the time gives way to pin, copy and
 // more without re-eliding the title; `compact` keeps the time. Files, web images and links drag out.
-Item {
+Control {
     id: row
     required property var services
     required property var entry
@@ -36,6 +38,8 @@ Item {
     readonly property bool showActions: !compact && (selected || hover.hovered)
     readonly property alias exporting: pointer.exporting
     signal activated(int modifiers)
+    readonly property bool previewable: !!Preview.previewUri(Preview.stashPreviewFile(entry, info, false))
+    signal previewRequested
     signal opened
     signal contextRequested(point position)
     signal pinToggled
@@ -43,6 +47,16 @@ Item {
 
     implicitHeight: 44
     implicitWidth: chip ? implicitHeight : 0
+    focusPolicy: previewable ? Qt.TabFocus : Qt.NoFocus
+    Keys.onPressed: event => {
+        if (!row.activeFocus || event.modifiers !== Qt.NoModifier) return;
+        if (event.key === Qt.Key_Space && row.previewable) {
+            if (!event.isAutoRepeat) row.previewRequested();
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (!event.isAutoRepeat) row.opened();
+        } else return;
+        event.accepted = true;
+    }
     Accessible.role: Accessible.ListItem
     Accessible.name: title.text
     Accessible.description: subtitle.text
@@ -53,6 +67,8 @@ Item {
     ContinuousSurface {
         anchors.fill: parent
         extent: row.surfaceExtent
+        edge: row.visualFocus ? Theme.tokens.accent : 'transparent'
+        edgeWidth: Metrics.focusRing
         clipContent: false
         fill: row.chip ? (hover.hovered ? Qt.tint(Theme.tokens.surfaceOverlay, Theme.tokens.layerHover) : Theme.tokens.surfaceOverlay)
             : row.selected ? Theme.tokens.surfaceOverlay
@@ -67,7 +83,11 @@ Item {
         id: pointer
         services: row.services
         uris: row.dragUris
-        onClicked: mouse => { if (!exporting) row.activated(mouse.modifiers); }
+        onClicked: mouse => {
+            if (exporting) return;
+            if (row.compact && row.previewable) row.forceActiveFocus(Qt.MouseFocusReason);
+            row.activated(mouse.modifiers);
+        }
         onDoubleClicked: row.opened()
         // The Stash ignores its own drag from the threshold on; the overlay lets input through only
         // while the native drag itself runs.

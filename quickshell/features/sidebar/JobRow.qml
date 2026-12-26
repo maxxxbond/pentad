@@ -1,14 +1,16 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import '../../logic/file-tools.mjs' as Files
+import '../../logic/quick-look.mjs' as Preview
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/jobs.mjs' as Jobs
 
 // One tool job as a row: what it works on, how far it is, and its result to open, drag out, keep in
 // Stash or hand to another tool. Used by the Activity feed.
-Item {
+Control {
     id: row
     required property var services
     required property var modelData
@@ -47,6 +49,16 @@ Item {
     implicitWidth: 320
     // Names and details wrap instead of being cut; the row grows and keeps 12 px above and below.
     height: Math.max(56, words.implicitHeight + 2 * Metrics.space3)
+    focusPolicy: Preview.previewUri(row.shown) ? Qt.TabFocus : Qt.NoFocus
+    Keys.onPressed: event => {
+        if (!row.activeFocus || event.modifiers !== Qt.NoModifier || !Preview.previewUri(row.shown)) return;
+        if (event.key === Qt.Key_Space) {
+            if (!event.isAutoRepeat) quickLook.showFile(':0', row);
+        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (!event.isAutoRepeat) Qt.openUrlExternally(row.shown.uri);
+        } else return;
+        event.accepted = true;
+    }
     Accessible.role: Accessible.ListItem
     Accessible.name: [view.title, view.state, view.detail].filter(Boolean).join(', ')
 
@@ -57,11 +69,22 @@ Item {
         else if (view.action === 'show') Qt.openUrlExternally(Files.parentUri(job.outputs[0].uri));
     }
 
+    QuickLookPopup {
+        id: quickLook
+        parent: row
+        owner: row
+        services: row.services
+        files: row.visible ? Preview.previewFiles(row.hasFiles ? row.job.outputs : row.job.inputs) : []
+    }
+
     HoverHandler { id: rowHover }
-    Rectangle {
+    ContinuousSurface {
         anchors.fill: parent
-        radius: Metrics.radiusMedium
-        color: rowHover.hovered && row.hasFiles ? Theme.tokens.layerHover : 'transparent'
+        extent: Metrics.radiusMedium
+        clipContent: false
+        fill: rowHover.hovered && row.hasFiles ? Theme.tokens.layerHover : 'transparent'
+        edge: row.visualFocus ? Theme.tokens.accent : 'transparent'
+        edgeWidth: Metrics.focusRing
     }
     Rectangle {
         x: Metrics.space2

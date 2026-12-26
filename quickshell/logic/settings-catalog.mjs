@@ -512,6 +512,14 @@ export const pages = [
     ],
   },
   {
+    id: 'catalog', group: 'shell', icon: 'material/extension-symbolic.svg', label: 'Catalog',
+    summary: 'Widgets, games, themes and translations',
+    keywords: ['catalog', 'store', 'install', 'download', 'widgets', 'adapters', 'themes', 'translations', 'spotlight'],
+    sections: [{ id: 'discover', label: 'Catalog', items: [
+      { key: 'catalogPanel', kind: 'text', control: 'panel', panel: 'catalog', label: 'Catalog' },
+    ] }],
+  },
+  {
     id: 'spotlight', group: 'shell', icon: 'material/radio-button-checked-symbolic.svg', label: 'Spotlight',
     summary: 'What the search box finds and how it pastes',
     hero: 'spotlight',
@@ -998,6 +1006,14 @@ export const pages = [
         { key: 'ringPieces', kind: 'text', control: 'panel', panel: 'ring-pieces', label: 'Pieces' },
       ] },
     ],
+  },
+  {
+    id: 'modes', group: 'system', icon: 'material/activity/target-symbolic.svg', label: 'Modes',
+    summary: 'Your desktop for work, play and study',
+    keywords: ['mode', 'work', 'play', 'study', 'wallpaper', 'layout', 'apps', 'restore'],
+    sections: [{ id: 'modes-list', label: 'Modes', items: [
+      { key: 'modesPanel', kind: 'text', control: 'panel', panel: 'modes', label: 'Modes' },
+    ] }],
   },
   {
     id: 'snippets', group: 'system', icon: 'material/tools/text-snippet-symbolic.svg', label: 'Snippets',

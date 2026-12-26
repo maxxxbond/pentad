@@ -130,6 +130,13 @@ export function createNotificationController(sessionId, scheduler, effects) {
   let popupTimeout = DEFAULT_TIMEOUT, popupLimit = DEFAULT_POPUP_LIMIT;
   // What the Do not disturb switch lets through (logic/notification-focus.mjs dndModes).
   let dndMode = 'important';
+  let savedDnd = false, savedDndPaused = false;
+  function syncDnd() {
+    const enabled = savedDnd && !savedDndPaused;
+    if (state.dnd === enabled) { publish(); return; }
+    state = Object.assign({}, state, { dnd: enabled });
+    if (enabled) policyDismiss(undefined, dndMode === 'important' ? passesDnd : null); else publish();
+  }
   function publish() {
     if (disposed) return;
     const history = state.history.some((record, index, records) =>
@@ -225,6 +232,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
   }
   return {
     read: function() { return state; },
+    savedSwitch: function() { return savedDnd; },
     notify: function(input) {
       if (disposed) return 0;
       const existing = input.replacesId > 0 ? live.get(input.replacesId) : null;
@@ -348,9 +356,13 @@ export function createNotificationController(sessionId, scheduler, effects) {
       popupLimit = policy.limit;
     },
     setDnd: function(enabled) {
-      if (state.dnd === enabled) return;
-      state = Object.assign({}, state, { dnd: enabled });
-      if (enabled) policyDismiss(undefined, dndMode === 'important' ? passesDnd : null); else publish();
+      savedDnd = enabled === true;
+      syncDnd();
+    },
+    setSavedDndPaused: function(paused) {
+      if (savedDndPaused === paused) return;
+      savedDndPaused = paused === true;
+      syncDnd();
     },
     // "important" lets important and critical notifications through the switch; "all" keeps every
     // popup off the screen. Turning to "all" while the switch is on clears what is still shown.
@@ -483,12 +495,13 @@ export function createNotificationController(sessionId, scheduler, effects) {
     restore: function(archive) {
       const parsed = parseNotificationArchive(archive);
       if (!parsed) throw new TypeError('Invalid notification archive');
-      state = Object.assign({}, state, { dnd: parsed.dnd,
+      savedDnd = parsed.dnd;
+      state = Object.assign({}, state, { dnd: savedDnd && !savedDndPaused,
         history: parsed.records.filter((record) => !record.transient) });
       capHistory(); publish();
     },
     archive: function() {
-      return { schemaVersion: 1, dnd: state.dnd,
+      return { schemaVersion: 1, dnd: savedDnd,
         records: state.history.filter((record) => !record.transient).slice(0, MAX_HISTORY).map((record) => {
           const copy = Object.assign({}, record, OFFLINE, { image: persistentImage(record.image) });
           delete copy.repeat;
