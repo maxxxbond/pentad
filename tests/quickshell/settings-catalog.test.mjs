@@ -14,9 +14,9 @@ const documents = () => structuredClone({ theme: defaults.theme, layout: default
 const items = pages.flatMap(page => page.sections.flatMap(section => section.items.map(item => [page, item])));
 const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'panel', 'lookDemo'].includes(item.control));
 
-test('catalog has the twenty-two pages and validates', () => {
+test('catalog has the twenty-four pages and validates', () => {
   assert.deepEqual(pages.map(page => page.id), ['appearance', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
-    'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'snippets', 'shortcuts', 'system', 'about']);
+    'widgets', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'snippets', 'shortcuts', 'system', 'setup', 'about']);
   // The notification apps list and the important notification rules edit their document through the settings controller, so it sits on
   // the Notifications page, the list of games and the game profiles do the same on the Games page
   // (with the state of the game launchers next to them), the connected gamepads sit under the

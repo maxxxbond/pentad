@@ -332,6 +332,7 @@ SettingsRow {
                 : field.item.panel === "game-launch" ? gameLaunchComponent
                 : field.item.panel === "game-stores" ? gameStoresComponent
                 : field.item.panel === "recommended-apps" ? recommendedAppsComponent
+                : field.item.panel === "setup-check" ? setupCheckComponent
                 : field.item.panel === "game-art" ? gameArtComponent
                 : field.item.panel === "game-profiles" ? gameProfilesComponent
                 : field.item.panel === "game-adapters" ? gameAdaptersComponent
@@ -414,6 +415,10 @@ SettingsRow {
     Component {
         id: gameLaunchComponent
         SettingsGameLaunch { services: field.services }
+    }
+    Component {
+        id: setupCheckComponent
+        SettingsSetupCheck { services: field.services; inCard: true }
     }
     Component {
         id: gameStoresComponent

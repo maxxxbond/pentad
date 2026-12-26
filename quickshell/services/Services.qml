@@ -359,6 +359,8 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    // Keys another shortcut took, programs that are missing, a changed keyboard layout (logic/self-check.mjs).
+    readonly property SelfCheck selfCheck: SelfCheck { services: container }
     readonly property DeviceBatteries deviceBatteries: DeviceBatteries {
         config: container.config
         quickSettings: container.quickSettings

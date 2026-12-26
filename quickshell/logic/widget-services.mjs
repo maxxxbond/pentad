@@ -33,9 +33,9 @@ export const builtinOnly = Object.freeze(['chat', 'assistant', 'changeJournal', 
 // which opens the computer to the network, and privacy, which says who uses the camera and can end
 // a screen share (not part of the widget API), and compressed memory, a system setting that asks
 // for the administrator password, the Ring, which runs the person's own commands and presses keys
-// in their windows, the text snippets, which hold private text, the sound filters, which run processes and load libraries, their profiles and the signal path, which change where sound plays, picture in picture, which copies any window, the shelf at the pointer, the internal Steam download poller, the assistant’s file-action runner, the resource warnings,
+// in their windows, the text snippets, which hold private text, the sound filters, which run processes and load libraries, their profiles and the signal path, which change where sound plays, picture in picture, which copies any window, the shelf at the pointer, the internal Steam download poller, the assistant’s file-action runner, the resource warnings, the self-check, which installs packages and takes keys,
 // and the backup file, which reads and replaces every setting.
-export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'windowBorders', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'soundFilters', 'soundProfiles', 'soundPath', 'ring', 'snippets', 'pip', 'pointerShelf', 'steamDownloads', 'assistantToolRunner', 'resourceWatch', 'backup']);
+export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'windowBorders', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'soundFilters', 'soundProfiles', 'soundPath', 'ring', 'snippets', 'pip', 'pointerShelf', 'steamDownloads', 'assistantToolRunner', 'resourceWatch', 'selfCheck', 'backup']);
 // Everything an external widget receives. `capabilities` is the per-instance facade
 // (plugins/CapabilityFacade.qml), never the container's service.
 export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'plural', 'audio', 'media',
