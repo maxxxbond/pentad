@@ -205,6 +205,20 @@ export function clipsDirectory(videos, home) {
   return base ? base + '/' + FOLDER : '';
 }
 
+// The folders to try for clips, best first. The Videos folder may be a link to a drive that is not
+// connected; Clips in the home folder keeps the replay going until it is back.
+export function clipsDirectories(videos, home) {
+  const own = String(home || '').trim().replace(/\/+$/, '');
+  return [clipsDirectory(videos, home), own ? own + '/' + FOLDER : '']
+    .filter((folder, index, all) => folder && all.indexOf(folder) === index);
+}
+
+// Whether a problem is worth a notification: always when the person just pressed a key for it, else
+// once until it is solved. `told`: the message shown last.
+export function tellsFailure(message, told, asked) {
+  return asked === true || String(message || '') !== String(told || '');
+}
+
 function screenName(output) {
   const screen = String(output || '').trim();
   return screen && !/\s/.test(screen) ? screen : '';

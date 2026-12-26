@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectory, exportJob, formatBytes, formatLength,
+  activeExport, isPicture, madeAs, bufferBytes, bufferStorage, clipExports, exportKind, EXPORT_SHOWN_MS, captureKind, clampRange, clipSeconds, clipsDirectories, clipsDirectory, tellsFailure, exportJob, formatBytes, formatLength,
   copyCommand, gameAudioApps, parseRecorderInfo, usableCodec, gameFolderName, listCommand, moveCommand, revealCommand, versionKey, versionsOf, versionsForKey, groupVersions, replayLabelNotes, trashCommand, pruneList, sortedPlace, soundSource,
   parseCaptures, quickSaves, recordingCommand, replayCommand, replayDefaults, replaySettings, saveSignal, saveState, savedClip,
   screenshotCommand, shouldRecord, stampedName, thumbnailCommand, thumbnailMade, thumbnailPath, THUMBNAIL_WIDTH, videoKbps, SIGRTMIN, SIGUSR1, RAM_LIMIT_BYTES, saveTimeoutMs,
@@ -180,6 +180,20 @@ test('clips go to Clips in the Videos folder, or ~/Videos/Clips', () => {
   assert.equal(clipsDirectory('', '/home/a'), '/home/a/Videos/Clips');
   assert.equal(clipsDirectory('/home/a', '/home/a'), '/home/a/Videos/Clips', 'an unset folder reports the home folder');
   assert.equal(clipsDirectory('', ''), '');
+});
+
+test('Clips in the home folder stands in for a Videos folder that cannot be used', () => {
+  assert.deepEqual(clipsDirectories('/mnt/drive/Videos', '/home/a'), ['/mnt/drive/Videos/Clips', '/home/a/Clips']);
+  assert.deepEqual(clipsDirectories('', '/home/a/'), ['/home/a/Videos/Clips', '/home/a/Clips']);
+  assert.deepEqual(clipsDirectories('/v', ''), ['/v/Clips']);
+  assert.deepEqual(clipsDirectories('', ''), []);
+});
+
+test('the same problem is told once, and again when a key asked for it', () => {
+  assert.equal(tellsFailure('No folder', '', false), true);
+  assert.equal(tellsFailure('No folder', 'No folder', false), false);
+  assert.equal(tellsFailure('Another problem', 'No folder', false), true);
+  assert.equal(tellsFailure('No folder', 'No folder', true), true);
 });
 
 test('only a video path inside the clips folder is a saved clip', () => {

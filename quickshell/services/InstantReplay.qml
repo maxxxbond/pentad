@@ -108,6 +108,11 @@ QtObject {
     property string soloPath: ""
     // Waiting for the folder before a key can do its work: 'record' or 'screenshot'.
     property string pendingAction: ""
+    // The clips folder is the one in the home folder, because the Videos folder could not be used.
+    property bool standInFolder: false
+    property bool toldStandIn: false
+    // The problem told last (Rules.tellsFailure).
+    property string toldFailure: ""
 
     // The game hub (shell/GameOverlayHost.qml), its tab and the capture its editor shows.
     property bool overlayOpen: false
@@ -130,7 +135,7 @@ QtObject {
     readonly property int gameAppsMaxTries: 10
     readonly property bool needsGameApps: settings.audio && settings.audioSource === "game" && gameOpen
         && !(recorderInfo && recorderInfo.appAudio === false)
-    onGameOpenChanged: { gameApps = []; gameAppsSettled = false; gameAppsTries = 0; }
+    onGameOpenChanged: { gameApps = []; gameAppsSettled = false; gameAppsTries = 0; leaveStandIn(); }
     // What the recorder's sound track takes (Rules.soundSource): undefined for everything you hear.
     function audioApps() {
         if (!settings.audio || settings.audioSource !== "game") return undefined;
@@ -151,7 +156,11 @@ QtObject {
 
     function t(source, args) { return i18n && typeof i18n.text === "function" ? i18n.text(source, args) : source; }
 
-    onWantedChanged: { failed = false; Qt.callLater(reconcile); }
+    onWantedChanged: {
+        failed = false;
+        if (wanted) leaveStandIn();
+        Qt.callLater(reconcile);
+    }
     onSettingsChanged: { failed = false; available = true; Qt.callLater(reconcile); }
     Component.onCompleted: {
         if (live) infoProbe.running = true;
@@ -177,6 +186,14 @@ QtObject {
         screenHeight = screen.height;
         return Rules.replayCommand({ output: screen.name, directory: directory, settings: encoding,
             width: screen.width, height: screen.height, apps: audioApps() });
+    }
+
+    // The drive with the Videos folder may be back: the next ensureDirectory() looks again, unless
+    // something is being recorded into the stand-in.
+    function leaveStandIn() {
+        if (!standInFolder || recorder.running || recording) return;
+        standInFolder = false;
+        directory = "";
     }
 
     // Finds the clips folder once; the action that waited for it runs afterwards.
@@ -495,6 +512,7 @@ QtObject {
         editing = path || "";
         if (editing) hubTab = "replays";
         overlayOpen = true;
+        leaveStandIn();
         if (ensureDirectory()) refreshCaptures();
     }
     // The island's way into the editor for a clip it just showed.
@@ -589,9 +607,12 @@ QtObject {
         if (live && Array.isArray(argv) && argv.length) Quickshell.execDetached(argv);
     }
 
-    function failure(message) {
+    // `asked`: the person pressed a key for what failed, so it is told even when it was told before.
+    function failure(message, asked, title) {
         failed = true;
-        Quickshell.execDetached(["notify-send", "-a", "Pentad", "--", root.t("Instant replay stopped"),
+        if (!Rules.tellsFailure(message || "stopped", toldFailure, asked)) return;
+        toldFailure = message || "stopped";
+        Quickshell.execDetached(["notify-send", "-a", "Pentad", "--", title || root.t("Instant replay stopped"),
             message || root.t("gpu-screen-recorder could not keep the screen.")]);
     }
 
@@ -604,33 +625,59 @@ QtObject {
         onTriggered: if (root.bufferRecording) root.recordingSaved("")
     }
 
-    // The Videos folder (xdg-user-dir), then Clips inside it.
+    // The Videos folder (xdg-user-dir), then Clips inside it, else the next folder of
+    // Rules.clipsDirectories that can be made.
     property Process folderProbe: Process {
+        property bool answered: false
         command: ["xdg-user-dir", "VIDEOS"]
         stdout: StdioCollector { id: folderOut }
         stderr: StdioCollector {}
         onExited: function(code) {
-            const folder = Rules.clipsDirectory(code === 0 ? String(folderOut.text || "") : "", Quickshell.env("HOME") || "");
-            if (!folder) return;
-            folderMaker.folder = folder;
-            folderMaker.command = ["mkdir", "-p", "--", folder];
-            folderMaker.running = true;
+            answered = true;
+            folderMaker.begin(code === 0 ? String(folderOut.text || "") : "");
         }
-        onRunningChanged: if (!running && !folderMaker.running && !root.directory && !folderMaker.folder) {
+        onRunningChanged: {
+            if (running) return;
             // xdg-user-dir is missing: fall back to ~/Videos/Clips.
-            const folder = Rules.clipsDirectory("", Quickshell.env("HOME") || "");
-            if (!folder) return;
-            folderMaker.folder = folder;
-            folderMaker.command = ["mkdir", "-p", "--", folder];
-            folderMaker.running = true;
+            if (!answered) folderMaker.begin("");
+            answered = false;
         }
     }
     property Process folderMaker: Process {
-        property string folder: ""
+        property var folders: []
+        property int index: 0
         stderr: StdioCollector {}
+        function begin(videos) {
+            folders = Rules.clipsDirectories(videos, Quickshell.env("HOME") || "");
+            index = 0;
+            attempt();
+        }
+        function attempt() {
+            if (index >= folders.length) return;
+            command = ["mkdir", "-p", "--", folders[index]];
+            running = true;
+        }
         onExited: function(code) {
-            if (code === 0) root.directory = folder;
-            else root.failure(root.t("Could not create the folder {path}.", { path: folder }));
+            if (code !== 0 && index + 1 < folders.length) {
+                index += 1;
+                Qt.callLater(attempt);
+                return;
+            }
+            if (code === 0) {
+                root.directory = folders[index];
+                root.standInFolder = index > 0;
+                root.toldFailure = "";
+                if (index > 0 && !root.toldStandIn) {
+                    root.toldStandIn = true;
+                    Quickshell.execDetached(["notify-send", "-a", "Pentad", "--", root.t("Clips go to another folder"),
+                        root.t("{missing} cannot be used now, so clips are saved in {path}.", { missing: folders[0], path: folders[index] })]);
+                } else if (index === 0) root.toldStandIn = false;
+            }
+            else {
+                root.failure(root.t("Could not create the folder {path}.", { path: folders[0] }), root.pendingAction !== "",
+                    root.wanted ? "" : root.t("Clips folder is not available"));
+                root.pendingAction = "";
+            }
             Qt.callLater(root.reconcile);
             if (code === 0) {
                 Qt.callLater(root.runPending);
@@ -684,6 +731,7 @@ QtObject {
                     root.t("Install it to keep the last moments of the screen.")]);
             }
             else if (!wasStopping && root.wanted && uptime < Rules.MIN_UPTIME_MS) root.failure(root.lastError);
+            else if (uptime >= Rules.MIN_UPTIME_MS) root.toldFailure = "";
             Qt.callLater(root.reconcile);
         }
     }
@@ -714,7 +762,7 @@ QtObject {
             root.recordingSince = 0;
             root.deliver("game-record", ok ? { ok: true, reason: "ok", message: "", path: path }
                 : { ok: false, reason: root.available ? "record-failed" : "missing-recorder", message: "" }, root.gameTitle(), span);
-            if (!ok && root.available) root.failure(root.lastError);
+            if (!ok && root.available) root.failure(root.lastError, true);
             Qt.callLater(root.reconcile);
         }
     }
