@@ -69,7 +69,8 @@ export function doctorFeatures() {
 
 // ---- the helper's reply ----
 
-// { missing: { label: [{ name, packages }] }, canInstall, keyboard, folders: { name: { reason, path } } }, or null when it did not answer.
+// { missing: { label: [{ name, packages }] }, canInstall, keyboard, folders: { name: { reason, path } },
+// deadShell: { name, path } | null }, or null when it did not answer.
 // A feature the reply does not name counts as working, so a failed look-up raises no false alarm.
 export function parseReply(reply) {
   if (!isObject(reply) || reply.ok !== true || !isObject(reply.missing)) return null;
@@ -93,7 +94,10 @@ export function parseReply(reply) {
         folders[name] = { reason: problem.reason, path: problem.path };
     }
   }
-  return { missing: missing, canInstall: reply.canInstall === true, keyboard: keyboard, folders: folders };
+  const shell = reply.deadShell;
+  const deadShell = isObject(shell) && typeof shell.name === 'string' && shell.name && typeof shell.path === 'string'
+    ? { name: shell.name, path: shell.path } : null;
+  return { missing: missing, canInstall: reply.canInstall === true, keyboard: keyboard, folders: folders, deadShell: deadShell };
 }
 
 // ---- the keyboard layout ----
@@ -133,7 +137,7 @@ function bindName(label) {
 
 // `facts`: { status, binds, actions, keysError (Hotkeys.qml; status null when Pentad does not manage
 // the keys here), reply (parseReply), overrides, replayOn (instant replay is on) }.
-// Each issue: { id, capability, kind: key | programs | folder | switcher | layout | keys, notify, ... }.
+// Each issue: { id, capability, kind: key | programs | folder | switcher | layout | keys | shell, notify, ... }.
 export function findIssues(facts) {
   const issues = [];
   const reply = facts.reply || null;
@@ -174,6 +178,8 @@ export function findIssues(facts) {
     }
   }
   if (status && facts.keysError) issues.push({ id: 'keys', capability: '', kind: 'keys', notify: false });
+  // Volume, media and brightness keys often go through the shell a distribution ships.
+  if (reply && reply.deadShell) issues.push({ id: 'shell', capability: '', kind: 'shell', notify: true, name: reply.deadShell.name, path: reply.deadShell.path });
   const difference = reply ? layoutDifference(facts.overrides, reply.keyboard) : null;
   if (difference) issues.push({ id: 'layout', capability: '', kind: 'layout', notify: true, saved: difference.saved, live: difference.live, values: difference.values });
   return issues;
@@ -210,6 +216,7 @@ export function title(issue, t) {
   if (issue.kind === 'folder') return t('{feature}: nowhere to save', { feature: t(labelOf(issue.capability)) });
   if (issue.kind === 'layout') return t('The keyboard layout is not the one in Settings');
   if (issue.kind === 'keys') return t('Pentad could not set its shortcuts');
+  if (issue.kind === 'shell') return t('Some keys still call {shell}', { shell: issue.name });
   return t('Alt+Tab does not reach Pentad');
 }
 
@@ -224,6 +231,7 @@ export function detail(issue, t) {
     ? t('The keyboard uses {live}, Settings has {saved}.', { live: issue.live, saved: issue.saved })
     : t('Something outside Pentad changed it.');
   if (issue.kind === 'keys') return t('Hyprland did not take them.');
+  if (issue.kind === 'shell') return t('{shell} is not running, so its shortcuts in {path} do nothing.', { shell: issue.name, path: issue.path });
   return t('Run “pentad setup” in a terminal to see the line to add.');
 }
 
@@ -231,7 +239,7 @@ export function detail(issue, t) {
 export function fixes(issue, t) {
   if (issue.kind === 'key') return [{ id: 'fix', label: t('Use {key} for Pentad', { key: issue.combo }) }];
   if (issue.kind === 'programs') return issue.packages.length ? [{ id: 'fix', label: t('Install') }] : [];
-  if (issue.kind === 'folder') return [{ id: 'fix', label: t('Check again') }];
+  if (issue.kind === 'folder' || issue.kind === 'shell') return [{ id: 'fix', label: t('Check again') }];
   if (issue.kind === 'layout') return [{ id: 'fix', label: t('Use the one in Settings') }, { id: 'keep', label: t('Keep the current one') }];
   if (issue.kind === 'keys') return [{ id: 'fix', label: t('Try again') }];
   return [];
@@ -242,6 +250,7 @@ export function done(issue, t) {
   if (issue.kind === 'key') return t('{key} now belongs to Pentad', { key: issue.combo });
   if (issue.kind === 'programs') return t('{feature}: ready', { feature: t(labelOf(issue.capability)) });
   if (issue.kind === 'folder') return t('{feature}: ready', { feature: t(labelOf(issue.capability)) });
+  if (issue.kind === 'shell') return t('No shortcut calls {shell} any more', { shell: issue.name });
   return t('Keyboard layout saved');
 }
 

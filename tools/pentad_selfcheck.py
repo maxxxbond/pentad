@@ -7,7 +7,8 @@ One JSON request line on stdin, one JSON reply line on stdout:
    "folders": {"screenshots": "", "recordings": "", "clips": ""}}
   {"ok": true, "missing": {"Screenshots": [{"name": "grim", "packages": ["grim"]}]},
    "canInstall": true, "keyboard": {"kb_layout": "<hyprctl's JSON>", …},
-   "folders": {"screenshots": {"reason": "readonly", "path": "/home/user/Pictures"}}}
+   "folders": {"screenshots": {"reason": "readonly", "path": "/home/user/Pictures"}},
+   "deadShell": {"name": "Noctalia", "path": "~/.config/hypr/config/binds.lua"}}
 
 The features are the rows of `pentad doctor` (FEATURES in pentad_doctor.py), so both name the same
 programs. `missing` holds only the features that lack something. With `keyboard`, the layout Hyprland
@@ -17,6 +18,9 @@ uses now is read through hyprctl.
 (screenshots and recordings in Pictures/Pentad, clips in Videos/Clips). The reply holds only those
 Pentad could not write to and why: a "file" in the way or a folder that is "readonly". A link that
 leads nowhere is the person's own arrangement and is left out. Nothing is created to find out.
+
+With `keyboard`, `deadShell` names another desktop shell that key bindings in the Hyprland config still
+call although it does not run, and the first file with such a binding; it is left out when there is none.
 """
 
 from __future__ import annotations
@@ -31,6 +35,9 @@ import pentad_doctor as doctor  # noqa: E402
 
 FOLDERS = {"screenshots": ("PICTURES", "Pictures", "Pentad"), "recordings": ("PICTURES", "Pictures", "Pentad"),
            "clips": ("VIDEOS", "Videos", "Clips")}
+# Desktop shells whose bindings only work while they run, by the words that call them.
+OTHER_SHELLS = {"Noctalia": {"noctalia", "noctalia-shell"}, "DankMaterialShell": {"dms"}, "Caelestia": {"caelestia"},
+                "HyprPanel": {"hyprpanel"}, "AGS": {"ags"}}
 LAYOUT_KEYS = ("kb_layout", "kb_variant", "kb_options")
 
 
@@ -81,7 +88,37 @@ def check_folders(wanted: object, env) -> dict:
     return problems
 
 
-def check(request: dict, env=os.environ) -> dict:
+def running_words(system_root: Path) -> set[str] | None:
+    """The words the running processes are known by, or None when they cannot be listed."""
+    words: set[str] = set()
+    try:
+        pids = [int(entry.name) for entry in (system_root / "proc").iterdir() if entry.name.isdigit()]
+    except OSError:
+        return None
+    for pid in pids:
+        words |= doctor.program_words(doctor.command_line(pid, system_root), doctor.read_proc(pid, "comm", system_root))
+    return words
+
+
+def dead_shell(env, system_root: Path) -> dict | None:
+    """Another shell that key bindings call although it does not run, and the first file with such a binding."""
+    directory = doctor.hypr_directory(env)
+    lines = doctor.config_lines(directory) if directory else []
+    running = None
+    for name, words in OTHER_SHELLS.items():
+        files = sorted({path for path, _, _ in lines})
+        path = next((path for path in files
+                     if doctor.find_starts(words, [line for line in lines if line[0] == path])[2]), None)
+        if path is None:
+            continue
+        if running is None:
+            running = running_words(system_root)
+        if running is not None and not words & running:
+            return {"name": name, "path": doctor.shown_path(path, env)}
+    return None
+
+
+def check(request: dict, env=os.environ, system_root: Path = Path("/")) -> dict:
     wanted = request.get("features")
     if not isinstance(wanted, list) or any(not isinstance(label, str) for label in wanted):
         return {"ok": False, "reason": "invalid"}
@@ -100,6 +137,9 @@ def check(request: dict, env=os.environ) -> dict:
             output = doctor.run([hyprctl, "getoption", f"input:{key}", "-j"], env)
             if output is not None:
                 reply["keyboard"][key] = output
+        shell = dead_shell(env, system_root)
+        if shell:
+            reply["deadShell"] = shell
     return reply
 
 

@@ -8,7 +8,8 @@ import "../logic/i18n.mjs" as Words
 import "../logic/welcome.mjs" as Welcome
 
 // Pentad checks itself (logic/self-check.mjs): keys another shortcut took, programs that are not
-// installed, folders it cannot save to, and a keyboard layout that differs from the one in Settings.
+// installed, folders it cannot save to, keys that still call another shell, and a keyboard layout that differs
+// from the one in Settings.
 //
 // tools/pentad_selfcheck.py runs once, a while after start-up, and again when the list opens or a
 // fix was made; nothing polls. The keys come from services/Hotkeys.qml, which reads Hyprland's binds
@@ -177,7 +178,7 @@ QtObject {
             else
                 root.services.inputSettings.applyAll();
             root.settle.restart();
-        } else if (issue.kind === 'folder') {
+        } else if (issue.kind === 'folder' || issue.kind === 'shell') {
             root.check(() => root.finish(''));
         } else {
             root.install(issue.packages);
@@ -213,7 +214,7 @@ QtObject {
     function finish(problem) {
         const issue = root.fixed;
         const left = !!issue && root.issues.some(entry => entry.id === issue.id);
-        root.lastError = problem !== '' ? root.t(problem) : !left ? '' : issue.kind === 'folder' ? Rules.detail(issue, root.t) : root.t('Could not fix it. Try again in a moment.');
+        root.lastError = problem !== '' ? root.t(problem) : !left ? '' : issue.kind === 'folder' || issue.kind === 'shell' ? Rules.detail(issue, root.t) : root.t('Could not fix it. Try again in a moment.');
         root.fixing = '';
         root.fixed = null;
         if (root.fromNotice)
