@@ -23,6 +23,8 @@ HubTab {
     property var featured: null
     signal launchRequested(var game)
     signal guideRequested
+    // The Games settings sheet, where Game stores has the next step of the anti-cheat setup.
+    signal setupRequested
     signal clipsRequested(string game)
     signal closeRequested
 
@@ -62,6 +64,25 @@ HubTab {
     readonly property string problem: launcher ? Library.anticheatMissing(services.i18n, shown, launcher.anticheat) : ''
     readonly property bool blocked: problem !== ''
     readonly property var unmetNames: blocked ? Library.unmetRequirementNames(shown, launcher.anticheat) : []
+    // With CachyOS's eac-setup the first button is the next step instead of the guide; a restart asks twice.
+    readonly property var step: blocked ? Library.anticheatStep(services.i18n, launcher.anticheat) : null
+    readonly property bool restartsToPlay: step !== null && step.action === 'restart'
+    property bool confirmingRestart: false
+    onStepChanged: confirmingRestart = false
+    Timer {
+        interval: 6000
+        running: root.confirmingRestart
+        onTriggered: root.confirmingRestart = false
+    }
+    function fix() {
+        if (!step) root.guideRequested();
+        else if (!restartsToPlay) root.setupRequested();
+        else if (!confirmingRestart) confirmingRestart = true;
+        else {
+            confirmingRestart = false;
+            launcher.takeAnticheatStep('restart');
+        }
+    }
     readonly property string requirementsGame: shown ? shown.id : ''
     readonly property bool narrowWarning: blocked && width < 560
     property bool requirementsExpanded: false
@@ -589,11 +610,12 @@ HubTab {
                 visible: root.blocked
                 primary: true
                 zoom: root.zoom
-                icon: root.icon('updates/open-in-new')
-                text: root.t('How to fix')
+                icon: root.icon(root.restartsToPlay ? 'controls/restart-alt' : root.step ? 'controls/settings' : 'updates/open-in-new')
+                text: !root.step ? root.t('How to fix') : !root.restartsToPlay ? root.t('Set up')
+                    : root.confirmingRestart ? root.t('Restart now?') : root.step.label
                 padButton: root.padConnected ? 'a' : ''
                 padFamily: root.padFamily
-                onClicked: root.guideRequested()
+                onClicked: root.fix()
                 HubFocusRing { shown: root.focusedItem === guideButton; grow: guideButton.compact ? 1 : 1.08 }
             }
             HubActionButton {

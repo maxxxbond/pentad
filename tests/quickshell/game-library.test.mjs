@@ -135,7 +135,7 @@ test('a clip tile says when the clip was saved and what it is', async () => {
 });
 
 test('Fortnite names what Easy Anti-Cheat misses, Secure Boot first', async () => {
-  const { anticheatProblem, needsAnticheat } = await import('../../quickshell/logic/game-library.mjs');
+  const { anticheatProblem, anticheatStep, needsAnticheat } = await import('../../quickshell/logic/game-library.mjs');
   const fortnite = { title: 'Fortnite' };
   const report = { ready: false, checks: [
     { id: 'tpm', state: 'ok', label: 'TPM 2.0 chip' },
@@ -255,4 +255,19 @@ test('the weekly chart does not convert an empty day into play time', () => {
   assert.equal(dayBarHeight(45, 90, 160, 4), 80);
   assert.equal(dayBarHeight(90, 90, 160, 4), 160);
   assert.equal(dayBarHeight(1, 90, 2, 4), 2);
+});
+
+test('the anti-cheat step follows eac-setup, and only restarts ask twice', async () => {
+  const { anticheatStep } = await import('../../quickshell/logic/game-library.mjs');
+  assert.equal(anticheatStep(null, { ready: false, checks: [] }), null, 'no eac-setup, only the guide');
+  assert.equal(anticheatStep(null, { setup: { stage: 'unheard-of' } }), null);
+  const at = (stage, needs = []) => anticheatStep(null, { setup: { stage, needs } });
+  assert.deepEqual(['legacy', 'firmware', 'setup-mode', 'setup', 'secure-boot', 'restart', 'ready'].map(stage => at(stage).action),
+    ['', 'firmware', 'firmware', 'setup', 'firmware', 'restart', '']);
+  assert.deepEqual([at('setup').restarts, at('restart').restarts, at('secure-boot').restarts], [false, true, true]);
+  assert.match(at('firmware', ['iommu']).help, /IOMMU/);
+  assert.doesNotMatch(at('firmware', ['iommu']).help, /TPM/);
+  assert.match(at('firmware', ['tpm', 'iommu']).help, /TPM.*IOMMU/);
+  for (const stage of ['setup-mode', 'setup']) assert.match(at(stage).help, /BitLocker/, stage + ' warns before keys change');
+  assert.equal(at('ready').done, true);
 });

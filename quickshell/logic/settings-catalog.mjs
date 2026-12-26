@@ -769,6 +769,9 @@ export const pages = [
         toggle('gameLowLatency', 'interface', 'gameLowLatency', 'Low latency', false, {
           keywords: ['latency', 'input lag', 'anti-lag', 'antilag', 'reflex', 'responsive'],
           help: 'Fewer frames wait in line before the screen, so your input shows sooner. AMD and Intel: Anti-Lag where the driver has it. NVIDIA: Reflex, which you also turn on in the game.' }),
+        toggle('gameLatestDlss', 'interface', 'gameLatestDlss', 'Newest DLSS', false, {
+          keywords: ['dlss', 'nvidia', 'dlss swapper', 'preset', 'ray reconstruction', 'frame generation', 'upscaling'],
+          help: 'For NVIDIA cards. Games started through Proton use the newest DLSS and its newest preset instead of the one they shipped with. Turn DLSS on in the game itself. Other cards are not affected.' }),
         { key: 'gameScreen', kind: 'select', control: 'dropdown', document: 'interface', path: 'gameScreen', default: '',
           label: 'Screen for games', keywords: ['monitor', 'display', 'screen', 'output', 'second monitor', 'wrong screen', 'primary'],
           options: [opt('', 'Where the game opens')], optionsFrom: 'screens',
@@ -795,7 +798,7 @@ export const pages = [
       ] },
       { id: 'stores', label: 'Game stores', items: [
         { key: 'gameStores', kind: 'text', control: 'panel', panel: 'game-stores', label: 'Game stores',
-          keywords: ['steam', 'heroic', 'gog', 'amazon', 'lutris', 'epic', 'epic games', 'fortnite', 'launcher', 'store', 'install', 'anti-cheat', 'easy anti-cheat', 'eac', 'secure boot'] },
+          keywords: ['steam', 'heroic', 'gog', 'amazon', 'lutris', 'epic', 'epic games', 'fortnite', 'launcher', 'store', 'install', 'anti-cheat', 'easy anti-cheat', 'eac', 'secure boot', 'cachyos', 'gaming packages', 'proton'] },
       ] },
       { id: 'profiles', label: 'Each game', items: [
         { key: 'gameProfiles', kind: 'text', control: 'panel', panel: 'game-profiles', label: 'Each game',

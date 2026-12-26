@@ -194,12 +194,13 @@ export function enterEffects(settings, { night = false, nightAvailable = false, 
 // GameMode (Feral's gamemoded, the "gamemode" package) for the game's process, held for as long as the
 // command runs: it registers the process over D-Bus, waits, and unregisters it when stopped. A game
 // already started with gamemoderun is registered once only, so its own registration is left alone.
-// Without gamemoded the call fails and the command just waits.
+// Without gamemoded the call fails and the command just waits. While ananicy-cpp runs (CachyOS starts it by
+// default) nothing is registered: both set process priorities and would undo each other's.
 const gamemodeCall = 'busctl --user call com.feralinteractive.GameMode /com/feralinteractive/GameMode com.feralinteractive.GameMode';
 export function gamemodeCommand(pid) {
   const process = Number(pid);
   if (!Number.isInteger(process) || process <= 1) return [];
-  const script = 'ok=; [ "$(' + gamemodeCall + ' RegisterGame i "$1" 2>/dev/null)" = "i 0" ] && ok=1; '
+  const script = 'ok=; systemctl is-active --quiet ananicy-cpp.service 2>/dev/null || { [ "$(' + gamemodeCall + ' RegisterGame i "$1" 2>/dev/null)" = "i 0" ] && ok=1; }; '
     + 'trap \'[ -n "$ok" ] && ' + gamemodeCall + ' UnregisterGame i "$1" >/dev/null 2>&1; kill $w 2>/dev/null; exit 0\' TERM INT HUP; '
     + 'while :; do sleep 3600 & w=$!; wait $w; done';
   return ['sh', '-c', script, 'pentad-gamemode', String(process)];

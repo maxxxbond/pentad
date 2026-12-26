@@ -84,6 +84,37 @@ class StoresTest(unittest.TestCase):
         self.tool('flatpak')
         self.assertEqual(stores.install('steam', self.env)['reason'], 'no-terminal')
 
+    def pacman(self, missing, offered):
+        path = self.bin / 'pacman'
+        path.write_text('#!/bin/sh\ncase "$1" in\n-T) printf "%s\\n" ' + ' '.join(missing or ['""']) + ' ;;\n'
+                        '-Si) ' + (f'printf "Name            : %s\\n" {" ".join(offered)}' if offered else ':') + ' ;;\nesac\n')
+        path.chmod(0o755)
+
+    def test_the_gaming_set_is_cachyos_own_where_its_repository_is(self):
+        self.conf.write_text('[cachyos-v3]\n[cachyos]\n[extra]\n[multilib]\n')
+        self.pacman(stores.CACHYOS_SET, stores.CACHYOS_SET)
+        self.assertEqual(stores.gaming_set(self.env, 'amd'), {'installed': False, 'missing': list(stores.CACHYOS_SET), 'cachyos': True})
+        self.pacman([], [])
+        self.assertEqual(stores.gaming_set(self.env, 'amd'), {'installed': True, 'missing': [], 'cachyos': True})
+
+    def test_on_arch_the_set_fits_the_card_and_leaves_out_what_no_repository_has(self):
+        self.assertIsNone(stores.gaming_set(self.env, 'amd'), 'no pacman')
+        self.pacman(['steam', 'umu-launcher', 'lib32-vulkan-radeon'], ['steam', 'lib32-vulkan-radeon'])
+        self.assertIsNone(stores.gaming_set(self.env, 'amd'), 'multilib is off')
+        self.conf.write_text('[extra]\n[multilib]\n')
+        self.assertEqual(stores.gaming_set(self.env, 'amd')['missing'], ['steam', 'lib32-vulkan-radeon'])
+        self.assertEqual(stores.gaming_set(self.env, 'nvidia')['missing'], ['steam'])
+
+    def test_the_set_is_installed_together_with_updates(self):
+        self.conf.write_text('[extra]\n[multilib]\n')
+        self.pacman(['steam', 'lutris'], ['steam', 'lutris'])
+        self.tool('kitty')
+        ran = []
+        with patch.object(stores.os, 'geteuid', return_value=1000):
+            reply = stores.install('set', self.env, runner=lambda argv: ran.append(argv) or 0)
+        self.assertEqual(reply, {'ok': True, 'installed': False})
+        self.assertEqual(ran[0][-6:], ['sudo', 'pacman', '-Syu', '--needed', 'steam', 'lutris'])
+
 
 if __name__ == '__main__':
     unittest.main()

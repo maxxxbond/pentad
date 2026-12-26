@@ -197,6 +197,7 @@ test('GameMode, the bar and tearing name the game\'s own process, screen and win
   assert.match(command[2], /RegisterGame i "\$1"/);
   assert.match(command[2], /UnregisterGame i "\$1"/);
   assert.match(command[2], /\[ -n "\$ok" \]/, 'only a registration it made is undone');
+  assert.match(command[2], /is-active --quiet ananicy-cpp\.service 2>\/dev\/null \|\| \{ .*ok=1; \};/, 'nothing is registered, or undone, beside ananicy-cpp');
   assert.deepEqual(gamemodeCommand(0), []);
   assert.deepEqual(gamemodeCommand('1; reboot'), []);
 

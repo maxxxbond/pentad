@@ -16,6 +16,8 @@ Item {
     property string tab: 'now'
     property string tabLabel: ''
     property bool open: false
+    // The row (its objectName) the sheet opens at, '' for the top.
+    property string startRow: ''
     // The hub's zoom (GameHubView.qml stage), for sharp text in the sheet.
     property real zoom: 1
     signal closeRequested
@@ -37,7 +39,10 @@ Item {
         return false;
     }
     function step(forward) {
-        let item = Window.activeFocusItem && inSheet(Window.activeFocusItem) ? Window.activeFocusItem : sheetPage;
+        stepFrom(Window.activeFocusItem && inSheet(Window.activeFocusItem) ? Window.activeFocusItem : sheetPage, forward);
+    }
+    function stepFrom(start, forward) {
+        let item = start;
         for (let guard = 0; guard < 400; guard++) {
             item = item.nextItemInFocusChain(forward);
             if (!item) return;
@@ -50,9 +55,24 @@ Item {
             }
         }
     }
+    function findRow(item, name) {
+        for (const child of item.children) {
+            const found = child.objectName === name ? child : findRow(child, name);
+            if (found) return found;
+        }
+        return null;
+    }
+    // A page shown for the first time lays its rows out over the next frames; then the whole row comes into view.
+    Timer {
+        id: settle
+        interval: Motion.short
+        onTriggered: sheetPage.reveal(root.findRow(sheetPage, root.startRow))
+    }
     function focusFirst() {
+        const row = startRow !== '' ? findRow(sheetPage, startRow) : null;
         sheetPage.forceActiveFocus();
-        step(true);
+        stepFrom(row && row.visible ? row : sheetPage, true);
+        if (row) settle.restart();
     }
     // One pad command; true when the sheet used it.
     function command(name) {

@@ -104,7 +104,7 @@ export const defaults = {
     replayShoutMarks: replayDefaults.replayShoutMarks, videoMarks: marksTemplate('stamp'),
     gameUpscale: graphicsDefaults.gameUpscale, gameUpscaleQuality: graphicsDefaults.gameUpscaleQuality,
     gameUpscaleSharpness: graphicsDefaults.gameUpscaleSharpness, gameFpsLimit: graphicsDefaults.gameFpsLimit,
-    gameLowLatency: graphicsDefaults.gameLowLatency, gameScreen: graphicsDefaults.gameScreen,
+    gameLowLatency: graphicsDefaults.gameLowLatency, gameLatestDlss: graphicsDefaults.gameLatestDlss, gameScreen: graphicsDefaults.gameScreen,
     gameFullscreen: graphicsDefaults.gameFullscreen, gameProfiles: {},
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,

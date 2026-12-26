@@ -239,6 +239,41 @@ export function anticheatProblem(tr, game, report) {
   return list ? orEnglish(tr).text("{game} can't start yet. Missing: {list}", { game: text(game.title, 120), list }) : '';
 }
 
+// What the person does next to get such games running, where CachyOS's eac-setup can do the work
+// (`report.setup` of tools/pentad_anticheat.py): { stage, action, label, help, restarts, done }.
+// `action` is the helper's command ('' when nothing can be started from here); an action that restarts
+// the computer asks for a second press. null without eac-setup: then only the written guide helps.
+export function anticheatStep(tr, report) {
+  const setup = isObject(report) && isObject(report.setup) ? report.setup : null;
+  if (!setup) return null;
+  const t = orEnglish(tr);
+  const step = (action, label, help) => ({ stage: setup.stage, action, label, help, restarts: action === 'restart' || action === 'firmware', done: setup.stage === 'ready' });
+  const needs = Array.isArray(setup.needs) ? setup.needs : [];
+  switch (setup.stage) {
+  case 'legacy':
+    return step('', '', t.text('This PC started in the old BIOS mode. CachyOS has to be installed in UEFI mode for these games.'));
+  case 'firmware':
+    return step('firmware', t.text('Open firmware settings'), needs.length > 1
+      ? t.text('Turn on the TPM (fTPM or PTT) and the IOMMU (AMD-Vi or VT-d) in the firmware settings.')
+      : needs[0] === 'iommu' ? t.text('Turn on the IOMMU (AMD-Vi or VT-d) in the firmware settings.')
+        : t.text('Turn on the TPM (fTPM or PTT) in the firmware settings.'));
+  case 'setup-mode':
+    return step('firmware', t.text('Open firmware settings'),
+      t.text('In the firmware settings, delete the Secure Boot keys (Setup Mode) and leave Secure Boot off. With Windows on this PC, save its BitLocker recovery key first.'));
+  case 'setup':
+    return step('setup', t.text('Set up'),
+      t.text('CachyOS installs its signed kernel beside yours and adds its key. It opens in a terminal and asks before each change. With Windows on this PC, save its BitLocker recovery key first.'));
+  case 'secure-boot':
+    return step('firmware', t.text('Open firmware settings'), t.text('Everything is installed. Now turn on Secure Boot in the firmware settings.'));
+  case 'restart':
+    return step('restart', t.text('Restart to play'),
+      t.text('Everything is ready. These games run after a restart into the Easy Anti-Cheat kernel. The next restart brings your usual one back.'));
+  case 'ready':
+    return step('', '', t.text('This PC runs the Easy Anti-Cheat kernel. Restart when you are done playing to go back to your usual one.'));
+  }
+  return null;
+}
+
 // A title split for a made cover: { name, detail }, "World of Tanks (Main)" → "World of Tanks", "Main".
 export function coverTitle(title) {
   const text = String(title || '').trim();

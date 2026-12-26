@@ -77,6 +77,8 @@ Item {
     }
     // The settings sheet of the tab in view (GameHubSettingsSheet.qml); Menu or ≡ opens it.
     property bool settingsOpen: false
+    // The row the sheet opens at (GameHubSettingsSheet.qml startRow), for this opening only.
+    property string settingsRow: ''
     onTabChanged: settingsOpen = false
     onPresentedChanged: {
         if (!presented) settingsOpen = false;
@@ -92,6 +94,13 @@ Item {
         target: root.capture
         ignoreUnknownSignals: true
         function onHubSettingsRequestedChanged() { root.takeSettingsRequest(); }
+    }
+    // An install or the anti-cheat setup asks for the password in a terminal: the hub makes way for it.
+    Connections {
+        target: root.services.gameLaunch || null
+        ignoreUnknownSignals: true
+        function onInstallingStoreChanged() { if (root.presented && root.services.gameLaunch.installingStore !== '') root.closeRequested(); }
+        function onAnticheatStepChanged() { if (root.presented && root.services.gameLaunch.anticheatStep === 'setup') root.closeRequested(); }
     }
     readonly property var tabLabels: ({ now: t('Now'), games: t('Games'), replays: t('Replays'), stats: t('Stats') })
     readonly property var current: tab === 'now' ? nowTab : tab === 'games' ? gamesTab : tab === 'replays' ? replaysTab : statsTab
@@ -154,7 +163,10 @@ Item {
     }
 
     focus: true
-    onSettingsOpenChanged: if (!settingsOpen) root.forceActiveFocus()
+    onSettingsOpenChanged: if (!settingsOpen) {
+        settingsRow = '';
+        root.forceActiveFocus();
+    }
     Keys.onPressed: event => {
         // The sheet's controls take the keys themselves; Esc closes it.
         if (root.settingsOpen) {
@@ -441,6 +453,10 @@ Item {
                 featured: root.featured
                 onLaunchRequested: game => root.launch(game)
                 onGuideRequested: root.openGuide()
+                onSetupRequested: {
+                    root.settingsRow = 'settings-game-store-anticheat';
+                    root.settingsOpen = true;
+                }
                 onCloseRequested: root.closeRequested()
                 onClipsRequested: title => {
                     replaysTab.showGame(title);
@@ -477,6 +493,7 @@ Item {
             services: root.services
             tab: root.tab
             tabLabel: root.tabLabels[root.tab] || ''
+            startRow: root.settingsRow
             open: root.settingsOpen && root.presented
             zoom: stage.zoom
             onCloseRequested: root.settingsOpen = false
