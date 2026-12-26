@@ -562,7 +562,7 @@ ShellRoot {
                     && airplane.template === "row", JSON.stringify(airplane));
             } else if (root.editStep === 7) {
                 const drag = named("control-center-edit-drag-airplane");
-                const target = named("control-center-edit-cell-screenshot");
+                const target = named("control-center-edit-cell-lighting");
                 const point = target.mapToItem(drag, target.width / 2, target.height / 2);
                 root.pointer.mousePress(drag, drag.width / 2, drag.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
                 root.pointer.mouseMove(drag, drag.width / 2 + 10, drag.height / 2, 0, Qt.LeftButton, Qt.NoModifier);
@@ -570,7 +570,7 @@ ShellRoot {
                 root.check("drag-lifts-control-and-follows-pointer", grid.menuGrid.draggingId === "airplane");
                 root.pointer.mouseRelease(drag, point.x, point.y, Qt.LeftButton, Qt.NoModifier, 0);
                 const ids = order();
-                root.check("drag-drop-reorders-draft-only", ids.indexOf("airplane") > ids.indexOf("screenshot")
+                root.check("drag-drop-reorders-draft-only", ids.indexOf("airplane") > ids.indexOf("lighting")
                     && grid.menuGrid.draggingId === "" && grid.pendingSave === "", ids.join(","));
                 // Carrying a placed control down onto the shelf takes it out of the panel.
                 const dnd = named("control-center-edit-drag-dnd");
@@ -590,7 +590,7 @@ ShellRoot {
                     && !!named("control-center-shelf-dnd"));
                 // Carried from the shelf over the grid, the control is placed for real and the grid parts for it.
                 const carry = named("control-center-shelf-drag-dnd");
-                const target = named("control-center-edit-cell-screenshot");
+                const target = named("control-center-edit-cell-lighting");
                 const point = target.mapToItem(carry, target.width / 2, target.height / 2);
                 root.pointer.mousePress(carry, carry.width / 2, carry.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
                 root.pointer.mouseMove(carry, carry.width / 2 + 10, carry.height / 2, 0, Qt.LeftButton, Qt.NoModifier);

@@ -162,6 +162,7 @@ QtObject {
         preview: container.preview
         safeMode: container.safeMode
     }
+    readonly property Lighting lighting: Lighting { services: container }
     readonly property QuickSettings quickSettings: QuickSettings {
         preview: container.preview
         safeMode: container.safeMode

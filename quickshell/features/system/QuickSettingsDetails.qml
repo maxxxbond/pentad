@@ -213,12 +213,14 @@ Item {
             PentadText {
                 objectName: "control-center-details-title"
                 width: Math.max(0, header.width - backSlot.width - headerAction.width - header.spacing * 2
+                    - (lightingOptions.visible ? lightingOptions.width + header.spacing : 0)
                     - (scanAction.visible ? scanAction.width + header.spacing : 0)
                     - (root.section === "network" ? Metrics.networkListInset : 0))
                 text: root.section === "network" ? (root.wifiPasswordPage ? root.services.text("Join Wi-Fi") : root.services.text("Wi-Fi"))
                     : root.section === "network-details" ? root.services.text("Network details")
                     : root.section === "bluetooth" ? "Bluetooth"
                     : root.section === "vpn" ? "VPN"
+                    : root.section === "lighting" ? root.services.text("Lighting")
                     : root.section === "modes" ? root.services.text("Modes")
                     : root.section === "energy" ? root.services.text("Power profile")
                     : root.section === "session" ? root.services.text("Session and power")
@@ -227,6 +229,15 @@ Item {
                 role: "section"
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
+            }
+            PentadButton {
+                id: lightingOptions
+                objectName: "lighting-options"
+                visible: root.section === "lighting" && !!lightingLoader.item && !!root.services.lighting && root.services.lighting.connected
+                accessibleName: root.services.text("Lighting options")
+                iconSource: Qt.resolvedUrl("../../assets/icons/material/stash/more-horiz-symbolic.svg")
+                width: 36; controlHeight: 36
+                onPressed: if (lightingLoader.item) lightingLoader.item.options = !lightingLoader.item.options
             }
             PentadButton {
                 id: scanAction
@@ -259,7 +270,7 @@ Item {
                 id: headerAction
                 objectName: "control-center-details-toggle"
                 // The VPN page switches each connection on its own row.
-                visible: root.section !== "modes" && root.section !== "energy" && root.section !== "session" && root.section !== "vpn"
+                visible: root.section !== "lighting" && root.section !== "modes" && root.section !== "energy" && root.section !== "session" && root.section !== "vpn"
                     && root.section !== "network-details" && !root.wifiPasswordPage
                 width: visible ? implicitWidth : 0
                 height: 36
@@ -300,6 +311,13 @@ Item {
                 width: scroller.width
                 spacing: Metrics.space2
                 // Only the shown section exists; the others are built when they are opened.
+                Loader {
+                    id: lightingLoader
+                    width: details.width
+                    active: root.presented && root.section === "lighting"
+                    visible: active
+                    sourceComponent: LightingControls { services: root.services }
+                }
                 Loader {
                     id: networkLoader
                     width: details.width

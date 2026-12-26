@@ -9,6 +9,9 @@ Item {
     property var controlState: ({})
     property string presentation: "tile"
     property var popupManager: null
+    // A compact control can reserve a hold for its page; the release must not also toggle it.
+    property bool holdForDetails: false
+    property bool heldForDetails: false
     property bool contextOpened: false
     readonly property var capabilities: definition && definition.capabilities
         ? definition.capabilities : ({})
@@ -244,7 +247,12 @@ Item {
             ? Metrics.controlLarge
             : root.height
         z: root.rowToggleDetails ? 2 : 1
-        onPressed: root.activatePrimary()
+        onPressed: {
+            root.heldForDetails = false;
+            if (!root.holdForDetails) root.activatePrimary();
+        }
+        onPressAndHold: if (root.holdForDetails) { root.heldForDetails = true; root.openDetails(); }
+        onClicked: if (root.holdForDetails && !root.heldForDetails) root.activatePrimary()
         PentadHint {
             text: root.fullText
             shown: primary.hovered && (root.presentation === "icon" || (root.textTruncated && !root.rowToggleDetails))
@@ -606,12 +614,16 @@ Item {
         z: 10
         acceptedButtons: Qt.RightButton
         hoverEnabled: false
-        onPressed: root.openContext()
+        onPressed: function(event) {
+            if (root.holdForDetails && !(event.modifiers & Qt.ShiftModifier)) root.openDetails();
+            else root.openContext();
+        }
     }
     Keys.priority: Keys.BeforeItem
     Keys.onPressed: function(event) {
         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-            root.openContext()
+            if (root.holdForDetails && event.key === Qt.Key_Menu) root.openDetails();
+            else root.openContext();
             event.accepted = true
         }
     }
