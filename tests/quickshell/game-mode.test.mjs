@@ -21,6 +21,13 @@ test('a game is found by the first rule that matches, and fullscreen alone is ne
   assert.equal(gameReason(null), '');
 });
 
+test('a launcher is not a game, although its desktop entry has the category', () => {
+  for (const name of ['heroic', 'net.lutris.Lutris', 'steam', 'EpicGamesLauncher', 'goverlay', 'io.github.Faugus.faugus-launcher'])
+    assert.equal(gameReason({ class: name }, { categories: ['Game'] }), '', name);
+  assert.equal(gameReason({ class: 'heroic' }, { categories: ['Game'], rules: { heroic: 'game' } }), 'rule', 'the person decides');
+  assert.equal(gameReason({ class: 'steam_app_10' }, { categories: ['Game'] }), 'steam');
+});
+
 test("the person's rule wins in both directions", () => {
   const rules = { 'steam_app_10': 'never', 'my-emulator': 'game' };
   assert.equal(gameReason({ class: 'steam_app_10', contentType: 'game' }, { rules }), '');

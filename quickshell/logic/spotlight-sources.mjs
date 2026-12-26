@@ -4,6 +4,7 @@
 // validated here before it can become a result or an action.
 import { otherLayoutQueries } from './keyboard-layout.mjs';
 import { detectIntent } from './spotlight-intent.mjs';
+import { isGameTool } from './game-identification.mjs';
 import { fuzzyScore, searchIndexedApps, layoutMatch, localMatchOrder } from './spotlight-providers.mjs';
 
 const MAX_QUERY = 256;
@@ -211,8 +212,6 @@ export function gamesQueryText(query) {
   return raw.startsWith(GAMES_KEYWORD + ' ') ? raw.slice(GAMES_KEYWORD.length).trim() : null;
 }
 
-// Launchers and settings that carry the Game category but are not a game themselves.
-const GAME_TOOLS = /^(?:steam|com\.valvesoftware\.steam|steam-native|steam-runtime|heroic|com\.heroicgameslauncher\.hgl|lutris|net\.lutris\.lutris|com\.usebottles\.bottles|bottles|itch|io\.itch\.itch|org\.prismlauncher\.prismlauncher|minigalaxy|io\.github\.sharkwouter\.minigalaxy|gamehub|com\.github\.tkashkin\.gamehub|org\.pentad\.multibox|kcm_gamecontroller|.*gamecontroller.*|.*joystick.*|protonup-qt|net\.davidotek\.pupgui2|piper|org\.freedesktop\.piper|oversteer|io\.github\.berarma\.oversteer)\.desktop$/i;
 const normalTitle = title => String(title || '').toLocaleLowerCase().replace(/[\s\-_:.,;'"’!?™®©()[\]]+/g, '');
 
 // The desktop entries that are games: the Game category, not a launcher or a settings panel, and
@@ -226,7 +225,7 @@ export function gameApps(apps, gameItems = []) {
     const categories = Array.isArray(app?.categories) ? app.categories : [];
     if (!categories.some(category => String(category).toLocaleLowerCase() === 'game')) return false;
     if (categories.some(category => String(category).toLocaleLowerCase() === 'settings')) return false;
-    if (GAME_TOOLS.test(String(app.id || ''))) return false;
+    if (isGameTool(app.id)) return false;
     return !titles.has(normalTitle(app.name));
   });
 }

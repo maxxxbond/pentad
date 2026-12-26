@@ -4,12 +4,13 @@
 //   2. the window's Wayland content type, when the compositor reports "game";
 //   3. Steam and Proton (steam_app_<id>) and Gamescope;
 //   4. the known game classes in game-identification.mjs;
-//   5. the app's desktop entry carrying the category "Game" (Lutris, Heroic and Bottles write one).
+//   5. the app's desktop entry carrying the category "Game" (Lutris, Heroic and Bottles write
+//      one), unless it is a launcher itself.
 //
 // A fullscreen window alone is never enough: a film or slides are not a game. The mode is on while a
 // game covers the screen and has the focus; with the game still open but out of focus the session is
 // "away", so the island can offer the way back, and every effect is undone until the game returns.
-import { isRecognizedGameClass } from './game-identification.mjs';
+import { isGameTool, isRecognizedGameClass } from './game-identification.mjs';
 
 export const gameDefaults = Object.freeze({
   gameMode: true,
@@ -92,6 +93,8 @@ export function gameReason(client, { rules = {}, categories = [] } = {}) {
   if (keys.some(key => /^steam_app_\d+$/.test(key))) return 'steam';
   if (keys.some(key => key === 'gamescope' || key === '.gamescope-wrapped')) return 'gamescope';
   if (keys.some(key => isRecognizedGameClass(key))) return 'known';
+  // A launcher's own window has the category too, and starting a game from it is not playing yet.
+  if (keys.some(isGameTool)) return '';
   if (Array.isArray(categories) && categories.some(category => gameKey(category) === 'game')) return 'category';
   return '';
 }

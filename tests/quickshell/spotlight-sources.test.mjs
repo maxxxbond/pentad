@@ -197,6 +197,8 @@ test('the games mode lists games only: no launchers, settings panels or second c
   assert.equal(gamesQueryText('cb game'), null);
   const apps = [
     { id: 'steam.desktop', name: 'Steam', exec: '/usr/bin/steam %U', categories: ['Network', 'FileTransfer', 'Game'] },
+    ...['pentad-epic-games-launcher', 'io.github.Faugus.faugus-launcher', 'io.github.benjamimgois.goverlay',
+      'net.lutris.Lutris', 'com.heroicgameslauncher.hgl'].map(id => ({ id: id + '.desktop', name: id, exec: id, categories: ['Game'] })),
     { id: 'tool.desktop', name: 'Box', exec: 'box gui', categories: ['Game', 'Settings', 'Utility'] },
     { id: 'tank-main.desktop', name: 'Tanks (Main)', exec: 'box run tanks main', categories: ['Game'] },
     { id: 'Counter-Strike 2.desktop', name: 'Counter-Strike 2', exec: 'steam steam://rungameid/730', categories: ['Game'] },

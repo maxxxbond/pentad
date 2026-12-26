@@ -4,6 +4,21 @@ const gameClasses = new Set([
     'cyberpunk2077', 'cyberpunk 2077', 'witcher3', 'the witcher 3', 'starfield',
 ]);
 
+// Launchers, stores and settings tools that carry the Game category without being a game. Matched
+// against a desktop id (with or without .desktop) or a window class, which may differ from the id.
+const gameTools = new RegExp('^(?:' + [
+    'steam|com\\.valvesoftware\\.steam|steam-native|steam-runtime|steamwebhelper',
+    'heroic|com\\.heroicgameslauncher\\.hgl|lutris|net\\.lutris\\.lutris',
+    'pentad-epic-games-launcher|epicgameslauncher|io\\.github\\.faugus\\.faugus-launcher|faugus-launcher',
+    'com\\.usebottles\\.bottles|bottles|itch|io\\.itch\\.itch|org\\.prismlauncher\\.prismlauncher|prismlauncher',
+    'minigalaxy|io\\.github\\.sharkwouter\\.minigalaxy|gamehub|com\\.github\\.tkashkin\\.gamehub|org\\.pentad\\.multibox',
+    'goverlay|io\\.github\\.benjamimgois\\.goverlay|kcm_gamecontroller|.*gamecontroller.*|.*joystick.*',
+    'protonup-qt|net\\.davidotek\\.pupgui2|piper|org\\.freedesktop\\.piper|oversteer|io\\.github\\.berarma\\.oversteer',
+].join('|') + ')(?:\\.desktop)?$', 'i');
+export function isGameTool(id) {
+    return gameTools.test(String(id || '').trim());
+}
+
 // The person's own rules (interface.gameRules: "<class>": "game" | "never"), set by the game mode
 // service. A module is one instance per engine, so the overview, the switcher and the Play space all
 // follow the same answer.
