@@ -43,3 +43,6 @@ ShelfHost 1.0 ShelfHost.qml
 ShelfWindow 1.0 ShelfWindow.qml
 CalendarWindow 1.0 CalendarWindow.qml
 PipHost 1.0 PipHost.qml
+ResourceInspectorWindow 1.0 ResourceInspectorWindow.qml
+ResourceInspectorFeed 1.0 ResourceInspectorFeed.qml
+ResourceInspectorStream 1.0 ResourceInspectorStream.qml

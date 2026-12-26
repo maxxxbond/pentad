@@ -29,6 +29,18 @@ QtObject {
     // shown over that area by shell/TranslationWindow.qml until closed; null otherwise.
     property var translation: null
     readonly property string focusMarker: Tools.focusPath(Quickshell.env("HOME") || "")
+    // Only the route lives here. The inspector, process snapshots and helpers exist only
+    // while the user is looking at the top-level window. Multiple outputs share this route.
+    property string inspectedResource: ""
+    signal resourceInspectorRequested()
+    function openResourceInspector(resource) {
+        if (!/^(cpu|ram|network|gpu|gpu:card[0-9]{1,6})$/.test(resource)) return false;
+        inspectedResource = resource;
+        resourceInspectorRequested();
+        return true;
+    }
+    function closeResourceInspector() { inspectedResource = ""; }
+
     property bool telemetryEnabled: true
     property var cpuPrevious: null
     property var networkPrevious: null

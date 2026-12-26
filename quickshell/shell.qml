@@ -59,6 +59,25 @@ ShellRoot {
         }
     }
     Loader {
+        id: resourcesLoader
+        active: false
+        property bool requested: root.services.desktop.inspectedResource !== ""
+        function syncWindow() {
+            if (requested && !active) {
+                setSource(Qt.resolvedUrl("shell/ResourceInspectorWindow.qml"), { services: root.services });
+                active = true;
+            } else if (!requested && active) {
+                active = false;
+                source = "";
+            }
+        }
+        onRequestedChanged: syncWindow()
+        Component.onCompleted: syncWindow()
+        onStatusChanged: if (status === Loader.Error) Qt.callLater(function() {
+            if (resourcesLoader.status === Loader.Error) root.services.desktop.closeResourceInspector();
+        })
+    }
+    Loader {
         id: calendarLoader
         active: false
         property bool requested: root.services.organizer.calendarAppOpen

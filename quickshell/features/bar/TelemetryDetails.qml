@@ -39,7 +39,31 @@ Item {
         return Telemetry.memoryRatio(sample) === null ? "" : gb(sample.used) + "/" + gb(sample.total) + " GB";
     }
 
-    component ResourceGauge: Item {
+    signal inspectRequested(string resource)
+
+    component GaugeTarget: Item {
+        id: target
+        required property string route
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.onPressAction: root.inspectRequested(route)
+        objectName: "telemetry-gauge-" + route
+        Keys.onPressed: function(event) {
+            if (![Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) return;
+            root.inspectRequested(route);
+            event.accepted = true;
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: target.activeFocus || gaugeHover.hovered
+            radius: Metrics.radiusMedium
+            color: Theme.tokens.surfaceOverlay
+        }
+        HoverHandler { id: gaugeHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { acceptedButtons: Qt.LeftButton; onTapped: root.inspectRequested(target.route) }
+    }
+
+    component ResourceGauge: GaugeTarget {
         id: resource
         required property string label
         required property int slot
@@ -50,7 +74,6 @@ Item {
         y: root.cell(slot).y
         width: root.cellWidth
         height: 96
-        Accessible.role: Accessible.StaticText
         Accessible.name: label + ": " + (root.percent(ratio) || root.text("Unavailable"))
             + (description ? ". " + description : "")
 
@@ -134,6 +157,7 @@ Item {
         anchors.fill: parent
         ResourceGauge {
             slot: 0
+            route: "cpu"
             label: "CPU"
             ratio: root.value ? root.value.cpuPercent : null
         }
@@ -144,6 +168,7 @@ Item {
                 required property int index
                 readonly property var modelData: root.gpus[index] || null
                 slot: index + 1
+                route: modelData ? "gpu:" + modelData.id : "gpu"
                 label: root.gpus.length > 1 && modelData ? "GPU " + modelData.id.replace(/^card/, "") : "GPU"
                 ratio: modelData ? modelData.load : null
                 detail: root.memoryText(modelData && modelData.memory)
@@ -153,13 +178,15 @@ Item {
         ResourceGauge {
             slot: Math.max(1, root.gpus.length) + 1
             label: "RAM"
+            route: "ram"
             ratio: Telemetry.memoryRatio(root.memory)
             detail: root.memoryText(root.memory)
             description: detail + (detail ? " · " + root.gb(root.memory.total - root.memory.used)
                 + root.text(" GB free") : "")
         }
-        Item {
+        GaugeTarget {
             id: networkCell
+            route: "network"
             objectName: "telemetry-network-cell"
             readonly property var network: Telemetry.networkReadings(root.value)
             readonly property bool available: network.download.compact !== "" || network.upload.compact !== ""
@@ -167,7 +194,6 @@ Item {
             y: root.cell(root.metricCount - 1).y
             width: root.cellWidth
             height: 96
-            Accessible.role: Accessible.StaticText
             Accessible.name: root.text("Network") + ". "
                 + root.text("Download: ") + (network.download.full || root.text("Unavailable")) + ". "
                 + root.text("Upload: ") + (network.upload.full || root.text("Unavailable"))

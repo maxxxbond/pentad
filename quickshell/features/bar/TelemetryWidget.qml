@@ -250,6 +250,11 @@ Item {
             services: root.services
             value: root.value
             animated: details.opened
+            onInspectRequested: function(resource) {
+                if (typeof root.services.desktop.openResourceInspector !== "function") return;
+                details.close("bar-handoff");
+                root.services.desktop.openResourceInspector(resource);
+            }
         }
     }
     Accessible.name: typeof services.text === "function" ? services.text("System telemetry") : "System telemetry"
