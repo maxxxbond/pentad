@@ -116,7 +116,7 @@ export const defaults = {
     dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, windowBorders: windowBordersDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
-    soundVolumeKeys: soundDefaults.soundVolumeKeys, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors, assistantChat: true },
+    soundVolumeKeys: soundDefaults.soundVolumeKeys, soundRatchet: soundDefaults.soundRatchet, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors, assistantChat: true },
   spotlight: Object.assign({ emoji: { languages: 'auto' } }, spotlightOptionDefaults),
   organizer: DEFAULT_ORGANIZER,
   notifications: { schemaVersion: 1, dnd: false, records: [] },

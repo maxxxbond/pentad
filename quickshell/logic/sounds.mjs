@@ -1,7 +1,7 @@
 // Interface sounds: which short sound goes with which moment, whether it may play now, and the
 // command that plays it. Qt-free; services/Sounds.qml watches the shell and asks this module.
 //
-// The sounds are Pentad's own (quickshell/assets/sounds/*.oga, made by scripts/generate-sounds.py),
+// The sounds are Pentad's own (quickshell/assets/sounds/*.oga, made by scripts/generate-sounds.py and generate-ratchet.py),
 // played through PipeWire's pw-play. Without pw-play the shell is silent and nothing else changes.
 
 // Every sound, by file name. Each belongs to one group, and each group has one switch in Settings.
@@ -14,6 +14,7 @@ export const SOUNDS = Object.freeze({
   'notification': 'notifications',
   'notification-urgent': 'notifications',
   'volume': 'volume',
+  'ratchet': 'ratchet',
   'device-connected': 'devices',
   'device-disconnected': 'devices',
   'error': 'errors',
@@ -25,6 +26,7 @@ export const GROUP_KEYS = Object.freeze({
   recording: 'soundRecording',
   notifications: 'soundNotifications',
   volume: 'soundVolumeKeys',
+  ratchet: 'soundRatchet',
   devices: 'soundDevices',
   errors: 'soundErrors',
 });
@@ -49,6 +51,7 @@ export const soundDefaults = Object.freeze({
   soundRecording: true,
   soundNotifications: true,
   soundVolumeKeys: false,
+  soundRatchet: true,
   soundDevices: true,
   soundErrors: true,
 });
@@ -94,6 +97,13 @@ export function shouldPlay(name, settings, context = {}) {
   const gap = MIN_GAP_MS[name] || DEFAULT_GAP_MS;
   if (Number.isFinite(last) && Number.isFinite(context.now) && context.now - last < gap) return false;
   return true;
+}
+
+// A mechanical sound belongs to a visible gesture, not a settings preview or a volume event.
+export function canPlayRatchet(settings, audioState) {
+  const sink = audioState && audioState.kind === 'ready' && audioState.value && audioState.value.output;
+  return !!sink && sink.muted === false && Number.isFinite(sink.volume) && sink.volume > 0
+    && shouldPlay('ratchet', settings);
 }
 
 export function soundPath(directory, name) {
@@ -201,6 +211,6 @@ export function groupTurnedOn(before, after) {
   const a = soundSettings(before), b = soundSettings(after);
   if (!b.enabled) return '';
   if (!a.enabled) return 'notifications';
-  for (const group of Object.keys(GROUP_KEYS)) if (!a.groups[group] && b.groups[group]) return group;
+  for (const group of Object.keys(GROUP_KEYS)) if (group !== 'ratchet' && !a.groups[group] && b.groups[group]) return group;
   return '';
 }

@@ -4,6 +4,7 @@
 // automatic reason, never the saved switch), the island counts down, and a short break follows. Screen
 // time adds up how long each app had the focused window, per day, while the person was at the computer.
 
+import { dialMinutes } from './ratchet.mjs';
 export const FOCUS_CHOICES = Object.freeze([15, 25, 50, 90]);
 export const DEFAULT_FOCUS = 25;
 export const DEFAULT_BREAK = 5;
@@ -21,7 +22,8 @@ export function focusMinutes(value) {
 }
 
 export function startFocus(minutes, breakMinutes, now) {
-  const length = focusMinutes(minutes);
+  // Saved presets are deliberately narrower than an explicit five-minute dial selection.
+  const length = dialMinutes(minutes) ? minutes : focusMinutes(minutes);
   const pause = Number.isInteger(breakMinutes) && breakMinutes >= 0 && breakMinutes <= 30 ? breakMinutes : DEFAULT_BREAK;
   return { phase: 'focus', startedAt: now, endsAt: now + length * 60000, focusMinutes: length, breakMinutes: pause };
 }

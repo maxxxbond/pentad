@@ -12,6 +12,8 @@ Item {
     // The widget's box from logic/center-panel.mjs, or null while it has nothing to show.
     property var box: null
     property bool pressable: false
+    // A nested control consumes presses inside its own visible bounds.
+    property Item tapOwner: null
     // Lit without the pointer: a file is held over the widget, a drop just landed.
     property bool highlighted: false
     property string accessibleName: ""
@@ -137,6 +139,12 @@ Item {
     TapHandler {
         enabled: card.pressable
         gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: card.activated()
+        onTapped: function(point) {
+            if (card.tapOwner && card.tapOwner.visible) {
+                const local = card.tapOwner.mapFromItem(card, point.position);
+                if (card.tapOwner.contains(local)) return;
+            }
+            card.activated();
+        }
     }
 }

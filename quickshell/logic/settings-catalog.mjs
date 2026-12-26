@@ -325,6 +325,9 @@ export const pages = [
         toggle('soundErrors', 'interface', 'soundErrors', 'Errors', true, {
           keywords: ['error', 'failed', 'warning'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'When a tool or a capture could not finish.' }),
+        toggle('soundRatchet', 'interface', 'soundRatchet', 'Timer dial', true, {
+          keywords: ['focus', 'timer', 'ratchet', 'detents'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
+          help: 'Click at each notch as you drag the Focus or Timer button.' }),
         toggle('soundVolumeKeys', 'interface', 'soundVolumeKeys', 'Volume keys', false, {
           keywords: ['volume', 'tick', 'keys', 'wheel'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'A soft tick at each step, so you hear the new level.' }),

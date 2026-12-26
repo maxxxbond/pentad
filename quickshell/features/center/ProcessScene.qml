@@ -27,6 +27,7 @@ Item {
     property var visualizer: null
     // services.focusSessions, or null: the Focus item draws its band from it.
     property var sessions: null
+    property var sounds: null
     // services.activity, or null: the timer's band reads and drives the timer through it.
     property var timer: null
     // Which band a band scene draws: "focus" (a session, its break, its starter) or "timer".
@@ -37,7 +38,7 @@ Item {
         readonly property var state: root.activity && root.activity.kind === "timer" ? root.activity : null
         readonly property string phase: state && (state.status === "running" || state.status === "paused") ? "focus" : "idle"
         readonly property bool paused: !!state && state.status === "paused"
-        readonly property int focusLength: Math.max(1, Math.round((root.timer && root.timer.timerSeconds > 0 ? root.timer.timerSeconds : 1500) / 60))
+        readonly property int usualSeconds: root.timer && root.timer.timerSeconds > 0 ? root.timer.timerSeconds : 1500
         readonly property real remaining: state ? Math.max(0, Number(state.remainingSeconds) || 0) : 0
         readonly property var session: state && state.totalSeconds > 0 ? {
             startedAt: 0,
@@ -86,7 +87,8 @@ Item {
         extent: Metrics.radiusBlock
         // No fill of its own: the notch is the card.
         fill: "transparent"
-        clipContent: true
+        // Its timed control is inset on every side; no mask or offscreen layer is needed.
+        clipContent: root.layout !== "band"
         // ---- a row: recording, downloads, jobs ----
         Column {
             id: rowBody
@@ -279,14 +281,13 @@ Item {
                 width: card.width,
                 height: card.height
             } : null
+            island: true
             pressAnywhere: false
-            readonly property bool timer: root.bandKind === "timer"
-            sessions: timer ? (root.timer ? timerSource : null) : root.sessions
+            stoppable: root.bandKind === "timer"
+            sessions: stoppable ? (root.timer ? timerSource : null) : root.sessions
+            usualSeconds: stoppable ? timerSource.usualSeconds : (root.sessions ? root.sessions.focusLength * 60 : 1500)
+            sounds: root.sounds
             text: root.text
-            icon: Qt.resolvedUrl("../../assets/icons/material/activity/timer-symbolic.svg")
-            title: timer ? root.text("Timer") : root.text("Focus")
-            accessibleName: timer ? (running ? root.text("Pause") : root.text("Start")) : running ? root.text("End focus") : root.text("Start focus")
-            stoppable: timer
             onStopRequested: root.actionRequested("timer-reset")
         }
 

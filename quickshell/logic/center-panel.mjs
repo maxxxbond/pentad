@@ -9,6 +9,7 @@
 // the island.
 
 import { formatTimer } from './clock.mjs';
+import { PULL } from './ratchet.mjs';
 import { causeText } from './game-diagnostics.mjs';
 import { dayKey } from './organizer.mjs';
 
@@ -270,7 +271,7 @@ export function sendTarget(method, phoneCanShare, localSendInstalled, phoneBlock
 }
 
 // The focus widget's band: pulling its knob to the right picks a length, a tick for every step.
-export const PULL = Object.freeze({ min: 5, max: 90, step: 5, slack: 6 });
+export { PULL };
 export const PULL_TICKS = (PULL.max - PULL.min) / PULL.step + 1;
 
 // The minutes a pull of `distance` pixels along a band of `travel` pixels picks, or 0 when the knob

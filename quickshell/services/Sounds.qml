@@ -1,5 +1,7 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import qs.theme
 import '../logic/sounds.mjs' as Rules
 
 // Interface sounds (logic/sounds.mjs): a short sound for a screenshot, a notification, a recording,
@@ -32,10 +34,25 @@ QtObject {
     property double lastDeviceSoundAt: 0
     property var previousDocument: null
 
+    // A held dial can pass several teeth in one pointer sample. Unlike the occasional interface
+    // sounds, it must never spawn concurrent players; the UI caps outstanding beats and clears
+    // them on release. This one process has no queue and is silent without a confirmed output.
+    readonly property bool ratchetEnabled: active && ready && !Theme.tokens.reducedMotion
+        && Rules.canPlayRatchet(settings, audioState)
+    property Process dialPlayer: Process {
+        command: Rules.playCommand(Rules.soundPath(root.directory, "ratchet"), root.settings.volume)
+    }
+    function playRatchet() {
+        if (!ratchetEnabled || dialPlayer.running) return false;
+        dialPlayer.running = true;
+        return true;
+    }
+    onRatchetEnabledChanged: if (!ratchetEnabled && dialPlayer && dialPlayer.running) dialPlayer.running = false
+
     // Plays `name` when the settings allow it now. `force` skips the settings, for a feature with its
     // own switch (game captures); the level still applies.
     function play(name, force) {
-        if (!active || !ready || !Rules.SOUNDS[name]) return false;
+        if (!active || !ready || name === "ratchet" || !Rules.SOUNDS[name]) return false;
         const now = Date.now();
         const allowed = force === true
             ? settings.enabled && !(Rules.MIN_GAP_MS[name] && now - (lastPlayed[name] || 0) < Rules.MIN_GAP_MS[name])

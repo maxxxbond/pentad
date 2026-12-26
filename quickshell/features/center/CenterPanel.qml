@@ -598,6 +598,7 @@ Item {
         visualizer: root.services.visualizer || null
         sessions: root.readOnly ? null : root.focusSessions
         timer: root.readOnly ? null : root.services.activity || null
+        sounds: root.readOnly ? null : root.stashServices.sounds || null
         text: root.tr
         plural: function (count, one, other) {
             return typeof root.stashServices.plural === "function" ? root.stashServices.plural(count, one, other) : (count === 1 ? one : other).replace("{count}", count);
@@ -741,6 +742,7 @@ Item {
             cornerRadius: root.cardRadius
             box: root.card("focus")
             sessions: root.stashServices.focusSessions || null
+            sounds: root.readOnly ? null : root.stashServices.sounds || null
             text: root.tr
             enabled: !root.readOnly
         }

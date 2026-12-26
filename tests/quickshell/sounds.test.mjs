@@ -21,7 +21,7 @@ test('sounds are on by default except the volume tick, and the settings page lis
   const settings = soundSettings({});
   assert.equal(settings.enabled, true);
   assert.equal(settings.volume, 0.6);
-  assert.deepEqual(settings.groups, { capture: true, recording: true, notifications: true, volume: false, devices: true, errors: true });
+  assert.deepEqual(settings.groups, { capture: true, recording: true, notifications: true, volume: false, ratchet: true, devices: true, errors: true });
   for (const key of Object.keys(soundDefaults)) assert.equal(defaults.interface[key], soundDefaults[key], key);
   const keys = pages.find(page => page.id === 'sound').sections.flatMap(section => section.items).map(item => item.key);
   for (const key of ['sounds', 'soundVolume', ...Object.values(GROUP_KEYS)]) assert.ok(keys.includes(key), key);

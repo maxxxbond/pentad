@@ -2908,6 +2908,8 @@
     "Bluetooth devices and gamepads. Quiet while you play.": "Пристрої Bluetooth і геймпади. Тихо, поки граєш.",
     "Errors": "Помилки",
     "When a tool or a capture could not finish.": "Коли інструмент або знімок не вдалося завершити.",
+    "Timer dial": "Регулятор тривалості",
+    "Click at each notch as you drag the Focus or Timer button.": "Клацає на кожній поділці, коли тягнеш кнопку фокуса або таймера.",
     "Volume keys": "Клавіші гучності",
     "A soft tick at each step, so you hear the new level.": "М'яке клацання на кожному кроці, щоб чути новий рівень.",
     "A short sound when a clip, recording or screenshot is saved, also while the bar is hidden. Its level follows Sound > Interface sounds.": "Короткий звук, коли зберігається кліп, запис або скриншот, навіть коли панель прихована. Його рівень задається в Звук > Звуки інтерфейсу.",
