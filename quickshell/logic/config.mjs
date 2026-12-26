@@ -7,6 +7,7 @@ import { screenshotDefaults, parseScreenshotSettings } from './screenshot-settin
 import { parseEmojiPreferences, parseSpotlightOptions, spotlightOptionDefaults } from './spotlight-providers.mjs';
 import { barToolsDefaults, parseBarTools } from './bar-tools.mjs';
 import { parseBarTiles } from './bar-tiles.mjs';
+import { edges as barEdges } from './bar-edge.mjs';
 import { parseTrayHidden } from './tray.mjs';
 import { wallpaperDefaults, parseWallpaper } from './wallpaper.mjs';
 import { defaultQuickMenu, validateMenuLayout, supportsTemplate, builtinDefinitions } from './control-model.mjs';
@@ -32,6 +33,8 @@ import { careDefaults, validCareChoices } from './game-care.mjs';
 import { GUIDE_CHOICES, LIGHTBAR_CHOICES, gamepadDefaults } from './gamepad.mjs';
 import { defaults as hotkeyDefaults, parseHotkeys } from './hotkeys.mjs';
 import { defaults as ringDefaults, parseRing } from './ring.mjs';
+import { defaults as snippetDefaults, parseSnippets } from './snippets.mjs';
+import { filterDefaults, parseSound } from './sound-filters.mjs';
 import { replayDefaults, validateReplay } from './instant-replay.mjs';
 import { fromBrand, template as marksTemplate, validMarks } from './video-marks.mjs';
 import { graphicsDefaults, validateGraphics } from './game-graphics.mjs';
@@ -74,7 +77,7 @@ export const defaults = {
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [], trayHidden: [],
-    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false, barTransparent: false },
+    clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false, barTransparent: false, barEdge: 'top' },
   interface: { language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
     stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
@@ -89,6 +92,7 @@ export const defaults = {
     gameAdaptiveSync: gameDefaults.gameAdaptiveSync, gameTearing: gameDefaults.gameTearing, gameRules: {},
     gameAwayQuiet: gameDefaults.gameAwayQuiet, gameAwayPause: gameDefaults.gameAwayPause,
     gameStayOn: gameDefaults.gameStayOn, gameHoldBackground: gameDefaults.gameHoldBackground,
+    gameBackgroundShare: careDefaults.gameBackgroundShare,
     gamePlayTime: gameDefaults.gamePlayTime, gameBreakAfter: careDefaults.gameBreakAfter, gameLateAt: careDefaults.gameLateAt,
     replayBuffer: replayDefaults.replayBuffer, replayWhen: replayDefaults.replayWhen,
     replayLength: replayDefaults.replayLength, replayAudio: replayDefaults.replayAudio,
@@ -120,6 +124,8 @@ export const defaults = {
   calendars: calendarDefaults,
   hotkeys: hotkeyDefaults,
   ring: ringDefaults,
+  snippets: snippetDefaults,
+  sound: filterDefaults,
   changes: changesDefaults,
   cases: casesDefaults,
   threads: threadsDefaults,
@@ -133,6 +139,8 @@ export function parseDocument(name, text) {
     if (name === 'screenshots') return { ok: true, value: parseScreenshotSettings(input) };
     if (name === 'hotkeys') return { ok: true, value: parseHotkeys(input) };
     if (name === 'ring') return { ok: true, value: parseRing(input) };
+    if (name === 'snippets') return { ok: true, value: parseSnippets(input) };
+    if (name === 'sound') return { ok: true, value: parseSound(input) };
     if (name === 'wallpaper') return { ok: true, value: parseWallpaper(input) };
     if (name === 'models') return { ok: true, value: parseModels(input) };
     if (name === 'spotlight') return { ok: true, value: Object.assign({}, value, parseSpotlightOptions(input), { emoji: parseEmojiPreferences(text) }) };
@@ -164,6 +172,7 @@ export function parseDocument(name, text) {
         throw new Error('Invalid layout version or bar height');
       for (const key of ['showActiveTitle', 'showWorkspaces', 'showSeconds', 'showBatteryPercent', 'showDeviceBattery', 'barAutoHide', 'barTransparent'])
         if (typeof value[key] !== 'boolean') throw new Error('Invalid layout toggle');
+      if (!barEdges.includes(value.barEdge)) throw new Error('Invalid bar edge');
       if (!['stacked', 'emphasis', 'inline'].includes(value.clockLayout)) throw new Error('Invalid clock layout');
       if (!Number.isInteger(value.clockSize) || value.clockSize < 14 || value.clockSize > 22) throw new Error('Invalid clock size');
       if (!['24h', '12h'].includes(value.clockFormat)) throw new Error('Invalid clock format');
@@ -281,7 +290,7 @@ export function parseDocument(name, text) {
       for (const key of gameToggleKeys)
         if (typeof value[key] !== 'boolean') throw new Error(`Invalid ${key}`);
       if (!validGameRules(value.gameRules)) throw new Error('Invalid game rules');
-      if (!validCareChoices(value)) throw new Error('Invalid play time reminders');
+      if (!validCareChoices(value)) throw new Error('Invalid play time reminders or background share');
       validateReplay(value);
       // The marks on vertical videos; a document from before they could be moved keeps its look.
       if (input.videoMarks === undefined) value.videoMarks = fromBrand(value.replayBrand);

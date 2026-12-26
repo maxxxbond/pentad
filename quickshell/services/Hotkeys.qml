@@ -37,7 +37,8 @@ QtObject {
     readonly property bool runtime: enabled && root.compositor.capabilities.runtimeConfig
     // Optional features this shell has; an action that needs a missing one is left out.
     readonly property var available: ({
-            layoutEdit: !!settings && typeof settings.toggleLayoutEdit === 'function'
+            layoutEdit: !!settings && typeof settings.toggleLayoutEdit === 'function',
+            pip: root.compositor.capabilities.windowCapture === true
         })
     readonly property var actions: Model.allActions(Tools.toolEntries(plugins ? plugins.catalog : ({})), available)
     readonly property var groups: Model.GROUPS

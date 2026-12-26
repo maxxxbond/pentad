@@ -67,10 +67,12 @@ Optional. A missing program only turns off the feature that uses it:
 | Image tools, wallpaper colors | `magick` (`imagemagick`) |
 | Audio and video, PDF, archives | `ffmpeg`, `qpdf`, `gs` (`ghostscript`), `pdftoppm` and `pdftotext` (`poppler`), `7z` (`7zip`), `zstd` |
 | Text recognition, QR codes | `tesseract` with `tesseract-data-eng`, `zbarimg` (`zbar`), `qrencode` |
+| Subtitles, trim silence (media tool) | `whisper-ctranslate2` and, to trim, `auto-editor`; neither is in the Arch repositories, so install both with `pipx install whisper-ctranslate2 auto-editor`. The first run downloads the chosen Whisper model (`small` by default) from Hugging Face into `~/.cache/huggingface` |
 | Model provider keys in the keyring | `secret-tool` (`libsecret`) with a Secret Service such as GNOME Keyring or KWallet |
 | Translation, YAML widget, LocalSend | `trans` (`translate-shell`) or `jq`, `yq` (`go-yq`), `localsend` |
 | Phone link (battery, find my phone, send clipboard and files) | KDE Connect (`kdeconnect`, its daemon running and the phone paired) with `busctl` (`systemd`) |
 | Firewall settings (what may reach this computer, one-click fix when the firewall keeps the phone out) | firewalld (`firewalld`, running), with a polkit agent for the password |
+| Sound filters and the equalizer | PipeWire with WirePlumber 0.5 or newer; `noise-suppression-for-voice` for noise suppression, `swh-plugins` for the gate, compressor and limiter, `lsp-plugins-ladspa` for automatic loudness and the de-esser, `deepfilternet-ladspa` for DeepFilterNet. Settings → Sound offers to install them |
 | Update checks and Arch news in the bar | `checkupdates` (`pacman-contrib`); AUR updates through `paru` or `yay` and Flatpak updates when they are installed |
 | Battery status, low-battery warnings, charge limit | `upower` (the charge limit needs UPower 1.90 and a battery whose firmware supports thresholds) with `busctl` (`systemd`) |
 
@@ -93,7 +95,7 @@ makepkg -si
 
 ## pacman repository
 
-`packaging/pacman/build-repo.sh <version> <PKGBUILD> <site>` builds the signed repository `[pentad]` that GitHub Pages serves. It runs as root in an `archlinux:base-devel` container, imports the private key from `PACMAN_GPG_PRIVATE_KEY` into a throwaway keyring and stops unless its fingerprint is that of `packaging/pacman/pentad.asc`, builds the release package as an unprivileged user (like `publish.sh`), signs it, and creates the database with `repo-add` and signs that too. `site/` then holds `x86_64/pentad.db`, `pentad.files`, the packages and their signatures, `pentad.asc`, the one-command installer `install.sh` (a copy of `packaging/pacman/install.sh`) and an `index.html` from `packaging/pacman/index.html`. `PACMAN_UNSIGNED=1` skips signing; `SRCDEST` lets it build a local source archive under the release's name.
+`packaging/pacman/build-repo.sh <version> <PKGBUILD> <site>` builds the signed repository `[pentad]` that GitHub Pages serves. It runs as root in an `archlinux:base-devel` container, checks the private key in `PACMAN_GPG_PRIVATE_KEY` in a throwaway keyring and stops unless its fingerprint is that of `packaging/pacman/pentad.asc`, then takes the key out of its environment. It builds the release package as an unprivileged user with a clean environment, so the PKGBUILD never sees the key, imports the key only after every build, signs the package, and creates the database with `repo-add` and signs that too. `site/` then holds `x86_64/pentad.db`, `pentad.files`, the packages and their signatures, `pentad.asc`, the one-command installer `install.sh` (a copy of `packaging/pacman/install.sh`) and an `index.html` from `packaging/pacman/index.html`. `PACMAN_UNSIGNED=1` skips signing; `SRCDEST` lets it build a local source archive under the release's name.
 
 ### pentad-quickshell
 

@@ -1143,7 +1143,7 @@ Item {
                             role: 'caption'; color: Theme.tokens.textMuted; wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
                     }
-                    BusyIndicator {
+                    PentadLoadingIndicator {
                         id: importBusy
                         anchors { right: parent.right; rightMargin: Metrics.space3; verticalCenter: parent.verticalCenter }
                         width: 20; height: 20

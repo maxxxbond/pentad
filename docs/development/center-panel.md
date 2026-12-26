@@ -116,6 +116,14 @@ where a drop goes, falling back to the way that works right now, so a drop never
 LocalSend counts as available when `localsend` is on `PATH`, checked each time the panel opens. It gets
 the files as separate decoded absolute paths, never a shell string.
 
+The Stash's item menu sends the same way (`logic/stash-actions.mjs`, which reuses `sendTarget`): "Send to
+{phone}", "Send with LocalSend", or both with Ask each time. The selection goes out as its local files,
+or the web address of a link or of a web image not saved yet; notes stay behind, and LocalSend takes the
+files only. With KDE Connect running and no phone in reach the row is there but disabled; without
+KDE Connect or LocalSend there is no row. The menu holds the phone list (`services.phone.acquire`) only
+while it is open, and the result shows for a moment under the list. The Stash does not read the
+firewall: a phone kept out by it reads as not connected there, and the send card offers to let it in.
+
 ## Not yet
 
 - Choosing, moving and resizing cards (an edit mode with dashed empty cells) and storing the layout.

@@ -10,8 +10,10 @@ import '../../logic/bar-attachment.mjs' as BarAttachment
 Item {
     id: root
     objectName: "pentad-bar-face"
-    readonly property point pointerGlobalOrigin: Qt.point(QsWindow.window && QsWindow.window.screen ? QsWindow.window.screen.x : 0,
-        QsWindow.window && QsWindow.window.screen ? QsWindow.window.screen.y : 0)
+    // Where the bar's window stands on its screen: 0, 0 for the top bar (shell/EdgeBarWindow.qml).
+    property point windowOffset: Qt.point(0, 0)
+    readonly property point pointerGlobalOrigin: Qt.point((QsWindow.window && QsWindow.window.screen ? QsWindow.window.screen.x : 0) + windowOffset.x,
+        (QsWindow.window && QsWindow.window.screen ? QsWindow.window.screen.y : 0) + windowOffset.y)
     required property var services
     required property string outputId
     property bool workspaceHeld: false
@@ -39,6 +41,8 @@ Item {
     // island's open card (CenterPanel capsulePad). The centre's plates stand a plate's gap apart.
     readonly property real centerGap: transparent ? Metrics.space2 : Metrics.centerGap
     property real horizontalInset: Math.min(24, Math.max(transparent ? platePad + (height - plateHeight) / 2 : 12, Math.round(width * 0.0125)))
+    // What a free centre card stands in line with (shell/EdgeSurface.qml).
+    readonly property Item islandItem: activity
     readonly property real islandCenter: center.x + activity.x + activity.width / 2
     readonly property real centerLeft: center.x
     readonly property real centerRight: center.x + center.width

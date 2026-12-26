@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circle, glyphPath, morph, outlineMass, morphPath, morphSprings, roundedPolygon, roundedRect, flowStretch } from "../../quickshell/logic/shape-morph.mjs";
-import { dot, pause, play } from "../../quickshell/logic/shapes.mjs";
+import { dot, loading, pause, play } from "../../quickshell/logic/shapes.mjs";
 
 // The outlines of a path as lists of cubics [x0, y0, x1, y1, x2, y2, x3, y3].
 function outlines(path) {
@@ -163,4 +163,31 @@ test("a marker's stretch is how much longer than itself it has become", function
     assert.equal(flowStretch(10, 38, 28), 0);
     assert.equal(flowStretch(10, 66, 28), 1);
     assert.equal(flowStretch(0, 10, 0), 0);
+});
+
+test("the loading shapes are seven single outlines, centred and inside the unit box", function () {
+    assert.equal(loading.length, 7);
+    for (const glyph of loading) {
+        assert.equal(glyph.length, 1);
+        assert.ok(Object.isFrozen(glyph));
+        const mass = outlineMass(glyph[0]);
+        assert.ok(Math.abs(mass.x - 0.5) < 1e-6 && Math.abs(mass.y - 0.5) < 1e-6, JSON.stringify(mass));
+        // Not one of them dwarfs another, so the cycle does not pulse in size.
+        assert.ok(mass.area > 0.3 && mass.area < 0.6, String(mass.area));
+        for (const p of sample(glyph[0].cubics)) {
+            assert.ok(p[0] > 0.02 && p[0] < 0.98 && p[1] > 0.02 && p[1] < 0.98, String(p));
+        }
+    }
+});
+
+test("each loading shape flows into the next, round the loop, as one closed outline", function () {
+    for (let i = 0; i < loading.length; i++) {
+        const pair = morph(loading[i], loading[(i + 1) % loading.length]);
+        for (const mix of [0, 0.25, 0.5, 0.75, 1, 1.1]) {
+            const frame = outlines(morphPath(pair, mix, 100));
+            assert.equal(frame.length, 1);
+            assert.ok(frame[0].every(function (cubic) { return cubic.every(Number.isFinite); }));
+            assert.ok(closed(frame[0], 1.1), `shape ${i} at ${mix}`);
+        }
+    }
 });

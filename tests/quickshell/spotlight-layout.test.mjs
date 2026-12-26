@@ -85,7 +85,7 @@ async function run(layoutFallback, windowsEnabled = true) {
     session: new Dispatch.LauncherSession(), dispatcher: Dispatch.createSearchDispatcher([]),
     services: { config: { documents: { spotlight: { layoutFallback } } }, desktop: { keyboardLayoutValue: keyboard(1) } },
     windows: [window], windowsEnabled, catalog: [browser], commands: [], clipboard: [], emojiRecords: {}, emojiOptions: {},
-    files: [], filesQuery: '', sources: [], sourceItems: {}, results: [], history: Dispatch.emptyHistory(),
+    files: [], filesQuery: '', sources: [], sourceItems: {}, snippetItems: [], results: [], history: Dispatch.emptyHistory(),
     selectedIndex: 0, rankedQuery: '', tr: (source, args) => args?.query || source,
     findFiles: q => calls.push(['files', q]), askSources: q => calls.push(['sources', q]),
   });

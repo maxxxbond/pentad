@@ -120,6 +120,7 @@ QtObject {
     readonly property LongCapture longCapture: LongCapture { services: container }
     readonly property CaptureHistory captureHistory: CaptureHistory { services: container }
     readonly property CapturePins capturePins: CapturePins { services: container }
+    readonly property PictureInPicture pip: PictureInPicture { services: container }
     property bool workspaceHeld: false
     // Settings → Shortcuts → Focus the bar: the bar of that output takes the keyboard (shell/BarWindow.qml).
     signal barFocusRequested(string outputId)
@@ -196,6 +197,26 @@ QtObject {
     }
     readonly property Zram zram: Zram {
         config: container.config
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property SoundFilters soundFilters: SoundFilters {
+        config: container.config
+        audio: container.audio
+        plugins: container.plugins
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property SoundProfiles soundProfiles: SoundProfiles {
+        audio: container.audio
+        filters: container.soundFilters
+        playing: !!container.gameMode && container.gameMode.games.length > 0
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    readonly property SoundPath soundPath: SoundPath {
+        audio: container.audio
+        filters: container.soundFilters
         preview: container.preview
         safeMode: container.safeMode
     }
@@ -415,6 +436,12 @@ QtObject {
         config: container.config
         hotkeys: container.hotkeys
         hyprland: container.hyprland
+        preview: container.preview
+        safeMode: container.safeMode
+    }
+    // Saved texts behind short keywords, expanded while typing (logic/snippets.mjs).
+    readonly property Snippets snippets: Snippets {
+        config: container.config
         preview: container.preview
         safeMode: container.safeMode
     }

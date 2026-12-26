@@ -74,17 +74,19 @@ Variants {
             Loader {
                 id: body
                 active: window.visible
-                width: Math.max(0, parent.width - (parent.width < 600 ? 24 : 48))
+                width: Math.max(0, parent.width - (parent.width < 600 ? 24 : 48)
+                    - (window.navigation.mode === 'overview' ? BarPlace.insets.left + BarPlace.insets.right : 0))
                 // The switcher grows with the screen, so its height is what its pictures need.
                 readonly property real switcherHeight: Math.min(body.item && body.item.implicitHeight > 0 ? body.item.implicitHeight : 240,
                     Math.max(0, parent.height - 48))
                 height: window.navigation.mode === 'overview' ? Math.max(0, parent.height
-                    - host.services.config.documents.layout.barHeight - 36)
+                    - BarPlace.insets.top - BarPlace.insets.bottom - 36)
                     : switcherHeight
                 anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenterOffset: window.navigation.mode === 'overview' ? (BarPlace.insets.left - BarPlace.insets.right) / 2 : 0
                 y: window.entranceOffset + (window.navigation.mode === 'overview' ? (1 - window.navigation.boardReveal) * 48 : 0)
                     + (window.navigation.mode === 'overview'
-                    ? host.services.config.documents.layout.barHeight + 12
+                    ? BarPlace.insets.top + 12
                     : Math.max(24, (parent.height - switcherHeight) / 2))
                 sourceComponent: window.navigation.mode === 'overview' ? overview : switcher
                 onLoaded: item.forceActiveFocus()

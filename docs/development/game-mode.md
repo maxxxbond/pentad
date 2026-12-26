@@ -19,12 +19,43 @@ The first rule that matches decides: the person's own rule for the app (Settings
 | Hide the bar | `gameHideBar` | on | On the game's screen only: the bar face is not drawn and the bar takes no input. The window and its reserved space stay, so nothing behind the game moves |
 | Turn on adaptive sync | `gameAdaptiveSync` | on | If `misc:vrr` is 0 it becomes 2 (fullscreen only); afterwards it goes back to 0 |
 | Allow tearing for lower latency | `gameTearing` | off | If `general:allow_tearing` is off it turns on, and the game's window gets the `immediate` property (`hyprctl setprop address:<window> immediate 1`); afterwards allow_tearing goes back off |
+| Limit for background services | `gameBackgroundShare` | 10 | The most each background service of the person's own systemd may use, in percent of the processor (5, 10, 25, 50, or 0 for no limit); see [Background services](#background-services) |
 
 Every effect remembers what it changed and puts back only that: an option that was already on, or that cannot be read, is left alone. Hyprland options are written with `hyprctl eval 'hl.config({ … })'` on a Lua config and `hyprctl keyword` on hyprlang; they are restored with detached commands, so they come back even when the shell quits during a game.
 
-Held notifications, the hidden bar and the awake screen follow the focus. Night light, the power profile, GameMode, VRR and tearing stay until the game closes (then a short grace period), so Alt+Tab out of a game and back changes no display mode and the screen does not flicker.
+Held notifications, the hidden bar and the awake screen follow the focus. Night light, the power profile, GameMode, VRR, tearing and the limits on background services stay until the game closes (then a short grace period), so Alt+Tab out of a game and back changes no display mode and the screen does not flicker.
 
 With the game still open but out of focus the session is "away": the island names the game, the play time and how many notifications are waiting, and leads back to it. Preview and safe mode never start a session.
+
+## For other programs: is a game on?
+
+Any program can stay out of a game's way. While Pentad runs it keeps one line in `$XDG_RUNTIME_DIR/pentad-game.state`: a word and the shell's process id, such as `playing 1234`.
+
+| Word | Meaning |
+| --- | --- |
+| `playing` | A game has the screen |
+| `open` | A game is open behind other windows |
+| `none` | No game is open, or game mode is off |
+
+A missing file, or a process id that no longer runs, means `none`. The file is replaced, not edited, when the word changes, so watch its folder or read it again before each piece of work. New words may be added; treat an unknown one as `none`.
+
+`pentad game status` prints the word, with exit status 0 while a game is open and 1 otherwise. `pentad game wait` returns once no game is open. For example:
+
+```sh
+pentad game wait && restic backup ~/Documents
+```
+
+```ini
+# A systemd user service that skips its turn while a game is open
+[Service]
+ExecCondition=/bin/sh -c '! pentad game status'
+```
+
+## Background services
+
+A program that does not ask is limited instead. While a game is open `tools/pentad_game_limits.py hold` gives every running background service a `CPUQuota` of the chosen share of all the processor's threads (`gameBackgroundShare`, 10 % by default, never less than a fifth of one thread), and looks for newly started ones every ten seconds. The quota covers everything a service starts. A share changed during a game takes effect at once. It is set with `systemctl --user set-property --runtime`, so no unit file changes and a new login starts clean; when the game closes, or the shell dies, each quota that is still Pentad's goes away.
+
+Not limited: apps the person opened, the session's own services (`session.slice`), sound, game streaming and VR services, and the unit the game runs in. A service with a `CPUQuota` of its own keeps it, so `CPUQuota=1000%` in a unit opts it out. System services, such as an Ollama installed system-wide, need root and are not reached; memory and graphics card use are not limited either.
 
 ## While a game waits in the background
 

@@ -106,13 +106,13 @@ Switch {
             height: 20
             radius: height / 2
             color: Qt.tint(Theme.tokens.textMuted, Qt.alpha(Theme.tokens.onAccent, control.travel))
-            BusyIndicator {
+            PentadLoadingIndicator {
                 anchors.centerIn: parent
-                width: 16
-                height: 16
+                width: 14
+                height: 14
                 running: control.pending
                 visible: running
-                palette.dark: control.checked ? Theme.tokens.accent : Theme.tokens.surface
+                color: control.checked ? Theme.tokens.accent : Theme.tokens.surface
             }
         }
         Rectangle {

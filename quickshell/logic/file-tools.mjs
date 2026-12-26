@@ -17,6 +17,9 @@ const askedPassword = () => ({ id: 'password', label: 'Password', type: 'passwor
 // Object spread is unavailable in Qt's JavaScript engine, so patterns travel as parameters.
 const pages = (required = true) => text('pages', 'Pages', required ? '1-3, 5, 8-' : 'All pages', required, /^(?:[\d\s,-]|z|end|last)*$/i);
 
+// Spoken languages for the speech actions; Detect lets the model decide.
+const LANG = [['auto', 'Detect'], ['en', 'English'], ['uk', 'Ukrainian'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['it', 'Italian'], ['pl', 'Polish'], ['pt', 'Portuguese']];
+
 const toolActions = {
   'pentad.pdf': [
     { id: 'pdf.compress', label: 'Compress', verb: 'Compress', options: [choice('level', 'Quality', [['screen', 'Small'], ['ebook', 'Balanced'], ['printer', 'High']], 'ebook')], timeoutMs: 15 * MINUTE },
@@ -48,6 +51,8 @@ const toolActions = {
     { id: 'media.audio', label: 'Audio', verb: 'Convert', options: [choice('format', 'Format', [['mp3', 'MP3'], ['m4a', 'M4A'], ['opus', 'Opus'], ['flac', 'FLAC'], ['wav', 'WAV']], 'mp3')], timeoutMs: 60 * MINUTE },
     { id: 'media.trim', label: 'Trim', verb: 'Trim', max: 1, options: [text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 30 * MINUTE },
     { id: 'media.vertical', label: 'Vertical video', verb: 'Make vertical', accepts: ['video/*'], max: 10, options: [choice('fit', 'Fit', [['crop', 'Crop the middle'], ['blur', 'Whole, blurred behind']], 'crop'), choice('marks', 'Marks', [['on', 'On'], ['off', 'Off']], 'on'), Object.assign(text('title', 'Caption', 'Words under the picture', false), { when: { id: 'marks', equals: 'on' } }), text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
+    { id: 'media.subtitles', label: 'Subtitles', verb: 'Write subtitles', accepts: ['video/*', 'audio/*'], max: 5, options: [choice('language', 'Language', LANG, 'auto'), choice('format', 'Format', [['srt', 'SRT'], ['vtt', 'WebVTT']], 'srt'), choice('words', 'Words per line', [['5', '5'], ['7', '7'], ['12', '12']], '7'), choice('burn', 'Into the picture', [['no', 'No, a file'], ['yes', 'Yes']], 'no')], timeoutMs: 180 * MINUTE },
+    { id: 'media.silence', label: 'Trim silence', verb: 'Trim silence', accepts: ['video/*', 'audio/*'], max: 1, options: [choice('language', 'Language', LANG, 'auto'), choice('padding', 'Around words', [['small', 'Tight'], ['normal', 'Normal'], ['loose', 'Loose']], 'normal'), choice('subtitles', 'Subtitles too', [['no', 'No'], ['yes', 'Yes']], 'no')], timeoutMs: 180 * MINUTE },
     { id: 'media.fit', label: 'Fit for chat', verb: 'Fit', accepts: ['video/*'], max: 10, options: [choice('size', 'Size', [['8', '8 MB'], ['10', '10 MB'], ['25', '25 MB'], ['50', '50 MB']], '10'), text('start', 'From', '0:00', false, /^[\d:.\s]*$/), text('end', 'To', 'End', false, /^[\d:.\s]*$/)], timeoutMs: 60 * MINUTE },
   ],
   'pentad.archive': [
@@ -212,6 +217,7 @@ const ACTION_SYMBOLS = {
   'image.strip': 'tools/location-off', 'image.rotate': 'tools/rotate-right', 'image.pdf': 'tools/picture-as-pdf',
   'image.ocr': 'ocr', 'image.barcode': 'tools/qr-code-2',
   'media.video': 'tools/movie', 'media.gif': 'tools/gif-box', 'media.audio': 'tools/audio-file', 'media.trim': 'tools/content-cut', 'media.vertical': 'tools/aspect-ratio', 'media.fit': 'tools/compress',
+  'media.subtitles': 'tools/short-text', 'media.silence': 'tools/space-bar',
   'archive.extract': 'tools/unarchive', 'archive.create': 'tools/folder-zip', checksum: 'tools/fingerprint',
 };
 export function actionSymbol(action) { return action && ACTION_SYMBOLS[action.id] || 'tools/pages'; }
@@ -326,6 +332,7 @@ const QUICK = [
   { tool: 'pentad.media', action: 'media.vertical', options: { fit: 'blur' }, label: 'Vertical, whole picture', symbol: 'tools/aspect-ratio' },
   { tool: 'pentad.media', action: 'media.audio', options: { format: 'mp3' }, label: 'To MP3', symbol: 'volume-up' },
   { tool: 'pentad.media', action: 'media.trim', label: 'Trim', symbol: 'tools/movie' },
+  { tool: 'pentad.media', action: 'media.subtitles', label: 'Subtitles', symbol: 'tools/short-text' },
   { tool: 'pentad.archive', action: 'archive.extract', label: 'Extract here', symbol: 'tools/folder-zip' },
   { tool: 'pentad.archive', action: 'archive.create', options: { format: 'zip' }, label: 'Zip', symbol: 'tools/folder-zip' },
   { tool: 'pentad.checksum', action: 'checksum', label: 'Checksum', symbol: 'tools/fingerprint' },

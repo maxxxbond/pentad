@@ -15,6 +15,8 @@ Item {
     required property var services
     property string moduleId: ''
     property string outputId: ''
+    // On a side bar the ring says it alone; the fact is in the tooltip.
+    property bool vertical: false
     signal activated(string action)
 
     function text(source, args) { return typeof services.text === 'function' ? services.text(source, args) : source }
@@ -79,7 +81,7 @@ Item {
     IslandActivity {
         id: row
         anchors.fill: parent
-        presentation: root.presentation
+        presentation: root.vertical && root.presentation ? Object.assign({}, root.presentation, { value: '' }) : root.presentation
         progressAccessibleName: root.text("In progress")
         maximumWidth: 200
     }
@@ -95,7 +97,7 @@ Item {
         visible: area.containsMouse && !!root.presentation
         sizeMode: 'status'
         text: root.presentation ? root.presentation.title || '' : ''
-        detail: root.presentation ? [root.presentation.detail, root.activities.length > 1
+        detail: root.presentation ? [root.vertical ? root.presentation.value : '', root.presentation.detail, root.activities.length > 1
             ? root.plural(root.activities.length - 1, '{count} more', '{count} more') : ''].filter(Boolean).join(' · ') : ''
     }
 

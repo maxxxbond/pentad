@@ -22,6 +22,7 @@ import pentad_emoji as emoji  # noqa: E402
 import pentad_epic as epic  # noqa: E402
 import pentad_firewall as firewall  # noqa: E402
 import pentad_lua as lua  # noqa: E402
+import pentad_sound as sound  # noqa: E402
 from pentad_i18n import Text  # noqa: E402
 
 MINIMUM_QUICKSHELL = (0, 3, 2)
@@ -29,7 +30,7 @@ GEIST_URL = "https://github.com/vercel/geist-font"
 
 @dataclass(frozen=True)
 class Need:
-    kind: str  # program, python or font
+    kind: str  # program, python, font or ladspa
     name: str
     arch: str = ""
 
@@ -41,6 +42,9 @@ def python_module(name: str, arch: str) -> Need:
 
 def font(name: str, arch: str = "") -> Need:
     return Need("font", name, arch)
+
+def ladspa(name: str, arch: str) -> Need:
+    return Need("ladspa", name, arch)
 
 @dataclass(frozen=True)
 class Feature:
@@ -66,6 +70,13 @@ FEATURES = (
     Feature("Volume", (program("wpctl", "wireplumber"),)),
     Feature("Switching audio output", (program("pactl", "libpulse"),)),
     Feature("Audio visualizer", (program("cava"),)),
+    Feature("Equalizer and sound filters", (program("pipewire"), program("pw-cli", "pipewire"))),
+    Feature("Noise suppression", (ladspa("librnnoise_ladspa", "noise-suppression-for-voice"),)),
+    Feature("Noise gate, compressor and limiter", (ladspa("sc4_1882", "swh-plugins"),
+                                                   ladspa("sc4m_1916", "swh-plugins"),
+                                                   ladspa("gate_1410", "swh-plugins"))),
+    Feature("Automatic loudness and de-esser", (ladspa("lsp-plugins-ladspa", "lsp-plugins-ladspa"),)),
+    Feature("DeepFilterNet noise suppression", (ladspa("libdeep_filter_ladspa", "deepfilternet-ladspa"),)),
     Feature("Network and VPN", (program("nmcli", "networkmanager"),)),
     Feature("Mobile modem", (program("mmcli", "modemmanager"),)),
     Feature("Bluetooth", (program("bluetoothctl", "bluez-utils"),)),
@@ -92,6 +103,9 @@ FEATURES = (
     Feature("Stash clipboard", (program("wl-copy", "wl-clipboard"), program("wl-paste", "wl-clipboard"))),
     Feature("Image tools and wallpaper colors", (program("magick", "imagemagick"),)),
     Feature("Audio and video tools", (program("ffmpeg"),)),
+    # Not in the Arch repositories: both install with pipx (pipx install whisper-ctranslate2 auto-editor).
+    Feature("Subtitles", (Need("program", "whisper-ctranslate2"), program("ffmpeg"))),
+    Feature("Trim silence", (Need("program", "whisper-ctranslate2"), Need("program", "auto-editor"), program("ffmpeg"))),
     Feature("PDF tools",
             (program("qpdf"), program("gs", "ghostscript"), program("pdftoppm", "poppler"),
              program("pdftotext", "poppler"))),
@@ -212,6 +226,8 @@ def has(need: Need, env, families: set[str] | None) -> bool | None:
         return which(need.name, env) is not None
     if need.kind == "python":
         return importlib.util.find_spec(need.name) is not None
+    if need.kind == "ladspa":
+        return any((Path(folder) / f"{need.name}.so").is_file() for folder in sound.ladspa_dirs(env))
     if families is None:
         return None
     return need.name.lower() in families

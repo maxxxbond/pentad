@@ -23,7 +23,7 @@ test('offers curated quick actions that fit the whole dragged set', () => {
   assert.equal(quickActions(dragged('a.pdf', 'b.pdf'), ALL_TOOLS)[0].label, 'Merge PDFs');
   assert.ok(ids(dragged('a.png'))[0].startsWith('pentad.images image.convert {"format":"jpg"}'));
   assert.deepEqual(quickActions(dragged('a.png', 'b.pdf'), ALL_TOOLS).map(tile => tile.label), ['Zip', 'Checksum']);
-  assert.deepEqual(quickActions(dragged('song.flac'), ALL_TOOLS).map(tile => tile.label), ['To MP3', 'Trim', 'Zip', 'Checksum']);
+  assert.deepEqual(quickActions(dragged('song.flac'), ALL_TOOLS).map(tile => tile.label), ['To MP3', 'Trim', 'Subtitles', 'Zip', 'Checksum']);
   // A dropped video can become a 9:16 one in one step, the whole picture over a blurred copy of itself.
   assert.deepEqual(ids(dragged('clip.mp4')).slice(0, 4), ['pentad.media media.video {}', 'pentad.media media.gif {}',
     'pentad.media media.vertical {"fit":"blur"}', 'pentad.media media.audio {"format":"mp3"}']);
@@ -62,7 +62,9 @@ test('every action maps to an operation the helper implements', async () => {
 test('filters actions by file count and type and keeps a still-valid choice', () => {
   assert.deepEqual(availableActions('pentad.pdf', [pdf()]).map(action => action.id).includes('pdf.merge'), false);
   assert.equal(availableActions('pentad.pdf', [pdf(), pdf('b.pdf')]).some(action => action.id === 'pdf.extract'), false);
-  assert.deepEqual(availableActions('pentad.media', [song]).map(action => action.id), ['media.audio', 'media.trim']);
+  assert.deepEqual(availableActions('pentad.media', [song]).map(action => action.id), ['media.audio', 'media.trim', 'media.subtitles', 'media.silence']);
+  // Speech actions take a talking clip; trimming silence works on one file at a time.
+  assert.equal(availableActions('pentad.media', [song, { ...song, name: 'b.flac' }]).some(action => action.id === 'media.silence'), false);
   assert.equal(pickAction('pentad.media', [video], 'media.gif'), 'media.gif');
   assert.equal(pickAction('pentad.media', [song], 'media.gif'), 'media.audio');
   assert.equal(pickAction('pentad.archive', [{ ...pdf(), mimeType: 'application/zip', name: 'a.zip' }], ''), 'archive.extract');

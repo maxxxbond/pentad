@@ -20,6 +20,8 @@ const musicPattern = words(musicApps);
 const lower = value => String(value || '').trim().toLowerCase();
 // "Game.exe" and "game" name the same program.
 const program = value => lower(value).replace(/\.exe$/, '');
+// Whether a program's name is one of a voice chat.
+export const isVoiceApp = name => voicePattern.test(program(name));
 
 // The role of one playing stream: 'game', 'voice', 'music' or '' (anything else, such as a browser
 // or a notification sound). `games` lists the games game mode knows ({ key, title, pid }).

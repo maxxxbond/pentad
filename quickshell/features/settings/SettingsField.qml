@@ -336,12 +336,18 @@ SettingsRow {
                 : field.item.panel === "drag-motion" ? dragMotionComponent
                 : field.item.panel === "firewall" ? firewallComponent
                 : field.item.panel === "zram" ? zramComponent
+                : String(field.item.panel).indexOf("sound-filters-") === 0 ? soundFiltersComponent
+                : field.item.panel === "sound-profiles" ? soundProfilesComponent
+                : field.item.panel === "sound-quality" ? soundQualityComponent
+                : field.item.panel === "sound-voice" ? soundVoiceComponent
+                : field.item.panel === "sound-voice-tuning" ? voiceTuningComponent
                 : field.item.panel === "gamepad" ? gamepadComponent
                 : field.item.panel === "displays" ? displaysComponent
                 : field.item.panel === "calendars" ? calendarsComponent
                 : field.item.panel === "widget-sources" ? widgetSourcesComponent
                 : field.item.panel === "layout-studio" ? layoutStudioComponent
                 : field.item.panel === "move" ? movePanelComponent
+                : field.item.panel === "snippets" ? snippetsComponent
                 : String(field.item.panel).indexOf("hotkeys-") === 0 ? hotkeysComponent
                 : String(field.item.panel).indexOf("ring-") === 0 ? ringComponent
                 : String(field.item.panel).indexOf("input-") === 0 ? inputPanelComponent
@@ -431,6 +437,10 @@ SettingsRow {
         }
     }
     Component {
+        id: snippetsComponent
+        SettingsSnippets { services: field.services }
+    }
+    Component {
         id: ringComponent
         SettingsRing {
             services: field.services
@@ -440,6 +450,36 @@ SettingsRow {
     Component {
         id: firewallComponent
         SettingsFirewallPanel { services: field.services }
+    }
+    Component {
+        id: soundFiltersComponent
+        SettingsSoundFilters {
+            services: field.services
+            side: String(field.item.panel).slice("sound-filters-".length)
+            headerSlot: field.headerSlot
+        }
+    }
+    Component {
+        id: soundVoiceComponent
+        SettingsSoundVoice {
+            services: field.services
+            headerSlot: field.headerSlot
+        }
+    }
+    Component {
+        id: voiceTuningComponent
+        SettingsVoiceTuning { services: field.services }
+    }
+    Component {
+        id: soundQualityComponent
+        SettingsSoundQuality { services: field.services }
+    }
+    Component {
+        id: soundProfilesComponent
+        SettingsSoundProfiles {
+            services: field.services
+            headerSlot: field.headerSlot
+        }
     }
     Component {
         id: zramComponent

@@ -6,7 +6,7 @@
 
 // The setting documents a backup carries; monitor profiles and state documents stay on one computer.
 export const DOCUMENTS = Object.freeze(['theme', 'layout', 'interface', 'session', 'spotlight', 'screenshots',
-  'wallpaper', 'models', 'input', 'calendars', 'hotkeys', 'ring']);
+  'wallpaper', 'models', 'input', 'calendars', 'hotkeys', 'ring', 'snippets', 'sound']);
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 

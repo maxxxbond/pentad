@@ -22,6 +22,7 @@ ShellRoot {
     SubmapHintHost { services: root.services }
     ScreenshotHost { services: root.services }
     PinHost { services: root.services }
+    PipHost { services: root.services }
     GameOverlayHost { services: root.services }
     GameToastHost { services: root.services }
     PolkitAgentHost { services: root.services }

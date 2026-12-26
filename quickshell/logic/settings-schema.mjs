@@ -20,11 +20,11 @@ export const elsewhere = Object.freeze(['game-hub', 'screenshots']);
 export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'about', 'idle',
   'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn', 'firewall',
-  'notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'displays', 'input-keyboard', 'input-typing', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'layout-studio', 'drag-motion', 'gamepad', 'zram', 'music-sources',
-  'hotkeys-shell', 'hotkeys-capture', 'hotkeys-text', 'hotkeys-system', 'hotkeys-tools', 'ring-keys', 'ring-pieces', 'move']);
+  'notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'displays', 'input-keyboard', 'input-typing', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'layout-studio', 'drag-motion', 'gamepad', 'zram', 'sound-filters-mic', 'sound-filters-output', 'sound-profiles', 'sound-quality', 'sound-voice', 'sound-voice-tuning', 'music-sources',
+  'hotkeys-shell', 'hotkeys-capture', 'hotkeys-text', 'hotkeys-system', 'hotkeys-tools', 'ring-keys', 'ring-pieces', 'snippets', 'move']);
 // Editors that manage a whole document fragment and never appear as plain manifest fields.
 const editorControls = ['list', 'catalog', 'chips', 'wallpapers'].concat(modelControls);
-const documents = ['theme', 'layout', 'interface', 'spotlight', 'notifications', 'session', 'wallpaper', 'models', 'displays', 'calendars'];
+const documents = ['theme', 'layout', 'interface', 'spotlight', 'notifications', 'session', 'wallpaper', 'models', 'displays', 'calendars', 'snippets'];
 const actionControls = ['button', 'link', 'value', 'panel', 'lookDemo'];
 const nonEmpty = value => typeof value === 'string' && value.trim() !== '';
 // Labels are English; services.text translates them when they are shown.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   AWAY_VOLUME, BREAK_RESETS_MS, addStretch, advanceClock, backgroundGames, careSettings, familyOf, gameStreams,
   idleClock, missedSummary, nightOf, parseDownloads, playReminder, quietPlan, restoreCommands, signalCommand,
-  stayOnReason, validCareChoices, waitsForRound, heldReminder, ROUNDS_KNOWN_MS, ROUND_WAIT_MS,
+  limitsCommand, stayOnReason, validCareChoices, waitsForRound, heldReminder, ROUNDS_KNOWN_MS, ROUND_WAIT_MS,
 } from '../../quickshell/logic/game-care.mjs';
 import { parseDocument } from '../../quickshell/logic/config.mjs';
 import {
@@ -13,11 +13,16 @@ import {
 const minute = 60 * 1000;
 
 test('play time reminders default to two hours, late hour off, and reject other values', () => {
-  assert.deepEqual(careSettings({}), { breakAfter: 120, lateAt: 'off' });
-  assert.deepEqual(careSettings({ gameBreakAfter: 0, gameLateAt: '23:00' }), { breakAfter: 0, lateAt: '23:00' });
-  assert.deepEqual(careSettings({ gameBreakAfter: 7, gameLateAt: '3am' }), { breakAfter: 120, lateAt: 'off' });
-  assert.equal(validCareChoices({ gameBreakAfter: 90, gameLateAt: '00:00' }), true);
-  assert.equal(validCareChoices({ gameBreakAfter: 45, gameLateAt: 'off' }), false);
+  assert.deepEqual(careSettings({}), { breakAfter: 120, lateAt: 'off', backgroundShare: 10 });
+  assert.deepEqual(careSettings({ gameBreakAfter: 0, gameLateAt: '23:00' }), { breakAfter: 0, lateAt: '23:00', backgroundShare: 10 });
+  assert.deepEqual(careSettings({ gameBreakAfter: 7, gameLateAt: '3am' }), { breakAfter: 120, lateAt: 'off', backgroundShare: 10 });
+  assert.equal(validCareChoices({ gameBreakAfter: 90, gameLateAt: '00:00', gameBackgroundShare: 0 }), true);
+  assert.equal(validCareChoices({ gameBreakAfter: 90, gameLateAt: '00:00', gameBackgroundShare: 33 }), false);
+  assert.equal(careSettings({ gameBackgroundShare: 0 }).backgroundShare, 0, 'no limit is a choice');
+  assert.deepEqual(limitsCommand('/h', 25, 4242), ['python3', '/h/pentad_game_limits.py', 'hold', '4242', '25']);
+  assert.deepEqual(limitsCommand('/h', 0, 4242), []);
+  assert.deepEqual(limitsCommand('', 25, 4242), []);
+  assert.equal(validCareChoices({ gameBreakAfter: 45, gameLateAt: 'off', gameBackgroundShare: 10 }), false);
   const parsed = parseDocument('interface', '{}');
   assert.equal(parsed.ok, true);
   assert.equal(parsed.value.gameBreakAfter, 120);
@@ -131,7 +136,7 @@ test('the break reminder comes after the chosen time and after each further stre
 });
 
 test('the late reminder comes once a night, from the chosen hour until five in the morning', () => {
-  const settings = { breakAfter: 0, lateAt: '23:00' };
+  const settings = { breakAfter: 0, lateAt: '23:00', backgroundShare: 10 };
   const clock = advanceClock(idleClock(), true, 1000);
   assert.equal(playReminder(clock, settings, 1000, { minutes: 22 * 60 + 59, night: 'a' }).reminder, null);
   const due = playReminder(clock, settings, 1000, { minutes: 23 * 60 + 5, night: 'a' });

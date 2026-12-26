@@ -276,18 +276,23 @@ export const pages = [
     id: 'sound', group: 'devices', icon: 'tabler/volume-symbolic.svg', label: 'Sound',
     summary: 'Speakers, microphone and how loud each app plays',
     hero: 'sound',
-    keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps'],
+    keywords: ['sound', 'audio', 'volume', 'speakers', 'headphones', 'microphone', 'mixer', 'apps', 'equalizer', 'filters'],
+    tabs: [{ id: 'devices', label: 'Devices' }, { id: 'output', label: 'Equalizer' }, { id: 'microphone', label: 'Microphone' }, { id: 'profiles', label: 'Profiles' }],
     sections: [
-      { id: 'input', half: true, label: 'Microphone', items: [
+      { tab: 'devices', id: 'input', half: true, label: 'Microphone', items: [
         { key: 'soundInputPanel', kind: 'text', control: 'panel', panel: 'sound-input', label: 'Microphone' },
       ] },
-      { id: 'outputs', half: true, label: 'Play through', items: [
+      { tab: 'devices', id: 'outputs', half: true, label: 'Play through', items: [
         { key: 'soundOutputsPanel', kind: 'text', control: 'panel', panel: 'sound-outputs', label: 'Output device' },
       ] },
-      { id: 'apps', label: 'Apps', items: [
+      { tab: 'devices', id: 'apps', label: 'Apps', items: [
         { key: 'mixerPanel', kind: 'text', control: 'panel', panel: 'mixer', label: 'App volume' },
       ] },
-      { id: 'idle-player', label: 'Player', items: [
+      { tab: 'devices', id: 'sound-quality', label: 'Music quality', items: [
+        { key: 'soundQualityPanel', kind: 'text', control: 'panel', panel: 'sound-quality', label: 'Music quality',
+          keywords: ['bit-perfect', 'sample rate', 'hi-res', 'lossless', 'flac', 'dac', 'exclusive', 'khz', 'resampling', 'music'] },
+      ] },
+      { tab: 'devices', id: 'idle-player', label: 'Player', items: [
         toggle('idlePlayer', 'interface', 'idlePlayer', 'Player when nothing plays', true, {
           keywords: ['music', 'player', 'spotify', 'youtube music', 'island', 'panel'],
           help: 'The island\'s panel keeps the player\'s place: the song that played last, ready to go on, and your music sources.' }),
@@ -295,11 +300,11 @@ export const pages = [
           visibleWhen: { key: 'idlePlayer', equals: true },
           keywords: ['spotify', 'youtube music', 'deezer', 'tidal', 'soundcloud', 'apple music', 'bandcamp', 'music app', 'add source', 'streaming'] },
       ] },
-      { id: 'feedback', label: 'Indicator', items: [
+      { tab: 'devices', id: 'feedback', label: 'Indicator', items: [
         toggle('levelOverlay', 'interface', 'levelOverlay', 'Show the volume level', true,
           { help: 'Briefly shows the level after a volume, microphone, brightness or keyboard-layout change. Errors always show.' }),
       ] },
-      { id: 'effects', label: 'Interface sounds', items: [
+      { tab: 'devices', id: 'effects', label: 'Interface sounds', items: [
         toggle('sounds', 'interface', 'sounds', 'Interface sounds', true, {
           keywords: ['sound effects', 'sounds', 'chime', 'beep', 'click', 'shutter', 'feedback', 'silent', 'mute'],
           help: 'Short sounds when you take a screenshot, a notification arrives, a recording starts or a device connects. Apps keep their own sounds.' }),
@@ -323,6 +328,26 @@ export const pages = [
         toggle('soundVolumeKeys', 'interface', 'soundVolumeKeys', 'Volume keys', false, {
           keywords: ['volume', 'tick', 'keys', 'wheel'], chipGroup: 'Play a sound for', visibleWhen: { key: 'sounds', equals: true },
           help: 'A soft tick at each step, so you hear the new level.' }),
+      ] },
+      { tab: 'output', id: 'output-filters', label: 'Output filters', summary: 'Everything that plays on the device passes these', items: [
+        { key: 'outputFiltersPanel', kind: 'text', control: 'panel', panel: 'sound-filters-output', label: 'Output filters',
+          keywords: ['equalizer', 'eq', 'bass', 'treble', 'headphones', 'autoeq', 'correction', 'compressor', 'limiter', 'gain', 'filter', 'effect', 'ladspa', 'footsteps'] },
+      ] },
+      { tab: 'microphone', id: 'voice', label: 'Your voice', summary: 'Every app hears you like this: calls, games, recordings', items: [
+        { key: 'voicePanel', kind: 'text', control: 'panel', panel: 'sound-voice', label: 'Tune to my voice',
+          keywords: ['voice', 'microphone', 'tune', 'set up', 'clean up', 'sample', 'record', 'before', 'after', 'obs', 'quiet', 'loud'] },
+      ] },
+      { tab: 'microphone', id: 'voice-tuning', label: 'Fine tuning', items: [
+        { key: 'voiceTuningPanel', kind: 'text', control: 'panel', panel: 'sound-voice-tuning', label: 'Fine tuning',
+          keywords: ['noise suppression', 'noise', 'clicks', 'keyboard', 'loudness', 'automatic gain', 'agc', 'tone', 'bright', 'warm', 'de-esser', 'sibilance', 'deepfilternet', 'rnnoise'] },
+      ] },
+      { tab: 'microphone', id: 'microphone-filters', label: 'All filters', summary: 'Each filter with its numbers and order', items: [
+        { key: 'microphoneFiltersPanel', kind: 'text', control: 'panel', panel: 'sound-filters-mic', label: 'All filters',
+          keywords: ['noise suppression', 'noise', 'gate', 'compressor', 'limiter', 'gain', 'voice', 'obs', 'rnnoise', 'filter', 'echo', 'hear yourself', 'ladspa'] },
+      ] },
+      { tab: 'profiles', id: 'sound-profiles', label: 'Switch by itself', summary: 'When a game or a call starts, and back when it ends', items: [
+        { key: 'soundProfilesPanel', kind: 'text', control: 'panel', panel: 'sound-profiles', label: 'Sound profiles',
+          keywords: ['profile', 'music', 'games', 'calls', 'meeting', 'switch', 'automatic', 'output', 'volume', 'equalizer', 'headset'] },
       ] },
     ],
   },
@@ -387,6 +412,10 @@ export const pages = [
           min: 14, max: 22, step: 1, label: 'Clock size' },
       ] },
       { tab: 'layout', id: 'size', half: true, label: 'Look', items: [
+        { key: 'barEdge', kind: 'select', control: 'segmented', document: 'layout', path: 'barEdge', default: 'top',
+          label: 'Position', keywords: ['edge', 'side', 'top', 'bottom', 'left', 'right', 'vertical', 'move the bar', 'dock'],
+          options: [opt('top', 'Top'), opt('bottom', 'Bottom'), opt('left', 'Left side'), opt('right', 'Right side')],
+          help: 'On the left and right the bar is a column: icons stand under each other, and the window title is left out.' },
         toggle('barTransparent', 'layout', 'barTransparent', 'Transparent background', false, {
           keywords: ['transparent', 'transparency', 'see-through', 'wallpaper', 'floating', 'capsules', 'background'],
           help: 'The wallpaper shows to the top edge and each part of the bar keeps its own capsule. Menus open as separate cards just under the bar.' }),
@@ -519,6 +548,8 @@ export const pages = [
           { icon: 'material/screenshot-region-symbolic.svg', help: 'Saved screenshots, found by the text in them. Type shot to list them all.' }),
         toggle('sourceGames', 'spotlight', 'sources.games', 'Games', true,
           { icon: 'spotlight/game.svg', help: 'Installed games from Steam, Heroic and Lutris, with their cover art. Type game to list them all.' }),
+        toggle('sourceSnippets', 'spotlight', 'sources.snippets', 'Snippets', true,
+          { icon: 'material/tools/text-snippet-symbolic.svg', help: 'Your saved texts, found by keyword or by what they say. Type snip to list them all.' }),
       ] },
       { id: 'clipboard', half: true, label: 'Clipboard', items: [
         { key: 'clipboardEnter', kind: 'select', control: 'segmented', document: 'spotlight', path: 'clipboardEnter', default: 'paste',
@@ -689,6 +720,11 @@ export const pages = [
         toggle('gameHoldBackground', 'interface', 'gameHoldBackground', 'Hold back background work', true, { rare: true,
           keywords: ['updates', 'wallpaper', 'background', 'stutter', 'download', 'steam'], visibleWhen: { key: 'gameMode', equals: true },
           help: 'Update checks and wallpaper changes wait while a game is open or Steam is downloading.' }),
+        { key: 'gameBackgroundShare', kind: 'select', control: 'steps', document: 'interface', path: 'gameBackgroundShare', default: 10,
+          label: 'Limit for background services', keywords: ['cpu', 'processor', 'limit', 'background', 'service', 'systemd', 'stutter', 'lag'],
+          visibleWhen: { key: 'gameMode', equals: true },
+          options: [opt(5, '5%'), opt(10, '10%'), opt(25, '25%'), opt(50, '50%'), opt(0, 'No limit')],
+          help: 'The most each background service, such as sync, a bot or a local model, may use while a game is open. Apps you opened and system services are not limited.' },
         toggle('gameDownloads', 'interface', 'gameDownloads', 'Steam downloads on the island', true, {
           keywords: ['steam', 'download', 'update', 'shader', 'progress', 'island'],
           help: 'How far Steam is with downloads and updates, and when it processes shaders, without opening Steam.' }),
@@ -945,6 +981,21 @@ export const pages = [
       { id: 'ring-pieces', label: 'Pieces',
         help: 'Eight places. Each runs a Pentad action, an app, a command or keys, or opens a group of up to five more.', items: [
         { key: 'ringPieces', kind: 'text', control: 'panel', panel: 'ring-pieces', label: 'Pieces' },
+      ] },
+    ],
+  },
+  {
+    id: 'snippets', group: 'system', icon: 'material/tools/text-snippet-symbolic.svg', label: 'Snippets',
+    summary: 'Type a short keyword and get the whole text',
+    keywords: ['snippet', 'text', 'expand', 'expander', 'autotext', 'abbreviation', 'keyword', 'template', 'signature',
+      'email', 'address', 'macro', 'replace', 'typing'],
+    sections: [
+      { id: 'snippets-typing', label: 'While typing', items: [
+        toggle('snippetsEnabled', 'snippets', 'enabled', 'Expand keywords', true,
+          { help: 'Works in apps that tell the desktop what is in their text field, such as Firefox and GNOME apps. Never in password fields or terminals. Everywhere else, find the snippet in Spotlight.' }),
+      ] },
+      { id: 'snippets-list', label: 'Snippets', items: [
+        { key: 'snippetsPanel', kind: 'text', control: 'panel', panel: 'snippets', label: 'Snippets' },
       ] },
     ],
   },

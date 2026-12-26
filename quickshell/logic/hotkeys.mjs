@@ -48,6 +48,8 @@ export const ACTIONS = Object.freeze([
   action('settings', 'shell', 'Settings', 'Super+,'),
   // Arrows move through the bar, Enter opens, Escape leaves; macOS has Ctrl+F2 for its menu bar.
   action('bar-focus', 'shell', 'Focus the bar', 'Super+F2'),
+  // A live copy of the focused window on top of the others (services/PictureInPicture.qml).
+  action('pip', 'shell', 'Picture in picture', 'Super+Shift+P', { needs: 'pip' }),
   action('layout-edit', 'shell', 'Edit layout', '', { needs: 'layoutEdit' }),
   action('window-next', 'shell', 'Next window', 'Alt+Tab', { fixed: true }),
   action('window-previous', 'shell', 'Previous window', 'Alt+Shift+Tab', { fixed: true }),

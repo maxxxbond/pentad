@@ -584,7 +584,7 @@ PanelWindow {
                     width: Math.max(1, Math.min(800, window.width - 32))
                     height: card.y + card.height
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: Math.min(window.height / 8, Math.max(12, window.services.config.documents.layout.barHeight + 24))
+                    y: Math.min(window.height / 8, Math.max(12, BarPlace.insets.top + 24))
                     Keys.onPressed: event => window.handleKey(event)
                     // This stays alive when the list is hidden. Forwarding to the same field preserves
                     // its cursor, selection, editing shortcuts and IME handling across Escape.
@@ -640,6 +640,8 @@ PanelWindow {
                             placeholderText: dock.narrow ? window.services.text('Search')
                                 : window.services.text('Search apps, files and windows, or type > for commands')
                             text: window.spotlight.query; maximumLength: 256
+                            // A snippet keyword typed here is a search, so it is not expanded (tools/pentad_snippets.py).
+                            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                             background: Item {}
                             onTextEdited: window.spotlight.query = text
                             Keys.priority: Keys.BeforeItem

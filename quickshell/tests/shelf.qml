@@ -76,6 +76,20 @@ ShellRoot {
         readonly property StashController stash: StashController { config: root.fakeConfig }
         readonly property QtObject toolWorkspace: QtObject { property int exports: 0 }
         readonly property QtObject filePicker: QtObject { property bool busy: false }
+        readonly property QtObject phone: root.fakePhone
+    }
+    // A paired phone that can take files; sends are recorded, not made.
+    property QtObject fakePhone: QtObject {
+        property var state: ({ kind: 'ready', reason: '', devices: [] })
+        property var primary: ({ id: 'phone', name: 'Pixel 9', type: 'phone', reachable: true, battery: null, actions: ['share'] })
+        property var shared: []
+        property var held: []
+        function acquire(id) { held = held.concat([id]); }
+        function release(id) { held = held.filter(item => item !== id); }
+        function share(deviceId, uris, done) {
+            shared = shared.concat([{ device: deviceId, uris: uris }]);
+            Qt.callLater(() => done({ ok: true }));
+        }
     }
     // The Activity quick tab on the same shelf, with its own Stash controller.
     property TestEvent pointer: TestEvent {}
@@ -251,7 +265,38 @@ ShellRoot {
                     root.check('stash-view-capture', result.saveToFile(Quickshell.env('PENTAD_ARTIFACT_PATH')));
                     root.phase = 9;
                 });
-            } else if (root.phase === 9) {
+            } else if (root.phase === 9 && root.fakePhone.shared.length === 0) {
+                // "Send to": the selection goes to the paired phone as its local file or web address.
+                const photo = shelf.entries[0], link = shelf.entries[2], note = shelf.entries[3];
+                view.selectEntry(photo.id, Qt.NoModifier);
+                view.selectEntry(link.id, Qt.ControlModifier);
+                const send = root.menuAction(photo.id, 'send-phone');
+                root.check('stash-menu-sends-to-phone', !!send && send.enabled === true && send.text === 'Send to Pixel 9', JSON.stringify(send));
+                view.itemMenu.activated(send);
+                root.check('stash-send-shares-selection', root.fakePhone.shared.length === 1
+                    && root.fakePhone.shared[0].device === 'phone'
+                    && root.fakePhone.shared[0].uris.join() === [photo.localUri, link.uri].join(),
+                    JSON.stringify(root.fakePhone.shared));
+                view.selectEntry(note.id, Qt.NoModifier);
+                const noteSend = root.menuAction(note.id, 'send-phone');
+                root.check('stash-note-alone-cannot-be-sent', !!noteSend && noteSend.enabled === false);
+                const phone = root.fakePhone.primary;
+                root.fakePhone.primary = null;
+                const away = root.menuAction(note.id, 'send-phone');
+                root.check('stash-no-phone-row-disabled', !!away && away.enabled === false && away.text === 'Send to phone');
+                root.fakePhone.state = { kind: 'unavailable', reason: 'unavailable', devices: [] };
+                root.check('stash-without-kde-connect-has-no-send-row', !root.menuAction(note.id, 'send-phone'));
+                root.fakePhone.primary = phone;
+                root.fakePhone.state = { kind: 'ready', reason: '', devices: [] };
+                view.itemMenu.open();
+                root.check('stash-menu-holds-phone-list', root.fakePhone.held.length === 1);
+                view.itemMenu.close();
+                root.check('stash-menu-releases-phone-list', root.fakePhone.held.length === 0);
+                view.stash.clearSelection();
+            } else if (root.phase === 9 && view.sendNotice === 'Sent to Pixel 9') {
+                const caption = root.find(view, 'stash-message');
+                root.check('stash-send-reports-success', !!caption && caption.visible && caption.text === 'Sent to Pixel 9'
+                    && Qt.colorEqual(caption.color, Theme.tokens.textMuted), caption ? caption.text : 'no caption');
                 // v2 actions on the four entries: photo (downloaded), spotify, link, text.
                 root.ids = Object.assign({}, root.ids, { pin: shelf.pin(shelf.entries[3].id, true) });
                 root.phase = 10;

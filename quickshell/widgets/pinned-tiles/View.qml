@@ -10,5 +10,6 @@ BarTiles {
     required property var settings
     required property var controller
     signal actionRequested(string action)
+    vertical: !!context && context.vertical === true
     onDetailsRequested: actionRequested("right")
 }

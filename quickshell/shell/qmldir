@@ -1,5 +1,7 @@
 OutputHost 1.0 OutputHost.qml
 BarWindow 1.0 BarWindow.qml
+EdgeBarWindow 1.0 EdgeBarWindow.qml
+EdgeSurface 1.0 EdgeSurface.qml
 HeldScreen 1.0 HeldScreen.qml
 IpcBridge 1.0 IpcBridge.qml
 LayoutEditWindow 1.0 LayoutEditWindow.qml
@@ -39,3 +41,4 @@ RingWindow 1.0 RingWindow.qml
 ShelfHost 1.0 ShelfHost.qml
 ShelfWindow 1.0 ShelfWindow.qml
 CalendarWindow 1.0 CalendarWindow.qml
+PipHost 1.0 PipHost.qml

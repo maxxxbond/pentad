@@ -74,6 +74,9 @@ PrivateNetworks 1.0 PrivateNetworks.qml
 I18n 1.0 I18n.qml
 Phone 1.0 Phone.qml
 Firewall 1.0 Firewall.qml
+SoundFilters 1.0 SoundFilters.qml
+SoundProfiles 1.0 SoundProfiles.qml
+SoundPath 1.0 SoundPath.qml
 Zram 1.0 Zram.qml
 Updates 1.0 Updates.qml
 BatteryCare 1.0 BatteryCare.qml
@@ -93,5 +96,7 @@ WindowMode 1.0 WindowMode.qml
 Sounds 1.0 Sounds.qml
 Privacy 1.0 Privacy.qml
 Ring 1.0 Ring.qml
+Snippets 1.0 Snippets.qml
 PointerShelf 1.0 PointerShelf.qml
 Backup 1.0 Backup.qml
+PictureInPicture 1.0 PictureInPicture.qml

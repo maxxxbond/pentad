@@ -12,7 +12,7 @@ This file holds what every task needs. Details live in `docs/agents/`; read a pa
 
 1. **The user's desktop is off-limits.** Their live shell, compositor, services and session are never a test bench (see "Do Not Disturb the User").
 2. **Build for other people.** Nothing may depend on this machine: no hard-coded monitors, paths, locale, language or installed apps. Every external program is optional until documented otherwise, and its absence degrades gracefully.
-3. **Evidence before claims.** A build is not a UI check, a screenshot is not an interaction check, and an unrun check is reported as `unverified`.
+3. **Evidence before claims.** A build is not a UI check, a screenshot is not an interaction check, and an unrun check is reported as `unverified`. When a doc and the code disagree, follow the code and report the mismatch (record it under "Known stale documentation" in architecture.md).
 4. **The smallest complete change.** Solve the whole problem and nothing else. Match the surrounding code. No drive-by refactors.
 5. **Reuse before you build.** Shared components, services, theme tokens and `logic/` helpers exist; extend them instead of copying.
 6. **Ask about what the user owns; decide the rest.** Scope, visible design direction, public contracts, dependencies and anything hard to undo are the user's. For everything else, pick the sensible default and state it.

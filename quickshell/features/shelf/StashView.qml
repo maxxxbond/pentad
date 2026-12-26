@@ -2,11 +2,14 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import Quickshell
+import Quickshell.Io
 import qs.components
 import qs.theme
 import "../../logic/shelf.mjs" as ShelfLogic
 import "../../logic/drag-drop.mjs" as DropLogic
 import "../../logic/stash-view.mjs" as StashLogic
+import "../../logic/stash-actions.mjs" as StashActions
 import "../../logic/drag-chip.mjs" as Chip
 import "../sidebar"
 
@@ -70,6 +73,19 @@ FocusScope {
     readonly property var visibleSelection: stash.selectedIds.filter(id => navigationOrder.indexOf(id) >= 0)
     onVisibleSelectionChanged: copyChoice = null
     readonly property alias itemMenu: contextMenu
+    // "Send to": the paired phone through KDE Connect, or LocalSend, the way the send card goes
+    // (Settings → Network → Sending files). The phone list is read only while the menu is open.
+    readonly property var phoneService: services.phone || null
+    readonly property var phone: phoneService ? phoneService.primary : null
+    readonly property bool phoneAvailable: !!phoneService && phoneService.state.kind === 'ready'
+    readonly property string phoneConsumer: 'stash-menu:' + (sidebarOutput || (framed ? 'window' : 'overlay'))
+    readonly property string sendMethod: services.config && services.config.documents && services.config.documents.interface
+        ? services.config.documents.interface.sendFiles || '' : ''
+    property bool localSendInstalled: false
+    property string localSendExecutable: 'localsend'
+    // The outcome of the last send, shown under the list for a moment.
+    property string sendNotice: ''
+    property bool sendFailed: false
     signal closeRequested
     signal detachRequested
 
@@ -80,7 +96,10 @@ FocusScope {
         rebuild();
         list.contentY = Math.max(0, stash.contentY);
     }
-    Component.onDestruction: { rebuildTimer.stop(); dayTimer.stop(); }
+    Component.onDestruction: {
+        rebuildTimer.stop(); dayTimer.stop(); sendNoticeTimer.stop();
+        if (phoneService) phoneService.release(phoneConsumer);
+    }
 
     function rebuild() {
         const flat = [];
@@ -155,6 +174,30 @@ FocusScope {
     function handedOver(opened) {
         if (opened && !inSidebar && stash.mode === 'overlay') stash.hide();
         return opened;
+    }
+    function noteSend(text, failed) {
+        sendNotice = text;
+        sendFailed = failed;
+        sendNoticeTimer.restart();
+    }
+    function sendSelection(action) {
+        const uris = StashActions.sendableUris(selectedEntries(), entry => infoFor(entry));
+        if (action === 'send-localsend') {
+            const parsed = ShelfLogic.localFilePaths(StashActions.localUris(uris));
+            if (!localSendInstalled || !parsed.ok) { noteSend(services.text('Not sent'), true); return false; }
+            Quickshell.execDetached([localSendExecutable].concat(parsed.paths));
+            noteSend(services.text('Opened in LocalSend'), false);
+            return true;
+        }
+        const target = phone;
+        if (!phoneService || !target || !uris.length) { noteSend(services.text('Not sent'), true); return false; }
+        const name = target.name;
+        noteSend(services.text('Sending…'), false);
+        phoneService.share(target.id, uris, function (result) {
+            if (result && result.ok) root.noteSend(root.services.text('Sent to {name}', { name: name }), false);
+            else root.noteSend(root.services.text('Could not send to {name}.', { name: name }), true);
+        });
+        return true;
     }
     function pinSelected() {
         const selected = selectedEntries();
@@ -241,6 +284,13 @@ FocusScope {
     Keys.onPressed: event => root.handleKey(event)
 
     Timer { id: rebuildTimer; interval: 30; onTriggered: root.rebuild() }
+    Timer { id: sendNoticeTimer; interval: 2600; onTriggered: root.sendNotice = '' }
+    // LocalSend is looked up each time the menu opens, so installing it needs no restart.
+    Process {
+        id: localSendProbe
+        command: ['sh', '-c', 'command -v "$1" >/dev/null', 'pentad', root.localSendExecutable]
+        onExited: code => root.localSendInstalled = code === 0
+    }
     // Section titles follow the date; only a new day needs a rebuild.
     Timer {
         id: dayTimer
@@ -583,9 +633,10 @@ FocusScope {
         PentadText {
             objectName: 'stash-message'
             width: parent.width
-            visible: root.message !== ''
-            text: root.message
-            role: 'caption'; color: Theme.tokens.error; maximumLineCount: 2; elide: Text.ElideRight
+            visible: root.message !== '' || root.sendNotice !== ''
+            text: root.message || root.sendNotice
+            role: 'caption'; color: root.message || root.sendFailed ? Theme.tokens.error : Theme.tokens.textMuted
+            maximumLineCount: 2; elide: Text.ElideRight
         }
         StashComposer { id: composer; objectName: 'stash-composer'; width: parent.width; services: root.services; sidebarOutput: root.sidebarOutput }
     }
@@ -604,6 +655,11 @@ FocusScope {
         // poll's output coordinates never match, so leaving-by-pointer would close it at once.
         pointerDismiss: false
         width: 210
+        onAboutToShow: {
+            if (root.phoneService) root.phoneService.acquire(root.phoneConsumer);
+            if (!localSendProbe.running) localSendProbe.running = true;
+        }
+        onAboutToHide: if (root.phoneService) root.phoneService.release(root.phoneConsumer)
         entries: {
             const entry = root.entryById(contextMenu.entryId);
             if (!entry) return [];
@@ -614,6 +670,14 @@ FocusScope {
             if (local) result.push({ text: root.services.text('Show folder'), action: 'folder' });
             if (entry.kind === 'image' && !entry.localUri)
                 result.push({ text: root.services.text('Download'), action: 'download', enabled: root.writable && !(root.shelf.downloads[entry.id] && root.shelf.downloads[entry.id].pending) });
+            const selected = root.selectedEntries();
+            const routes = StashActions.routeActions({
+                uris: StashActions.sendableUris(selected, item => root.infoFor(item)),
+                count: selected.length, phone: root.phone, phoneAvailable: root.phoneAvailable,
+                method: root.sendMethod, localSendInstalled: root.localSendInstalled
+            }, root.services.i18n);
+            if (routes.length) result.push({ separator: true });
+            for (const route of routes) result.push(route);
             result.push({ separator: true });
             // A clipboard image the Stash saved itself goes with its entry; everything else is a reference.
             result.push({ text: root.services.text('Remove'), action: 'remove', enabled: root.writable,
@@ -628,6 +692,7 @@ FocusScope {
             else if (entry.action === 'pin') root.pinSelected();
             else if (entry.action === 'folder') root.showFolder(contextMenu.entryId);
             else if (entry.action === 'download') root.shelf.download(contextMenu.entryId);
+            else if (entry.action === 'send-phone' || entry.action === 'send-localsend') root.sendSelection(entry.action);
             else if (entry.action === 'remove') root.removeSelected();
         }
     }

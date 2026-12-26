@@ -9,8 +9,8 @@ export const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_RUNNING = 3;
 export const MAX_TEXT_LENGTH = 20000;
 
-// Encoding video takes every core, so only one of these runs at a time.
-const HEAVY = ['media.video', 'media.gif'];
+// Encoding video and transcribing speech take every core, so only one of these runs at a time.
+const HEAVY = ['media.video', 'media.gif', 'media.subtitles', 'media.silence'];
 const STATES = ['queued', 'running', 'done', 'failed', 'cancelled', 'interrupted'];
 const SIZE_CHANGE = /^(pdf\.compress|image\.compress|image\.resize|image\.convert|media\.video|image\.strip)$/;
 const MINUTE = 60000;

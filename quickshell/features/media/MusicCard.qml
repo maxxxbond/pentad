@@ -564,6 +564,14 @@ Column {
                             verticalAlignment: Text.AlignBottom
                             bottomPadding: Metrics.space1
                         }
+                        SoundFormat {
+                            height: parent.height
+                            services: root.services
+                            player: root.player ? root.player.name : ""
+                            consumerId: root.mediaConsumerId + "-format"
+                            verticalAlignment: Text.AlignBottom
+                            bottomPadding: Metrics.space1
+                        }
                     }
                     MediaButton {
                         id: playButton

@@ -55,6 +55,19 @@ SettingsGameArt 1.0 SettingsGameArt.qml
 SettingsGameProfiles 1.0 SettingsGameProfiles.qml
 SettingsDragMotion 1.0 SettingsDragMotion.qml
 SettingsFirewallPanel 1.0 SettingsFirewallPanel.qml
+SettingsSoundFilters 1.0 SettingsSoundFilters.qml
+SettingsSoundQuality 1.0 SettingsSoundQuality.qml
+SettingsSoundVoice 1.0 SettingsSoundVoice.qml
+SettingsVoiceTuning 1.0 SettingsVoiceTuning.qml
+SettingsSoundProfiles 1.0 SettingsSoundProfiles.qml
+SettingsProfileCard 1.0 SettingsProfileCard.qml
+SettingsFilterCard 1.0 SettingsFilterCard.qml
+SettingsFilterValue 1.0 SettingsFilterValue.qml
+SettingsHeadphones 1.0 SettingsHeadphones.qml
+SettingsChoiceLine 1.0 SettingsChoiceLine.qml
+SoundEqualizer 1.0 SoundEqualizer.qml
+SoundLevel 1.0 SoundLevel.qml
+SoundCurve 1.0 SoundCurve.qml
 SettingsZramPanel 1.0 SettingsZramPanel.qml
 SettingsGamepad 1.0 SettingsGamepad.qml
 SettingsDisplays 1.0 SettingsDisplays.qml
@@ -75,6 +88,7 @@ SettingsImportant 1.0 SettingsImportant.qml
 SettingsMusicSources 1.0 SettingsMusicSources.qml
 SettingsWidgetStand 1.0 SettingsWidgetStand.qml
 SettingsRing 1.0 SettingsRing.qml
+SettingsSnippets 1.0 SettingsSnippets.qml
 SettingsRingPiece 1.0 SettingsRingPiece.qml
 SettingsMovePanel 1.0 SettingsMovePanel.qml
 SettingsDesktopHero 1.0 SettingsDesktopHero.qml

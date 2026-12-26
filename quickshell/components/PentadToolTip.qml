@@ -31,11 +31,11 @@ Item {
     property int direction: 1
     property int transitionDirection: 1
     property real progress: 1
-    readonly property bool captureSuppressed: !!bar && !!bar.services?.screenshot?.active
+    readonly property bool captureSuppressed: !!barFace && !!barFace.services?.screenshot?.active
     // An open popover owns the bar: no tooltip of that bar shows over it, not even one held by reveal().
     readonly property bool popoverSuppressed: {
-        const popups = bar && bar.services ? bar.services.popups : null;
-        const window = bar ? bar.QsWindow.window : null;
+        const popups = barFace && barFace.services ? barFace.services.popups : null;
+        const window = barFace ? barFace.QsWindow.window : null;
         return !!popups && !!window && (popups.children || []).some(function(entry) {
             return !!entry.child && entry.child.ownerWindow === window;
         });
@@ -54,7 +54,12 @@ Item {
     property string previousText: ""
     property string previousDetail: ""
     property string lockedBarSizeMode: ""
-    readonly property Item bar: {
+    // Only a top bar draws its hints as part of itself. On the other edges (BarPlace) a hint is the
+    // plain label, on the bar's inner side.
+    readonly property Item bar: BarPlace.top ? barFace : null
+    readonly property bool besideBar: !BarPlace.top && !!barFace
+    readonly property bool plainAbove: besideBar ? BarPlace.edge === "bottom" : above
+    readonly property Item barFace: {
         let item = anchorItem;
         while (item) {
             if (item.objectName === "pentad-bar-face") return item;
@@ -243,7 +248,17 @@ Item {
             const sourceWindowTransform = root.bar.QsWindow.window.windowTransform;
             return sourceScreen.x - root.bar.mapToGlobal(0, 0).x;
         }
-        anchor.rect.x: root.bar ? screenLeftInBar : animatedCenterX - targetWidth / 2
+        // Beside a side bar the label stands next to its item instead of under it.
+        readonly property bool sideways: root.besideBar && BarPlace.vertical
+        anchor.rect.x: root.bar ? screenLeftInBar : !sideways ? animatedCenterX - targetWidth / 2
+            : BarPlace.edge === "left" ? sideGap : -sideGap
+        // How far the item stands from the bar's inner edge, and the label's own gap past that.
+        readonly property real sideGap: {
+            if (!root.besideBar || !root.anchorItem) return 0;
+            for (let item = root.anchorItem; item && item !== root.barFace; item = item.parent) { item.x; item.y; item.width; item.height; }
+            const from = root.anchorItem.mapToItem(root.barFace, 0, 0);
+            return root.plainGap + (BarPlace.edge === "left" ? root.barFace.width - from.x : BarPlace.edge === "right" ? from.x : from.y);
+        }
 
         // Where the bar tooltip's surface belongs in its window: centred under the hovered item and
         // kept on screen. Its two side edges and its height glide there on springs of the selected
@@ -283,12 +298,14 @@ Item {
             }
         }
         anchor.rect.y: root.bar ? (root.capsuleMode ? 0 : root.bar.height)
-            : root.above ? -root.plainGap : root.anchorItem ? root.anchorItem.height + root.plainGap - 1 : 0
+            : sideways ? (root.anchorItem ? (root.anchorItem.height - targetHeight) / 2 : 0)
+            : root.plainAbove ? -(root.besideBar ? sideGap : root.plainGap) : root.anchorItem ? root.anchorItem.height + root.plainGap - 1 : 0
         anchor.rect.width: 1
         anchor.rect.height: 1
         anchor.edges: Edges.Top | Edges.Left
-        anchor.gravity: !root.bar && root.above ? Edges.Top | Edges.Right : Edges.Bottom | Edges.Right
-        anchor.adjustment: PopupAdjustment.SlideX
+        anchor.gravity: sideways && BarPlace.edge === "right" ? Edges.Bottom | Edges.Left
+            : !sideways && !root.bar && root.plainAbove ? Edges.Top | Edges.Right : Edges.Bottom | Edges.Right
+        anchor.adjustment: sideways ? PopupAdjustment.SlideY : PopupAdjustment.SlideX
 
         TextMetrics { id: requestedTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; font.weight: Font.Medium; text: root.text }
         TextMetrics { id: currentTextMetrics; font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textCaption; font.weight: Font.Medium; text: root.currentText }
