@@ -30,10 +30,7 @@ ShellRoot {
     }
     property QtObject fakeConfig: QtObject {
         property int serial: 0
-        property bool showWidgets: true
-        readonly property var documents: ({ layout: { widgets: showWidgets ? [
-            { instanceId: 'compact-fixture', moduleId: 'pentad.units', slot: 'sidebar-left', enabled: true, settings: {} },
-        ] : [] } })
+        readonly property var documents: ({ layout: { widgets: [] } })
     }
     property Plugins registry: Plugins { safeMode: true; services: root.fakeServices }
     property var names: ['units', 'text-cleaner', 'json', 'qr', 'chat', 'color']
@@ -109,10 +106,9 @@ ShellRoot {
                 // The list is virtualized and the bundled registry now holds more tools than fit,
                 // so later rows are checked through the catalog model rather than delegates.
                 const catalogVisible = sidebar.visibleTools.some(entry => entry.manifest.id === 'pentad.json')
-                    && sidebar.visibleTools.some(entry => entry.manifest.id === 'pentad.text-cleaner')
-                    && root.findNamed(sidebar, 'sidebar-widget-compact-fixture');
+                    && sidebar.visibleTools.some(entry => entry.manifest.id === 'pentad.text-cleaner');
                 root.fakeServices.toolWorkspace.selectTool('pentad.json');
-                if (!catalogVisible) { root.finish(false, [{ name: 'tool-catalog-and-compact-widget-visible', passed: false, detail: 'Catalog tool or retained widget missing' }]); return; }
+                if (!catalogVisible) { root.finish(false, [{ name: 'tool-catalog-visible', passed: false, detail: 'Catalog tool missing' }]); return; }
             }
             if (root.step === 8) {
                 const host = root.findNamed(sidebar, 'sidebar-active-tool');
@@ -276,18 +272,12 @@ ShellRoot {
                     && trigger.text === modelRail.modelName);
                 modelRail.width = 390;
                 modelRail.modelName = 'qwen3:8b';
-                root.fakeConfig.showWidgets = false;
                 state.clearIngress();
                 sidebar.showCatalog();
                 catalog.resetFilters();
                 break;
             }
             case 1:
-                // The sheet springs open over the widgets: measure the field once it has settled.
-                if (root.findNamed(sidebar, 'sidebar-tool-sheet').height !== catalog.height) {
-                    root.catalogStep--;
-                    return;
-                }
                 const fullName = root.findNamed(modelRail, 'assistant-model-label');
                 root.checkCatalog('model-trigger-shows-whole-name-when-it-fits',
                     fullName && fullName.visible && fullName.text === modelRail.modelName && !fullName.truncated);
@@ -395,11 +385,10 @@ ShellRoot {
                 break;
             }
             case 20: {
-                // Without widgets the tools take the whole drawer and have no grip to close them.
+                // Nothing shares the drawer with the tools.
                 const catalog = root.findNamed(sidebar, 'sidebar-catalog');
-                catalog.collapse();
-                root.checkCatalog('tools-fill-the-drawer-without-widgets', !sidebar.hasGlance && catalog.open
-                    && !root.findNamed(sidebar, 'sidebar-sheet-grip').visible);
+                root.checkCatalog('tools-fill-the-drawer', catalog.visible && catalog.height > sidebar.height * 0.7,
+                    catalog.height + ' of ' + sidebar.height);
                 state.selectTool('pentad.color');
                 break;
             }

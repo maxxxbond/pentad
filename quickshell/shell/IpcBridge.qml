@@ -127,7 +127,7 @@ QtObject {
         }
         return JSON.stringify({ ok: false, reason: "unsupported", command: command });
     }
-    // `pentad layout`: lists the five sections, applies operations (logic/layout-ops.mjs) or a shared
+    // `pentad layout`: lists the sections, applies operations (logic/layout-ops.mjs) or a shared
     // layout file (logic/layout-share.mjs) through the layout editor's session, so the editor and the
     // command share one write queue and one Undo, and writes the current layout as a shared file.
     function layoutRequest(data) {

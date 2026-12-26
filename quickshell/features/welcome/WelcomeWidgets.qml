@@ -4,14 +4,15 @@ import qs.components
 import qs.theme
 import "../../logic/welcome.mjs" as Welcome
 
-// The welcome tour's widgets card. A map of the desktop picks one of the five sections; below it
+// The welcome tour's widgets card. A map of the desktop picks one of the sections a person arranges
+// (the left menu stands on it as a fixed part: the chat, the tools and the Stash); below it
 // the section's widgets are tiles that switch on and off, and the smaller pieces of one widget
 // (the bar tools, the control center's quick controls) are chips under the tiles. Every change is
 // saved to the layout document at once, like the other cards, so Skip keeps what was chosen.
 Column {
     id: root
     required property var services
-    property string zone: "left-menu"
+    property string zone: "left"
     readonly property var catalog: services.plugins ? services.plugins.catalog : ({})
     readonly property var stored: services.config ? services.config.documents.layout : ({})
     // What the card shows: the stored layout, or the change that is being saved.
@@ -112,8 +113,7 @@ Column {
             width: map.sideWidth
             height: map.barHeight
         }
-        MapZone {
-            zoneId: "left-menu"
+        FixedMenu {
             x: map.inset
             y: map.inset + map.barHeight + map.gap
             width: map.menuWidth
@@ -195,6 +195,42 @@ Column {
                     checked: modelData.on
                     text: root.t(modelData.label)
                     onToggled: root.change({ kind: "chip", id: modelData.id }, !modelData.on)
+                }
+            }
+        }
+    }
+
+    // The left menu on the map: what is always in it. Nothing here is chosen, so it takes no press.
+    component FixedMenu: Item {
+        id: fixedMenu
+        objectName: "welcome-widgets-fixed"
+        Accessible.role: Accessible.StaticText
+        Accessible.name: root.t("Left menu") + ". " + root.t("Always here: the chat, the tools and Stash")
+        PentadText {
+            id: fixedLabel
+            x: Metrics.space3
+            y: Math.round((fixedMenu.height - height) / 2)
+            width: Math.min(implicitWidth, Math.max(0, fixedMenu.width - 2 * Metrics.space3))
+            role: "caption"
+            color: Theme.tokens.textFaint
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            text: root.t("Left menu")
+        }
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: Metrics.space3
+            y: Math.round((fixedMenu.height - height) / 2)
+            visible: implicitWidth <= fixedMenu.width - fixedLabel.width - 3 * Metrics.space3
+            spacing: Metrics.space2
+            Repeater {
+                model: Welcome.fixedMenuIcons
+                delegate: PentadIcon {
+                    required property string modelData
+                    source: root.icon(modelData)
+                    pixelSize: Metrics.panelIcon
+                    color: Theme.tokens.textMuted
                 }
             }
         }

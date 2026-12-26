@@ -1,4 +1,4 @@
-// A layout to share: which widgets stand in which of the five sections, their sizes and frames,
+// A layout to share: which widgets stand in which section, their sizes and frames,
 // optionally their settings, and where to install the widgets that do not ship with Pentad. It is
 // the file `pentad-layout.json`, found in a git repository by Settings → Widgets → From a link, or
 // written and read by `pentad layout export` and `pentad layout import`.
@@ -7,7 +7,7 @@
 import { applyOperations } from './layout-ops.mjs';
 import { applyPreset } from './layout-presets.mjs';
 import { sectionEntries } from './layout-edit.mjs';
-import { backgrounds, frameLimits, zoneIds } from './pentads.mjs';
+import { backgrounds, frameLimits, openZoneIds } from './pentads.mjs';
 
 export const fileName = 'pentad-layout.json';
 export const format = 'pentad-layout';
@@ -35,7 +35,7 @@ export function exportLayout(layout, catalog, installed, options) {
   const widgets = listOf(layout && layout.widgets);
   const result = { format: format, version: version, name: name, zones: {}, sources: {} };
   const used = new Set();
-  for (const zone of zoneIds) {
+  for (const zone of openZoneIds) {
     result.zones[zone] = [];
     for (const entry of sectionEntries(widgets, catalog, zone)) {
       const manifest = manifestOf(catalog, entry.moduleId);
@@ -83,7 +83,7 @@ export function parseLayout(value) {
   if (!isObject(value.zones)) errors.push('zones must be an object of sections');
   const zones = {};
   const seen = new Set();
-  for (const zone of zoneIds) {
+  for (const zone of openZoneIds) {
     const items = isObject(value.zones) && value.zones[zone] !== undefined ? value.zones[zone] : [];
     if (!Array.isArray(items) || items.length > perSection) { errors.push(`zones.${zone} must be a list of up to ${perSection} widgets`); continue; }
     zones[zone] = [];
@@ -135,7 +135,7 @@ export function parseLayout(value) {
 export function missingWidgets(shared, catalog) {
   const result = [];
   const seen = new Set();
-  for (const zone of zoneIds) {
+  for (const zone of openZoneIds) {
     for (const item of listOf(shared && shared.zones ? shared.zones[zone] : [])) {
       if (seen.has(item.moduleId) || manifestOf(catalog, item.moduleId)) continue;
       seen.add(item.moduleId);
@@ -150,11 +150,11 @@ export function missingWidgets(shared, catalog) {
 // and shared settings. Widgets that are not installed are skipped: { ok, widgets, skipped }.
 export function applyLayout(widgets, catalog, shared) {
   const preset = { id: 'saved-shared', name: shared.name, zones: {} };
-  for (const zone of zoneIds) preset.zones[zone] = listOf(shared.zones[zone]).filter(item => manifestOf(catalog, item.moduleId))
+  for (const zone of openZoneIds) preset.zones[zone] = listOf(shared.zones[zone]).filter(item => manifestOf(catalog, item.moduleId))
     .map(item => (item.size ? { moduleId: item.moduleId, size: item.size } : { moduleId: item.moduleId }));
   let list = applyPreset(listOf(widgets), catalog, preset.id, [preset]);
   const operations = [];
-  for (const zone of zoneIds) {
+  for (const zone of openZoneIds) {
     const entries = sectionEntries(list, catalog, zone);
     for (const item of listOf(shared.zones[zone])) {
       const entry = entries.find(found => found.moduleId === item.moduleId);

@@ -41,16 +41,16 @@ test('position orders widgets inside a section and ties keep config order', () =
 });
 
 test('frame and size come from the stored values', () => {
-  const widgets = [widget('a', 'pentad.weather', 'sidebar-left', { _zones: ['left-menu'], _margin: 8, _padding: 4, _bg: 'solid', _size_left_menu: 'tile', '_size_left-menu': 'tile' })];
-  const [entry] = placementsForSlot(widgets, catalog, 'sidebar-left');
+  const widgets = [widget('a', 'pentad.weather', 'sidebar-right', { _zones: ['right-menu'], _margin: 8, _padding: 4, _bg: 'solid', _size_right_menu: 'tile', '_size_right-menu': 'tile' })];
+  const [entry] = placementsForSlot(widgets, catalog, 'sidebar-right');
   assert.deepEqual(entry.frame, { margin: 8, padding: 4, background: 'solid' });
   assert.equal(entry.size, 'tile');
-  assert.equal(entry.zone, 'left-menu');
+  assert.equal(entry.zone, 'right-menu');
 });
 
 test('invalid stored values fall back to defaults instead of breaking the slot', () => {
-  const widgets = [widget('a', 'pentad.weather', 'sidebar-left', { _margin: 7, _bg: 'neon' })];
-  const [entry] = placementsForSlot(widgets, catalog, 'sidebar-left');
+  const widgets = [widget('a', 'pentad.weather', 'sidebar-right', { _margin: 7, _bg: 'neon' })];
+  const [entry] = placementsForSlot(widgets, catalog, 'sidebar-right');
   assert.deepEqual(entry.frame, { margin: 0, padding: 0, background: 'none' });
 });
 

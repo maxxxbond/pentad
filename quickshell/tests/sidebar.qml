@@ -2,6 +2,7 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
+import qs.plugins
 import qs.services
 import "../features/sidebar"
 import "../logic/i18n.mjs" as I18nLogic
@@ -38,6 +39,8 @@ ShellRoot {
     })
     readonly property var weatherSettings: ({ city: 'Kyiv', country: 'Ukraine', region: 'Kyiv City',
         latitude: 50.45, longitude: 30.52, timezone: 'Europe/Kyiv', units: 'celsius' })
+    // A layout from an older version: its left menu still names three widgets. The panel draws none
+    // of them, so the widgets that need a host here stand in a column beside each panel.
     property var placements: [
         { instanceId: 'workspaces-fixture', moduleId: 'pentad.workspaces', slot: 'sidebar-left', enabled: true, settings: {} },
         { instanceId: 'weather-fixture', moduleId: 'pentad.weather', slot: 'sidebar-left', enabled: true, settings: weatherSettings },
@@ -152,10 +155,41 @@ ShellRoot {
         }
         return null;
     }
+    // The instances of this layout that some host inside `item` draws.
+    function drawnPlacements(item) {
+        if (!item) return [];
+        var own = item.instanceId !== undefined && root.placements.some(function(entry) { return entry.instanceId === item.instanceId; })
+            ? [item.instanceId] : [];
+        var children = item.children || [];
+        for (var index = 0; index < children.length; index++) own = own.concat(drawnPlacements(children[index]));
+        return own;
+    }
+    component WidgetHosts: Column {
+        id: hosts
+        required property string outputId
+        width: 300
+        spacing: 12
+        Repeater {
+            model: ['workspaces-fixture', 'weather-fixture', 'chat-fixture']
+            PluginHost {
+                required property string modelData
+                readonly property var placement: root.placements.find(function(item) { return item.instanceId === modelData; })
+                objectName: 'fixture-host-' + modelData
+                width: hosts.width
+                height: implicitHeight
+                instanceId: modelData
+                moduleId: placement.moduleId
+                settings: placement.settings
+                context: ({ slot: 'sidebar-left', outputId: hosts.outputId, compact: false, preview: false })
+                services: root.fakeServices
+                registry: root.registry
+            }
+        }
+    }
 
     FloatingWindow {
         visible: true
-        implicitWidth: 900
+        implicitWidth: 1520
         implicitHeight: 740
         Row {
             anchors.fill: parent
@@ -165,11 +199,13 @@ ShellRoot {
                 services: root.fakeServices
                 outputId: 'fixture-output'
             }
+            WidgetHosts { id: hostsPrimary; outputId: 'fixture-output' }
             SidebarView {
                 id: sidebarSecondary
                 services: root.fakeServices
                 outputId: 'fixture-output-two'
             }
+            WidgetHosts { id: hostsSecondary; outputId: 'fixture-output-two' }
         }
     }
 
@@ -180,7 +216,7 @@ ShellRoot {
         onTriggered: {
             root.step++;
             if (root.step === 100 && !root.finished) {
-                var weatherHost = root.findNamed(sidebarPrimary, 'sidebar-widget-weather-fixture');
+                var weatherHost = root.findNamed(hostsPrimary, 'fixture-host-weather-fixture');
                 var weatherView = weatherHost ? weatherHost.view : null;
                 var searchForm = root.findNamed(weatherView, 'weather-location-search');
                 var cityField = root.findNamed(weatherView, 'weather-city-search');
@@ -213,14 +249,14 @@ ShellRoot {
                     return;
                 }
             } else if (root.step === 3) {
-                var chatHost = root.findNamed(sidebarPrimary, 'sidebar-widget-chat-fixture');
+                var chatHost = root.findNamed(hostsPrimary, 'fixture-host-chat-fixture');
                 if (!chatHost || !chatHost.view || !chatHost.view.session) {
                     root.finish(false, [{ name: 'chat-widget-host-mounts', passed: false, detail: chatHost ? chatHost.diagnostic : 'host missing' }]);
                     return;
                 }
                 chatHost.view.session.send('fixture prompt').then(function() { root.chatFinished = true; });
             } else if (root.step === 4) {
-                var weatherHost = root.findNamed(sidebarPrimary, 'sidebar-widget-weather-fixture');
+                var weatherHost = root.findNamed(hostsPrimary, 'fixture-host-weather-fixture');
                 var weatherView = weatherHost ? weatherHost.view : null;
                 var changeCity = root.findNamed(weatherView, 'weather-change-city');
                 if (!changeCity) {
@@ -237,7 +273,7 @@ ShellRoot {
                 root.findNamed(weatherView, 'weather-location-search').editQuery();
                 root.weatherSearchStarted = true;
             } else if (root.step >= 5 && root.chatFinished) {
-                var weatherHost = root.findNamed(sidebarPrimary, 'sidebar-widget-weather-fixture');
+                var weatherHost = root.findNamed(hostsPrimary, 'fixture-host-weather-fixture');
                 var weatherView = weatherHost ? weatherHost.view : null;
                 if (root.step >= 12 && !root.weatherSearchReplaced) {
                     var cityField = root.findNamed(weatherView, 'weather-city-search');
@@ -287,14 +323,12 @@ ShellRoot {
                 }
                 if (root.weatherDisposedResponsePending && root.step >= root.weatherDisposeSearchStep + 2)
                     root.weatherDisposedResponseIgnored = root.findNamed(weatherView, 'weather-location-search') === null;
-                var actualView = root.findNamed(sidebarPrimary, 'sidebar-widget-workspaces-fixture');
-                var weather = root.findNamed(sidebarPrimary, 'sidebar-widget-weather-fixture');
-                var weatherOnSecondOutput = root.findNamed(sidebarSecondary, 'sidebar-widget-weather-fixture');
-                var chat = root.findNamed(sidebarPrimary, 'sidebar-widget-chat-fixture');
-                var hostOrder = sidebarPrimary.placements.map(function(item) { return item.instanceId; });
-                var ordered = JSON.stringify(hostOrder) === JSON.stringify([
-                    'workspaces-fixture', 'weather-fixture', 'chat-fixture',
-                ]);
+                var actualView = root.findNamed(hostsPrimary, 'fixture-host-workspaces-fixture');
+                var weather = root.findNamed(hostsPrimary, 'fixture-host-weather-fixture');
+                var weatherOnSecondOutput = root.findNamed(hostsSecondary, 'fixture-host-weather-fixture');
+                var chat = root.findNamed(hostsPrimary, 'fixture-host-chat-fixture');
+                var drawnInPanels = root.drawnPlacements(sidebarPrimary).concat(root.drawnPlacements(sidebarSecondary));
+                var panelsStayFixed = drawnInPanels.length === 0 && root.drawnPlacements(hostsPrimary).length >= 3;
                 var workspaceMounted = !!actualView && !!actualView.view
                     && actualView.view.instanceId === 'workspaces-fixture'
                     && actualView.view.choices.length >= 2
@@ -315,17 +349,17 @@ ShellRoot {
                     return item.instanceId === 'weather-fixture' && item.settings.city === 'Berlin';
                 });
                 if (!root.weatherSearchSaved || !root.weatherStaleResponseIgnored || !root.weatherDisposedResponseIgnored) return;
-                // The island and the activity shortcut ask for the Activity feed: a resting sheet that
-                // shows the catalog opens on the feed in every output's panel.
+                // The island and the activity shortcut ask for the Activity feed: a panel that
+                // shows the catalog turns to the feed on every output.
                 var catalogs = [root.findNamed(sidebarPrimary, 'sidebar-catalog'), root.findNamed(sidebarSecondary, 'sidebar-catalog')];
-                catalogs.forEach(function(catalog) { if (catalog) { catalog.page = 'catalog'; catalog.expanded = false; } });
+                catalogs.forEach(function(catalog) { if (catalog) catalog.page = 'catalog'; });
                 root.fakeServices.toolWorkspace.showActivity();
-                var activityOpens = catalogs.every(function(catalog) { return !!catalog && catalog.page === 'feed' && catalog.expanded; });
-                root.finish(ordered && workspaceMounted && weatherMounted && chatReady && weatherLocationSaved
+                var activityOpens = catalogs.every(function(catalog) { return !!catalog && catalog.page === 'feed'; });
+                root.finish(panelsStayFixed && workspaceMounted && weatherMounted && chatReady && weatherLocationSaved
                     && root.weatherStaleResponseIgnored && root.weatherDisposedResponseIgnored && activityOpens, [
                     { name: 'show-activity-opens-the-feed-on-every-panel', passed: activityOpens,
-                        detail: JSON.stringify(catalogs.map(function(catalog) { return catalog ? { page: catalog.page, expanded: catalog.expanded } : null; })) },
-                    { name: 'enabled-sidebar-placements-retain-layout-order', passed: ordered, detail: JSON.stringify(hostOrder) },
+                        detail: JSON.stringify(catalogs.map(function(catalog) { return catalog ? catalog.page : null; })) },
+                    { name: 'panels-draw-no-placed-widgets', passed: panelsStayFixed, detail: JSON.stringify(drawnInPanels) },
                     { name: 'workspace-plugin-host-mounts-live-output-data', passed: workspaceMounted,
                         detail: actualView ? JSON.stringify({ loaded: !!actualView.view, choices: actualView.view ? actualView.view.choices.length : 0 }) : 'Workspace host not found' },
                     { name: 'weather-widget-renders-settings-and-shares-one-fetch-across-outputs', passed: weatherMounted,

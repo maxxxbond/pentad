@@ -44,14 +44,6 @@ test('an undone change stays listed without its Undo', () => {
   assert.equal(row.undoable, false);
 });
 
-test('the resting peek: a waiting thread first, then the newest unseen result', () => {
-  assert.equal(Feed.restingPeek([{ id: 'a', status: 'done' }, { id: 'b', status: 'needs' }], [job('j', 'done', 1)]).thread.id, 'b');
-  const peek = Feed.restingPeek([], [job('j1', 'done', 1), job('j2', 'done', 2)]);
-  assert.equal(peek.job.id, 'j2');
-  assert.equal(peek.count, 2);
-  assert.equal(Feed.restingPeek([], []), null);
-});
-
 const run = (id, action, at, state = 'done') => Object.assign(job(id, state, at), { actionId: action, label: action });
 const journal = (jobs, changes, options) => Feed.journalRows(Feed.feedRows({ now, jobs, changes: { entries: changes || [] } }), Object.assign({ now }, options));
 

@@ -1,10 +1,9 @@
-import { placementsForSlot } from './placement.mjs';
+// The left panel is fixed: the AI chat, the tools and the Stash. No widget is drawn in it, whatever
+// the layout document says; a placement of a tool only keeps that tool's settings (the chat's model).
 
-// With a plugin catalog, placement (sections, position, frame) is applied; without one the legacy slot filter is used.
-export function sidebarPlacements(widgets, catalog) {
-  if (!Array.isArray(widgets)) return [];
-  if (catalog) return placementsForSlot(widgets, catalog, 'sidebar-left');
-  return widgets.filter(placement => placement
-    && placement.enabled === true
-    && placement.slot === 'sidebar-left');
+// The placement that holds the settings of an open tool: one that is on, else any.
+export function toolPlacement(widgets, moduleId) {
+  if (!Array.isArray(widgets) || !moduleId) return null;
+  const own = widgets.filter(placement => placement && placement.moduleId === moduleId);
+  return own.find(placement => placement.enabled === true) || own[0] || null;
 }

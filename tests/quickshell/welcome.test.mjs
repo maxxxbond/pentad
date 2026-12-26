@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyChoice, clampStep, sectionChips, sectionChoices, sectionIcons, sections, setWidget, shortcuts, shouldWelcome, stackShortcutRow, stepItems, steps, widgetGridColumns } from '../../quickshell/logic/welcome.mjs';
+import { applyChoice, clampStep, sectionChips, sectionChoices, isSection, sectionIcons, sections, setWidget, shortcuts, shouldWelcome, stackShortcutRow, stepItems, steps, widgetGridColumns } from '../../quickshell/logic/welcome.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pages } from '../../quickshell/logic/settings-catalog.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
-import { zoneIds } from '../../quickshell/logic/pentads.mjs';
+import { openZoneIds, zoneIds } from '../../quickshell/logic/pentads.mjs';
 
 const ready = { kind: 'ready' };
 const fresh = () => ({
@@ -50,28 +50,31 @@ for (const name of readdirSync(widgetsDir)) {
 const layout = () => JSON.parse(JSON.stringify(defaults.layout));
 const ids = (zone, doc) => sectionChoices(zone, catalog, doc).map(choice => choice.id + (choice.on ? '*' : ''));
 
-test('the widgets card covers the five sections', () => {
-  assert.deepEqual(sections.map(section => section.id), zoneIds);
+test('the widgets card covers the sections a person arranges, never the fixed left panel', () => {
+  assert.deepEqual(sections.map(section => section.id), openZoneIds);
+  assert.deepEqual([isSection('left-menu'), isSection('right-menu')], [false, true]);
   assert.ok(steps.some(step => step.id === 'widgets'));
 });
 
 test('each section offers the widgets its manifests name, tools excluded', () => {
-  assert.deepEqual(ids('left-menu', layout()), ['pentad.workspaces*', 'pentad.weather*', 'pentad.chat*', 'pentad.player', 'pentad.clock', 'pentad.telemetry', 'pentad.audio-mixer']);
+  assert.deepEqual(ids('right-menu', layout()), ['pentad.workspaces', 'pentad.weather', 'pentad.player', 'pentad.clock', 'pentad.telemetry', 'pentad.audio-mixer']);
   assert.deepEqual(ids('left', layout()), ['showWorkspaces*', 'showActiveTitle*', 'pentad.weather', 'pentad.clock', 'pentad.focus', 'pentad.work', 'pentad.tools', 'pentad.shelf', 'pentad.telemetry*', 'pentad.audio-mixer', 'pentad.pinned-tiles', 'pentad.tray', 'pentad.status']);
   assert.deepEqual(ids('center', layout()), ['pentad.activity*', 'pentad.player*']);
   assert.deepEqual(ids('right', layout()), ['pentad.weather', 'pentad.clock*', 'pentad.focus*', 'pentad.work*', 'pentad.tools*', 'pentad.shelf', 'pentad.telemetry', 'pentad.audio-mixer', 'pentad.pinned-tiles*', 'pentad.tray*', 'pentad.status*']);
-  assert.ok(!ids('left-menu', layout()).some(id => id.startsWith('pentad.pdf')), 'tools stay in the tools sheet');
+  assert.ok(!zoneIds.some(zone => ids(zone, layout()).some(id => id.startsWith('pentad.pdf') || id.startsWith('pentad.chat'))), 'tools stay in the tools sheet');
 });
 
 test('a widget someone else wrote shows up in its section', () => {
   const extra = Object.assign({}, catalog, { 'someone.notes': { manifest: {
-    id: 'someone.notes', name: 'Notes', description: 'Quick notes', allowedSlots: ['sidebar-left'], pentads: ['left-menu'] } } });
-  const notes = sectionChoices('left-menu', extra, layout()).find(choice => choice.id === 'someone.notes');
+    id: 'someone.notes', name: 'Notes', description: 'Quick notes', allowedSlots: ['sidebar-left', 'sidebar-right'], pentads: ['left-menu', 'right-menu'] } } });
+  const notes = sectionChoices('right-menu', extra, layout()).find(choice => choice.id === 'someone.notes');
   assert.equal(notes.purpose, 'Quick notes');
   assert.equal(notes.on, false);
-  const next = applyChoice(layout(), extra, 'left-menu', notes, true);
+  const next = applyChoice(layout(), extra, 'right-menu', notes, true);
   const added = next.widgets.find(widget => widget.moduleId === 'someone.notes');
-  assert.deepEqual([added.instanceId, added.slot, added.enabled], ['notes-1', 'sidebar-left', true]);
+  assert.deepEqual([added.instanceId, added.slot, added.enabled], ['notes-1', 'sidebar-right', true]);
+  const kept = layout();
+  assert.equal(applyChoice(kept, extra, 'left-menu', notes, true), kept, 'the left panel takes nothing');
 });
 
 test('switching a widget reuses its placement and leaves other sections alone', () => {
@@ -86,6 +89,16 @@ test('switching a widget reuses its placement and leaves other sections alone', 
   const leftOnly = setWidget(twoZones, catalog, 'pentad.telemetry', 'right', false);
   assert.deepEqual(leftOnly[0].settings._zones, ['left']);
   assert.equal(leftOnly[0].enabled, true);
+});
+
+test('switching weather on keeps the city it had while it stood nowhere', () => {
+  const start = layout().widgets.map(item => (item.instanceId === 'weather-main' ? Object.assign({}, item, { settings: Object.assign({}, item.settings, { city: 'Oslo' }) }) : item));
+  const on = setWidget(start, catalog, 'pentad.weather', 'right', true);
+  assert.equal(on.length, start.length);
+  const weather = on.find(item => item.instanceId === 'weather-main');
+  assert.deepEqual([weather.settings.city, weather.settings._zones, weather.enabled], ['Oslo', ['right'], true]);
+  const both = [Object.assign({}, weather, { settings: Object.assign({}, weather.settings, { _zones: ['left-menu', 'right'] }) })];
+  assert.equal(setWidget(both, catalog, 'pentad.weather', 'right', false)[0].enabled, false, 'the left panel does not count as a section it still stands in');
 });
 
 test('every change of the card is a valid layout document', () => {

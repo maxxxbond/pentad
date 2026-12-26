@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import {
-  zones, zoneIds, zoneSlots, slotsFor, zonesForSlots, normalizeZones, canClear, toggleZone, pentadSlotErrors,
+  zones, zoneIds, openZoneIds, placeableZones, pickedZones, zoneSlots, slotsFor, zonesForSlots, normalizeZones, canClear, toggleZone, pentadSlotErrors,
   validatePlacementSettings, resolvePlacement, innerRadius, sizesFor, defaultSize, listLike, repairPlacementSettings,
 } from '../../quickshell/logic/pentads.mjs';
 import { validateManifest, validateSettings, widgetSlots } from '../../quickshell/logic/plugin-manifest.mjs';
@@ -62,13 +62,16 @@ test('placement settings validate structurally and ignore ordinary keys', () => 
 test('resolvePlacement fills defaults, falls back to the legacy slot and ignores bad values', () => {
   const manifest = { pentads: ['right', 'left-menu'], allowedSlots: ['system', 'sidebar-left'] };
   const r = resolvePlacement(manifest, {}, 'sidebar-left');
-  assert.deepEqual(r.zones, ['left-menu']);
+  assert.deepEqual(r.zones, [], 'the left panel holds no widgets, so it stands nowhere');
+  assert.deepEqual(r.allowed, ['right']);
   assert.equal(r.margin, 0); assert.equal(r.padding, 0); assert.equal(r.bg, 'none');
-  assert.equal(r.size['left-menu'], 'row'); assert.equal(r.size.right, 'icon'); assert.equal(r.order.right, 1);
-  assert.deepEqual(resolvePlacement(manifest, {}).zones, ['left-menu'], 'first allowed without a legacy slot');
+  assert.equal(r.size['left-menu'], undefined); assert.equal(r.size.right, 'icon'); assert.equal(r.order.right, 1);
+  assert.deepEqual(resolvePlacement(manifest, {}).zones, ['right'], 'first allowed without a legacy slot');
   assert.deepEqual(resolvePlacement(manifest, { _zones: ['center'], _margin: 7 }, 'system').zones, ['right']);
   assert.equal(resolvePlacement(manifest, { _margin: 7 }).margin, 0);
   assert.deepEqual(resolvePlacement(manifest, { _zones: ['right', 'left-menu'], _size_right: 'full' }).size.right, 'full');
+  assert.deepEqual(resolvePlacement(manifest, { _zones: ['right', 'left-menu'] }, 'sidebar-left').zones, ['right']);
+  assert.deepEqual(resolvePlacement(manifest, { _zones: ['left-menu'] }, 'system').zones, []);
   assert.deepEqual(resolvePlacement({ allowedSlots: ['center'] }).zones, ['center'], 'derives sections for legacy manifests');
 });
 
@@ -144,7 +147,7 @@ test('config accepts valid placement settings and repairs broken ones instead of
 });
 
 const manifestWithFields = {
-  ...base, allowedSlots: ['system', 'sidebar-left', 'center'], pentads: ['left-menu', 'center', 'right'],
+  ...base, allowedSlots: ['system', 'sidebar-left', 'sidebar-right', 'center'], pentads: ['left-menu', 'center', 'right', 'right-menu'],
   defaults: { greeting: 'hi', big: true, mode: 'a', n: 3, tint: '#112233' },
   settingsFields: [
     { key: 'greeting', kind: 'text', label: 'Greeting' },
@@ -156,10 +159,10 @@ const manifestWithFields = {
 };
 
 test('widget settings page: General and Placement tabs, Frame group and per-section items', () => {
-  const page = widgetSettingsPage(manifestWithFields, { pathPrefix: 'widgets.2.settings', settings: { _zones: ['center', 'left-menu'] } });
+  const page = widgetSettingsPage(manifestWithFields, { pathPrefix: 'widgets.2.settings', settings: { _zones: ['center', 'right-menu'] } });
   assert.deepEqual(page.tabs.map(t => t.id), ['general', 'placement']);
   const byId = Object.fromEntries(page.sections.map(s => [s.id, s]));
-  assert.deepEqual(Object.keys(byId), ['group-settings', 'group-Style', 'frame', 'placement', 'zone-left-menu', 'zone-center']);
+  assert.deepEqual(Object.keys(byId), ['group-settings', 'group-Style', 'frame', 'placement', 'zone-center', 'zone-right-menu']);
   assert.equal(byId.frame.tab, 'general');
   assert.deepEqual(byId.frame.items.map(i => i.key), ['_framePreview', '_margin', '_padding', '_bg']);
   const besideStand = widgetSettingsPage(manifestWithFields, { pathPrefix: 'widgets.2.settings', settings: { _zones: ['center'] }, framePreview: false });
@@ -174,11 +177,11 @@ test('widget settings page: General and Placement tabs, Frame group and per-sect
   assert.deepEqual([items._margin.min, items._margin.max, items._margin.step, items._margin.default], [0, 16, 4, 0]);
   assert.deepEqual([items._padding.min, items._padding.max, items._padding.step], [0, 12, 4]);
   assert.deepEqual(items._bg.options.map(o => o.value), ['none', 'subtle', 'solid']);
-  assert.equal(items._zones.control, 'pentads'); assert.deepEqual(items._zones.allowed, ['left-menu', 'center', 'right']);
-  assert.deepEqual(items._zones.default, ['left-menu']);
-  assert.deepEqual(items['_size_left-menu'].options.map(o => o.value), ['icon', 'row', 'tile']);
+  assert.equal(items._zones.control, 'pentads'); assert.deepEqual(items._zones.allowed, ['center', 'right', 'right-menu']);
+  assert.deepEqual(items._zones.default, ['center']);
+  assert.deepEqual(items['_size_right-menu'].options.map(o => o.value), ['icon', 'row', 'tile']);
   assert.deepEqual(items['_size_center'].options.map(o => o.value), ['icon', 'label', 'full']);
-  assert.equal(items['_size_center'].default, 'icon'); assert.equal(items['_size_left-menu'].default, 'row');
+  assert.equal(items['_size_center'].default, 'icon'); assert.equal(items['_size_right-menu'].default, 'row');
   assert.equal(items['_order_center'], undefined, 'the order is a drag in Edit layout, not a number');
   assert.equal(items._arrange.control, 'link'); assert.equal(items._arrange.action, 'layout.edit');
   assert.equal(items['_size_right'], undefined, 'inactive sections have no Size');
@@ -187,8 +190,27 @@ test('widget settings page: General and Placement tabs, Frame group and per-sect
 test('widget settings page: no manifest fields still yields Frame and Placement; defaults to the legacy slot', () => {
   const page = widgetSettingsPage({ ...base, settingsFields: undefined }, { slot: 'system' });
   assert.deepEqual(page.sections.map(s => s.id), ['frame', 'placement', 'zone-right']);
-  const wide = widgetSettingsPage(manifestWithFields, { slot: 'sidebar-left' });
-  assert.deepEqual(wide.sections.filter(s => s.id.startsWith('zone-')).map(s => s.id), ['zone-left-menu']);
+  const wide = widgetSettingsPage(manifestWithFields, { slot: 'sidebar-right' });
+  assert.deepEqual(wide.sections.filter(s => s.id.startsWith('zone-')).map(s => s.id), ['zone-right-menu']);
+  const nowhere = widgetSettingsPage(manifestWithFields, { slot: 'sidebar-left' });
+  assert.deepEqual(nowhere.sections.filter(s => s.id.startsWith('zone-')), []);
+  assert.deepEqual(nowhere.sections.find(s => s.id === 'placement').items[0].default, []);
+});
+
+test('widget settings page: a tool of the left panel has its own settings and no placement', () => {
+  const page = widgetSettingsPage({ ...manifestWithFields, allowedSlots: ['sidebar-left'], pentads: ['left-menu'] }, { slot: 'sidebar-left' });
+  assert.deepEqual(page.tabs.map(tab => tab.id), ['general']);
+  assert.deepEqual(page.sections.map(section => section.id), ['group-settings', 'group-Style']);
+});
+
+test('the left panel is a known section that nothing can be placed into', () => {
+  assert.deepEqual(openZoneIds, ['left', 'center', 'right', 'right-menu']);
+  assert.deepEqual(placeableZones({ pentads: ['left-menu', 'right'], allowedSlots: ['sidebar-left', 'system'] }), ['right']);
+  assert.deepEqual(placeableZones({ allowedSlots: ['sidebar-left', 'sidebar-right'] }), ['right-menu'], 'derived from the slots without pentads');
+  assert.deepEqual(placeableZones({ pentads: ['left-menu'], allowedSlots: ['sidebar-left'] }), []);
+  assert.deepEqual(pickedZones(['left-menu'], ['left', 'right']), []);
+  assert.deepEqual(pickedZones({ 0: 'left-menu', 1: 'right', length: 2 }, ['left', 'right']), ['right']);
+  assert.deepEqual(toggleZone([], 'right', ['left', 'right']), { ok: true, zones: ['right'] }, 'the first section of a widget that stands nowhere');
 });
 
 test('widget editor and runtime agree on manifest defaults, including falsy values', () => {
@@ -212,7 +234,7 @@ test('widget editor and runtime agree on manifest defaults, including falsy valu
 });
 
 test('widget settings page: every item and option has an English label, keys unique, only new controls are unknown to the schema', () => {
-  const page = widgetSettingsPage(manifestWithFields, { settings: { _zones: ['left-menu', 'center', 'right'] } });
+  const page = widgetSettingsPage(manifestWithFields, { settings: { _zones: ['center', 'right', 'right-menu'] } });
   const keys = page.sections.flatMap(s => s.items.map(i => i.key));
   assert.equal(new Set(keys).size, keys.length);
   for (const item of page.sections.flatMap(s => s.items)) {
@@ -264,9 +286,9 @@ test('repairPlacementSettings keeps valid keys and ordinary settings, drops brok
 });
 
 test('QML zone sequences survive placement and editing without losing a section', () => {
-  const seq = { 0: 'right', 1: 'left-menu', length: 2 };
-  assert.deepEqual(resolvePlacement(manifestWithFields, { _zones: seq }, 'center').zones, ['left-menu', 'right']);
-  assert.deepEqual(toggleZone(seq, 'center').zones, ['left-menu', 'center', 'right']);
+  const seq = { 0: 'right-menu', 1: 'right', length: 2 };
+  assert.deepEqual(resolvePlacement(manifestWithFields, { _zones: seq }, 'center').zones, ['right', 'right-menu']);
+  assert.deepEqual(toggleZone(seq, 'center').zones, ['center', 'right', 'right-menu']);
   assert.equal(canClear({ 0: 'right', length: 1 }, 'right'), false);
   assert.deepEqual(resolvePlacement(manifestWithFields, { _zones: { 0: 'unknown', length: 1 } }, 'center').zones, ['center']);
 });
@@ -302,7 +324,7 @@ test('the placement picker and the active zone agree on an existing non-first sl
   for (const slot of ['system', 'center', 'sidebar-left']) {
     const settings = {};
     const zones = resolvePlacement(manifestWithFields, settings, slot).zones;
-    const page = widgetSettingsPage(manifestWithFields, { slot, settings: { _zones: zones } });
+    const page = widgetSettingsPage(manifestWithFields, { slot, settings: zones.length ? { _zones: zones } : {} });
     const picker = page.sections.find(section => section.id === 'placement').items[0];
     assert.deepEqual(readValue({ layout: { settings } }, picker), zones);
     assert.deepEqual(readValue({ layout: { settings: { _zones: ['left-menu', 'right'] } } }, picker), ['left-menu', 'right']);

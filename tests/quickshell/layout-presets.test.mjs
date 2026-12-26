@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { allPresets, applyPreset, canSave, currentPreset, presetShape, presets, removePreset, savePreset } from '../../quickshell/logic/layout-presets.mjs';
-import { move, resize, sectionEntries } from '../../quickshell/logic/layout-edit.mjs';
+import { move, place, resize, sectionEntries } from '../../quickshell/logic/layout-edit.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
-import { zoneIds } from '../../quickshell/logic/pentads.mjs';
+import { openZoneIds, zoneIds } from '../../quickshell/logic/pentads.mjs';
 
 const widgetsDir = new URL('../../quickshell/widgets/', import.meta.url);
 const catalog = {};
@@ -26,7 +26,8 @@ test('every preset places each widget it names and saves a valid document', () =
   for (const preset of presets) {
     const next = applyPreset(fresh(), catalog, preset.id);
     const wanted = preset.zones(catalog);
-    for (const zone of zoneIds)
+    assert.deepEqual(names(next, 'left-menu'), []);
+    for (const zone of openZoneIds)
       assert.deepEqual([...names(next, zone)].sort(), wanted[zone].map(id => id.replace('pentad.', '')).sort(), `${preset.id} ${zone}`);
     assert.doesNotThrow(() => parseDocument('layout', JSON.stringify(Object.assign({}, defaults.layout, { widgets: next }))), preset.id);
     assert.equal(currentPreset(next, catalog), preset.id);
@@ -34,7 +35,7 @@ test('every preset places each widget it names and saves a valid document', () =
 });
 
 test('Quiet leaves only desks, the island and the time', () => {
-  assert.deepEqual(shape(applyPreset(fresh(), catalog, 'quiet')), { 'left-menu': ['workspaces'], 'left': [], 'center': ['activity'], 'right': ['clock'], 'right-menu': [] });
+  assert.deepEqual(shape(applyPreset(fresh(), catalog, 'quiet')), { 'left-menu': [], 'left': [], 'center': ['activity'], 'right': ['clock'], 'right-menu': [] });
 });
 
 test('a preset keeps widget settings and leaves tools alone, and Classic brings the layout back', () => {
@@ -47,14 +48,14 @@ test('a preset keeps widget settings and leaves tools alone, and Classic brings 
 });
 
 test('an arrangement of your own matches no preset, and an unknown preset changes nothing', () => {
-  const own = move(fresh(), catalog, 'clock-main', 'right', 'left-menu', 0);
+  const own = move(fresh(), catalog, 'clock-main', 'right', 'right-menu', 0);
   assert.equal(currentPreset(own, catalog), '');
   const list = fresh();
   assert.equal(applyPreset(list, catalog, 'nope'), list);
 });
 
 test('an arrangement of your own is saved in the layout document and comes back with its sizes', () => {
-  let widgets = move(fresh(), catalog, 'weather-main', 'left-menu', 'right', 0);
+  let widgets = place(fresh(), catalog, 'pentad.weather', 'right', 0);
   widgets = resize(widgets, catalog, 'weather-main', 'right', 'icon');
   const layout = Object.assign({}, defaults.layout, { widgets });
   assert.equal(currentPreset(widgets, catalog, []), '');
@@ -90,6 +91,6 @@ test('saving needs a name and stops at the limit; a broken preset list is refuse
 });
 
 test('a preset tells how many widgets each section gets, for its picture', () => {
-  assert.deepEqual(presetShape(fresh(), catalog, 'quiet'), { 'left-menu': 2, 'left': 0, 'center': 1, 'right': 1, 'right-menu': 0 });
-  assert.deepEqual(presetShape(fresh(), catalog, 'studio'), { 'left-menu': 2, 'left': 1, 'center': 1, 'right': 3, 'right-menu': 2 });
+  assert.deepEqual(presetShape(fresh(), catalog, 'quiet'), { 'left': 0, 'center': 1, 'right': 1, 'right-menu': 0 });
+  assert.deepEqual(presetShape(fresh(), catalog, 'studio'), { 'left': 1, 'center': 1, 'right': 3, 'right-menu': 2 });
 });

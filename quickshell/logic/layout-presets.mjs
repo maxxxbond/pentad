@@ -1,4 +1,4 @@
-// Layout presets: ready arrangements of the same five sections. A preset only says which widgets
+// Layout presets: ready arrangements of the same sections. A preset only says which widgets
 // stand in which section and in what order; each widget keeps its own settings, and tools are left
 // alone. Applying one returns a new widgets list for the layout document.
 // Pure: no QML, no config access.
@@ -8,12 +8,12 @@ import { dropPlaces, place, remove, resize, sectionEntries, settle, trayEntries 
 import { savedLimit, savedNameLimit } from './layout-saved.mjs';
 
 export { savedLimit };
-import { zoneIds } from './pentads.mjs';
+import { openZoneIds, zoneIds } from './pentads.mjs';
 
 const classic = catalog => {
   const managed = trayEntries(defaults.layout.widgets, catalog).map(entry => entry.moduleId);
   const zones = {};
-  for (const zone of zoneIds) zones[zone] = sectionEntries(defaults.layout.widgets, catalog, zone).map(entry => entry.moduleId).filter(id => managed.includes(id));
+  for (const zone of openZoneIds) zones[zone] = sectionEntries(defaults.layout.widgets, catalog, zone).map(entry => entry.moduleId).filter(id => managed.includes(id));
   return zones;
 };
 
@@ -22,12 +22,12 @@ const classic = catalog => {
 export const presets = Object.freeze([
   { id: 'classic', label: 'Classic', summary: 'Statuses on the left, tools on the right', zones: classic },
   { id: 'quiet', label: 'Quiet', summary: 'Only desks, the island and the time',
-    zones: () => ({ 'left-menu': ['pentad.workspaces'], 'left': [], 'center': ['pentad.activity'], 'right': ['pentad.clock'], 'right-menu': [] }) },
-  { id: 'monitor', label: 'Monitor', summary: 'Telemetry on the bar and in the left menu',
-    zones: () => ({ 'left-menu': ['pentad.telemetry', 'pentad.workspaces', 'pentad.weather'], 'left': ['pentad.telemetry'], 'center': ['pentad.activity'],
-      'right': ['pentad.tools', 'pentad.weather', 'pentad.clock'], 'right-menu': [] }) },
+    zones: () => ({ 'left': [], 'center': ['pentad.activity'], 'right': ['pentad.clock'], 'right-menu': [] }) },
+  { id: 'monitor', label: 'Monitor', summary: 'Telemetry on the bar and in the right menu',
+    zones: () => ({ 'left': ['pentad.telemetry'], 'center': ['pentad.activity'],
+      'right': ['pentad.tools', 'pentad.weather', 'pentad.clock'], 'right-menu': ['pentad.telemetry'] }) },
   { id: 'studio', label: 'Studio', summary: 'Sound on the left, capture and files on the right',
-    zones: () => ({ 'left-menu': ['pentad.workspaces'], 'left': ['pentad.audio-mixer'], 'center': ['pentad.activity'],
+    zones: () => ({ 'left': ['pentad.audio-mixer'], 'center': ['pentad.activity'],
       'right': ['pentad.tools', 'pentad.shelf', 'pentad.clock'], 'right-menu': ['pentad.audio-mixer', 'pentad.weather'] }) },
 ]);
 
@@ -55,11 +55,11 @@ export function applyPreset(widgets, catalog, id, saved) {
   if (!wanted) return widgets;
   const managed = trayEntries(widgets, catalog).map(entry => entry.moduleId);
   let list = widgets;
-  for (const zone of zoneIds) {
+  for (const zone of openZoneIds) {
     for (const entry of sectionEntries(list, catalog, zone))
       if (managed.includes(entry.moduleId) && !(wanted[zone] || []).some(item => idOf(item) === entry.moduleId)) list = remove(list, catalog, entry.instanceId, zone);
   }
-  for (const zone of zoneIds) {
+  for (const zone of openZoneIds) {
     // Named widgets take the section's first places in order; a tool that lives there stays behind them.
     let index = 0;
     for (const item of wanted[zone] || []) {
@@ -74,7 +74,7 @@ export function applyPreset(widgets, catalog, id, saved) {
   return list;
 }
 
-const arrangement = (widgets, catalog) => zoneIds.map(zone => sectionEntries(widgets, catalog, zone)
+const arrangement = (widgets, catalog) => openZoneIds.map(zone => sectionEntries(widgets, catalog, zone)
   .map(entry => entry.moduleId + (entry.sizes.length ? ':' + entry.size : '')).join(',')).join('|');
 
 // The preset the layout matches now, or '' when it is an arrangement of the user's own. A saved
@@ -117,6 +117,6 @@ export function removePreset(layout, id) {
 export function presetShape(widgets, catalog, id, saved) {
   const next = applyPreset(widgets, catalog, id, saved);
   const shape = {};
-  for (const zone of zoneIds) shape[zone] = sectionEntries(next, catalog, zone).length;
+  for (const zone of openZoneIds) shape[zone] = sectionEntries(next, catalog, zone).length;
   return shape;
 }

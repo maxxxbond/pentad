@@ -5,7 +5,7 @@ import { applyLayout, exportLayout, missingWidgets, parseLayout } from '../../qu
 import { applyOperations } from '../../quickshell/logic/layout-ops.mjs';
 import { sectionEntries } from '../../quickshell/logic/layout-edit.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
-import { zoneIds } from '../../quickshell/logic/pentads.mjs';
+import { openZoneIds, zoneIds } from '../../quickshell/logic/pentads.mjs';
 
 const widgetsDir = new URL('../../quickshell/widgets/', import.meta.url);
 const catalog = {};
@@ -23,16 +23,17 @@ const valid = widgets => parseDocument('layout', JSON.stringify(Object.assign({}
 test('an export names each section, sizes and frames that were chosen, and no settings unless asked', () => {
   const tuned = applyOperations(fresh().widgets, catalog, [
     { op: 'frame', widget: 'clock-main', margin: 4, background: 'subtle' },
+    { op: 'add', module: 'pentad.weather', zone: 'right' },
     { op: 'set', widget: 'weather-main', key: 'city', value: 'Lviv' },
   ]).widgets;
   const file = exportLayout({ widgets: tuned }, catalog, [], { name: '  Desk  ' });
   assert.equal(file.format, 'pentad-layout');
   assert.equal(file.name, 'Desk');
-  assert.deepEqual(Object.keys(file.zones), zoneIds);
+  assert.deepEqual(Object.keys(file.zones), openZoneIds);
   assert.deepEqual(file.zones.right.find(item => item.moduleId === 'pentad.clock'), { moduleId: 'pentad.clock', frame: { margin: 4, background: 'subtle' } });
-  assert.equal(file.zones['left-menu'].find(item => item.moduleId === 'pentad.weather').settings, undefined, 'the city stays home by default');
+  assert.equal(file.zones.right.find(item => item.moduleId === 'pentad.weather').settings, undefined, 'the city stays home by default');
   const shared = exportLayout({ widgets: tuned }, catalog, [], { withSettings: true });
-  assert.equal(shared.zones['left-menu'].find(item => item.moduleId === 'pentad.weather').settings.city, 'Lviv');
+  assert.equal(shared.zones.right.find(item => item.moduleId === 'pentad.weather').settings.city, 'Lviv');
   assert.equal(parseLayout(file).ok, true);
 });
 
@@ -84,7 +85,7 @@ test('applying a layout arranges the sections, brings frames and settings, and s
   const result = applyLayout(fresh().widgets, catalog, shared);
   assert.ok(result.ok);
   assert.deepEqual(result.skipped, ['someone.missing']);
-  assert.deepEqual(names(result.widgets, 'left-menu'), ['pentad.workspaces', 'pentad.chat'], 'a sidebar tool is not part of a layout and stays');
+  assert.deepEqual(names(result.widgets, 'left-menu'), [], 'an older file still opens, and what it put into the left panel is left out');
   assert.ok(names(result.widgets, 'right').includes('pentad.weather') && names(result.widgets, 'right').includes('pentad.clock'));
   const weather = sectionEntries(result.widgets, catalog, 'right').find(entry => entry.moduleId === 'pentad.weather');
   assert.equal(weather.size, 'full');
@@ -96,7 +97,7 @@ test('applying a layout arranges the sections, brings frames and settings, and s
 });
 
 test('an exported layout applied to the default layout gives the same arrangement back', () => {
-  const tuned = applyOperations(fresh().widgets, catalog, [{ op: 'move', widget: 'weather-main', to: 'right', before: 'clock-main' }]).widgets;
+  const tuned = applyOperations(fresh().widgets, catalog, [{ op: 'add', module: 'pentad.weather', zone: 'right', before: 'clock-main' }]).widgets;
   const file = parseLayout(JSON.parse(JSON.stringify(exportLayout({ widgets: tuned }, catalog, [], {})))).layout;
   const back = applyLayout(fresh().widgets, catalog, file).widgets;
   for (const zone of zoneIds) assert.deepEqual(names(back, zone), names(tuned, zone), zone);

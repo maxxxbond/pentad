@@ -271,7 +271,7 @@ test('documented greeting widget and placement satisfy the runtime contract', as
 
 test('external widget fixture conforms to the v1 runtime contract', async () => {
   const manifest = JSON.parse(await readFile(new URL('../../quickshell/tests/fixtures/external-widget/manifest.json', import.meta.url)));
-  assert.equal(validateManifest(manifest, { slot: 'sidebar-left' }).ok, true);
+  assert.equal(validateManifest(manifest, { slot: 'sidebar-right' }).ok, true);
   assert.equal(validateSettings(manifest, manifest.defaults).ok, true);
   const view = await readFile(new URL('../../quickshell/tests/fixtures/external-widget/View.qml', import.meta.url), 'utf8');
   for (const prop of ['instanceId', 'context', 'settings', 'services', 'controller']) assert.match(view, new RegExp(`required property var ${prop}|required property string ${prop}`));

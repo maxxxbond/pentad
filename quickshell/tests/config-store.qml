@@ -16,12 +16,12 @@ ShellRoot {
     property var checks: []
     property string originalWidgets: ''
     property string savedWidgets: ''
-    // This fixture checks persistence, not widget rendering. These are the three identities
-    // the default left menu orders; the layout-edit scenario exercises the rendered previews.
+    // This fixture checks persistence, not widget rendering. These are three identities
+    // the default right section orders; the layout-edit scenario exercises the rendered previews.
     readonly property var catalog: ({
-        'pentad.workspaces': { manifest: { name: 'Workspaces', allowedSlots: ['sidebar-left'] } },
-        'pentad.weather': { manifest: { name: 'Weather', allowedSlots: ['sidebar-left'] } },
-        'pentad.chat': { manifest: { name: 'Chat', allowedSlots: ['sidebar-left'] } },
+        'pentad.focus': { manifest: { name: 'Focus', allowedSlots: ['system'] } },
+        'pentad.work': { manifest: { name: 'Work', allowedSlots: ['system'] } },
+        'pentad.clock': { manifest: { name: 'Clock', allowedSlots: ['system'] } },
     })
     property LayoutEditSession layoutSession: LayoutEditSession { config: root.store }
     property LayoutEditView layoutEditor: LayoutEditView {
@@ -47,10 +47,10 @@ ShellRoot {
         checks.push({ name: name, passed: passed, detail: detail || '' });
     }
 
-    function withoutLeftOrder(widgets) {
+    function withoutRightOrder(widgets) {
         return JSON.stringify(widgets.map(function(widget) {
             const settings = Object.assign({}, widget.settings);
-            delete settings['_order_left-menu'];
+            delete settings['_order_right'];
             return Object.assign({}, widget, { settings: settings });
         }));
     }
@@ -100,9 +100,9 @@ ShellRoot {
                         && root.store.documents.theme.accent === '#123456';
                 } catch (error) {}
                 root.record('recovery-read', recovered, recovered ? '' : (result.reason || 'Recovered value did not match checkpoint'));
-                root.originalWidgets = root.withoutLeftOrder(root.store.documents.layout.widgets);
+                root.originalWidgets = root.withoutRightOrder(root.store.documents.layout.widgets);
                 root.phase = 7;
-                root.layoutEditor.choose('weather-main', 'left-menu');
+                root.layoutEditor.choose('work-main', 'right');
                 root.layoutEditor.nudge(-1, false);
                 root.pendingId = root.layoutSession.pendingId;
                 if (!root.pendingId) {
@@ -118,11 +118,13 @@ ShellRoot {
             } else if (root.phase === 8) {
                 var widgets = root.store.documents.layout.widgets;
                 var weather = widgets.find(function(widget) { return widget.instanceId === 'weather-main'; });
-                var order = Edit.sectionEntries(widgets, root.catalog, 'left-menu').map(function(widget) { return widget.instanceId; });
+                var clock = widgets.find(function(widget) { return widget.instanceId === 'clock-main'; });
+                var order = Edit.sectionEntries(widgets, root.catalog, 'right').map(function(widget) { return widget.instanceId; });
                 root.record('layout-reorder-preserves-ids-and-settings', result.ok && typeof result.text === 'string'
-                    && JSON.stringify(order) === JSON.stringify(['weather-main', 'workspaces-main', 'chat-main'])
-                    && root.withoutLeftOrder(widgets) === root.originalWidgets
-                    && !!weather && weather.settings.units === 'celsius' && weather.settings.city === '',
+                    && JSON.stringify(order) === JSON.stringify(['tools-main', 'pinned-tiles-main', 'tray-main', 'status-main', 'work-main', 'focus-main', 'clock-main'])
+                    && root.withoutRightOrder(widgets) === root.originalWidgets
+                    && !!weather && weather.settings.units === 'celsius' && weather.settings.city === ''
+                    && !!clock && clock.settings.defaultDurationSeconds === 1500,
                     result.reason || JSON.stringify(order));
                 root.savedWidgets = JSON.stringify(widgets);
                 root.record('appearance-form-rejects-invalid-color', !root.appearance.themeEditor.change('accent', 'invalid-color')

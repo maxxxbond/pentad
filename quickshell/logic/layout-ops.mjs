@@ -5,7 +5,7 @@
 
 import { dropPlaces, move, place, remove, resize, sectionEntries, settle, trayEntries } from './layout-edit.mjs';
 import { validateSettings } from './plugin-manifest.mjs';
-import { backgrounds, frameLimits, sizesForWidget, zoneIds, zoneOf } from './pentads.mjs';
+import { backgrounds, frameLimits, sizesForWidget, openZoneIds, zoneOf } from './pentads.mjs';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const listOf = value => (Array.isArray(value) ? value : []);
@@ -18,7 +18,7 @@ export const operationNames = Object.freeze(['add', 'move', 'remove', 'size', 's
 // available: [{ moduleId, name, zones }] } where available lists every widget that can be placed.
 export function describeLayout(widgets, catalog) {
   const result = { sections: {}, available: [] };
-  for (const zone of zoneIds) {
+  for (const zone of openZoneIds) {
     result.sections[zone] = sectionEntries(widgets, catalog, zone).map(entry => ({
       instanceId: entry.instanceId, moduleId: entry.moduleId, name: entry.name, size: entry.size, sizes: entry.sizes,
     }));
@@ -29,7 +29,7 @@ export function describeLayout(widgets, catalog) {
 
 // The sections a placed widget stands in, in section order.
 function zonesOfInstance(widgets, catalog, instanceId) {
-  return zoneIds.filter(zone => sectionEntries(widgets, catalog, zone).some(entry => entry.instanceId === instanceId));
+  return openZoneIds.filter(zone => sectionEntries(widgets, catalog, zone).some(entry => entry.instanceId === instanceId));
 }
 
 // Finds the placed widget a reference names: { ok, instanceId, moduleId } or a failure. An instance id

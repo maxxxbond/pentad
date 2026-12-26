@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "apiVersion": 1,
   "entry": "View.qml",
-  "allowedSlots": ["sidebar-left"],
-  "pentads": ["left-menu"],
+  "allowedSlots": ["sidebar-left", "sidebar-right"],
+  "pentads": ["left-menu", "right-menu"],
   "defaults": {},
   "settingsFields": []
 }

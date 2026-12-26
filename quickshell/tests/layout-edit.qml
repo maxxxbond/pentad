@@ -11,7 +11,7 @@ import "../logic/i18n.mjs" as I18nLogic
 import "../logic/pentads.mjs" as Pentads
 import "../logic/layout-presets.mjs" as Presets
 
-// The layout editor with a real pointer: both menus show their widgets as they look, a carried
+// The layout editor with a real pointer: the right menu shows its widgets as they look, a carried
 // widget shows itself in the place it is pointed at, and a drop saves a layout every widget can
 // still draw from (a stored _zones must never turn into a settings error).
 ShellRoot {
@@ -52,11 +52,11 @@ ShellRoot {
     }
 
     property var media: ({ id: "fixture.media", name: "Media fixture", version: "1.0.0", apiVersion: 1,
-        entry: "FixtureWidget.qml", allowedSlots: ["sidebar-left", "sidebar-right", "center", "system"],
-        pentads: ["left-menu", "center", "right", "right-menu"], defaults: {}, settingsFields: [] })
+        entry: "FixtureWidget.qml", allowedSlots: ["sidebar-right", "center", "system"],
+        pentads: ["center", "right", "right-menu"], defaults: {}, settingsFields: [] })
     property var plain: ({ id: "fixture.plain", name: "Plain fixture", version: "1.0.0", apiVersion: 1,
-        entry: "FixtureWidget.qml", allowedSlots: ["sidebar-left", "sidebar-right"],
-        pentads: ["left-menu", "right-menu"], defaults: {}, settingsFields: [] })
+        entry: "FixtureWidget.qml", allowedSlots: ["sidebar-right", "system"],
+        pentads: ["right", "right-menu"], defaults: {}, settingsFields: [] })
 
     property var fakeServices: QtObject {
         id: fake
@@ -92,8 +92,8 @@ ShellRoot {
                         barHeight: 40,
                         presets: [],
                         widgets: [
-                            { instanceId: "a", moduleId: "fixture.media", slot: "sidebar-left", enabled: true, settings: { _zones: ["left-menu"] } },
-                            { instanceId: "b", moduleId: "fixture.plain", slot: "sidebar-left", enabled: true, settings: { "_zones": ["left-menu"], "_order_left-menu": 2 } }
+                            { instanceId: "a", moduleId: "fixture.media", slot: "sidebar-right", enabled: true, settings: { "_zones": ["right-menu"], "_order_right-menu": 1 } },
+                            { instanceId: "b", moduleId: "fixture.plain", slot: "sidebar-right", enabled: true, settings: { "_zones": ["right-menu"], "_order_right-menu": 2 } }
                         ]
                     }
                 })
@@ -163,11 +163,11 @@ ShellRoot {
     }
     readonly property var view: editor.item
 
-    // A pointer press on one item's middle that moves, in small steps as a hand does, to another's.
+    // A pointer press on one item's middle that moves, in small steps as a hand does, to a height on another's.
     property point dragEnd: Qt.point(0, 0)
-    function carry(fromItem, toItem) {
+    function carry(fromItem, toItem, toY) {
         const from = center(fromItem);
-        const to = center(toItem);
+        const to = toItem.mapToItem(view, toItem.width / 2, toY);
         dragEnd = to;
         pointer.mousePress(view, from.x, from.y, Qt.LeftButton, Qt.NoModifier, 0);
         for (let i = 1; i <= 12; i++)
@@ -198,8 +198,11 @@ ShellRoot {
                 const tilePreview = tile ? tile.children.length : 0;
                 root.check("tray-has-a-preview-per-widget", !!root.findNamed(view, "layout-edit-tile-fixture.media") && !!tile && view.tray.length === 2, view.tray.length);
 
-                // Carry b from the left menu into the right one.
-                root.carry(root.findNamed(view, "layout-edit-entry-b"), root.findNamed(view, "layout-edit-menu-right-menu"));
+                // The left menu is fixed: the editor has no place for it.
+                root.check("no-place-for-the-left-menu", !root.findNamed(view, "layout-edit-menu-left-menu"));
+                // Carry b over a, to the top of the right menu.
+                const first = root.findNamed(view, "layout-edit-entry-a");
+                root.carry(root.findNamed(view, "layout-edit-entry-b"), first, first.height / 4);
             } else if (root.step === 4) {
                 // While it is over the right menu, the free place there shows b itself.
                 const ghost = root.findNamed(view, "layout-edit-ghost-right-menu");
@@ -215,8 +218,9 @@ ShellRoot {
                 root.drop();
             } else if (root.step === 6) {
                 const b = root.placement("b");
-                root.check("drop-moves-the-widget", !!b && JSON.stringify(b.settings._zones) === "[\"right-menu\"]" && b.slot === "sidebar-right",
-                    JSON.stringify(b));
+                root.check("drop-moves-the-widget", !!b && JSON.stringify(b.settings._zones) === "[\"right-menu\"]" && b.slot === "sidebar-right"
+                    && b.settings["_order_right-menu"] < root.placement("a").settings["_order_right-menu"],
+                    JSON.stringify(fake.config.documents.layout.widgets));
                 root.check("saved-layout-validates", root.settingsValid(), JSON.stringify(fake.config.documents.layout.widgets));
                 const moved = root.findNamed(view, "layout-edit-preview-b");
                 root.check("moved-widget-still-draws", !!moved && moved.drawn, moved ? "drawn " + moved.drawn : "none");
@@ -230,7 +234,7 @@ ShellRoot {
                     pointer.mouseMove(view, start.x + i * 4, start.y + (i % 2) * 3, 16, Qt.LeftButton, Qt.NoModifier);
                 pointer.mouseMove(view, start.x, start.y, 16, Qt.LeftButton, Qt.NoModifier);
                 pointer.mouseRelease(view, start.x, start.y, Qt.LeftButton, Qt.NoModifier, 16);
-                root.check("back-in-place-keeps-a-valid-layout", root.settingsValid() && JSON.stringify(root.placement("a").settings._zones) === "[\"left-menu\"]",
+                root.check("back-in-place-keeps-a-valid-layout", root.settingsValid() && JSON.stringify(root.placement("a").settings._zones) === "[\"right-menu\"]",
                     (fake.config.saves - before) + " " + JSON.stringify(root.placement("a")));
             } else if (root.step === 8) {
                 const a = root.findNamed(view, "layout-edit-preview-a");

@@ -44,7 +44,7 @@ Item {
     // In a menu the section asks for a row or a tile instead of the bar's digits.
     // On a side bar the clock is hours over minutes over the date.
     readonly property bool vertical: !inMenu && !!context && context.vertical === true
-    readonly property bool inMenu: context && ['left-menu', 'right-menu'].indexOf(context.placementZone) >= 0
+    readonly property bool inMenu: context && context.placementZone === 'right-menu'
 
     visible: controllerReady
 

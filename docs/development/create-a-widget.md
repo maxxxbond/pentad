@@ -30,8 +30,8 @@ mkdir -p ~/.config/pentad/plugins/example.greeting
   "version": "1.0.0",
   "apiVersion": 1,
   "entry": "View.qml",
-  "allowedSlots": ["sidebar-left", "sidebar-right"],
-  "pentads": ["left-menu", "right-menu"]
+  "allowedSlots": ["sidebar-right"],
+  "pentads": ["right-menu"]
 }
 ```
 
@@ -42,13 +42,12 @@ mkdir -p ~/.config/pentad/plugins/example.greeting
 
 | Section (`pentads`) | Where it is | Slots (`allowedSlots`) |
 | --- | --- | --- |
-| `left-menu` | The left menu | `sidebar-left` |
 | `left` | The left end of the bar | `navigation`, `telemetry` |
 | `center` | The middle of the bar | `center` |
 | `right` | The right end of the bar | `tools`, `system` |
 | `right-menu` | The right menu (the control center) | `sidebar-right` |
 
-A bar section is one line high, so a widget there is an icon or a short label. A menu has room for rows and buttons. List only the places your widget looks right in.
+A bar section is one line high, so a widget there is an icon or a short label. The right menu has room for rows and buttons. List only the places your widget looks right in. The left menu is fixed (the AI chat, the tools and the Stash); only a [sidebar tool](../../packages/widget-api/v1/README.md#sidebar-tools) appears there.
 
 ## 3. Draw it in `View.qml`
 
@@ -197,7 +196,7 @@ Say in your README what the widget does and what it needs. Widgets run with the 
 
 ## Going further
 
-- **Sidebar tools.** A widget in the left menu can join the tool catalog and take dropped text, files and images: the `tool` block in the [reference](../../packages/widget-api/v1/README.md#sidebar-tools).
+- **Sidebar tools.** A widget with `sidebar-left` in `allowedSlots` and a `tool` block joins the left menu's tool catalog and can take dropped text, files and images: the `tool` block in the [reference](../../packages/widget-api/v1/README.md#sidebar-tools).
 - **Spotlight sources.** A widget can add its own results to Spotlight with a small list program: [Spotlight sources](../../packages/widget-api/v1/README.md#spotlight-sources).
 - **Programs it runs.** Name them in `requires`, and Settings offers to install the missing ones: [Programs a widget needs](../../packages/widget-api/v1/README.md#programs-a-widget-needs).
 - **Controllers.** State shared by one placement across displays goes in a controller: [Declare configuration once](widgets.md#declare-configuration-once).

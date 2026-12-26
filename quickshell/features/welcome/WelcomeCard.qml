@@ -178,7 +178,7 @@ ContinuousSurface {
                 width: parent.width
                 color: Theme.tokens.textMuted
                 lineHeight: 1.3
-                text: card.step.id === "welcome" ? card.t("Choose your language, look and widgets. You can change them later in Settings.") : card.step.id === "look" ? card.t("Dark, light, or switching with the time of day. Apps that follow the system theme switch along.") : card.step.id === "widgets" ? card.t("Pick what each of the five parts shows. Change it, or add widgets from others, in Settings → Widgets.") : card.step.id === "keyboard" ? card.t("Add the layouts you type in and choose how to switch between them.") : card.step.id === "performance" ? card.t("Speed builds every bar menu ahead of time, so even the first open is instant. Save memory builds a menu as the pointer reaches the bar.") : card.step.id === "apps" ? card.t("Pick the apps you want to use. Pentad installs what is missing and makes them your defaults. Rows left as they are change nothing.") : card.step.id === "features" ? card.t("Everything here is part of Pentad. What still needs setup on this computer comes first.") : card.t("Tap Super to start. Settings are in the control center, behind the right side of the bar, and you can see this tour again from Settings → About.")
+                text: card.step.id === "welcome" ? card.t("Choose your language, look and widgets. You can change them later in Settings.") : card.step.id === "look" ? card.t("Dark, light, or switching with the time of day. Apps that follow the system theme switch along.") : card.step.id === "widgets" ? card.t("Pick what each part shows. Change it, or add widgets from others, in Settings → Widgets.") : card.step.id === "keyboard" ? card.t("Add the layouts you type in and choose how to switch between them.") : card.step.id === "performance" ? card.t("Speed builds every bar menu ahead of time, so even the first open is instant. Save memory builds a menu as the pointer reaches the bar.") : card.step.id === "apps" ? card.t("Pick the apps you want to use. Pentad installs what is missing and makes them your defaults. Rows left as they are change nothing.") : card.step.id === "features" ? card.t("Everything here is part of Pentad. What still needs setup on this computer comes first.") : card.t("Tap Super to start. Settings are in the control center, behind the right side of the bar, and you can see this tour again from Settings → About.")
             }
 
             // The keyboard step's layouts come first: that is what the step is about.
@@ -192,7 +192,7 @@ ContinuousSurface {
                 }
             }
 
-            // The widgets of the five sections.
+            // The widgets of the bar and the right menu.
             Loader {
                 width: body.width
                 active: card.step.id === "widgets"

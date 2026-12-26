@@ -257,12 +257,3 @@ export function shortAgo(elapsedMs, text) {
   if (hours < 24) return t('{count}h', { count: hours });
   return t('{count}d', { count: Math.floor(hours / 24) });
 }
-
-// The one thing the resting sheet shows above the search: a thread that waits for a click first,
-// then the newest result nobody looked at.
-export function restingPeek(threads, unseenJobs) {
-  const waiting = (Array.isArray(threads) ? threads : []).find(thread => thread.status === 'needs');
-  if (waiting) return { kind: 'thread', thread: waiting };
-  const jobs = Array.isArray(unseenJobs) ? unseenJobs : [];
-  return jobs.length ? { kind: 'job', job: jobs[jobs.length - 1], count: jobs.length } : null;
-}

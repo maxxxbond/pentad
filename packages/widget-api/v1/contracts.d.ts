@@ -1,4 +1,5 @@
 /** Public widget contract for Quickshell 0.3.2+. QML receives these as initial properties. */
+/** `sidebar-left` / `left-menu` is the fixed left panel: only manifests with a `tool` block appear there. */
 export type WidgetSlot = 'navigation' | 'telemetry' | 'center' | 'island-panel' | 'tools' | 'system' | 'sidebar-left' | 'sidebar-right';
 export type WidgetZone = 'left-menu' | 'left' | 'center' | 'right' | 'right-menu';
 /** Cells on the island panel: S 1x1, M 2x1, L 2x2, XL 2x3, XXL 3x3 (a cell is 144 px, gaps 12 px). */

@@ -48,7 +48,8 @@ import { validSeen } from './self-check.mjs';
 export const slots = widgetSlots;
 export function normalizeSlot(slot) { return slot === 'left' ? 'telemetry' : slot === 'right' ? 'tools' : slot; }
 export const defaultWidgets = [
-  { instanceId: 'workspaces-main', moduleId: 'pentad.workspaces', slot: 'sidebar-left', enabled: true, settings: {} },
+  // The left panel draws no widgets. These two stand nowhere and only keep settings there: the city
+  // the island panel's forecast reads, and the chat tool's model.
   { instanceId: 'weather-main', moduleId: 'pentad.weather', slot: 'sidebar-left', enabled: true, settings: {
     city: '', country: '', region: '', latitude: 0, longitude: 0, timezone: '', units: 'celsius' } },
   { instanceId: 'chat-main', moduleId: 'pentad.chat', slot: 'sidebar-left', enabled: true, settings: {

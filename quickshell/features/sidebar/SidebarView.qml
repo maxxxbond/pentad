@@ -15,10 +15,9 @@ Item {
     id: root
     required property var services
     required property string outputId
-    readonly property var placements: Sidebar.sidebarPlacements(root.services.config.documents.layout.widgets, root.services.plugins.catalog)
-    readonly property var activePlacement: root.placements.find(item => item.moduleId === root.toolState.selectedTool) || null
+    // The panel is fixed: the AI chat, the tools and the Stash. A placement only keeps a tool's settings.
+    readonly property var activePlacement: Sidebar.toolPlacement(root.services.config.documents.layout.widgets, root.toolState.selectedTool)
     readonly property var activeInstanceId: root.activePlacement ? root.activePlacement.instanceId : 'sidebar-tool-' + root.toolState.selectedTool
-    readonly property var visiblePlacements: root.placements.filter(item => item.moduleId !== root.toolState.selectedTool)
     readonly property var toolState: root.services.toolWorkspace
     readonly property var toolEntries: { root.services.plugins.revision; return ToolLogic.toolEntries(root.services.plugins.catalog); }
     readonly property string pendingTypes: root.toolState.pendingInput
@@ -59,18 +58,13 @@ Item {
     // The Stash card stands at the top of the drawer, also during a drag.
     readonly property bool stashCardShown: stashSection.available
     readonly property bool stashWritable: !!root.services.shelf && root.services.shelf.ready && root.services.shelf.writable
-    // The drawer is laid out as cards on its surface: the Stash, the info widgets and the tools. A card's
+    // The drawer is laid out as cards on its surface: the Stash and the tools. A card's
     // edge is 8 px in from the drawer and 8 px from the next card; its content is 16 px in, so the card's
     // corners (14 + 8) are concentric with the 14 px tiles and rows inside.
     readonly property real cardRadius: Metrics.radiusCard + Metrics.space2
-    // The room the Stash card and the gap under it take above the widgets and the tools, measured from
-    // the content line: its 8 px bottom padding, the gap and the next card's 8 px top padding.
+    // The room the Stash card and the gap under it take above the tools, measured from the content line:
+    // its 8 px bottom padding, the gap and the next card's 8 px top padding.
     readonly property real stashBlock: stashSection.available ? stashSection.implicitHeight + Metrics.space5 : 0
-    // Info widgets placed in the drawer; with none, the tools take the whole drawer.
-    readonly property bool hasGlance: root.visiblePlacements.length > 0
-    // The tools rest as a sheet at the bottom under info widgets. Without widgets nothing would fill
-    // the middle, so the whole catalog follows the Stash card instead of leaving a gap above a sheet.
-    readonly property bool sheetRests: root.hasGlance
     property string dragSignature: ''
     // The pointer of a drag over the drawer, in drawer coordinates, for the card that trails it.
     property point dragPoint: Qt.point(0, 0)
@@ -462,8 +456,6 @@ Item {
         outputId: root.outputId
         radius: root.cardRadius
         onDragHoveredChanged: if (dragHovered) hoverClear.stop(); else root.leaveDrag()
-        onOpening: catalog.heldOpen = catalog.open
-        onClosed: catalog.heldOpen = false
     }
     ToolCatalog {
         id: catalog
@@ -523,7 +515,7 @@ Item {
         id: mainScroll
         objectName: 'sidebar-tool-scroll'
         visible: !!root.toolState.selectedTool
-        anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: widgetSection.top; margins: Metrics.space4 }
+        anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: parent.bottom; margins: Metrics.space4 }
         contentWidth: availableWidth
         contentHeight: content.implicitHeight
         Column {
@@ -568,103 +560,9 @@ Item {
             }
         }
     }
-    // Info widgets. Over the catalog they stand on top and the tools sheet rests below them; the
-    // sheet covers them when it opens or something is dragged in. Beside an open tool they keep
-    // a strip at the bottom.
-    Column {
-        id: widgetSection
-        enabled: !stashSection.engaged
-        readonly property bool toolMode: !!root.toolState.selectedTool
-        readonly property bool covered: !toolMode && catalog.covering
-        objectName: 'sidebar-glance'
-        visible: root.hasGlance && opacity > 0
-        // Widget cards line up with the Stash and tools cards, 8 px in from the drawer.
-        anchors { left: parent.left; right: parent.right; leftMargin: Metrics.space2; rightMargin: Metrics.space2 }
-        readonly property real restTop: stashSection.available ? Metrics.space4 + root.stashBlock - Metrics.space2 : Metrics.space2
-        y: toolMode ? root.height - height - (visible ? 16 : 0) : restTop
-        // Down to the gap above the resting tools card (its edge is 8 px above the sheet's content).
-        height: !root.hasGlance ? 0 : toolMode ? Math.min(root.height * 0.32, widgetColumn.implicitHeight + 40)
-            : Math.max(0, root.height - Metrics.space4 - catalog.restingHeight - Metrics.space2 - Metrics.space2 - restTop)
-        spacing: Metrics.space3
-        opacity: covered ? 0 : 1
-        scale: covered ? 0.94 : 1
-        transformOrigin: Item.Top
-        Behavior on opacity { PentadEffectsAnimation {} }
-        Behavior on scale { PentadSpatialAnimation {} }
-        PentadText { id: widgetTitle; visible: widgetSection.toolMode; text: root.tr('Widgets'); role: 'section' }
-        PentadScrollView {
-            id: widgetScroll
-            width: parent.width
-            height: Math.max(0, widgetSection.height - (widgetTitle.visible ? 44 : 0))
-            contentWidth: availableWidth
-            contentHeight: widgetColumn.implicitHeight
-            Column {
-                id: widgetColumn
-                width: widgetScroll.availableWidth
-                spacing: Metrics.space3
-                // A widget whose view asks to fill (`fillsHeight`, e.g. Chat: a conversation needs the
-                // room) takes what the drawer has left under the others; the first such one only.
-                // Repeater.itemAt does not notify: the revision makes these read the cards again.
-                property int cardsRevision: 0
-                readonly property real naturalHeight: {
-                    cardsRevision;
-                    let total = 0;
-                    for (let i = 0; i < placementRepeater.count; i++) {
-                        const card = placementRepeater.itemAt(i);
-                        if (card) total += card.ownHeight + (i > 0 ? spacing : 0);
-                    }
-                    return total;
-                }
-                readonly property int fillIndex: {
-                    cardsRevision;
-                    for (let i = 0; i < placementRepeater.count; i++) {
-                        const card = placementRepeater.itemAt(i);
-                        if (card && card.fills) return i;
-                    }
-                    return -1;
-                }
-                readonly property real fillExtra: Math.max(0, widgetScroll.availableHeight - naturalHeight)
-                Repeater {
-                    id: placementRepeater
-                    model: root.visiblePlacements
-                    onItemAdded: widgetColumn.cardsRevision++
-                    onItemRemoved: widgetColumn.cardsRevision++
-                    delegate: PentadCard {
-                        id: placementCard
-                        required property var modelData
-                        required property int index
-                        readonly property real ownHeight: widget.implicitHeight + 24 + 2 * framePadding
-                        readonly property bool fills: !!widget.view && widget.view.fillsHeight === true
-                        objectName: 'sidebar-placement-' + modelData.instanceId
-                        extent: root.cardRadius
-                        // Outer margin narrows the card; inner padding adds to the card's own 12 px inset.
-                        x: modelData.frame ? modelData.frame.margin : 0
-                        width: widgetColumn.width - 2 * x
-                        implicitHeight: ownHeight + (index === widgetColumn.fillIndex ? widgetColumn.fillExtra : 0)
-                        readonly property real framePadding: modelData.frame ? modelData.frame.padding : 0
-                        PluginHost {
-                            id: widget
-                            objectName: 'sidebar-widget-' + modelData.instanceId
-                            x: 12 + placementCard.framePadding; y: 12 + placementCard.framePadding
-                            width: placementCard.width - 24 - 2 * placementCard.framePadding
-                            height: placementCard.height - 24 - 2 * placementCard.framePadding
-                            instanceId: modelData.instanceId
-                            moduleId: modelData.moduleId
-                            settings: modelData.settings
-                            context: ({ slot: 'sidebar-left', outputId: root.outputId, compact: false, preview: root.services.preview,
-                                placementZone: modelData.zone, placementSize: modelData.size })
-                            services: root.services
-                            registry: root.services.plugins
-                        }
-                    }
-                }
-            }
-
-        }
-    }
     DropActions {
-        anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: widgetSection.top; margins: Metrics.space4 }
-        anchors.bottomMargin: widgetSection.visible ? 16 : 20
+        anchors { left: parent.left; right: parent.right; top: workspaceHeader.bottom; bottom: parent.bottom; margins: Metrics.space4 }
+        anchors.bottomMargin: 20
         z: 20
         visible: !!root.dragHover.mime && !root.fileReadRequestId && !!root.toolState.selectedTool
         sidebar: root
