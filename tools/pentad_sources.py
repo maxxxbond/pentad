@@ -419,9 +419,56 @@ def heroic():
 EPIC_SCHEME = 'com.epicgames.launcher://apps/'
 
 
+def epic_shortcuts():
+    """Link -> (name, icon) from the shortcuts Epic's Linux launcher writes for its games."""
+    found = {}
+    for folder in (DATA / 'applications', HOME / 'Desktop'):
+        for path in sorted(folder.glob('*.desktop'))[:2000]:
+            try:
+                lines = path.read_text(encoding='utf-8', errors='replace')[:16384].splitlines()
+            except OSError:
+                continue
+            entry = dict(line.split('=', 1) for line in reversed(lines) if '=' in line)
+            link = entry.get('X-Epic-Games-Launcher-Link', '').split('?')[0]
+            if link.startswith(EPIC_SCHEME) and entry.get('Name', '').strip():
+                icon = Path(entry.get('Icon', ''))
+                found[unquote(link)] = (entry['Name'].strip(), icon if icon.is_absolute() and icon.is_file() else None)
+    return found
+
+
+def epic_linux():
+    """Games of Epic's launcher for Linux. It appends one JSON record per change to installations.jsonl,
+    so the last record of an installation counts. The records carry no title: the game's shortcut has
+    it, otherwise the artifact's name, or the folder's where that is only an id."""
+    try:
+        lines = (DATA / 'com.epicgames.eglv2/installations.jsonl').read_text(encoding='utf-8').splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    records = {}
+    for line in lines[-20000:]:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(record, dict) and isinstance(record.get('installationId'), str):
+            records[record['installationId']] = record
+    games, shortcuts = [], epic_shortcuts()
+    for record in records.values():
+        parts = [record.get(name) for name in ('namespace', 'itemId', 'artifactId')]
+        folder = record.get('dir')
+        if record.get('complete') is not True or not all(isinstance(part, str) and part for part in parts) \
+                or not isinstance(folder, str) or not folder.startswith('/') or not Path(folder).is_dir():
+            continue
+        name, icon = shortcuts.get(EPIC_SCHEME + ':'.join(parts), ('', None))
+        title = name or (Path(folder).name if re.fullmatch(r'[0-9a-f]{32}', parts[2]) else parts[2])
+        target = EPIC_SCHEME + ':'.join(quote(part, safe='') for part in parts) + '?action=launch'
+        games.append(dict(key=f'epic-{parts[2]}', title=title, store='Epic Games', played=0, launch=dict(open=target),
+                          image=None, icon=icon, cover=None, hero=None, logo=None, folder=Path(folder), extra=[]))
+    return games
+
+
 def epic_manifest_dirs():
-    """Where Epic's launcher keeps one `.item` manifest per installed game. The Windows launcher uses
-    Data/Manifests; the Linux launcher is looked for in the same shape under its config and data folders."""
+    """Where Epic's Windows launcher keeps one `.item` manifest per installed game (Data/Manifests)."""
     folders = []
     for base in (CONFIG, DATA):
         for root in sorted(base.glob('Epic*'))[:8]:
@@ -530,7 +577,7 @@ def hours(seconds):
 def games():
     found = []
     played = play_time()
-    for listing in (steam, heroic, epic, lutris):
+    for listing in (steam, heroic, epic_linux, epic, lutris):
         try:
             found += listing()
         except Exception:  # one broken launcher must not hide the others' games

@@ -316,6 +316,32 @@ class BuiltinSourcesTest(unittest.TestCase):
             'label': 'Play game', 'open': 'com.epicgames.launcher://apps/fn%3A4fe75bbc%3AFortnite?action=launch&silent=true'})
         self.assertEqual(items[0]['actions'][1], {'label': 'Open folder', 'open': str(self.home)})
 
+    def test_games_reads_the_linux_epic_launcher(self):
+        data = self.home / '.local/share/com.epicgames.eglv2'
+        data.mkdir(parents=True)
+        fortnite, other = self.home / 'Games/Fortnite', self.home / 'Games/Other Game'
+        fortnite.mkdir(parents=True)
+        other.mkdir()
+
+        def record(key, folder, complete=True, artifact='Fortnite'):
+            return json.dumps({'installationId': key, 'complete': complete, 'dir': str(folder), 'namespace': 'fn',
+                               'itemId': '4fe75bbc', 'artifactId': artifact})
+        (data / 'installations.jsonl').write_text('\n'.join([
+            '{"version":1,"entries":0}', record('a', fortnite, complete=False), '{cut', record('a', fortnite),
+            record('b', other, artifact='0' * 32), record('c', self.home / 'gone', artifact='Gone'),
+            record('d', other, artifact='Stopped'), record('d', other, complete=False, artifact='Stopped')]))
+        icon = data / 'icon.png'
+        icon.write_bytes(b'\x89PNG\r\n\x1a\n')
+        (self.home / 'Desktop').mkdir()
+        (self.home / 'Desktop/Fortnite.desktop').write_text(
+            f'[Desktop Entry]\nName=Fortnite Battle\nIcon={icon}\n'
+            'X-Epic-Games-Launcher-Link=com.epicgames.launcher://apps/fn:4fe75bbc:Fortnite?action=launch\n')
+        items = sources.games()
+        self.assertEqual([item['title'] for item in items], ['Fortnite Battle', 'Other Game'])
+        self.assertEqual(items[0]['icon'], str(icon))
+        self.assertEqual(items[0]['actions'][0], {
+            'label': 'Play game', 'open': 'com.epicgames.launcher://apps/fn:4fe75bbc:Fortnite?action=launch'})
+
     def test_games_survive_broken_launcher_files(self):
         (self.home / '.local/share/Steam/steamapps').mkdir(parents=True)
         (self.home / '.local/share/Steam/steamapps/libraryfolders.vdf').write_text('"libraryfolders" { "0" { "path" ')
