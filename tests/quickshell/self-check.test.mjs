@@ -109,30 +109,30 @@ test('each problem is told once, and again only after it was gone', () => {
 });
 
 test('a folder Pentad cannot save to is told with its cause', () => {
-  const folders = { clips: { reason: 'readonly', path: '/home/me/Videos' } };
+  const folders = { clips: { reason: 'readonly', path: '/home/user/Pictures' } };
   const asked = replayOn => Check.findIssues(facts([altTab], hotkeyDefaults, { reply: reply({ folders }), replayOn }));
   const issues = asked(true);
   assert.deepEqual(issues.map(issue => [issue.id, issue.capability, issue.notify]), [['folder:clips', 'game-clips', true]]);
   assert.deepEqual(asked(false).map(issue => issue.notify), [false], 'without instant replay nothing is lost yet');
   const notice = Check.notice(issues, t);
   assert.equal(notice.title, 'Game clips: nowhere to save');
-  assert.equal(notice.body, 'Pentad cannot write to /home/me/Videos.');
+  assert.equal(notice.body, 'Pentad cannot write to /home/user/Pictures.');
   assert.deepEqual(notice.actions.map(action => action.label), ['Check again', 'Show']);
   assert.deepEqual(Check.allPackages(issues), []);
 });
 
 test('a link the person made is named in the list, never in a notification', () => {
-  const place = { reason: 'link', path: '/home/me/Videos', target: '/mnt/disk/Videos' };
+  const place = { reason: 'link', path: '/home/user/Pictures', target: '/media/usb/Pictures' };
   const issues = Check.findIssues(facts([altTab], hotkeyDefaults, { reply: reply({ folders: { clips: place, screenshots: place } }), replayOn: true }));
   assert.deepEqual(issues.map(issue => issue.notify), [false, false]);
-  assert.equal(Check.detail(issues[1], t), '/home/me/Videos leads to /mnt/disk/Videos, which is not there. Is the disk connected?');
+  assert.equal(Check.detail(issues[1], t), '/home/user/Pictures leads to /media/usb/Pictures, which is not there. Is the disk connected?');
 });
 
 test('two features that save to one broken folder read as one line', () => {
-  const place = { reason: 'readonly', path: '/home/me/Pictures' };
+  const place = { reason: 'readonly', path: '/home/user/Pictures' };
   const issues = Check.findIssues(facts([altTab], hotkeyDefaults, { reply: reply({ folders: { screenshots: place, recordings: place, other: { reason: 'x' } } }) }));
   assert.equal(issues.length, 2);
-  assert.equal(Check.notice(issues, t).body, 'Pentad cannot write to /home/me/Pictures.');
+  assert.equal(Check.notice(issues, t).body, 'Pentad cannot write to /home/user/Pictures.');
 });
 
 test('several problems make one notification that opens the list', () => {

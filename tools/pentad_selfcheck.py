@@ -7,7 +7,7 @@ One JSON request line on stdin, one JSON reply line on stdout:
    "folders": {"screenshots": "", "recordings": "", "clips": ""}}
   {"ok": true, "missing": {"Screenshots": [{"name": "grim", "packages": ["grim"]}]},
    "canInstall": true, "keyboard": {"kb_layout": "<hyprctl's JSON>", …},
-   "folders": {"clips": {"reason": "link", "path": "/home/me/Videos", "target": "/mnt/disk/Videos"}}}
+   "folders": {"screenshots": {"reason": "link", "path": "/home/user/Pictures", "target": "/media/usb/Pictures"}}}
 
 The features are the rows of `pentad doctor` (FEATURES in pentad_doctor.py), so both name the same
 programs. `missing` holds only the features that lack something. With `keyboard`, the layout Hyprland

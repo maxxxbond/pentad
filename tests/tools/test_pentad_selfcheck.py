@@ -76,9 +76,9 @@ class SelfCheckTest(unittest.TestCase):
 
     def test_a_link_to_a_disk_that_is_not_there(self):
         home = self.home()
-        (home / 'Videos').symlink_to(home / 'disk/Videos')
+        (home / 'Pictures').symlink_to(home / 'usb/Pictures')
         self.assertEqual(self.folders(home, screenshots='', clips=''), {
-            'clips': {'reason': 'link', 'path': str(home / 'Videos'), 'target': str(home / 'disk/Videos')}})
+            'screenshots': {'reason': 'link', 'path': str(home / 'Pictures'), 'target': str(home / 'usb/Pictures')}})
 
     def test_a_file_in_the_way(self):
         home = self.home()
