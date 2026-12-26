@@ -20,7 +20,7 @@ Only what the person set in Pentad is compared for the layout, and a shortcut th
 ## When it speaks
 
 - The helper runs 20 seconds after start-up, again when the list opens and after a fix. Nothing polls. Shortcuts are read by Hotkeys anyway, so a key that is taken later is noticed at once.
-- Only what a person misses at once is worth a notification (`notify`); the rest waits in the list. The clips folder is told only while instant replay is on and has not already moved to another folder and said so. Several new problems make one notification that opens the list.
+- Only what a person misses at once is worth a notification (`notify`); the rest waits in the list. A folder behind a link the person made is never told, because its disk may be away on purpose; the row in the list says where the link leads. The clips folder is told only while instant replay is on. Pentad never saves to another folder instead. Several new problems make one notification that opens the list.
 - Each problem is told once. `setupSeen` in `interface.json` holds what was told, also across restarts; a problem that went away and came back is told again. What the list has shown is not told again either.
 - It waits for the welcome tour and for a game to end. `setupNotices` in `interface.json` (Settings → Setup check → Tell me about setup problems) turns the notifications off.
 - Nothing is changed or installed without a press. Preview and safe mode check nothing.

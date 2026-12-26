@@ -132,8 +132,7 @@ function bindName(label) {
 }
 
 // `facts`: { status, binds, actions, keysError (Hotkeys.qml; status null when Pentad does not manage
-// the keys here), reply (parseReply), overrides, replayOn (instant replay is on and
-// saves to its usual folder) }.
+// the keys here), reply (parseReply), overrides, replayOn (instant replay is on) }.
 // Each issue: { id, capability, kind: key | programs | folder | switcher | layout | keys, notify, ... }.
 export function findIssues(facts) {
   const issues = [];
@@ -157,7 +156,9 @@ export function findIssues(facts) {
     for (const name of list(item.folders)) {
       const problem = reply ? reply.folders[name] : null;
       if (!problem) continue;
-      issues.push({ id: 'folder:' + name, capability: item.id, kind: 'folder', notify: name !== 'clips' || facts.replayOn === true,
+      // A link is the person's own arrangement, and its disk may be away on purpose: the list only.
+      issues.push({ id: 'folder:' + name, capability: item.id, kind: 'folder',
+        notify: problem.reason !== 'link' && (name !== 'clips' || facts.replayOn === true),
         reason: problem.reason, path: problem.path, target: problem.target });
     }
     if (!status) continue;
