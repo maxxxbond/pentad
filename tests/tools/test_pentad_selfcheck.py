@@ -56,6 +56,31 @@ class SelfCheckTest(unittest.TestCase):
         self.assertEqual(sorted(reply['keyboard']), ['kb_layout', 'kb_options', 'kb_variant'])
         self.assertTrue(reply['canInstall'])
 
+    def dead(self, text, *running):
+        """What dead_shell says about a Hyprland config while these command lines run."""
+        folder = Path(tempfile.mkdtemp(dir=self.bin))
+        (folder / '.config/hypr').mkdir(parents=True)
+        (folder / '.config/hypr/binds.lua').write_text(text)
+        for number, command in enumerate(('init', *running), 1):
+            (folder / f'proc/{number}').mkdir(parents=True)
+            (folder / f'proc/{number}/cmdline').write_bytes(b''.join(word.encode() + b'\0' for word in command.split()))
+            (folder / f'proc/{number}/comm').write_text(command.split()[0] + '\n')
+        return selfcheck.dead_shell({'HOME': str(folder)}, folder)
+
+    def test_bindings_of_a_shell_that_does_not_run(self):
+        text = ('local call = "noctalia msg "\n'
+                'hl.bind("XF86AudioMute", hl.dsp.exec_cmd(call .. "volume-mute"), { locked = true })\n')
+        self.assertEqual(self.dead(text), {'name': 'Noctalia', 'path': '~/.config/hypr/binds.lua'})
+        self.assertEqual(self.dead('hl.bind("Print", hl.dsp.exec_cmd("qs -c noctalia-shell ipc call x y"))\n')['name'], 'Noctalia')
+
+    def test_a_shell_that_runs_or_is_not_bound_is_no_problem(self):
+        bound = 'hl.bind("Print", hl.dsp.exec_cmd("noctalia msg screenshot"))\n'
+        self.assertIsNone(self.dead('hl.exec_cmd("noctalia")\n-- ' + bound))
+        self.assertIsNone(self.dead('hl.bind("Print", hl.dsp.global("pentad:screenshot"))\n'))
+        self.assertIsNone(self.dead(bound, 'noctalia'))
+        self.assertIsNone(self.dead(bound, 'qs -c noctalia-shell'))
+        self.assertIsNone(selfcheck.dead_shell({}, self.bin))
+
     def test_hyprctl_that_fails_leaves_the_layout_out(self):
         self.program('hyprctl', 'exit 1')
         self.assertEqual(self.ask({'operation': 'check', 'features': [], 'keyboard': True})['keyboard'], {})

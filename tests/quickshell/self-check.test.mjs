@@ -45,6 +45,18 @@ test('a Lua bind without a description is not named by its dispatcher', () => {
   assert.equal(Check.detail(issues[0], t), 'Print is taken by another shortcut.');
 });
 
+test('keys that call a shell that does not run are told once, with the file', () => {
+  const dead = reply({ deadShell: { name: 'Othershell', path: '~/.config/hypr/binds.lua' } });
+  const issues = Check.findIssues(facts([altTab], hotkeyDefaults, { reply: dead }));
+  assert.deepEqual(issues.map(issue => [issue.id, issue.capability, issue.notify]), [['shell', '', true]]);
+  assert.equal(Check.title(issues[0], t), 'Some keys still call Othershell');
+  assert.equal(Check.detail(issues[0], t), 'Othershell is not running, so its shortcuts in ~/.config/hypr/binds.lua do nothing.');
+  assert.deepEqual(Check.notice(issues, t).actions.map(action => action.label), ['Check again', 'Show']);
+  assert.ok(Check.validSeen(Check.decide(issues, []).seen));
+  for (const bad of [undefined, null, 'Othershell', { name: '' , path: '/x' }, { name: 'Othershell' }])
+    assert.equal(reply({ deadShell: bad }).deadShell, null);
+});
+
 test('a key the person turned off is their choice', () => {
   assert.deepEqual(Check.findIssues(facts([altTab, print], withKey(hotkeyDefaults, 'screenshot-monitor', ''))), []);
 });

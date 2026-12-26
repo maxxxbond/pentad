@@ -13,6 +13,7 @@ Pentad checks by itself whether its features work on this computer and says so o
 | Alt+Tab is not bound to Pentad | Hyprland's binds | None; the row names `pentad setup` |
 | A program is missing | the doctor's features | Install, through the widget installer (`pacman`, one password) |
 | Pentad cannot save to a folder: a file in the way or no write access | the helper, for screenshots, recordings and game clips | Check again |
+| Key bindings call another desktop shell that does not run (`OTHER_SHELLS` in the helper) | the helper, from the Hyprland config and the running processes | Check again; the row names the file |
 | The keyboard layout is not the one saved in Settings | `hyprctl getoption` against `input.json` | Use the one in Settings, or keep the current one |
 
 Only what the person set in Pentad is compared for the layout, and a shortcut they turned off is their choice. The helper creates nothing to test a folder, and a link that leads nowhere is the person's own arrangement, so it is not a problem here. A helper that does not answer raises no alarm.
