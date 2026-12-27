@@ -128,8 +128,7 @@ state; layouts with unverified modifier masks remain unknown.
 
 PAM rejection is reported generically as “Sign-in failed. Try again.” Pentad
 does not infer a wrong password, layout problem, lockout, or missing factor
-from a generic rejection. Its recovery-console hint is reserved for unavailable
-login or session selection, not ordinary credential errors.
+from a generic rejection. Recovery-console instructions are in the deployment and rollback documentation above, not on the graphical login screen.
 
 ## Authenticated Sync Now
 

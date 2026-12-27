@@ -179,7 +179,7 @@ class Login:
             # no-session/worker-gone cases (new attempt still requires user action).
             self.user, self.session = "", None
             if kind == "error" and not self.cleanup_after_auth_error:
-                self.change("fatal", notice="Login cleanup could not be confirmed. Use a recovery console.")
+                self.change("fatal", notice="Login cleanup could not be confirmed.")
             else:
                 self.change("idle")
             return
@@ -218,4 +218,4 @@ class Login:
     def fail(self):
         self.inflight, self.user, self.session = "", "", None
         self.cancel_requested = False
-        self.change("fatal", notice="Login service unavailable. Switch to a recovery console.")
+        self.change("fatal", notice="Login service unavailable.")

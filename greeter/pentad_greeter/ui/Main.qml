@@ -342,6 +342,7 @@ ApplicationWindow {
                         font.pixelSize:m.caption;color:win.p.muted
                     }
                     L {
+                        objectName:"greeter-notice"
                         width:parent.width
                         visible:win.noticeText!==""||win.controller.state==="fatal"||!win.controller.usable
                         text:win.noticeText||"No supported local user or desktop session"
@@ -349,11 +350,6 @@ ApplicationWindow {
                         font.pixelSize:m.caption
                         color:win.controller.notice!==""?win.p.error:win.p.muted
                         Accessible.role:Accessible.AlertMessage
-                    }
-                    L {
-                        width:parent.width;visible:win.controller.state==="fatal"||!win.controller.usable
-                        text:"Recovery console · Ctrl+Alt+F3";horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
-                        font.pixelSize:m.caption;color:win.p.muted
                     }
                     ActionButton {
                         objectName:"greeter-cancel"

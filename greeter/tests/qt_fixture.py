@@ -171,6 +171,11 @@ def run(proof):
         wait(lambda:ctl.state=="idle","virtual fixture connected")
         click(win,"toggle-screen-keyboard")
         assert win.property("keyboardPreferred") and not received
+        def login_geometry():
+            button=item(win,"greeter-main-action")
+            point=button.mapToScene(button.boundingRect().topLeft())
+            return (round(point.x()),round(point.y()),round(button.width()),round(button.height()))
+        before_geometry=login_geometry()
         click(win,"greeter-main-action")
         wait(lambda:ctl.state=="secret","direct password prompt with optional US/DE keyboard")
         credential=item(win,"greeter-credential")
@@ -188,13 +193,19 @@ def run(proof):
         click(win,"greeter-main-action");wait(lambda:ctl.state=="idle" and "Sign-in failed" in ctl.notice,"auth failure cleanup")
         assert store.read()=={}
         assert ctl.notice=="Sign-in failed. Try again."
+        assert item(win,"greeter-notice").property("text")=="Sign-in failed. Try again."
         assert "sensitive" not in ctl.notice and "keyboard" not in ctl.notice.lower()
+        assert login_geometry()==before_geometry,(before_geometry,login_geometry())
         assert win.grabWindow().save(str(proof/"05-auth-retry.png"))
         win.resize(720,480);QTest.qWait(250)
         assert win.grabWindow().save(str(proof/"06-small-screen.png"))
         click(win,"greeter-main-action");wait(lambda:ctl.state=="secret","direct retry after generic error")
         click(win,"greeter-cancel");wait(lambda:ctl.state=="idle","cancel real protocol")
         assert received==[x[0]["type"] for x in script]
+        transport.fail();wait(lambda:ctl.state=="fatal","service unavailable after disconnect")
+        assert item(win,"greeter-notice").property("text")=="Login service unavailable."
+        win.resize(1280,800);QTest.qWait(120)
+        assert win.grabWindow().save(str(proof/"05b-login-unavailable.png"))
         hold.set();th.join(2);assert not errors,errors
         win.close();engine.deleteLater();QTest.qWait(50)
 

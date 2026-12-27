@@ -80,6 +80,7 @@ class ProtocolTests(unittest.TestCase):
         self.begin();self.login.receive(auth("secret"));self.login.cancel()
         self.login.receive(ERROR)
         self.assertEqual(self.login.state,"fatal")
+        self.assertEqual(self.login.notice,"Login cleanup could not be confirmed.")
     def test_changed_session_blocks_launch(self):
         self.begin();self.valid=False;self.login.receive(SUCCESS)
         self.assertEqual(self.sent[-1]["type"],"cancel_session")
@@ -90,6 +91,7 @@ class ProtocolTests(unittest.TestCase):
     def test_timeout_and_disconnect_are_terminal_and_clear_state(self):
         self.begin();self.login.fail()
         self.assertEqual((self.login.state,self.login.inflight,self.login.user,self.login.session),("fatal","","",None))
+        self.assertEqual(self.login.notice,"Login service unavailable.")
         self.assertFalse(self.login.begin("demo",S))
     def test_pam_control_plaintext(self):
         self.assertEqual(ipc.prompt_text("Test\u202e\x1b\nOK"),"Test\nOK")
