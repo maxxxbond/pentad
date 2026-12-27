@@ -21,7 +21,7 @@ const newestFirst = (a, b) => b.receivedAt - a.receivedAt || a.key.localeCompare
 const interactive = (record) => record.actions.length > 0 || record.reply !== null;
 // Only file images survive a restart; pixmap URLs from the server die with the native object.
 const persistentImage = (image) => /^file:\/\//.test(image) ? image : '';
-const sameContent = (a, b) => a.app === b.app && a.desktopEntry === b.desktopEntry && a.title === b.title
+const sameContent = (a, b) => (a.localKey || '') === (b.localKey || '') && a.app === b.app && a.desktopEntry === b.desktopEntry && a.title === b.title
   && a.body === b.body && a.urgency === b.urgency && a.image === b.image
   && JSON.stringify(a.actions) === JSON.stringify(b.actions) && (a.reply === null) === (b.reply === null);
 
@@ -160,6 +160,8 @@ export function createNotificationController(sessionId, scheduler, effects) {
     stopTimer(key); live.delete(id); presented.delete(key); hovered.delete(key);
     remaining.delete(key); deadlines.delete(key); popupKeys.delete(key);
     if (ephemeral.has(key)) ephemeral.delete(key);
+    else if (state.history.some(record => record.key === key && record.localKey))
+      state = Object.assign({}, state, { history: state.history.filter(record => record.key !== key) });
     else update(key, OFFLINE);
     effects.closed(id, reason);
     return true;
@@ -248,6 +250,8 @@ export function createNotificationController(sessionId, scheduler, effects) {
         actions: normalizeActions(input.actions || []),
         reply: input.reply ? { placeholder: bounded(input.reply.placeholder, 80) } : null,
         repeat: existing ? existing.repeat : 1 };
+      // This is an in-process service-only property, never read from native hints.
+      if (typeof input.localKey === 'string' && input.localKey) record.localKey = input.localKey;
       // The user turned this app off: it never reaches the screen or the center.
       if (input.rule === 'off') {
         if (existing) {
@@ -295,7 +299,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
       live.set(id, record);
       if (!canPopup) {
         // Suppressed popups still reach the center; only interactive ones keep their native object.
-        if (state.status === 'available' && interactive(record)) {
+        if ((state.status === 'available' || record.localKey) && interactive(record)) {
           retirePopup(record.key, 4); capHistory(); publish(); return id;
         }
         if (existing) dropPopup(existing.key, 4); else effects.closed(id, 4);
@@ -489,7 +493,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
       if (state.status === status) return;
       const unavailable = state.status === 'available' && status !== 'available';
       state = Object.assign({}, state, { status: status });
-      if (unavailable) Array.from(live.keys()).forEach((id) => archiveLive(id, 4));
+      if (unavailable) Array.from(live.values()).forEach(record => record.localKey ? retirePopup(record.key, 4) : archiveLive(record.wireId, 4));
       publish();
     },
     restore: function(archive) {
@@ -502,7 +506,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
     },
     archive: function() {
       return { schemaVersion: 1, dnd: savedDnd,
-        records: state.history.filter((record) => !record.transient).slice(0, MAX_HISTORY).map((record) => {
+        records: state.history.filter((record) => !record.transient && !record.localKey).slice(0, MAX_HISTORY).map((record) => {
           const copy = Object.assign({}, record, OFFLINE, { image: persistentImage(record.image) });
           delete copy.repeat;
           delete copy.quiet;

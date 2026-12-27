@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ACTIONS, GROUPS, allActions, toolActions, toolActionId, canonical, hyprKeys, bindCombo, parseHotkeys,
-  effectiveKeys, withKey, describe, ownerOf, conflictFor, plan, commands, MOUSE_BUTTONS,
+  effectiveKeys, withKey, withSafeKey, describe, ownerOf, conflictFor, safeConflictFor, plan, commands, MOUSE_BUTTONS,
 } from '../../quickshell/logic/hotkeys.mjs';
 import { parseDocument } from '../../quickshell/logic/config.mjs';
 
@@ -175,4 +175,34 @@ test('Lua unbinds every spelling, since Hyprland matches the text literally', ()
   for (const spelling of ['SUPER + CTRL + S', 'CTRL + SUPER + S', 'CTRL+SUPER+S', 'SUPER + CTRL + s', 'CTRL+SUPER+s'])
     assert.ok(lines.includes(`hl.unbind("${spelling}")`), spelling);
   assert.equal(lines[lines.length - 1], 'hl.bind("SUPER + CTRL + S", hl.dsp.global("pentad:stash"), { description = "Pentad: Stash" })');
+});
+
+ test('safe conflict repair checks live and configured owners; does not take their keys on reload', () => {
+  const actions=ACTIONS, id='screenshot-edit', chosen='Super+U';
+  const old=bind(65,'S','HL.Dispatcher(exec_cmd)','12','Flameshot');
+  const terminal=bind(64,'K','exec','kitty','Terminal');
+  const doc={schemaVersion:1,keys:{}};
+  const current=effectiveKeys(actions,doc,{});
+  assert.equal(safeConflictFor(id,'Super+K',actions,current,[old,terminal]).kind,'hyprland');
+  assert.equal(safeConflictFor(id,'Super+Space',actions,current,[old]).kind,'pentad');
+  assert.equal(safeConflictFor(id,chosen,actions,current,[old,terminal]),null);
+  const saved=withSafeKey(doc,id,chosen);
+  assert.deepEqual(parseHotkeys(saved),saved);
+  const effective=effectiveKeys(actions,saved,{});
+  const pending=plan(actions,effective,[old,terminal],false);
+  assert.equal(pending.status[id].state,'pending');
+  assert.ok(pending.lines.includes('keyword bindd SUPER,U,Pentad: Region and editor,global,pentad:screenshot-edit'));
+  assert.ok(!pending.lines.some(line=>line.includes('unbind SUPER SHIFT,S')));
+  const acknowledged=bind(64,'U','global','pentad:'+id);
+  assert.equal(plan(actions,effective,[old,terminal,acknowledged],false).status[id].state,'bound');
+  const foreign=bind(64,'U','exec','other');
+  const conflicted=plan(actions,effective,[old,foreign,acknowledged],false);
+  assert.equal(conflicted.status[id].state,'taken');
+  assert.ok(!conflicted.lines.some(line=>line.includes('unbind SUPER,U')));
+  assert.ok(!conflicted.lines.some(line=>line.includes('global,pentad:'+id)));
+  for(const clear of [withSafeKey(saved,id,''),withSafeKey(saved,id,null)]) {
+    assert.deepEqual(parseHotkeys(clear),clear);
+    const value=plan(actions,effectiveKeys(actions,clear,{}),[old,foreign,acknowledged],false);
+    assert.ok(!value.lines.some(line=>line.includes('unbind SUPER,U')));
+  }
 });

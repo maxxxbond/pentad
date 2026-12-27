@@ -42,6 +42,87 @@ QtObject {
     property var queue: []
     property var step: null
     property var problems: []
+    // Latest lighting-specific result survives the end of the night, until the next check.
+    property var lightingProblems: ({})
+    property string lastSummary: ""
+    property bool lightingNotice: false
+    property string lightingNoticeText: ""
+    property string lightingPolicyRequest: ""
+    property bool lightingPolicyError: false
+    property Connections lightingConfigResult: Connections {
+        target: root.services?.config || null
+        ignoreUnknownSignals: true
+        function onCommandFinished(id, result) {
+            if (id !== root.lightingPolicyRequest || !id) return;
+            root.lightingPolicyError = !result || result.ok !== true;
+            root.lightingPolicyRequest = "";
+        }
+    }
+    onLightingProblemsChanged: if (lightingNotice && phase !== "starting") refreshLightingNotice()
+    function unresolvedLighting() {
+        return ["razer", "openrgb"].filter(key => lightingEnabled(key) && lightingProblems[key]
+            && (key !== "razer" || lightingProvider === "razer" || problems.includes(lightingProblems[key])))
+            .map(key => tr(lightingProblems[key]));
+    }
+    function refreshLightingNotice() {
+        const skipped = unresolvedLighting();
+        if (!notifications || typeof notifications.offerLocal !== "function") return false;
+        if (!skipped.length) {
+            if (lightingNotice) notifications.withdrawLocal("overnight-lighting");
+            lightingNotice = false;
+            lightingNoticeText = "";
+            return false;
+        }
+        const body = skipped.join(" · ") + (phase === "active" ? " · " + endLabel(endsAt) : "");
+        if (lightingNotice && lightingNoticeText === body) return true;
+        lightingNotice = notifications.offerLocal("overnight-lighting", {
+            title: tr("Night lighting incomplete"), body, icon: "dialog-information",
+            actions: [{ key: "setup", label: tr("Set up lighting") }], quiet: true
+        }, function(key) { if (key === "setup" && services?.lighting) services.lighting.openSetup(); });
+        if (lightingNotice) lightingNoticeText = body;
+        return lightingNotice;
+    }
+    property bool checkingRazer: false
+    property var lightingInventory: Night.unknownLightingInventory
+    property var nightLighting: ({adapter:"none", required:false, problem:""})
+    property var nightLightingSettings: null
+    property bool checkingLighting: false
+    readonly property string lightingProvider: settings.lighting?.provider || "auto"
+    readonly property string razerEvidence: Night.razerEvidence(lightingInventory)
+    function lightingEnabled(provider) {
+        return provider === "razer" || provider === "openrgb"
+            ? lightingProvider === "auto" || lightingProvider === provider : false;
+    }
+    function selectLightingProvider(provider) {
+        if (!available || lightingPolicyRequest || !["auto","openrgb","razer","none"].includes(provider)) return false;
+        const config = services ? services.config : null;
+        const layout = config?.documents?.layout;
+        if (!layout || typeof config.save !== "function") return false;
+        // Future nights only. current.applied and prior still own the exact existing restore plan.
+        lightingPolicyError = false;
+        lightingPolicyRequest = config.save("layout", Object.assign({}, layout, { barTools: Object.assign({}, layout.barTools,
+            { overnight: Object.assign({}, settings, { lighting: {provider} }) }) }));
+        if (!lightingPolicyRequest) lightingPolicyError = true;
+        return !!lightingPolicyRequest;
+    }
+    onLightingProviderChanged: if (lightingNotice) refreshLightingNotice()
+    function inspectLighting() {
+        if (!available || checkingLighting || phase === "starting" || phase === "stopping") return false;
+        checkingLighting = true;
+        run(Night.lightingProbeCommand(settings), "lighting-check", 5000);
+        return true;
+    }
+    function lightingProblem(provider, label) {
+        lightingProblems = Object.assign({}, lightingProblems, { [provider]: label });
+        if (label) problem(label);
+    }
+    function checkRazer() {
+        if (!available || checkingRazer || phase === "starting" || phase === "stopping"
+            || !(lightingProvider === "razer" || razerEvidence === "present")) return false;
+        checkingRazer = true;
+        run(Night.razerReadCommand(), "razer-check", 5000);
+        return true;
+    }
     property var stopNotice: null
     property bool inhibitStarted: false
     // Set by the inhibitor's `ready` line: logind granted the block and it is still held.
@@ -97,14 +178,23 @@ QtObject {
         const end = Night.overnightEnds.indexOf(choice) >= 0 ? choice : settings.end;
         remember(end);
         const now = Date.now();
+        // Freeze the adapter selection for this night before launching the read-only probe.
+        // Changes from the setup card are for the next night, even if a probe is still running.
+        nightLightingSettings = JSON.parse(JSON.stringify(settings));
         phase = "starting";
         problems = [];
+        lightingProblems = {};
+        lastSummary = "";
+        lightingNoticeText = "";
         lockFailed = false;
         current = { version: 1, startedAt: now, endsAt: Night.endTimestamp(end, now),
             prior: { profile: currentProfile(), muted: currentMuted(), dnd: currentDnd(), razer: [] },
             applied: { profile: "", muted: null, dnd: null, razer: false, openrgb: false, command: false } };
         endsAt = current.endsAt;
-        run(Night.razerReadCommand(), "razer-read", 5000);
+        if (nightLightingSettings.lighting?.provider === "none") {
+            nightLighting = ({adapter:"none", required:false, problem:""});
+            plan([]);
+        } else run(Night.lightingProbeCommand(nightLightingSettings), "lighting-probe", 5000);
         return true;
     }
 
@@ -118,7 +208,7 @@ QtObject {
     }
 
     // `label` is English; it is translated when the problems are shown.
-    function problem(label) { problems = problems.concat([label]); }
+    function problem(label) { if (label && !problems.includes(label)) problems = problems.concat([label]); }
 
     // Called with the openrazer reading; plans the night, saves it and only then blocks sleep.
     function plan(razer) {
@@ -133,8 +223,10 @@ QtObject {
         else if (!prior.muted) applied.muted = true;
         if (prior.dnd === null) problem("Do not disturb unavailable");
         else if (!prior.dnd) applied.dnd = true;
-        applied.razer = prior.razer.length > 0;
-        applied.openrgb = !!Night.openrgbCommand(settings.openrgb.start);
+        applied.openrgb = nightLighting.adapter === "openrgb" && !nightLighting.problem
+            && !!Night.openrgbCommand(nightLightingSettings?.openrgb?.start);
+        // Existing recovery documents may contain both legacy steps, but no new plan may.
+        applied.razer = nightLighting.adapter === "razer" && prior.razer.length > 0;
         applied.command = !!Night.userCommand(settings.commands.start);
         // The planned changes are saved first; a restore only undoes what still holds its value.
         // The file is read back, because a failed atomic commit is not reported as an error.
@@ -198,7 +290,7 @@ QtObject {
         if (applied.razer) steps.push({ step: "razer", value: current.prior.razer.map(function(entry) {
             return { serial: entry.serial, brightness: 0 };
         }) });
-        if (applied.openrgb) steps.push({ step: "openrgb", value: settings.openrgb.start });
+        if (applied.openrgb) steps.push({ step: "openrgb", value: nightLightingSettings.openrgb.start });
         if (applied.command) steps.push({ step: "command", value: settings.commands.start });
         queue = steps;
         next();
@@ -271,6 +363,7 @@ QtObject {
         current = null;
         endsAt = 0;
         phase = "idle";
+        if (lightingNotice || unresolvedLighting().length) refreshLightingNotice();
         const failed = problems.map(function(item) { return tr(item); });
         const notice = stopNotice;
         stopNotice = null;
@@ -296,8 +389,17 @@ QtObject {
 
     function summary() {
         const skipped = problems.map(function(item) { return tr(item); });
-        notify(tr("Overnight mode on {end}", { end: endLabel(endsAt) }),
-            skipped.length ? tr("Skipped: {items}", { items: skipped.join("; ") }) : "");
+        const title = tr("Overnight mode on {end}", { end: endLabel(endsAt) });
+        const body = skipped.length ? tr("Skipped: {items}", { items: skipped.join("; ") }) : "";
+        const stamp = JSON.stringify([current?.startedAt, endsAt, problems.slice().sort()]);
+        if (lastSummary === stamp) return;
+        lastSummary = stamp;
+        if (refreshLightingNotice()) {
+            // Do not hide unrelated failures, especially a failed lock.
+            const lightingLabels = Object.values(lightingProblems);
+            const other = problems.filter(label => !lightingLabels.includes(label)).map(label => tr(label));
+            if (other.length) notify(title, tr("Skipped: {items}", { items: other.join("; ") }));
+        } else notify(title, body);
     }
 
     // Runs the queued steps one at a time; the start and the stop share it.
@@ -368,7 +470,8 @@ QtObject {
                     : starting ? "OpenRGB profile not applied" : "OpenRGB profile",
                 command: starting ? "start command failed" : "end command"
             }[name];
-            problem(labels);
+            if (name === "razer" || name === "openrgb") lightingProblem(name, labels);
+            else problem(labels);
             if (name === "lock") lockFailed = true;
             else if (starting) {
                 const applied = current.applied;
@@ -460,11 +563,29 @@ QtObject {
     }
 
     function workerDone(started, purpose, code, output) {
-        if (purpose === "razer-read") {
+        if (purpose === "lighting-probe" || purpose === "lighting-check") {
+            lightingInventory = code === 0 ? Night.parseLightingInventory(output) : Night.unknownLightingInventory;
+            if (purpose === "lighting-check") {
+                checkingLighting = false;
+                return;
+            }
+            if (phase !== "starting" || !current) return;
+            nightLighting = Night.chooseLightingAdapter(nightLightingSettings || settings, lightingInventory);
+            if (nightLighting.problem) lightingProblem("openrgb", nightLighting.problem);
+            if (nightLighting.adapter === "razer") run(Night.razerReadCommand(), "razer-read", 5000);
+            else plan([]);
+        } else if (purpose === "razer-read") {
             if (phase !== "starting" || !current) return;
             const razer = code === 0 ? Night.parseRazer(output) : null;
-            if (!razer) problem("OpenRazer unavailable");
+            if (!razer && nightLighting.required) lightingProblem("razer", code === 8 ? "OpenRazer not installed" : "OpenRazer unavailable");
+            else if (!razer) lightingProblems = Object.assign({}, lightingProblems,
+                {razer:code === 8 ? "OpenRazer not installed" : "OpenRazer unavailable"});
             plan(razer);
+        } else if (purpose === "razer-check") {
+            checkingRazer = false;
+            const razer = code === 0 ? Night.parseRazer(output) : null;
+            lightingProblems = Object.assign({}, lightingProblems, { razer: razer
+                ? (razer.length ? "" : "No adjustable Razer lighting") : code === 8 ? "OpenRazer not installed" : "OpenRazer unavailable" });
         } else if (purpose === "step") stepDone(code === 0, started ? "exit" : "missing");
         else if (purpose === "ddc-detect") ddcDetected(code, output);
     }

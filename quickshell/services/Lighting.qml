@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
+import "../logic/workspaces.mjs" as Workspaces
 import qs.theme
 
 // No startup probe, polling, settings migration, network listener or package installation.
@@ -8,6 +10,58 @@ QtObject {
     id: root
     required property var services
     property bool optedIn: false
+    property string setupOutput: ""
+    property string installingProvider: ""
+    property var installedProviders: ({})
+    property string installError: ""
+    property Timer setupExpiry: Timer { interval: 3000; onTriggered: root.setupOutput = "" }
+    function openSetup() {
+        if (!writableSession || !services.popups) return false;
+        // An action in an already-open right drawer should reveal its own details, not
+        // open a second drawer merely because a different monitor has keyboard focus.
+        const existing = (services.popups.surfaces || []).filter(item => item.name === "right");
+        const current = existing.length === 1 ? Quickshell.screens.find(screen => screen.name === existing[0].output) : null;
+        const output = current || Workspaces.focusedScreen(services.hyprland?.state, Quickshell.screens) || Quickshell.screens[0];
+        if (!output || !output.name) return false;
+        setupOutput = output.name;
+        setupExpiry.restart();
+        if (services.popups.open("right", output.name)) return true;
+        setupOutput = "";
+        setupExpiry.stop();
+        return false;
+    }
+    function takeSetup(output) {
+        if (!output || setupOutput !== output) return false;
+        setupOutput = "";
+        setupExpiry.stop();
+        return true;
+    }
+    function installOvernightProvider(provider, confirmed) {
+        // Only the two fixed optional packages, after the user's explicit compatible-hardware
+        // confirmation. Never infer support from the notification or silently install/start anything.
+        const packages = { openrgb: "openrgb", razer: "python-openrazer" };
+        const missing = { openrgb: "OpenRGB not installed", razer: "OpenRazer not installed" };
+        if (!writableSession || !!installingProvider || confirmed !== true
+            || !Object.prototype.hasOwnProperty.call(packages, provider) || installedProviders[provider]
+            || !(services.overnight?.lightingProblems?.[provider] === missing[provider]
+                || (provider === "openrgb" && services.overnight?.lightingInventory?.openrgb === false))
+            || !services.plugins || typeof services.plugins.installPackages !== "function") return false;
+        installingProvider = provider;
+        installError = "";
+        services.plugins.installPackages([packages[provider]], function(reply) {
+            if (reply && reply.ok === true) {
+                installedProviders = Object.assign({}, installedProviders, { [provider]: true });
+            } else installError = (reply && reply.reason) || "failed";
+            installingProvider = "";
+        });
+        return true;
+    }
+    function openOpenRgb() {
+        if (!writableSession || installingProvider === "openrgb"
+            || !(installedProviders.openrgb || services.overnight?.lightingInventory?.openrgb === true)) return false;
+        Quickshell.execDetached(["openrgb"]);
+        return true;
+    }
     property bool connected: false
     property bool busy: false
     property int generation: 0

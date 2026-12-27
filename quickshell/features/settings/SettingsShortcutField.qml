@@ -23,6 +23,10 @@ FocusScope {
     property string modifierText: "Add a modifier, like Super or Alt."
     property string invalidText: "That key cannot be bound."
     property string errorText: ""
+    // Optional validation before a global key is saved. Returning a message
+    // keeps the recorder open so another key can be tried without a write.
+    property var validateShortcut: null
+    property bool showErrorHint: true
     property bool recording: false
     property bool requireModifier: true
     property bool compact: false
@@ -41,6 +45,7 @@ FocusScope {
     Accessible.role: Accessible.Button
 
     // Focus returns from the recorder by keyboard, so the ring is shown (TabFocusReason).
+    function focusCaps() { (compact ? caps : recordButton).forceActiveFocus(Qt.TabFocusReason); }
     function start() { errorText = ""; held = []; recording = true; capture.forceActiveFocus(); }
     function stop() { recording = false; held = []; errorText = ""; (compact ? caps : recordButton).forceActiveFocus(Qt.TabFocusReason); }
     function clear() { errorText = ""; recording = false; if (value !== "") committed(""); }
@@ -52,6 +57,8 @@ FocusScope {
         const reason = Shortcut.shortcutError(text);
         if (reason === "modifier-required" && requireModifier) { errorText = modifierText; return true; }
         if (reason !== "" && reason !== "modifier-required") { errorText = invalidText; return true; }
+        const validation = typeof validateShortcut === 'function' ? validateShortcut(text) : '';
+        if (validation) { errorText = validation; return true; }
         recording = false;
         held = [];
         errorText = "";
@@ -192,7 +199,7 @@ FocusScope {
         anchors.top: row.bottom
         anchors.topMargin: Metrics.space2
         width: parent.width
-        visible: root.errorText !== ""
+        visible: root.showErrorHint && root.errorText !== ""
         text: root.errorText
         textFormat: Text.PlainText
         role: "caption"

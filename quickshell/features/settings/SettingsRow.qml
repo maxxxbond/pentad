@@ -23,6 +23,7 @@ Item {
     property color iconColor: Theme.tokens.textMuted
     property bool pending: false
     property bool error: false
+    property bool showErrorOutline: true
     property string errorText: ""
     property bool requestedEnabled: true
     // True when the value differs from its default; exposes the reset action in the gutter.
@@ -87,7 +88,7 @@ Item {
         visible: !root.embedded && !root.bare
         anchors.fill: parent
         fill: Theme.tokens.surfaceRaised
-        edge: root.error ? root.errorEdge : "transparent"
+        edge: root.error && root.showErrorOutline ? root.errorEdge : "transparent"
         extent: Metrics.radiusCard
         opacity: root.requestedEnabled ? 1 : Metrics.stateDisabled
     }
@@ -111,7 +112,7 @@ Item {
         anchors.fill: parent
         anchors.margins: Metrics.space1
         fill: Qt.alpha(Theme.tokens.error, 0.06)
-        edge: root.errorEdge
+        edge: root.showErrorOutline ? root.errorEdge : "transparent"
         extent: Math.max(Metrics.radiusTag, Metrics.radiusCard - Metrics.space1)
     }
     PentadButton {

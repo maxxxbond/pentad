@@ -32,10 +32,105 @@ export function inhibitCommand(seconds) {
     '--why=Overnight mode', 'sh', '-c', `echo ${inhibitReady}; exec sleep "$1"`, 'overnight', length];
 }
 
-// Exit 7 with nothing printed when openrazer is not installed or its daemon is unreachable.
+// A small read-only inventory. USB/HID vendor IDs are evidence of presence, never
+// a compatibility claim. No bus scan, module load, server start or device write.
+const lightingProbe = `import json, os, re, shutil, sys
+from pathlib import Path
+vendors = set()
+complete = True
+try:
+    usb = Path("/sys/bus/usb/devices")
+    hid = Path("/sys/bus/hid/devices")
+    complete = usb.is_dir() and hid.is_dir()
+    for path in list(usb.glob("*/idVendor"))[:512]:
+        try:
+            code = path.read_text().strip().lower()
+            if re.fullmatch(r"[0-9a-f]{4}", code):
+                vendors.add(code)
+        except OSError:
+            complete = False
+    for path in list(hid.iterdir())[:512]:
+        match = re.match(r"[0-9a-fA-F]{4}:([0-9a-fA-F]{4}):", path.name)
+        if match:
+            vendors.add(match.group(1).lower())
+except OSError:
+    complete = False
+profiles = "unknown"
+try:
+    cfg = Path(os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config"))
+    names = sys.argv[1:3]
+    if cfg.is_absolute() and len(names) == 2 and all(re.fullmatch(r"[A-Za-z0-9_ .-]{1,64}", n) for n in names):
+        count = sum((cfg / "OpenRGB" / (name if name.lower().endswith(".orp") else name + ".orp")).is_file() for name in names)
+        profiles = ("none", "partial", "pair")[count]
+except OSError:
+    pass
+print(json.dumps({"openrgb": shutil.which("openrgb") is not None, "vendors": sorted(vendors)[:64],
+                  "complete": complete, "profiles": profiles}))`;
+
+export const unknownLightingInventory = Object.freeze({openrgb: null, vendors: [], complete: false, profiles: 'unknown'});
+export const lightingProbeCommand = config => ['python3', '-I', '-c', lightingProbe,
+    config?.openrgb?.start || '', config?.openrgb?.end || ''];
+export function parseLightingInventory(text) {
+  let value;
+  try { value = JSON.parse(text); } catch (_) { return unknownLightingInventory; }
+  if (!isObject(value) || typeof value.openrgb !== 'boolean' || typeof value.complete !== 'boolean'
+      || !Array.isArray(value.vendors) || value.vendors.length > 64
+      || !value.vendors.every(id => typeof id === 'string' && /^[0-9a-f]{4}$/.test(id))
+      || !['none', 'partial', 'pair', 'unknown'].includes(value.profiles)) return unknownLightingInventory;
+  return {openrgb: value.openrgb, vendors: [...new Set(value.vendors)], complete: value.complete, profiles: value.profiles};
+}
+export function razerEvidence(inventory) {
+  return inventory?.vendors?.includes('1532') ? 'present' : inventory?.complete === true ? 'not-detected' : 'unknown';
+}
+// These are documentation suggestions, not control adapters. Vendor IDs are only
+// evidence that something from a manufacturer exists. No tool is installed or executed.
+export const lightingVendors = Object.freeze([
+  {id:'logitech', label:'Logitech', ids:['046d'], tools:[{name:'g810-led', detail:'Supported Logitech G keyboards', url:'https://github.com/MatMoul/g810-led'}]},
+  {id:'corsair', label:'Corsair', ids:['1b1c'], tools:[
+    {name:'ckb-next', detail:'Supported Corsair keyboards and mice', url:'https://github.com/ckb-next/ckb-next'},
+    {name:'liquidctl', detail:'Supported RGB controllers (lighting only)', url:'https://github.com/liquidctl/liquidctl'}]},
+  {id:'steelseries', label:'SteelSeries', ids:['1038'], tools:[{name:'rivalcfg', detail:'Supported SteelSeries mice', url:'https://github.com/flozz/rivalcfg'}]},
+  {id:'nzxt', label:'NZXT', ids:['1e71'], tools:[{name:'liquidctl', detail:'Supported RGB controllers (lighting only)', url:'https://github.com/liquidctl/liquidctl'}]},
+  {id:'board', label:'ASUS / MSI / Gigabyte', ids:['0b05','1462','1458'], tools:[{name:'OpenRGB', detail:'Supported motherboards and controllers', url:'https://openrgb.org/devices.html'}]},
+  {id:'razer', label:'Razer', ids:['1532'], tools:[]}
+].map(v => Object.freeze(Object.assign({}, v, {ids:Object.freeze(v.ids),
+    tools:Object.freeze(v.tools.map(t=>Object.freeze(t)))}))));
+export function lightingVendorSuggestions(inventory, selected = 'detected') {
+  const ids = Array.isArray(inventory?.vendors) ? inventory.vendors : [];
+  return lightingVendors.filter(v => selected === 'detected' ? v.ids.some(id=>ids.includes(id)) : selected === v.id)
+    .map(v => Object.assign({}, v, {detected:v.ids.some(id=>ids.includes(id))}));
+}
+// One adapter owns lighting for a new night. A saved OpenRGB profile pair or an
+// explicit selection counts as configured; default names alone do not. Razer is
+// an optional read-only capability probe only when that vendor is actually seen.
+export function chooseLightingAdapter(config, inventory) {
+  const preferred = config?.lighting?.provider || 'auto';
+  const custom = !!config?.openrgb && (config.openrgb.start !== 'Night' || config.openrgb.end !== 'Day');
+  const genericConfigured = preferred === 'openrgb' || (preferred === 'auto' &&
+      (custom || inventory.profiles === 'pair' || inventory.profiles === 'partial'));
+  if (preferred === 'none') return {adapter:'none', required:false, problem:''};
+  if (genericConfigured) {
+    const problem = inventory.openrgb === false ? 'OpenRGB not installed'
+        : inventory.openrgb !== true ? 'RGB availability could not be checked'
+        : (inventory.profiles === 'partial' || (preferred === 'openrgb' && !custom && inventory.profiles === 'none')) ? 'OpenRGB profiles incomplete' : '';
+    return {adapter:'openrgb', required:true, problem};
+  }
+  if (preferred === 'razer' || (preferred === 'auto' && razerEvidence(inventory) === 'present'))
+    return {adapter:'razer', required:preferred === 'razer', problem:''};
+  return {adapter:'none', required:false, problem:''};
+}
+
+// Read only: exit 8 is a proven missing Python client; 7 is unavailable/daemon failure.
 const razerRead = `import json, sys
 try:
     from openrazer.client import DeviceManager
+except ModuleNotFoundError as e:
+    if e.name in ("openrazer", "openrazer.client"):
+        sys.exit(8)
+    sys.exit(7)
+except Exception:
+    sys.exit(7)
+try:
     devices = DeviceManager().devices
 except Exception:
     sys.exit(7)

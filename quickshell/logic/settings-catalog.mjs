@@ -1041,7 +1041,7 @@ export const pages = [
     sections: [
       { id: 'hotkeys-shell', label: 'Shell',
         help: 'Pentad sets these keys in Hyprland while it runs; your Hyprland config is not changed. '
-          + 'A default only takes a key nothing else uses. A key you choose takes it over.', items: [
+          + 'A default or a conflict repair uses only a free key.', items: [
         { key: 'hotkeysShell', kind: 'text', control: 'panel', panel: 'hotkeys-shell', label: 'Shell' },
       ] },
       { id: 'hotkeys-capture', label: 'Capture', items: [

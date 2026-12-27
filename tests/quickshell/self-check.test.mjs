@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import * as Check from '../../quickshell/logic/self-check.mjs';
-import { ACTIONS, defaults as hotkeyDefaults, effectiveKeys, plan, withKey } from '../../quickshell/logic/hotkeys.mjs';
+import { ACTIONS, defaults as hotkeyDefaults, effectiveKeys, plan, withKey, withSafeKey } from '../../quickshell/logic/hotkeys.mjs';
 import { defaults, parseDocument } from '../../quickshell/logic/config.mjs';
 
 const t = (source, args) => source.replace(/\{(\w+)\}/g, (_, name) => (args || {})[name]);
@@ -29,15 +29,17 @@ test('a computer where everything works has nothing to say', () => {
   assert.deepEqual(Check.decide([], []), { notify: [], seen: [] });
 });
 
-test('Print Screen held by another shortcut is found, told, and fixed by choosing the key', () => {
+test('Print Screen held by another shortcut opens a repair without taking the key', () => {
   const issues = Check.findIssues(facts([altTab, print]));
   assert.deepEqual(issues.map(issue => [issue.id, issue.capability, issue.notify]), [['key:screenshot-monitor', 'screenshots', true]]);
   const notice = Check.notice(issues, t);
-  assert.equal(notice.title, 'Print does not reach Pentad');
+  assert.equal(notice.title, 'Screenshot shortcut in use');
   assert.equal(notice.body, 'Print is taken by “exec othershell ipc call screenshot”.');
-  assert.deepEqual(notice.actions.map(action => action.id), ['fix', 'show']);
-  const fixed = withKey(hotkeyDefaults, issues[0].action, issues[0].combo);
-  assert.deepEqual(Check.findIssues(facts([altTab, print], fixed)), []);
+  assert.deepEqual(notice.actions, [{id:'fix',label:'Resolve shortcut'}]);
+  const blocked = withSafeKey(hotkeyDefaults, issues[0].action, issues[0].combo);
+  assert.equal(Check.findIssues(facts([altTab, print], blocked))[0].id, issues[0].id);
+  const repaired = withSafeKey(hotkeyDefaults, issues[0].action, 'Super+U');
+  assert.deepEqual(Check.findIssues(facts([altTab, print], repaired)), []);
 });
 
 test('a Lua bind without a description is not named by its dispatcher', () => {
@@ -161,4 +163,11 @@ test('the interface document keeps what was told', () => {
   assert.equal(parseDocument('interface', JSON.stringify({ setupSeen: ['Bad id'] })).ok, false);
   assert.equal(parseDocument('interface', JSON.stringify({ setupNotices: 'no' })).ok, false);
   assert.equal(parseDocument('interface', '{}').value.setupNotices, true, 'an older document gets the default');
+});
+
+ test('real one-word shortcut descriptions are shown, opaque Lua names stay generic', () => {
+  const key={modmask:65,key:'S',dispatcher:'HL.Dispatcher(exec_cmd)',arg:'42',description:'Flameshot'};
+  const issue=Check.findIssues(facts([altTab,key]))[0];
+  assert.equal(issue.action,'screenshot-edit');assert.equal(issue.holder,'Flameshot');
+  assert.equal(Check.notice([issue],t).body,'Super+Shift+S is taken by “Flameshot”.');
 });

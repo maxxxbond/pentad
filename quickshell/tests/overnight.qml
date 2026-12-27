@@ -73,12 +73,26 @@ ShellRoot {
     QtObject {
         id: fakeNotifications
         property bool restoreComplete: true
+        property bool useLocal: false
+        property var local: ({})
+        property int offers: 0
+        property int setupRoutes: 0
+        function offerLocal(id, spec, callback) {
+            if (!useLocal) return false;
+            offers++;
+            local = Object.assign({}, local, { [id]: { spec, callback } });
+            return true;
+        }
+        function withdrawLocal(id) {
+            const next = Object.assign({}, local); delete next[id]; local = next; return true;
+        }
         property var state: ({ status: "available", dnd: false })
         function setDnd(enabled) { state = Object.assign({}, state, { dnd: enabled }); }
     }
     QtObject {
         id: fakeConfig
         property var saved: []
+        signal commandFinished(string id, var result)
         property var documents: ({ interface: { language: "en" }, layout: { barTools: { overnight: {
             end: "08:00", openrgb: { start: "Night", end: "Day" }, commands: { start: "fans quiet", end: "fans auto" } } } } })
         function save(name, value) {
@@ -86,7 +100,9 @@ ShellRoot {
             const next = Object.assign({}, documents);
             next[name] = value;
             documents = next;
-            return "config-" + saved.length;
+            const id = "config-" + saved.length;
+            Qt.callLater(function() { fakeConfig.commandFinished(id, {ok:true}); });
+            return id;
         }
     }
     QtObject {
@@ -100,6 +116,7 @@ ShellRoot {
         property var audio: fakeAudio
         property var notifications: fakeNotifications
         property var config: fakeConfig
+        property var lighting: QtObject { function openSetup() { fakeNotifications.setupRoutes++; return true; } }
         function text(source, args) { return I18nLogic.english.text(source, args); }
         function plural(count, one, other, args) { return I18nLogic.english.plural(count, one, other, args); }
     }
@@ -203,8 +220,8 @@ ShellRoot {
                 && fakePower.actual === "power-saver", JSON.stringify(fakePower.requests));
             check("output-muted-and-dnd-on", fakeAudio.muted && fakeNotifications.state.dnd === true);
             const sets = find(list, "python3").filter(function(call) { return call[1] === "set"; });
-            check("razer-brightness-to-zero", sets.length === 1 && JSON.stringify(JSON.parse(sets[0][2])) === '[{"serial":"PM1","brightness":0}]',
-                JSON.stringify(sets));
+            check("generic-provider-owns-the-night", sets.length === 0 && find(list, "python3").length === 1 && find(list,"python3")[0][1] === "probe",
+                JSON.stringify(list));
             check("openrgb-night-profile", JSON.stringify(find(list, "openrgb")) === '[["openrgb","--profile","Night"]]');
             const programs = list.map(function(call) { return call[0]; });
             check("screen-locked-right-after-the-block", programs.indexOf("loginctl") === programs.indexOf("systemd-inhibit") + 1
@@ -212,8 +229,8 @@ ShellRoot {
             check("user-start-command-with-timeout", JSON.stringify(find(list, "timeout")) === '[["timeout","10","sh","-c","fans quiet"]]');
             const saved = state("night");
             check("state-file-records-prior-and-applied", !!saved && saved.version === 1 && saved.endsAt === instance.endsAt
-                && JSON.stringify(saved.prior) === '{"profile":"balanced","muted":false,"dnd":false,"razer":[{"serial":"PM1","brightness":42}]}'
-                && JSON.stringify(saved.applied) === '{"profile":"power-saver","muted":true,"dnd":true,"razer":true,"openrgb":true,"command":true}',
+                && JSON.stringify(saved.prior) === '{"profile":"balanced","muted":false,"dnd":false,"razer":[]}'
+                && JSON.stringify(saved.applied) === '{"profile":"power-saver","muted":true,"dnd":true,"razer":false,"openrgb":true,"command":true}',
                 JSON.stringify(saved));
             const remembered = fakeConfig.saved.length === 1 ? fakeConfig.saved[0].value.barTools.overnight : null;
             check("menu-choice-is-remembered", !!remembered && remembered.end === "07:00" && remembered.openrgb.start === "Night");
@@ -263,10 +280,9 @@ ShellRoot {
                 JSON.stringify(ddcOn));
             const list = callsSince().filter(function(call) { return call[0] !== "ddcutil"; });
             const order = list.map(function(call) { return call[0] + (call[0] === "python3" ? ":" + call[1] : ""); });
-            check("restore-runs-in-reverse-order", JSON.stringify(order) === '["timeout","openrgb","python3:set"]', JSON.stringify(list));
-            check("restore-runs-end-command-day-profile-and-razer-levels", JSON.stringify(list[0]) === '["timeout","10","sh","-c","fans auto"]'
-                && JSON.stringify(list[1]) === '["openrgb","--profile","Day"]'
-                && JSON.stringify(JSON.parse(list[2][2])) === '[{"serial":"PM1","brightness":42}]', JSON.stringify(list));
+            check("restore-runs-in-reverse-order", JSON.stringify(order) === '["timeout","openrgb"]', JSON.stringify(list));
+            check("restore-runs-end-command-and-own-day-profile", JSON.stringify(list[0]) === '["timeout","10","sh","-c","fans auto"]'
+                && JSON.stringify(list[1]) === '["openrgb","--profile","Day"]', JSON.stringify(list));
             check("user-changed-profile-is-kept", fakePower.actual === "performance" && fakePower.requests.length === 2,
                 JSON.stringify(fakePower.requests));
             check("mute-and-dnd-restored", !fakeAudio.muted && fakeNotifications.state.dnd === false);
@@ -323,7 +339,7 @@ ShellRoot {
             if (!wait(settled() && find(callsSince(), "notify-send").length > 0, "refused")) return;
             const list = callsSince();
             const programs = list.map(function(call) { return call[0] + (call[0] === "python3" ? ":" + call[1] : ""); });
-            check("refused-inhibitor-applies-nothing", JSON.stringify(programs) === '["python3:read","setpriv","systemd-inhibit","notify-send"]'
+            check("refused-inhibitor-applies-nothing", JSON.stringify(programs) === '["python3:probe","setpriv","systemd-inhibit","notify-send"]'
                 && fakePower.actual === "balanced" && fakePower.requests.length === requestMark && !fakeAudio.muted
                 && fakeNotifications.state.dnd === false, JSON.stringify(list));
             check("refused-inhibitor-is-reported", find(list, "notify-send")[0][4] === "Overnight mode not turned on");
@@ -385,6 +401,23 @@ ShellRoot {
             advance();
         } else if (step === 19) {
             check("preview-writes-nothing", read(dir("preview") + "/overnight.json") === "" && callsSince().length === 0);
+            create("preview", {});
+            fakeNotifications.useLocal = true;
+            instance.phase = "active";
+            instance.endsAt = Date.now() + 60000;
+            instance.current = { startedAt: Date.now() };
+            instance.lightingProblems = {openrgb:"OpenRGB not installed"};
+            instance.problems = ["OpenRGB not installed"];
+            instance.summary(); instance.summary();
+            const notice = fakeNotifications.local["overnight-lighting"];
+            check("lighting-summary-deduplicated", fakeNotifications.offers === 1 && Object.keys(fakeNotifications.local).length === 1
+                && notice.spec.title === "Night lighting incomplete" && notice.spec.actions[0].label === "Set up lighting");
+            notice.callback("another-action"); notice.callback("setup");
+            check("lighting-summary-action-routes-only-setup", fakeNotifications.setupRoutes === 1);
+            const before = JSON.stringify(instance.current);
+            check("lighting-opt-out-is-next-night-only", instance.selectLightingProvider("none")
+                && instance.lightingProvider === "none" && JSON.stringify(instance.current) === before
+                && Object.keys(fakeNotifications.local).length === 0);
             finish();
         }
     }

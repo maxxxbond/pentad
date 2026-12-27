@@ -563,3 +563,25 @@ test('a mode pauses the saved DND switch without persisting its overlay', () => 
   controller.setSavedDndPaused(false);
   assert.equal(controller.archive().dnd, false);
 });
+
+ test('local action cards stay live without a native sender and never become stale archive buttons', () => {
+  const {controller,notify,advance,actions}=harness();
+  const local=notify({app:'Pentad',localKey:'selfcheck:key:screenshot-edit',actions:['fix','Choose shortcut'],expireTimeout:50});
+  const key=controller.read().history.find(record=>record.wireId===local).key;
+  const external=notify({app:'Pentad',actions:['fix','Choose shortcut'],hints:{localKey:'selfcheck:key:screenshot-edit'}});
+  assert.notEqual(external,local);assert.equal(controller.read().history.length,2);
+  controller.read().history.forEach(record=>controller.setPresented(record.key,true));
+  advance(50);
+  assert.equal(controller.read().history.find(record=>record.key===key).wireId,local);
+  assert.deepEqual(controller.archive().records.map(record=>record.wireId),[null]);
+  controller.setStatus('another-server');
+  assert.equal(controller.read().history.find(record=>record.key===key).wireId,local);
+  assert.equal(controller.invoke(key,'unregistered'),false);
+  assert.equal(controller.invoke(key,'fix'),true);assert.deepEqual(actions,[[local,'fix']]);
+  assert.ok(!controller.read().history.some(record=>record.key===key));
+  assert.equal(controller.invoke(key,'fix'),false);
+  const refreshed=notify({app:'Pentad',localKey:'selfcheck:key:screenshot-edit',actions:['fix','Choose shortcut'],rule:'quiet'});
+  const newKey=controller.read().history.find(record=>record.wireId===refreshed).key;
+  assert.equal(controller.read().popups.length,0);controller.dismiss(newKey);
+  assert.equal(controller.invoke(newKey,'fix'),false);
+});

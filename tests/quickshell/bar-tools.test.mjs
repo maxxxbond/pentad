@@ -181,11 +181,13 @@ test('engines with an upload form name an https endpoint and a field the script 
 });
 
 test('overnight settings default, parse and reject bad values', () => {
-  assert.deepEqual(barToolsDefaults.overnight, { end: '08:00', openrgb: { start: 'Night', end: 'Day' }, commands: { start: '', end: '' } });
+  assert.deepEqual(barToolsDefaults.overnight, { end: '08:00', lighting: { provider: "auto" }, openrgb: { start: 'Night', end: 'Day' }, commands: { start: '', end: '' } });
   assert.equal(barToolsDefaults.show.overnight, false);
   const parsed = parseBarTools({ overnight: { end: 'none', openrgb: { start: 'Dark Room' }, commands: { end: 'fanctl auto' } } });
-  assert.deepEqual(parsed.overnight, { end: 'none', openrgb: { start: 'Dark Room', end: 'Day' }, commands: { start: '', end: 'fanctl auto' } });
+  assert.deepEqual(parsed.overnight, { end: 'none', lighting: { provider: "auto" }, openrgb: { start: 'Dark Room', end: 'Day' }, commands: { start: '', end: 'fanctl auto' } });
+  assert.deepEqual(parseBarTools({ overnight: { lighting: { provider: "none" } } }).overnight.lighting, { provider: "none" });
   for (const bad of [
+    { overnight: { lighting: null } }, { overnight: { lighting: { provider: "other" } } },
     { overnight: [] }, { overnight: { end: '06:00' } }, { overnight: { openrgb: { start: 'a;b' } } }, { overnight: { openrgb: { end: '' } } },
     { overnight: { openrgb: 'Night' } }, { overnight: { commands: { start: 'x'.repeat(1001) } } }, { overnight: { commands: { end: 1 } } },
   ]) assert.throws(() => parseBarTools(bad), undefined, JSON.stringify(bad));

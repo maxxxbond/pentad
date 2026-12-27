@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addedMonitor, ddcDetectCommand, ddcPowerCommand, dpmsOffCommand, endTimestamp, inhibitCommand, inhibitReady, isExpired, lockCommand, openrgbCommand, overnightEnds, parseRazer, parseState, parseDdcBus, razerReadCommand,
+  addedMonitor, chooseLightingAdapter, lightingVendorSuggestions, parseLightingInventory, razerEvidence, unknownLightingInventory, lightingProbeCommand, ddcDetectCommand, ddcPowerCommand, dpmsOffCommand, endTimestamp, inhibitCommand, inhibitReady, isExpired, lockCommand, openrgbCommand, overnightEnds, parseRazer, parseState, parseDdcBus, razerReadCommand,
   razerSetCommand, remainingSeconds, restorePlan, serializeState, userCommand,
 } from '../../quickshell/logic/overnight.mjs';
 
@@ -137,4 +137,40 @@ test('DDC powers a monitor off and on by its bus without reading it back', () =>
     + 'Display 2\n   I2C bus:          /dev/i2c-9\n   DRM connector:    card1-DP-1\n';
   assert.equal(parseDdcBus(detect, 'DP-1'), '9');
   assert.equal(parseDdcBus(detect, 'DP-2'), null);
+});
+
+test('overnight selects one adapter from actual configuration and vendor evidence', () => {
+  const defaults = {openrgb:{start:'Night',end:'Day'},lighting:{provider:'auto'}};
+  const scan = (vendors=[],openrgb=false,profiles='none',complete=true) =>
+    parseLightingInventory(JSON.stringify({vendors,openrgb,profiles,complete}));
+  const none = {adapter:'none',required:false,problem:''};
+  assert.deepEqual(chooseLightingAdapter(defaults,scan(['046d','1b1c','0b05'])),none);
+  assert.deepEqual(chooseLightingAdapter(defaults,scan(['046d','1b1c'],true)),none);
+  assert.deepEqual(chooseLightingAdapter(defaults,unknownLightingInventory),none);
+  assert.equal(razerEvidence(unknownLightingInventory),'unknown');
+  assert.equal(razerEvidence(scan(['046d'])),'not-detected');
+  assert.equal(razerEvidence(scan(['1532','046d'])),'present');
+  assert.deepEqual(chooseLightingAdapter(defaults,scan(['1532'])),{adapter:'razer',required:false,problem:''});
+  assert.deepEqual(chooseLightingAdapter(defaults,scan(['1532','1b1c','046d'],true,'pair')),
+      {adapter:'openrgb',required:true,problem:''});
+  assert.deepEqual(chooseLightingAdapter(defaults,scan(['1532','046d'],false,'pair')),
+      {adapter:'openrgb',required:true,problem:'OpenRGB not installed'});
+  assert.equal(chooseLightingAdapter(defaults,scan([],true,'partial')).problem,'OpenRGB profiles incomplete');
+  assert.deepEqual(chooseLightingAdapter({...defaults,lighting:{provider:'razer'}},scan([],true,'pair')),
+      {adapter:'razer',required:true,problem:''});
+  assert.equal(chooseLightingAdapter({...defaults,lighting:{provider:'openrgb'}},scan([],true)).problem,'OpenRGB profiles incomplete');
+  assert.deepEqual(chooseLightingAdapter({...defaults,lighting:{provider:'none'}},scan(['1532','046d'],true,'pair')),none);
+  assert.equal(chooseLightingAdapter({...defaults,openrgb:{start:'Work lights',end:'Restore lights'}},scan([],false)).problem,'OpenRGB not installed');
+  assert.deepEqual(parseLightingInventory('{"vendors":["1532;run"],"openrgb":true,"complete":true,"profiles":"pair"}'),unknownLightingInventory);
+  assert.deepEqual(lightingProbeCommand(defaults).slice(0,3),['python3','-I','-c']);
+});
+
+test('advanced vendor help uses detected evidence or an explicit manufacturer without executing tools', () => {
+  const inventory = {vendors:['046d','1b1c','0b05','1038','1e71']};
+  assert.deepEqual(lightingVendorSuggestions(inventory).map(v=>v.id),['logitech','corsair','steelseries','nzxt','board']);
+  assert.deepEqual(lightingVendorSuggestions(inventory,'logitech')[0].tools.map(t=>t.name),['g810-led']);
+  assert.deepEqual(lightingVendorSuggestions(inventory,'corsair')[0].tools.map(t=>t.name),['ckb-next','liquidctl']);
+  assert.equal(lightingVendorSuggestions(inventory,'razer')[0].detected,false);
+  assert.deepEqual(lightingVendorSuggestions({vendors:[]}),[]);
+  assert.deepEqual(lightingVendorSuggestions(inventory,'unknown'),[]);
 });

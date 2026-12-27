@@ -56,6 +56,12 @@ Item {
     }
     readonly property real centerHeight: Math.max(0, sectionSpace - topHeight)
     readonly property bool inboxRequested: !!outputId && !!services.notifications && services.notifications.inboxRequest === outputId
+    readonly property bool lightingRequested: !!outputId && services.lighting?.setupOutput === outputId
+    function revealLightingSetup() {
+        if (!presented || !lightingRequested || !services.lighting.takeSetup(outputId)) return;
+        openDetails("lighting");
+    }
+    onLightingRequestedChanged: if (lightingRequested) Qt.callLater(root.revealLightingSetup)
     objectName: "right-control-center"
 
     function syncBrightness() { brightness = outputId ? services.brightnessFor(outputId) : null; }
@@ -108,6 +114,7 @@ Item {
     onPresentedChanged: if (presented) {
         sections.contentY = 0;
         if (inboxRequested) Qt.callLater(root.revealRequestedInbox);
+        if (lightingRequested) Qt.callLater(root.revealLightingSetup);
     } else {
         quickGrid.finishEdit();
         if (services.session) services.session.cancel();

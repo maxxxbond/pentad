@@ -98,6 +98,7 @@ QtObject {
         tell.restart()
     onWaitingChanged: if (!waiting)
         tell.restart()
+    onInterfaceDocumentChanged: if (ready) tell.restart()
     // The binds are read again and applied within a second of a config reload; wait for that to end.
     property Timer tell: Timer {
         interval: 3000
@@ -115,24 +116,59 @@ QtObject {
         tell.restart();
     }
 
+    // Key issues have in-process actionable cards. They survive popup retirement,
+    // unlike a dead notify-send process, and are recreated quietly on login if
+    // the same conflict still exists. Do not retain obsolete key warnings.
+    property var keyNotices: ({})
+    function syncKeyNotices(seen) {
+        const notifications = services.notifications;
+        if (!notifications || typeof notifications.offerLocal !== 'function') return;
+        // A failed probe is not evidence that the old conflict went away.
+        if (root.interfaceDocument.setupNotices !== false && runtime && !hotkeys.bindsRead) return;
+        const current = root.interfaceDocument.setupNotices === false ? [] : root.issues.filter(issue => issue.kind === 'key' && issue.notify);
+        const next = {};
+        let retry = false;
+        for (const id of Object.keys(root.keyNotices)) {
+            if (!current.some(issue => issue.id === id)) notifications.withdrawLocal('selfcheck:' + id);
+        }
+        for (const issue of current) {
+            const stamp = JSON.stringify([issue.combo, issue.holder]);
+            if (root.keyNotices[issue.id] === stamp) { next[issue.id] = stamp; continue; }
+            const message = Rules.notice([issue], root.t);
+            const accepted = notifications.offerLocal('selfcheck:' + issue.id, {title: message.title, body: message.body,
+                actions: message.actions.map(action => ({key: action.id, label: action.label})),
+                icon: 'dialog-information', quiet: seen.indexOf(issue.id) >= 0 || root.shown.indexOf(issue.id) >= 0},
+                choice => {
+                    if (choice === 'fix' && root.active && root.services.settings)
+                        root.services.settings.openShortcut(issue.action);
+                });
+            if (accepted) next[issue.id] = stamp;
+            else retry = true;
+        }
+        root.keyNotices = next;
+        if (retry) tell.restart();
+    }
+
     function announce() {
         if (!root.active || !root.ready || root.waiting || root.fixing !== '')
             return;
+        const seen = root.interfaceDocument.setupSeen || [];
+        root.syncKeyNotices(seen);
         if (root.offerProcess.running) {
             tell.restart();
             return;
         }
-        const seen = root.interfaceDocument.setupSeen || [];
         const next = Rules.decide(root.issues, seen.concat(root.shown));
         root.shown = [];
         if (!Rules.sameSeen(next.seen, seen))
             root.config.save('interface', Object.assign({}, root.interfaceDocument, {
                 setupSeen: next.seen
             }));
-        if (next.notify.length === 0 || root.interfaceDocument.setupNotices === false)
+        const other = next.notify.filter(issue => issue.kind !== 'key');
+        if (other.length === 0 || root.interfaceDocument.setupNotices === false)
             return;
-        const message = Rules.notice(next.notify, root.t);
-        root.offered = next.notify[0].id;
+        const message = Rules.notice(other, root.t);
+        root.offered = other[0].id;
         root.offerProcess.command = ['notify-send', '--app-name=Pentad', '--icon=dialog-information', '--wait'].concat(message.actions.map(action => '--action=' + action.id + '=' + action.label)).concat(['--', message.title, message.body]);
         root.offerProcess.running = true;
     }
@@ -164,11 +200,13 @@ QtObject {
         const issue = root.issues.find(entry => entry.id === id);
         if (!root.active || root.fixing !== '' || !issue)
             return;
-        root.begin(issue, notice === true);
         if (issue.kind === 'key') {
-            root.hotkeys.set(issue.action, issue.combo);
-            root.settle.restart();
-        } else if (issue.kind === 'keys') {
+            // No mutation and no success notification just from opening the repair.
+            if (services.settings) services.settings.openShortcut(issue.action);
+            return;
+        }
+        root.begin(issue, notice === true);
+        if (issue.kind === 'keys') {
             root.hotkeys.attempts = 0;
             root.hotkeys.read();
             root.settle.restart();

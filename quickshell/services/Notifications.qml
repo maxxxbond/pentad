@@ -45,6 +45,52 @@ QtObject {
     property int monotonicElapsed: 0
     readonly property bool nativeEnabled: !preview && !safeMode
     property var pendingNotifications: []
+    // Live, trusted callbacks from Pentad services. Not derived from app names,
+    // notification hints, persisted archives, or action identifiers supplied by D-Bus.
+    property var localOffers: ({})
+
+    function offerLocal(id, spec, callback) {
+        if (preview || safeMode || !controller || !restoreComplete || typeof id !== 'string'
+                || !/^[a-z][a-z0-9:.-]{0,100}$/.test(id) || !spec || typeof callback !== 'function') return false;
+        const actions = [];
+        for (const action of spec.actions || []) {
+            if (action && typeof action.key === 'string' && typeof action.label === 'string') actions.push(action.key, action.label);
+        }
+        if (!actions.length) return false;
+        const previous = localOffers[id];
+        const old = previous ? stateRecord(previous.wireId) : null;
+        const wireId = controller.notify({ app: 'Pentad', localKey: id, replacesId: old ? old.wireId : 0,
+            title: spec.title || '', body: spec.body || '', icon: spec.icon || 'dialog-information',
+            rule: spec.quiet === true ? 'quiet' : 'normal', actions: actions, hints: {}, expireTimeout: -1 });
+        const record = stateRecord(wireId);
+        if (!record || record.localKey !== id || record.wireId === null) return false;
+        localOffers = Object.assign({}, localOffers, { [id]: { wireId: wireId, key: record.key, callback: callback } });
+        return true;
+    }
+    function withdrawLocal(id) {
+        const offered = localOffers[id];
+        if (!offered || !controller) return false;
+        controller.dismiss(offered.key);
+        return true;
+    }
+    function closeLocal(wireId) {
+        const id = Object.keys(localOffers).find(key => localOffers[key].wireId === wireId);
+        if (!id) return false;
+        const next = Object.assign({}, localOffers); delete next[id]; localOffers = next;
+        return true;
+    }
+    function invokeLocal(wireId, actionKey) {
+        const id = Object.keys(localOffers).find(key => localOffers[key].wireId === wireId);
+        if (!id) return false;
+        const offered = localOffers[id], record = stateRecord(wireId);
+        if (record && record.localKey === id && record.key === offered.key) {
+            // Notification policy retires the clicked card first. Opening a settings
+            // page can tear down the card/center and must not re-enter that policy.
+            Qt.callLater(offered.callback, actionKey);
+        }
+        return true;
+    }
+
     signal commandFinished(string requestId, var result)
 
     function wallNow() { return Date.now(); }
@@ -191,6 +237,7 @@ QtObject {
     }
     function activationFor(record) {
         if (!record) return null;
+        if (record.localKey) return null;
         // A live sender knows which document/chat to open. Never send a second competing focus.
         if (Policy.hasDefaultAction(record)) return { kind: 'default' };
         if (preview || safeMode) return null;
@@ -485,8 +532,8 @@ QtObject {
         monotonicNow: function() { return root.monotonicElapsed; },
         schedule: function(delay, callback) { return root.schedule(delay, callback); } })
     property var effects: ({ changed: function(next) { root.setState(next); },
-        closed: function(id, reason) { root.closeNative(id, reason); },
-        action: function(id, key) { root.invokeNative(id, key); },
+        closed: function(id, reason) { if (!root.closeLocal(id)) root.closeNative(id, reason); },
+        action: function(id, key) { if (!root.invokeLocal(id, key)) root.invokeNative(id, key); },
         reply: function(id, text) { root.replyNative(id, text); },
         summary: function(held) { root.showHeldSummary(held); } })
     function words(source, args) { return i18n ? i18n.text(source, args) : Words.translate(null, source, args); }

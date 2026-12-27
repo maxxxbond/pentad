@@ -3,7 +3,7 @@
 // notification, and features/settings/SettingsSetupCheck.qml shows the list in Settings and the tour.
 //
 // Written for the QML JavaScript engine too: no object spread, no flat/flatMap, no `??`.
-import { occupancy } from './hotkeys.mjs';
+import { occupancy, bindCombo, ownerOf } from './hotkeys.mjs';
 import { layoutsFrom, parseOption } from './input-settings.mjs';
 
 // The features worth knowing, in the order the list shows them.
@@ -135,6 +135,14 @@ function bindName(label) {
   return /^[a-z_.]*$/i.test(text) ? '' : text;
 }
 
+// A real one-word description ("Flameshot") is still useful; a bare Lua
+// dispatcher with an opaque function reference is not an app identity.
+export function holderFor(combo, label, binds, actions) {
+  const owner = list(binds).find(bind => bindCombo(bind) === combo && !ownerOf(bind, list(actions)));
+  const description = owner && typeof owner.description === 'string' ? owner.description.trim().slice(0, 80) : '';
+  return description || bindName(label);
+}
+
 // `facts`: { status, binds, actions, keysError (Hotkeys.qml; status null when Pentad does not manage
 // the keys here), reply (parseReply), overrides, replayOn (instant replay is on) }.
 // Each issue: { id, capability, kind: key | programs | folder | switcher | layout | keys | shell, notify, ... }.
@@ -169,7 +177,7 @@ export function findIssues(facts) {
       const entry = status[id];
       if (!entry || entry.state !== 'taken') continue;
       issues.push({ id: 'key:' + id, capability: item.id, kind: 'key', notify: item.notify.indexOf(id) >= 0,
-        action: id, combo: entry.combo, holder: bindName(entry.label) });
+        action: id, combo: entry.combo, holder: holderFor(entry.combo, entry.label, facts.binds, facts.actions) });
     }
     if (item.switcher && list(facts.binds).length) {
       const used = occupancy(facts.binds, list(facts.actions));
@@ -211,7 +219,8 @@ export function allPackages(issues) {
 const labelOf = id => (CAPABILITIES.find(function(item) { return item.id === id; }) || { label: 'Pentad' }).label;
 
 export function title(issue, t) {
-  if (issue.kind === 'key') return t('{key} does not reach Pentad', { key: issue.combo });
+  if (issue.kind === 'key') return issue.capability === 'screenshots' ? t('Screenshot shortcut in use')
+    : t('{feature} shortcut in use', { feature: t(labelOf(issue.capability)) });
   if (issue.kind === 'programs') return t('{feature}: not ready yet', { feature: t(labelOf(issue.capability)) });
   if (issue.kind === 'folder') return t('{feature}: nowhere to save', { feature: t(labelOf(issue.capability)) });
   if (issue.kind === 'layout') return t('The keyboard layout is not the one in Settings');
@@ -237,7 +246,7 @@ export function detail(issue, t) {
 
 // The buttons, the main one first: [{ id, label }].
 export function fixes(issue, t) {
-  if (issue.kind === 'key') return [{ id: 'fix', label: t('Use {key} for Pentad', { key: issue.combo }) }];
+  if (issue.kind === 'key') return [{ id: 'fix', label: t('Resolve shortcut') }];
   if (issue.kind === 'programs') return issue.packages.length ? [{ id: 'fix', label: t('Install') }] : [];
   if (issue.kind === 'folder' || issue.kind === 'shell') return [{ id: 'fix', label: t('Check again') }];
   if (issue.kind === 'layout') return [{ id: 'fix', label: t('Use the one in Settings') }, { id: 'keep', label: t('Keep the current one') }];
@@ -247,7 +256,7 @@ export function fixes(issue, t) {
 
 // The confirmation after a fix that was pressed in the notification.
 export function done(issue, t) {
-  if (issue.kind === 'key') return t('{key} now belongs to Pentad', { key: issue.combo });
+  if (issue.kind === 'key') return t('Shortcut settings');
   if (issue.kind === 'programs') return t('{feature}: ready', { feature: t(labelOf(issue.capability)) });
   if (issue.kind === 'folder') return t('{feature}: ready', { feature: t(labelOf(issue.capability)) });
   if (issue.kind === 'shell') return t('No shortcut calls {shell} any more', { shell: issue.name });
@@ -281,7 +290,7 @@ export function notice(issues, t) {
   const show = { id: 'show', label: t('Show') };
   if (issues.length === 1) {
     const buttons = fixes(issues[0], t);
-    return { title: title(issues[0], t), body: detail(issues[0], t), actions: issues[0].kind === 'layout' ? buttons : buttons.concat([show]) };
+    return { title: title(issues[0], t), body: detail(issues[0], t), actions: issues[0].kind === 'layout' || issues[0].kind === 'key' ? buttons : buttons.concat([show]) };
   }
   return { title: t('Some of Pentad is not set up yet'),
     body: issues.map(function(issue) { return detail(issue, t); }).filter(function(line, index, all) { return all.indexOf(line) === index; }).join('\n'), actions: [show] };

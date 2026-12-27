@@ -19,6 +19,8 @@ QtObject {
     property string pageId: Nav.initialNav(Catalog.pages).pageId
     // A bar tool whose panel the page should open (a search hit inside that panel asks for it).
     property string toolRequest: ""
+    // One exact hotkey row requested by an in-process conflict notice.
+    property string shortcutRequest: ""
     property string tabId: Nav.initialNav(Catalog.pages).tabId
     property string query: ''
     // Each actual visit to a Settings page/tab is a distinct manual session. A
@@ -32,7 +34,7 @@ QtObject {
         journalLastAt = 0;
     }
     onOpenChanged: rotateJournalSession()
-    onPageIdChanged: rotateJournalSession()
+    onPageIdChanged: { rotateJournalSession(); if (pageId !== 'shortcuts') shortcutRequest = ''; }
     onTabIdChanged: rotateJournalSession()
     onWidgetIdChanged: rotateJournalSession()
     onFlowChanged: rotateJournalSession()
@@ -192,7 +194,17 @@ QtObject {
             && (!wallpaperTarget || wallpaperTarget === output);
     }
 
+    function openShortcut(actionId) {
+        const hotkeys = services.hotkeys;
+        if (!hotkeys || !hotkeys.actions.some(item => item.id === actionId && !item.fixed && !item.pointer)) return false;
+        openPage('shortcuts');
+        shortcutRequest = actionId;
+        hotkeys.read();
+        return true;
+    }
+
     function openPage(requestedId, requestedTab) {
+        shortcutRequest = '';
         const current = { pageId: pageId, tabId: tabId, query: query };
         let nav = current;
         if (requestedId !== undefined && requestedId !== null && requestedId !== '') {
@@ -213,6 +225,7 @@ QtObject {
     }
 
     function close() {
+        shortcutRequest = '';
         flow = '';
         widgetId = '';
         peeking = false;

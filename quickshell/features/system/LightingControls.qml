@@ -132,6 +132,12 @@ Column {
         }
     }
 
+    OvernightLightingSetup {
+        id: overnightSetup
+        width: parent.width
+        services: root.services
+        connectionError: root.lighting?.error ? root.reason(root.lighting.error) : ""
+    }
     Row {
         objectName: "lighting-options-row"
         visible: root.options && root.connected
@@ -141,6 +147,8 @@ Column {
     }
     Rectangle {
         id: hero
+        // Connecting before the missing application is installed cannot fix this state.
+        visible: root.connected || !overnightSetup.available
         width: parent.width; height: root.connected ? 137 : setup.implicitHeight + 34
         color: root.shade(.28); radius: Metrics.radiusLarge
         Column {

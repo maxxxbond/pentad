@@ -251,7 +251,26 @@ export function parseHotkeys(input) {
     if (!combo) throw new Error('Invalid hotkey: ' + String(value).slice(0, 40));
     out[id] = combo;
   }
-  return { schemaVersion: SCHEMA_VERSION, keys: out };
+  const protectedKeys = input.protectedKeys === undefined ? [] : input.protectedKeys;
+  if (!Array.isArray(protectedKeys) || protectedKeys.length > MAX_ENTRIES || protectedKeys.some(id =>
+      typeof id !== 'string' || !ID.test(id)))
+    throw new Error('Invalid protected hotkeys');
+  const parsed = { schemaVersion: SCHEMA_VERSION, keys: out };
+  if (protectedKeys.length) parsed.protectedKeys = protectedKeys.filter((id, index) => protectedKeys.indexOf(id) === index);
+  const recovery=input.takeoverRecovery;
+  if(recovery!==undefined) {
+    if(!recovery || typeof recovery!=='object' || Array.isArray(recovery) || Object.keys(recovery).length>MAX_ENTRIES)
+      throw new Error('Invalid shortcut recovery');
+    const kept={};
+    for(const id of Object.keys(recovery)) {
+      if(!ID.test(id) || typeof recovery[id]!=='string' || recovery[id].length>32768) throw new Error('Invalid shortcut recovery');
+      const saved=JSON.parse(recovery[id]);
+      if(!saved || typeof saved!=='object' || Array.isArray(saved) || saved.id!==id) throw new Error('Invalid shortcut recovery');
+      kept[id]=recovery[id];
+    }
+    if(Object.keys(kept).length) parsed.takeoverRecovery=kept;
+  }
+  return parsed;
 }
 
 function fallbackKey(item, documents) {
@@ -271,10 +290,12 @@ export function effectiveKeys(actions, doc, documents) {
   for (const item of actions) {
     if (!item.fixed && Object.prototype.hasOwnProperty.call(chosen, item.id)) {
       out[item.id] = { combo: chosen[item.id], explicit: true };
+      if (Array.isArray(doc.protectedKeys) && doc.protectedKeys.indexOf(item.id) >= 0) out[item.id].protected = true;
       continue;
     }
     const fallback = fallbackKey(item, documents);
     out[item.id] = { combo: fallback !== null ? fallback : item.defaultKeys, explicit: false };
+    if (!item.fixed && Array.isArray(doc && doc.protectedKeys) && doc.protectedKeys.indexOf(item.id) >= 0) out[item.id].protected = true;
   }
   return out;
 }
@@ -284,7 +305,25 @@ export function withKey(doc, id, combo) {
   const keys = Object.assign({}, doc && doc.keys ? doc.keys : {});
   if (combo === null || combo === undefined) delete keys[id];
   else keys[id] = combo === '' ? '' : canonical(combo);
-  return { schemaVersion: SCHEMA_VERSION, keys: keys };
+  const updated = { schemaVersion: SCHEMA_VERSION, keys: keys };
+  const protectedKeys = Array.isArray(doc && doc.protectedKeys) ? doc.protectedKeys.filter(key => key !== id) : [];
+  if (protectedKeys.length) updated.protectedKeys = protectedKeys;
+  if (doc && doc.takeoverRecovery) updated.takeoverRecovery=Object.assign({},doc.takeoverRecovery);
+  return updated;
+}
+
+// A conflict repair is consent to a free key, not consent to steal it later.
+export function withSafeKey(doc, id, combo) {
+  const updated = withKey(doc, id, combo);
+  updated.protectedKeys = (updated.protectedKeys || []).concat([id]);
+  return updated;
+}
+
+export function withRecovery(doc,id,recovery) {
+  const out=Object.assign({},doc), entries=Object.assign({},doc.takeoverRecovery||{});
+  if(recovery)entries[id]=JSON.stringify(recovery);else delete entries[id];
+  if(Object.keys(entries).length)out.takeoverRecovery=entries;else delete out.takeoverRecovery;
+  return out;
 }
 
 // ---- Hyprland's binds ----
@@ -351,6 +390,19 @@ export function conflictFor(id, combo, actions, effective, binds) {
   return null;
 }
 
+// Even a stale live Pentad bind or a fixed action counts as occupied for safe repair.
+export function safeConflictFor(id, combo, actions, effective, binds) {
+  if (combo === '' && findAction(actions, id)) return null;
+  const text = canonical(combo);
+  if (!text || !findAction(actions, id)) return { kind: 'invalid' };
+  const clash = conflictFor(id, text, actions, effective, binds);
+  if (clash) return clash;
+  const other = (occupancy(binds, actions)[text] || []).find(bind => bind.owner !== id);
+  if (!other) return null;
+  const action = other.owner ? findAction(actions, other.owner) : null;
+  return action ? { kind: 'pentad', id: action.id, label: action.label } : { kind: 'hyprland', label: other.label };
+}
+
 function bindLine(item, keys, usingLua) {
   if (usingLua)
     return 'hl.bind(' + JSON.stringify(keys.mods.concat([keys.key]).join(' + ')) + ', hl.dsp.global("pentad:' + item.id
@@ -397,7 +449,7 @@ function unbindLines(keys, rawKeys, usingLua) {
 //   'duplicate' another Pentad action already has this key
 //   'fixed'    shown for reference; Pentad does not manage it
 // A key the user chose takes over whatever else had it; a default only takes a free key.
-export function plan(actions, effective, binds, usingLua) {
+export function plan(actions, effective, binds, usingLua, suspended) {
   const lines = [];
   const status = {};
   const used = occupancy(binds, actions);
@@ -410,7 +462,17 @@ export function plan(actions, effective, binds, usingLua) {
     }
   }
   // Explicit choices claim their keys first, then defaults in registry order.
-  const managed = actions.filter(function(item) { return !item.fixed; });
+  const paused = Array.isArray(suspended) ? suspended : [];
+  const managed = actions.filter(function(item) { return !item.fixed && paused.indexOf(item.id)<0; });
+  // An interrupted confirmed takeover has an uncertain runtime state. Reserve
+  // the affected logical/owned keys until its recovery is explicitly resolved.
+  const reserved = {};
+  for(const id of paused) {
+    const entry=effective[id];
+    if(entry && entry.combo) reserved[entry.combo]=id;
+    for(const combo of ownedCombos[id]||[])reserved[combo]=id;
+    status[id]={state:'pending',combo:entry?entry.combo:''};
+  }
   const order = managed.filter(function(item) { return effective[item.id] && effective[item.id].explicit; })
     .concat(managed.filter(function(item) { return !(effective[item.id] && effective[item.id].explicit); }));
   const claimed = {};
@@ -419,20 +481,23 @@ export function plan(actions, effective, binds, usingLua) {
     const entry = effective[item.id] || { combo: '', explicit: false };
     const combo = canonical(entry.combo);
     if (!combo) { status[item.id] = { state: 'off', combo: '' }; continue; }
+    if (reserved[combo]) { status[item.id]={state:'duplicate',combo:combo,label:(findAction(actions,reserved[combo])||{}).label||'Pentad'};continue; }
     if (claimed[combo]) {
       status[item.id] = { state: 'duplicate', combo: combo, label: claimed[combo] };
       continue;
     }
     const foreign = (used[combo] || []).filter(function(bind) {
-      return !bind.owner || findAction(managed, bind.owner) === null;
+      return !bind.owner || findAction(managed, bind.owner) === null || (entry.protected && bind.owner !== item.id);
     });
-    if (foreign.length && !entry.explicit) {
+    if (foreign.length && (!entry.explicit || entry.protected)) {
       status[item.id] = { state: 'taken', combo: combo, label: foreign[0].label };
       continue;
     }
     claimed[combo] = item.label;
     wanted[item.id] = combo;
-    status[item.id] = foreign.length ? { state: 'bound', combo: combo, label: foreign[0].label } : { state: 'bound', combo: combo };
+    const confirmed = (used[combo] || []).some(bind => bind.owner === item.id);
+    status[item.id] = foreign.length ? { state: 'bound', combo: combo, label: foreign[0].label }
+      : { state: entry.protected && !confirmed ? 'pending' : 'bound', combo: combo };
   }
   for (const item of actions) {
     if (item.fixed) status[item.id] = { state: 'fixed', combo: canonical(item.defaultKeys) };
@@ -449,7 +514,13 @@ export function plan(actions, effective, binds, usingLua) {
   }
   for (const item of managed) {
     for (const combo of ownedCombos[item.id] || []) {
-      if (wanted[item.id] !== combo) unbind(combo);
+      if (wanted[item.id] !== combo && !reserved[combo]) {
+        // Hyprland can only unbind a whole combination. If a third-party bind
+        // appeared beside a protected Pentad bind, never remove it to clean ours up.
+        const canRemove = !(effective[item.id] && effective[item.id].protected)
+          || !(used[combo] || []).some(bind => !bind.owner || findAction(managed, bind.owner) === null);
+        if (canRemove) unbind(combo);
+      }
     }
   }
   for (const item of managed) {

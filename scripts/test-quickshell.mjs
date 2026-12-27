@@ -203,7 +203,8 @@ export async function main(args = process.argv.slice(2)) {
           setpriv: record + '[ "$1" = --pdeathsig ] && shift 2\nexec "$@"\n',
           // The openrazer scripts span lines, so only the read or the brightness list is recorded.
           python3: 'log="${XDG_STATE_HOME:?}/overnight-calls.log"\n'
-            + 'if [ "$#" -eq 2 ]; then printf \'python3\\tread\\n\' >> "$log"; printf \'%s\\n\' \'[{"serial": "PM1", "brightness": 42}]\'\n'
+            + 'if [ "$1" = -I ]; then printf \'python3\tprobe\n\' >> "$log"; printf \'%s\n\' \'{"openrgb":true,"vendors":["1532","046d"],"complete":true,"profiles":"pair"}\'\n'
+            + 'elif [ "$#" -eq 2 ]; then printf \'python3\\tread\\n\' >> "$log"; printf \'%s\\n\' \'[{"serial": "PM1", "brightness": 42}]\'\n'
             + 'else printf \'python3\\tset\\t%s\\n\' "$3" >> "$log"; fi\n',
           // Mode "fail" stands for a session that refuses the lock.
           loginctl: record + '[ "$(cat "$XDG_STATE_HOME/lock-mode" 2>/dev/null)" = fail ] && exit 1\nexit 0\n',

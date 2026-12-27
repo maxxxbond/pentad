@@ -77,7 +77,7 @@ export const barToolsDefaults = Object.freeze({
   magnifier: Object.freeze({ zoom: 3 }),
   recording: recordingDefaults,
   translate: Object.freeze({ target: 'EN-US', provider: 'deepl', keyFile: '' }),
-  overnight: Object.freeze({ end: '08:00', openrgb: Object.freeze({ start: 'Night', end: 'Day' }), commands: Object.freeze({ start: '', end: '' }) }),
+  overnight: Object.freeze({ end: '08:00', lighting: Object.freeze({ provider: "auto" }), openrgb: Object.freeze({ start: 'Night', end: 'Day' }), commands: Object.freeze({ start: '', end: '' }) }),
 });
 
 const toolIds = new Set(barTools.map(tool => tool.id));
@@ -165,6 +165,13 @@ export function parseBarTools(input) {
     if (overnight.end !== undefined) {
       if (!overnightEnds.includes(overnight.end)) throw new Error('Invalid overnight end');
       value.overnight.end = overnight.end;
+    }
+    if (overnight.lighting !== undefined) {
+      if (!isObject(overnight.lighting)) throw new Error('Invalid overnight lighting');
+      if (overnight.lighting.provider !== undefined) {
+        if (!['auto', 'openrgb', 'razer', 'none'].includes(overnight.lighting.provider)) throw new Error('Invalid overnight lighting adapter');
+        value.overnight.lighting.provider = overnight.lighting.provider;
+      }
     }
     if (overnight.openrgb !== undefined) {
       if (!isObject(overnight.openrgb)) throw new Error('Invalid overnight OpenRGB profiles');
