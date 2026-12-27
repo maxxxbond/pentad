@@ -26,6 +26,63 @@ const perishable = ['process.stop', 'session.reboot'];
 const time = value => Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
 const firstLine = value => String(value || '').split('\n').map(line => line.trim()).find(Boolean) || '';
 
+const validParent = (id, parent) => typeof parent === 'string' && idPattern.test(parent) && parent !== id;
+// Stored parent edges are optional in schema v1. Missing parents and cycles do not hide children.
+export function parentLinks(conversations) {
+  const map = isObject(conversations) ? conversations : {};
+  const links = Object.create(null);
+  for (const [id, thread] of Object.entries(map)) {
+    if (!isObject(thread) || !validParent(id, thread.parentId) || !isObject(map[thread.parentId])) continue;
+    const seen = new Set([id]);
+    let next = thread.parentId;
+    while (validParent('', next) && isObject(map[next]) && !seen.has(next)) {
+      seen.add(next);
+      next = map[next].parentId;
+    }
+    if (!seen.has(next)) links[id] = thread.parentId;
+  }
+  return links;
+}
+
+export const MAX_BRANCH_CONTEXT = 4000;
+export const MAX_BRANCH_MESSAGES = 6;
+
+// A child starts as a real local thread but owns no inherited cards, jobs, files, raw model
+// turns or tool results. The only copied context is a bounded *reviewable* selection of visible
+// messages; it stays local until a person explicitly copies it into their reply and sends it.
+export function canBranch(conversation, busy) {
+  return !!conversation && !busy && Array.isArray(conversation.items)
+    && conversation.items.some(item => item.kind === 'user' && String(item.text || '').trim())
+    && !conversation.items.some(item => item.kind === 'change' && ['held', 'saving'].includes(item.state)
+      || item.kind === 'confirm' && ['waiting', 'running'].includes(item.state)
+      || item.kind === 'verdict' && item.state === 'pending');
+}
+
+export function branchConversation(parent, id, now, response) {
+  if (!canBranch(parent, false) || !idPattern.test(id) || id === parent.id || !idPattern.test(parent.id)) return null;
+  const cutoff = parent.items[parent.items.length - 1].id;
+  return { id, started: Number.isFinite(now) ? now : 0, items: [], history: [], changes: [], caseId: '', serial: 0,
+    parentId: parent.id, parentCutoff: typeof cutoff === 'string' ? cutoff : '',
+    response: cleanResponse(response), tainted: parent.tainted === true };
+}
+
+export function branchContext(child, parent) {
+  if (!child || !parent || child.parentId !== parent.id || parent.tainted || child.tainted || !Array.isArray(parent.items)) return [];
+  const cutoff = parent.items.findIndex(item => item.id === child.parentCutoff);
+  if (cutoff < 0) return [];
+  const selected = [];
+  let remaining = MAX_BRANCH_CONTEXT;
+  for (let index = cutoff; index >= 0 && selected.length < MAX_BRANCH_MESSAGES && remaining > 0; --index) {
+    const item = parent.items[index];
+    if (!['user', 'assistant'].includes(item.kind) || typeof item.text !== 'string' || !item.text.trim()) continue;
+    const content = item.text.slice(0, remaining);
+    selected.unshift({ role: item.kind, content });
+    remaining -= content.length;
+  }
+  return selected;
+}
+
+
 function shorten(value, limit) {
   const text = String(value || '').replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim();
   return text.length > limit ? text.slice(0, limit - 1).replace(/\s+$/, '') + '…' : text;
@@ -104,7 +161,7 @@ export function storeThread(store, conversation, now) {
   const current = parseThreads(store);
   if (!isObject(conversation) || !idPattern.test(String(conversation.id))) return current;
   const others = current.threads.filter(thread => thread.id !== conversation.id);
-  if (!Array.isArray(conversation.items) || !conversation.items.length) return Object.assign({}, current, { threads: others });
+  if (!Array.isArray(conversation.items) || (!conversation.items.length && !validParent(conversation.id, conversation.parentId))) return Object.assign({}, current, { threads: others });
   const thread = trimmed(Object.assign({}, conversation, { updated: time(now) || time(conversation.updated) }));
   let threads = [thread].concat(others).slice(0, MAX_THREADS);
   while (threads.length > 1 && JSON.stringify(threads).length > MAX_BYTES) threads = threads.slice(0, -1);
@@ -138,7 +195,8 @@ function cleanItem(item, conversationId) {
 function cleanThread(thread) {
   if (!isObject(thread) || typeof thread.id !== 'string' || !idPattern.test(thread.id)) return null;
   const items = (Array.isArray(thread.items) ? thread.items : []).map(item => cleanItem(item, thread.id)).filter(Boolean);
-  if (!items.length) return null;
+  const parentId = validParent(thread.id, thread.parentId) ? thread.parentId : '';
+  if (!items.length && !parentId) return null;
   const history = (Array.isArray(thread.history) ? thread.history : [])
     .filter(turn => isObject(turn) && roles.includes(turn.role) && typeof turn.content === 'string')
     .map(turn => ({ role: turn.role, content: turn.content.slice(0, MAX_TEXT) }));
@@ -149,6 +207,11 @@ function cleanThread(thread) {
     caseId: typeof thread.caseId === 'string' && idPattern.test(thread.caseId) ? thread.caseId : '',
     serial: Number.isInteger(thread.serial) && thread.serial >= items.length ? thread.serial : items.length + 1,
   };
+  if (parentId) {
+    result.parentId = parentId;
+    if (typeof thread.parentCutoff === 'string' && thread.parentCutoff.startsWith(parentId + '-')
+        && /^[a-z0-9-]{1,60}$/.test(thread.parentCutoff)) result.parentCutoff = thread.parentCutoff;
+  }
   const response = cleanResponse(thread.response);
   if (Object.keys(response).length) result.response = response;
   return result;
@@ -173,8 +236,8 @@ export function parseThreads(input) {
 // it takes precedence over this preview. A confirm form is not a receipt: settings.set is
 // acknowledged before its save finishes, jobs have their own journal rows, and a detached
 // system action can be dispatched without any confirmation that it completed.
-function journalAction(items) {
-  let latest = null;
+export function journalActions(items) {
+  const actions = [];
   for (let index = items.length - 1; index >= 0; index--) {
     const item = items[index];
     let action = null;
@@ -183,12 +246,14 @@ function journalAction(items) {
         before: item.before, after: item.after, entries: item.entries || [], note: shorten(item.message, 120) };
     } else if (item.kind === 'confirm' && ['running', 'failed', 'declined', 'expired'].includes(item.state)) {
       action = { kind: 'confirm', cardId: item.id, state: item.state, label: shorten(item.title, 120) };
+    } else if (item.kind === 'confirm' && item.state === 'done' && item.action && item.action.name !== 'settings.set') {
+      // A dispatch is not proof of completion (e.g. the app may still be open, or reboot not yet run).
+      action = { kind: 'confirm', cardId: item.id, state: 'dispatched', label: shorten(item.title, 120) };
     }
     if (!action || !action.label) continue;
-    if (actionInProgress(item)) return action;
-    if (!latest) latest = action;
+    actions.push(action);
   }
-  return latest;
+  return actions;
 }
 
 // Offer Undo only for the card's own surviving, reversible journal entries. Use the same
@@ -210,16 +275,22 @@ export function journalUndoAvailability(threadId, cardId, ids, documents) {
 // Rows for the thread list and the feed, newest first.
 export function threadRows(conversations, busy, text) {
   const all = isObject(conversations) ? Object.keys(conversations).map(id => conversations[id]) : [];
-  return all.filter(conversation => isObject(conversation) && Array.isArray(conversation.items) && conversation.items.length)
+  const links = parentLinks(conversations);
+  return all.filter(conversation => isObject(conversation) && Array.isArray(conversation.items)
+      && (conversation.items.length || validParent(conversation.id, conversation.parentId)))
     .map(conversation => {
       const working = !!(isObject(busy) && busy[conversation.id]);
       const status = threadStatus(conversation, working);
-      const action = journalAction(conversation.items);
+      const actions = journalActions(conversation.items);
+      const action = actions.find(item => item.state === 'saving' || item.state === 'running')
+        || actions.find(item => item.state !== 'dispatched') || null;
       return {
         id: conversation.id,
         at: time(conversation.updated) || time(conversation.started),
-        title: threadTitle(conversation),
-        status,
+        title: threadTitle(conversation) || (validParent(conversation.id, conversation.parentId) ? (typeof text === 'function' ? text('New branch') : 'New branch') : ''),
+        status: status === 'empty' ? 'done' : status,
+        parentId: links[conversation.id] || '',
+        journalActions: actions,
         summary: status === 'working' ? action ? action.label : '' : threadSummary(conversation, text),
         changes: appliedChanges(conversation),
         pending: pendingCard(conversation),

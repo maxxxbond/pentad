@@ -4,8 +4,7 @@ import QtQuick.Controls.Basic
 import qs.components
 import qs.theme
 import '../../logic/activity-feed.mjs' as Feed
-import '../../logic/assistant-conversation.mjs' as Talk
-import '../../logic/assistant-threads.mjs' as Threads
+import '../../logic/chat-timeline.mjs' as Timeline
 import '../../logic/file-tools.mjs' as Files
 import '../../logic/jobs.mjs' as Jobs
 import '../../logic/quick-look.mjs' as Preview
@@ -18,8 +17,8 @@ Item {
     property string outputId: ''
     property real now: Date.now()
     // The centre line of the marks, and the line the words start on.
-    readonly property int rail: Metrics.space5
-    readonly property int textLine: Metrics.space6 + Metrics.space4
+    readonly property int rail: Metrics.space5 - 1
+    readonly property int textLine: Metrics.space6 + Metrics.space4 + 1
     readonly property int lineHeight: Metrics.controlMedium + 2
     readonly property var assistant: services.assistant || null
     readonly property var journal: services.changeJournal || null
@@ -27,6 +26,59 @@ Item {
     readonly property var documents: services.config ? services.config.documents : null
     // 'all', or one of Feed.JOURNAL_FILTERS.
     property string filter: 'all'
+    property string category: 'all'
+    property string query: ''
+    property var review: null
+    property string pendingSession: ''
+    property string pendingToken: ''
+    property string noticeSession: ''
+    property string sessionNotice: ''
+    property int requestSerial: 0
+    function dismissReview() { review = null; }
+    function resultMessage(reason) {
+        if (reason === 'busy') return t('A settings save is still running. Try again.');
+        if (['conflict','changed','stale','membership','revision'].includes(reason)) return t('Settings changed since this session. Nothing else was restored.');
+        return t('This session cannot be restored safely.');
+    }
+    function reviewSession(group) {
+        if (pendingSession || !journal || !journal.active || typeof journal.sessionPreview !== 'function') return;
+        const receipt = journal.sessionPreview(group.members.map(m => m.entry.id), group.sessionId);
+        noticeSession = group.sessionId;
+        sessionNotice = receipt && receipt.ok ? '' : resultMessage(receipt?.reason);
+        review = receipt && receipt.ok ? receipt : null;
+    }
+    function restoreSession(group) {
+        const receipt = review;
+        if (!receipt || !receipt.ok || receipt.sessionId !== group.sessionId || pendingSession || !journal || typeof journal.undoSession !== 'function') return;
+        // Submit precisely what the user inspected; never regenerate a fresh receipt here.
+        pendingSession = group.sessionId;
+        pendingToken = 'chat-session:' + group.sessionId + ':' + now + ':' + (++requestSerial);
+        noticeSession = pendingSession; sessionNotice = ''; review = null;
+        journal.undoSession(receipt, pendingToken);
+    }
+    Connections {
+        target: root.journal
+        ignoreUnknownSignals: true
+        function onUndoFinished(token, result) {
+            if (!root.pendingToken || token !== root.pendingToken) return;
+            root.noticeSession = root.pendingSession; root.pendingSession = ''; root.pendingToken = '';
+            const count = result?.undone?.length || 0;
+            root.sessionNotice = result?.ok ? root.t('Session restored')
+                : result?.reason === 'journal-io' ? root.t('Values restored: {count}. History could not be saved.', {count:count})
+                : count ? root.t('Stopped after {count} changes. Check the remaining values.', {count:count})
+                : root.resultMessage(result?.reason);
+        }
+    }
+    onCategoryChanged: { dismissReview(); openFolds = ({}); resetScroll = true; }
+    onQueryChanged: { dismissReview(); openFolds = ({}); resetScroll = true; }
+    onVisibleChanged: if (!visible) dismissReview()
+    onJournalChanged: { dismissReview(); pendingSession = ''; pendingToken = ''; noticeSession = ''; sessionNotice = ''; }
+    function disclosed(key, initial) {
+        return Object.prototype.hasOwnProperty.call(openFolds,key) ? openFolds[key] === true : !!initial;
+    }
+    function disclose(key, initial) {
+        openFolds = Object.assign({}, openFolds, { [key]: !disclosed(key, initial) });
+    }
     // Keys of the folds the person opened.
     property var openFolds: ({})
     readonly property var allRows: Feed.feedRows({
@@ -35,19 +87,29 @@ Item {
         // With the chat turned off its threads leave the journal too; they come back with it.
         threads: assistant && assistant.active ? assistant.threads : [],
         now: root.now,
+        allDates: true,
+        includeSessions: true,
         text: root.t,
         tr: services.i18n
     })
-    readonly property var counts: Feed.filterCounts(allRows)
-    readonly property var rows: Feed.journalRows(allRows, {
-        open: root.openFolds,
-        filter: root.filter,
-        now: root.now,
-        text: root.t,
-        plural: root.plural
+    readonly property var timelineOptions: ({
+        filter: root.filter, category: root.category, query: root.query, now: root.now,
+        text: root.t, tr: services.i18n, conversations: assistant && assistant.active ? assistant.conversations : null,
+        busy: assistant && assistant.active ? assistant.busy : null
     })
+    // Status counts only serve the open submenu. Avoid four extra tree passes on
+    // normal timeline refreshes and while typing; keep the last values through dismissal.
+    property bool statusMenuOpen: false
+    property var counts: ({})
+    function refreshCounts() { if (statusMenuOpen) counts = Timeline.timelineCounts(allRows,timelineOptions); }
+    onStatusMenuOpenChanged: refreshCounts()
+    onTimelineOptionsChanged: refreshCounts()
+    onAllRowsChanged: refreshCounts()
+    readonly property var rows: Timeline.timelineRows(allRows,timelineOptions)
     // Rows of every kind, whatever the filter hides: the sheet opens on the journal while there are any.
     readonly property int count: allRows.length
+    readonly property string defaultOpenThread: rows.find(row => row.kind === 'thread' &&
+        (row.thread.journalActions?.length || row.thread.journalAction || row.branches?.length))?.key || ''
     readonly property alias list: feedList
     readonly property alias filePreview: quickLook
     readonly property var rowsByKey: {
@@ -70,7 +132,7 @@ Item {
 
     onRowsChanged: Qt.callLater(syncRows)
     onFilterChanged: {
-        resetScroll = true;
+        dismissReview(); openFolds = ({}); resetScroll = true;
         Qt.callLater(syncRows);
     }
     Component.onCompleted: syncRows()
@@ -124,14 +186,6 @@ Item {
     function secondsLeft(until) {
         return Math.max(0, Math.ceil((until - root.now) / 1000));
     }
-    function toggle(key) {
-        const next = Object.assign({}, root.openFolds);
-        if (next[key])
-            delete next[key];
-        else
-            next[key] = true;
-        root.openFolds = next;
-    }
     function ago(at) {
         return Feed.shortAgo(root.now - at, root.t);
     }
@@ -161,8 +215,8 @@ Item {
             text: parent.accessibleName
         }
     }
-    // One line of the journal. `mark` stands before the words; `edge` reserves room for actions
-    // beside the fact and time without hiding them or moving the title on hover.
+    // The title takes the space of hidden hover controls. Revealing actions can elide it,
+    // but never changes its baseline or turns a short title into a column of letters.
     component Line: Control {
         id: line
         property string title: ''
@@ -183,7 +237,7 @@ Item {
         property alias edge: edgeRow.data
         readonly property bool lineHovered: lineHover.hovered
         readonly property string time: at > 0 ? root.ago(at) : ''
-        readonly property real edgeWidth: Math.max(minimumEdgeWidth, edgeRow.implicitWidth)
+        readonly property real edgeWidth: acting ? Math.max(minimumEdgeWidth, edgeRow.implicitWidth) : 0
         // The fact stands at the edge while the words and it share one line; with a long name it
         // goes under the words, so a name never breaks to make room for it.
         readonly property bool factFits: fact === '' || note !== ''
@@ -201,7 +255,12 @@ Item {
             font: edgeWords.font
             text: [line.wholeFact, line.time].filter(Boolean).join(' · ')
         }
-        readonly property bool acting: (lineHovered || pinEdge) && edgeRow.implicitWidth > 0
+        readonly property bool focusWithin: {
+            let item = line.Window.window ? line.Window.window.activeFocusItem : null;
+            while (item) { if (item === line) return true; item = item.parent; }
+            return false;
+        }
+        readonly property bool acting: (lineHovered || focusWithin || pinEdge) && edgeRow.implicitWidth > 0
         signal tapped
         height: Math.max(root.lineHeight, words.y + words.implicitHeight + (noteWords.visible ? noteWords.implicitHeight + Metrics.space1 / 2 : 0) + Metrics.space2)
         HoverHandler {
@@ -220,8 +279,8 @@ Item {
             id: markSlot
             x: root.rail - width / 2
             y: (root.lineHeight - height) / 2
-            width: Metrics.space5
-            height: Metrics.space5
+            width: 30
+            height: 30
         }
         PentadText {
             id: words
@@ -235,7 +294,9 @@ Item {
             text: line.title
             color: line.dim ? Theme.tokens.textMuted : Theme.tokens.text
             font.weight: line.strong ? Font.Medium : Font.Normal
-            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+            maximumLineCount: 1
             textFormat: Text.PlainText
             TextMetrics {
                 id: firstLine
@@ -258,6 +319,8 @@ Item {
             // A fact that went under the words keeps its colour when it stands alone.
             color: line.note !== '' ? line.noteColor : line.factLead === '' && line.time === '' ? line.factColor : Theme.tokens.textMuted
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            maximumLineCount: 2
+            elide: Text.ElideRight
             textFormat: Text.PlainText
         }
         TapHandler {
@@ -294,7 +357,7 @@ Item {
                 }
                 PentadText {
                     id: edgeTime
-                    visible: line.factFits && line.time !== ''
+                    visible: line.factFits && line.time !== '' && (!line.acting || line.width >= 300)
                     text: line.fact !== '' ? '· ' + line.time : line.time
                     role: 'caption'
                     color: Theme.tokens.textMuted
@@ -380,98 +443,25 @@ Item {
             required property string rowKey
             readonly property var modelData: root.rowsByKey[rowKey] || ({})
             width: feedList.width
-            sourceComponent: modelData.kind === 'day' ? dayRow : modelData.kind === 'fold' ? foldRow
+            sourceComponent: modelData.kind === 'day' ? dayRow : modelData.kind === 'session' ? sessionRow
                 : modelData.kind === 'change' ? changeRow : modelData.kind === 'thread' ? threadRow
                 : !modelData.job ? null : modelData.job.state === 'done' ? doneRow
                 : Jobs.isActive(modelData.job) ? jobRow : stoppedRow
             Component {
                 id: dayRow
-                // A day's heading on the text line. A day gone by holds its routine behind the
-                // heading: the count says how much, a click unfolds it.
                 Item {
-                    id: day
-                    readonly property var row: slot.modelData
-                    readonly property bool folded: row.folded === true
-                    height: Metrics.controlMedium
-                    Accessible.role: day.folded ? Accessible.Button : Accessible.Heading
-                    Accessible.name: dayWords.text
-                    HoverHandler {
-                        id: dayHover
-                        enabled: day.folded
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                    TapHandler {
-                        enabled: day.folded
-                        onTapped: root.toggle(day.row.key)
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Metrics.radiusMedium
-                        color: dayHover.hovered ? Theme.tokens.layerHover : 'transparent'
-                    }
-                    Item {
-                        visible: day.folded
-                        x: root.rail - width / 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Metrics.space5
-                        height: Metrics.space5
-                        PentadChevron {
-                            objectName: 'activity-day-fold'
-                            anchors.centerIn: parent
-                            direction: day.row.open ? 'down' : 'right'
-                            engaged: dayHover.hovered
-                        }
-                    }
+                    height: Metrics.controlSmall
                     PentadText {
-                        id: dayWords
-                        x: root.textLine
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: day.folded ? day.row.label + ' · ' + day.row.count : day.row.label
-                        role: 'caption'
-                        font.weight: Font.Medium
-                        // What goes on now is the one heading in colour.
-                        color: day.row.key === 'day:now' ? Theme.tokens.accent : Theme.tokens.textMuted
-                    }
-                    // A hairline carries the heading to the edge: the days read as sections.
-                    Rectangle {
-                        anchors {
-                            left: dayWords.right
-                            leftMargin: Metrics.space2
-                            right: parent.right
-                            rightMargin: Metrics.space3
-                            verticalCenter: parent.verticalCenter
-                        }
-                        height: 1
-                        color: Theme.tokens.layerTrack
+                        x: Metrics.space2; anchors.verticalCenter: parent.verticalCenter
+                        text: slot.modelData.label || ''; role:'caption'; font.weight:Font.Medium
+                        color: slot.modelData.key === 'day:now' ? Theme.tokens.accent : Theme.tokens.textMuted
+                        Accessible.role: Accessible.Heading
                     }
                 }
             }
             Component {
-                id: foldRow
-                Line {
-                    id: fold
-                    readonly property var row: slot.modelData
-                    objectName: 'activity-fold'
-                    title: row.title
-                    at: row.at
-                    Accessible.role: Accessible.Button
-                    Accessible.name: row.title
-                    onTapped: root.toggle(row.key)
-                    // How many rows wait behind this one, in the colour of their kind.
-                    mark: Mark {
-                        label: String(fold.row.count)
-                        tone: fold.row.of === 'job' ? Theme.tokens.success : Theme.tokens.accent
-                    }
-                    edge: Item {
-                        implicitWidth: Metrics.controlSmall
-                        implicitHeight: Metrics.controlSmall
-                        PentadChevron {
-                            anchors.centerIn: parent
-                            direction: fold.row.open ? 'down' : 'right'
-                            engaged: true
-                        }
-                    }
-                }
+                id: sessionRow
+                ChatSessionRow { group: slot.modelData; feed: root }
             }
             Component {
                 id: changeRow
@@ -520,12 +510,12 @@ Item {
                     readonly property var view: Jobs.jobPresentation(job, [], root.now, root.t, root.plural) || ({})
                     readonly property var shown: job.outputs.length ? job.outputs[0] : job.inputs[0] || null
                     readonly property bool hasFiles: job.outputs.length > 0
-                    title: view.title || ''
-                    readonly property var parts: Feed.factParts(job.text ? root.t('Copied') : Jobs.jobFacts(job, root.plural))
-                    factLead: parts.lead
-                    fact: parts.fact
-                    // What a run saved or made is its result: the one fact in the colour of success.
-                    factColor: parts.lead !== '' || job.text ? Theme.tokens.success : Theme.tokens.textMuted
+                    title: job.text ? view.title : root.t(job.label) || view.title || ''
+                    // Action first, actual file/result underneath; do not imply a file was
+                    // saved when the result was text or the helper returned no output.
+                    strong: true
+                    note: [job.outputs.length === 1 ? job.outputs[0].name : (job.inputs.length === 1 ? job.inputs[0].name : ''),
+                        job.text ? root.t('Copied') : Jobs.jobFacts(job, root.plural)].filter(Boolean).join(' · ')
                     at: job.finishedAt
                     pinEdge: stashButton.feedbackActive
                     focusPolicy: Preview.previewUri(done.job.outputs[0]) ? Qt.TabFocus : Qt.NoFocus
@@ -662,240 +652,7 @@ Item {
             }
             Component {
                 id: threadRow
-                Column {
-                    id: thread
-                    objectName: 'activity-thread-' + row.id
-                    readonly property var row: slot.modelData.thread || ({})
-                    readonly property var pending: row.pending || null
-                    readonly property var action: row.journalAction || null
-                    readonly property bool asks: row.status === 'needs' && !!pending
-                    readonly property bool working: row.status === 'working'
-                    readonly property bool journalActive: !!root.journal && root.journal.active !== false
-                    readonly property bool undoBusy: !!root.journal && root.journal.undoPending
-                    readonly property string title: row.title || root.t('Chat')
-                    readonly property bool showsAction: !asks && !!action
-                    readonly property color tone: asks ? Theme.tokens.warning : working ? Theme.tokens.accent : Theme.tokens.textMuted
-                    bottomPadding: Metrics.space1
-                    Accessible.role: Accessible.ListItem
-
-                    AbstractButton {
-                        id: head
-                        objectName: 'activity-open-thread'
-                        width: parent.width
-                        height: root.lineHeight
-                        focusPolicy: Qt.StrongFocus
-                        activeFocusOnTab: true
-                        hoverEnabled: true
-                        padding: 0
-                        Accessible.name: thread.title
-                        Accessible.description: [root.t('Open chat'), threadStatus.text].filter(Boolean).join(', ')
-                        onClicked: root.openThread(thread.row.id)
-                        Keys.onReturnPressed: root.openThread(thread.row.id)
-                        Keys.onEnterPressed: root.openThread(thread.row.id)
-                        PentadButtonCursor {}
-                        background: ContinuousSurface {
-                            fill: head.down ? Theme.tokens.layerPressed : head.hovered || head.visualFocus ? Theme.tokens.layerHover : 'transparent'
-                            extent: Metrics.radiusMedium
-                        }
-                        contentItem: Item {
-                            Item {
-                                width: Metrics.space5
-                                height: width
-                                x: root.rail - width / 2
-                                anchors.verticalCenter: parent.verticalCenter
-                                Mark {
-                                    visible: !thread.working
-                                    symbol: thread.asks ? 'activity/radio-button-checked' : 'tools/chat-bubble'
-                                    tone: thread.tone
-                                    toned: thread.asks
-                                }
-                                PentadProgressRing {
-                                    anchors.centerIn: parent
-                                    visible: thread.working
-                                    Accessible.ignored: true
-                                    running: visible && !Theme.tokens.reducedMotion
-                                }
-                            }
-                            PentadText {
-                                id: titleText
-                                anchors {
-                                    left: parent.left
-                                    leftMargin: root.textLine
-                                    right: threadStatus.left
-                                    rightMargin: Metrics.space2
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                text: thread.title
-                                font.weight: Font.Medium
-                                wrapMode: Text.NoWrap
-                                elide: Text.ElideRight
-                                Accessible.ignored: true
-                            }
-                            PentadText {
-                                id: threadStatus
-                                anchors {
-                                    right: openHint.left
-                                    rightMargin: Metrics.space1
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                width: Math.min(implicitWidth, parent.width * 0.4)
-                                text: thread.asks ? root.t('Needs you') : thread.working ? root.t('Working')
-                                    : thread.row.changes > 1 ? root.plural(thread.row.changes, '{count} change', '{count} changes')
-                                    : thread.row.at ? root.ago(thread.row.at) : ''
-                                role: 'caption'
-                                color: thread.tone
-                                wrapMode: Text.NoWrap
-                                elide: Text.ElideRight
-                            }
-                            PentadIcon {
-                                id: openHint
-                                objectName: 'activity-thread-open-hint'
-                                anchors {
-                                    right: parent.right
-                                    rightMargin: Metrics.space3
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                visible: head.hovered || head.visualFocus
-                                source: root.icon('window/arrow-forward')
-                                color: Theme.tokens.textMuted
-                                pixelSize: Metrics.panelIcon
-                                Accessible.ignored: true
-                            }
-                        }
-                    }
-
-                    // This is a connector, not another card: only a real child action gets a branch.
-                    Item {
-                        visible: thread.showsAction || thread.asks
-                        width: parent.width
-                        height: thread.asks ? pendingCard.height : actionRow.height
-                        Rectangle {
-                            x: root.rail
-                            y: -(root.lineHeight - Metrics.space5) / 2
-                            width: 1
-                            height: (thread.asks ? Metrics.space5 : Metrics.space4) - y
-                            color: Theme.tokens.layerTrack
-                        }
-                        Rectangle {
-                            x: root.rail
-                            y: thread.asks ? Metrics.space5 : Metrics.space4
-                            width: Metrics.space3
-                            height: 1
-                            color: Theme.tokens.layerTrack
-                        }
-                        Item {
-                            id: actionRow
-                            objectName: 'activity-thread-action'
-                            visible: thread.showsAction
-                            width: parent.width
-                            height: Math.max(Metrics.controlSmall, actionWords.implicitHeight) + Metrics.space2
-                            readonly property var action: thread.action || ({})
-                            readonly property string availability: action.state === 'applied' && thread.journalActive
-                                ? Threads.journalUndoAvailability(thread.row.id, action.cardId, action.entries, root.documents) : 'unavailable'
-                            readonly property string actionTitle: action.kind === 'change' ? root.t(action.label) : action.label || ''
-                            readonly property string detail: {
-                                if (action.state === 'applied')
-                                    return Talk.shown(action.before, root.t) + ' → ' + Talk.shown(action.after, root.t);
-                                if (action.state === 'saving') return root.t('Saving…');
-                                if (action.state === 'running') return root.t('Working…');
-                                if (action.state === 'undone') return root.t('Undone');
-                                if (action.state === 'declined') return root.t('Skipped');
-                                if (action.state === 'expired') return root.t('No longer possible: Pentad restarted since.');
-                                if (action.state === 'failed') return root.t(action.kind === 'change' ? 'Not saved' : 'Did not work');
-                                return '';
-                            }
-                            readonly property string note: action.note || (availability === 'conflict'
-                                ? root.t('Changed again since, so it was left as it is.')
-                                : action.state === 'applied' && availability === 'unavailable' && !thread.undoBusy
-                                    ? root.t('Saved, but Undo is unavailable.') : '')
-                            Accessible.role: Accessible.Grouping
-                            Accessible.name: [actionTitle, detail, note].filter(Boolean).join(', ')
-                            Column {
-                                id: actionWords
-                                anchors {
-                                    left: parent.left
-                                    leftMargin: root.textLine
-                                    right: undo.visible ? undo.left : parent.right
-                                    rightMargin: Metrics.space3
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                PentadText {
-                                    width: parent.width
-                                    text: actionRow.actionTitle
-                                    wrapMode: Text.NoWrap
-                                    elide: Text.ElideRight
-                                }
-                                PentadText {
-                                    width: parent.width
-                                    visible: text !== ''
-                                    text: actionRow.detail
-                                    role: 'caption'
-                                    color: actionRow.action.state === 'failed' ? Theme.tokens.error : Theme.tokens.textMuted
-                                    wrapMode: Text.NoWrap
-                                    elide: Text.ElideRight
-                                }
-                                PentadText {
-                                    width: parent.width
-                                    visible: text !== ''
-                                    text: actionRow.note
-                                    role: 'caption'
-                                    color: Theme.tokens.textMuted
-                                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                }
-                            }
-                            SmallButton {
-                                id: undo
-                                objectName: 'activity-thread-undo'
-                                visible: actionRow.availability === 'ready'
-                                enabled: visible && !thread.undoBusy
-                                variant: 'quiet'
-                                focusPolicy: Qt.StrongFocus
-                                activeFocusOnTab: true
-                                text: root.t('Undo')
-                                accessibleName: root.t('Undo {label}', { label: actionRow.actionTitle })
-                                anchors {
-                                    right: parent.right
-                                    rightMargin: Metrics.space3
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                onClicked: root.assistant.undoCard(thread.row.id, actionRow.action.cardId)
-                            }
-                        }
-                        ActionCard {
-                            id: pendingCard
-                            readonly property bool held: !!thread.pending && thread.pending.kind === 'held'
-                            readonly property bool reversible: held && thread.journalActive
-                                && Threads.journalUndoAvailability(thread.row.id, thread.pending.cardId,
-                                    thread.pending.entries, root.documents) === 'ready'
-                            x: Metrics.space6
-                            width: parent.width - x
-                            visible: thread.asks
-                            flat: true
-                            symbol: held ? 'activity/timer' : 'shield'
-                            wellFill: Qt.alpha(Theme.tokens.warning, 0.18)
-                            ink: Theme.tokens.warning
-                            title: !thread.pending ? '' : held ? root.t(thread.pending.label) : thread.pending.title
-                            detail: !thread.pending ? '' : held ? Talk.shown(thread.pending.before, root.t) + ' → ' + Talk.shown(thread.pending.after, root.t) + ' · ' + root.t('back in {seconds} s', {
-                                seconds: root.secondsLeft(thread.pending.until)
-                            }) : thread.pending.detail
-                            SmallButton {
-                                objectName: 'activity-thread-decline'
-                                visible: !pendingCard.held || pendingCard.reversible
-                                enabled: !pendingCard.held || pendingCard.reversible && !thread.undoBusy
-                                text: pendingCard.held ? root.t('Undo') : root.t('Not now')
-                                onClicked: pendingCard.held ? root.assistant.undoCard(thread.row.id, thread.pending.cardId) : root.assistant.decline(thread.row.id, thread.pending.cardId)
-                            }
-                            PentadButton {
-                                objectName: 'activity-thread-confirm'
-                                controlHeight: Metrics.controlSmall
-                                variant: 'primary'
-                                text: pendingCard.held ? root.t('Keep') : Talk.confirmVerb(thread.pending ? thread.pending.action : null, root.t)
-                                accessibleName: thread.pending && thread.pending.kind === 'confirm' ? thread.pending.title : text
-                                onClicked: pendingCard.held ? root.assistant.keepCard(thread.row.id, thread.pending.cardId) : root.assistant.confirm(thread.row.id, thread.pending.cardId, root.outputId)
-                            }
-                        }
-                    }
-                }
+                ChatThreadRow { group: slot.modelData; feed: root }
             }
         }
     }
@@ -914,7 +671,7 @@ Item {
         onRestored: id => root.openThread(id)
     }
     PentadText {
-        visible: root.count > 0 && root.rows.length === 0
+        visible: (root.count > 0 || root.query.length > 0) && root.rows.length === 0
         anchors {
             left: parent.left
             right: parent.right

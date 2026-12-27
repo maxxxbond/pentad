@@ -61,7 +61,7 @@ Item {
     // In the left drawer the Stash is a card: a header with its name and the way into the whole
     // Stash takes the place of the full-width "All of Stash" capsule under the list.
     property bool headed: false
-    readonly property int stripSize: Metrics.controlLarge
+    readonly property int stripSize: openInline && !entries.length ? Metrics.controlSmall : Metrics.controlLarge
     readonly property int photoStride: stripSize + Metrics.space1
     // Leave room for both the localized label and the whole-Stash button before laying out
     // thumbnails. On narrower panels the button must not eat the last thumbnail.
@@ -369,7 +369,7 @@ Item {
             rightPadding: Metrics.space2
             PentadIcon {
                 anchors.verticalCenter: parent.verticalCenter
-                source: Qt.resolvedUrl('../../assets/icons/material/screenshot/inventory-2-symbolic.svg')
+                source: root.openInline ? Qt.resolvedUrl('../../assets/icons/pentad/stash-tray-symbolic.svg') : Qt.resolvedUrl('../../assets/icons/material/screenshot/inventory-2-symbolic.svg')
                 pixelSize: Metrics.exposedIcon
                 color: Theme.tokens.textMuted
                 Accessible.ignored: !root.openInline

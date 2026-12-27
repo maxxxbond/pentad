@@ -75,6 +75,23 @@ export function describeChange(entry, text) {
   };
 }
 
+// Full list of what a reviewed settings write will restore. Even uncatalogued keys are
+// identified; do not reduce a multi-key save to the first label and a count.
+export function changeFacts(entry, text) {
+  const t = typeof text === 'function' ? text : english;
+  const raw = value => typeof value === 'string' ? value : JSON.stringify(value);
+  return (entry?.changes || []).map(change => {
+    const settings = settingsByField()[entry.document + '/' + change.key] || [];
+    const exact = settings.find(s => s.path === change.key);
+    const word = (value, absent) => absent ? t('Not set') : change.tooLarge ? t('Not recorded') :
+      exact && (typeof value !== 'object' || value === null) ? optionText(exact, value, t) : raw(value) || '""';
+    return { label: exact ? t(exact.label) : change.key, path: entry.document + '.' + change.key,
+      before: word(change.before, change.had === false), after: word(change.after, change.removed === true),
+      rawBefore: change.had === false ? t('Not set') : change.tooLarge ? t('Not recorded') : JSON.stringify(change.before),
+      rawAfter: change.removed === true ? t('Not set') : change.tooLarge ? t('Not recorded') : JSON.stringify(change.after),
+      known: !change.tooLarge };
+  });
+}
 function jobTime(job) {
   return job.finishedAt || job.startedAt || job.createdAt || 0;
 }
@@ -84,7 +101,7 @@ function jobTime(job) {
 export function feedRows(input) {
   const options = isObject(input) ? input : {};
   const now = Number.isFinite(options.now) ? options.now : Date.now();
-  const since = dayStart(now) - ((Number.isInteger(options.days) && options.days > 0 ? options.days : FEED_DAYS) - 1) * DAY;
+  const since = options.allDates === true ? -Infinity : dayStart(now) - ((Number.isInteger(options.days) && options.days > 0 ? options.days : FEED_DAYS) - 1) * DAY;
   const t = typeof options.text === 'function' ? options.text : english;
   const pinned = [];
   const dated = [];
@@ -99,7 +116,9 @@ export function feedRows(input) {
   for (const entry of journal) {
     // A thread's own changes are on its cards; an undo shows as the undone entry.
     if (!isObject(entry) || entry.conversation || entry.source === 'undo' || entry.source === 'assistant' || entry.at < since) continue;
-    const words = describeChange(entry, t);
+    if (!Array.isArray(entry.changes) || !entry.changes.length) continue;
+    const words = describeChange(entry, t) || (options.includeSessions === true && entry.source === 'settings' && entry.session
+      ? { label: t(entry.label || 'Settings change'), detail: t('Changed'), place: '', more: 0, settingKey: '' } : null);
     if (!words) continue;
     dated.push({ kind: 'change', key: 'change:' + entry.id, at: entry.at, entry, label: words.label, place: words.place, detail: words.detail,
       more: words.more, settingKey: words.settingKey, undone: !!entry.undone, undoable: !entry.undone && !entry.changes.some(change => change.tooLarge) });

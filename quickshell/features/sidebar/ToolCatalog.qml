@@ -244,10 +244,10 @@ Item {
             return;
         firstAttachments.close();
         feedResponsePanel.close();
-        const point = button.mapToItem(sheet, button.alignEnd ? button.width - menu.width : 0, 0);
+        const point = button.mapToItem(sheet, button.alignEnd ? button.width - menu.width : 0, button === statusFilter ? button.height : 0);
         menu.parent = sheet;
         menu.x = Math.max(0, Math.min(point.x, sheet.width - menu.width));
-        menu.y = Math.max(0, point.y - menu.implicitHeight - Metrics.space1);
+        menu.y = button === statusFilter ? Math.max(0, Math.min(point.y + Metrics.space1, sheet.height - menu.implicitHeight)) : Math.max(0, point.y - menu.implicitHeight - Metrics.space1);
         menu.currentIndex = -1;
         menu.open();
     }
@@ -289,8 +289,13 @@ Item {
                 id: toolTrigger
                 objectName: 'sidebar-feed-tool-all'
                 visible: root.showToolPalette
-                width: Metrics.controlSmall
+                width: root.width >= 300 ? implicitWidth : Metrics.controlSmall
                 controlHeight: Metrics.controlSmall
+                variant: 'quiet'
+                ink: Theme.tokens.textMuted
+                iconSource: root.width < 300 ? Qt.resolvedUrl('../../assets/icons/material/window/grid-view-symbolic.svg') : ''
+                leadingIcon: root.width >= 300 ? Qt.resolvedUrl('../../assets/icons/material/window/grid-view-symbolic.svg') : ''
+                text: root.width >= 300 ? root.t('Tools') : ''
                 showTip: !toolPalette.opened
                 symbol: 'window/grid-view'
                 accessibleName: root.t('Show all tools')
@@ -300,15 +305,7 @@ Item {
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.openToolPalette(toolTrigger); }
                 Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.openToolPalette(toolTrigger); }
             }
-            FeedMenuButton {
-                objectName: 'sidebar-journal-filter'
-                visible: root.showActivityFilter
-                menu: filterMenu
-                alignEnd: true
-                symbol: 'tools/filter-list'
-                checked: activityFeed.filter !== 'all'
-                accessibleName: root.t('Filter activity')
-            }
+
         }
     }
     component Glyph: PentadIcon {
@@ -423,7 +420,7 @@ Item {
             modelObjectName: 'sidebar-start-model-picker'
             threadsObjectName: 'sidebar-show-chats'
             showModel: root.showFeedModel
-            showThreads: root.canAsk
+            showThreads: false
             trailingControl: (root.showToolPalette || root.showFeedControls) && visible ? feedAccessories : null
             onPickModel: {
                 firstAttachments.close();
@@ -981,11 +978,33 @@ Item {
             opacity: root.feedShown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { PentadEffectsAnimation {} }
+            ChatFilterBar {
+                id: chatBar
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: implicitHeight
+                services: root.sidebar.services
+                statusControl: statusFilter
+                onCategoryChosen: kind => category = kind
+                onFindingChanged: if (!finding) activityFeed.filter = 'all'
+            }
+            FeedMenuButton {
+                id: statusFilter
+                objectName: 'sidebar-journal-filter'
+                anchors { right: parent.right; bottom: chatBar.bottom; bottomMargin: Metrics.space2 }
+                visible: chatBar.finding && root.showActivityFilter
+                menu: filterMenu; alignEnd: true
+                symbol: 'tools/filter-list'
+                checked: activityFeed.filter !== 'all'
+                accessibleName: root.t('Filter by status')
+            }
             ActivityFeed {
+                category: chatBar.category
+                query: chatBar.query
+                statusMenuOpen: filterMenu.visible
                 outputId: root.sidebar.outputId || ''
                 id: activityFeed
                 objectName: 'sidebar-activity'
-                anchors.fill: parent
+                anchors { top: chatBar.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
                 services: root.sidebar.services
                 onOpenThread: id => root.openThread(id)
             }
@@ -994,7 +1013,7 @@ Item {
             Column {
                 id: welcome
                 objectName: 'sidebar-welcome'
-                visible: activityFeed.count === 0 && root.canAsk
+                visible: activityFeed.count === 0 && root.canAsk && !chatBar.finding
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 spacing: Metrics.space3
                 readonly property var ideas: [root.t('Show seconds in the clock'), root.t('Make the bar transparent'), root.t('Hide the bar automatically')]
@@ -1129,6 +1148,7 @@ Item {
                 onBack: root.leaveThread()
                 onRemoved: root.leaveThread()
                 onBrowseThreads: root.showThreads()
+                onBranched: id => root.openThread(id)
             }
             ThreadList {
                 anchors.fill: parent

@@ -20,7 +20,7 @@ FocusScope {
     property real reveal: 0
     // The grip's hit area can reach into the gap below the card; only its mark
     // needs vertical space in the card itself.
-    readonly property int gripReserve: Metrics.space3
+    readonly property int gripReserve: Metrics.space1
     readonly property real travel: Math.max(0, height - implicitHeight)
     readonly property real extent: Math.round(travel * reveal)
     property Item restoreItem: null

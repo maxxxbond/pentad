@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 import qs.components
 import qs.theme
 import '../../logic/assistant-conversation.mjs' as Talk
@@ -98,6 +99,18 @@ Item {
     signal back
     signal browseThreads
     signal removed
+    signal branched(string id)
+
+    readonly property var previousMessages: conversation && conversation.parentId && assistant
+        ? Threads.branchContext(conversation, assistant.conversations[conversation.parentId]) : []
+    function reviewParentMessages() {
+        if (previousMessages.length === 0 || !conversation || busy) return;
+        const lines = previousMessages.map(item => t(item.role === 'user' ? 'You: {text}' : 'Assistant: {text}', {text: item.content}));
+        contextDialog.threadId = threadId;
+        // Flatten the reviewed excerpt to plain text so the single-line composer accepts it.
+        contextDialog.excerpt = lines.join(' | ' ).replace(/[\r\n]+/g, ' ');
+        contextDialog.open();
+    }
 
     function t(source, args) {
         if (services && typeof services.text === 'function')
@@ -132,6 +145,7 @@ Item {
     onItemsChanged: if (visible) Qt.callLater(root.syncMessages)
     onThreadIdChanged: {
         if (responsePanel.opened) responsePanel.close();
+        if (contextDialog.opened) contextDialog.close();
         restoreReplyDraft();
         Qt.callLater(root.syncMessages);
     }
@@ -240,7 +254,7 @@ Item {
         iconSource: root.icon(symbol)
         iconSize: Metrics.statusIcon
         PentadToolTip {
-            visible: parent.hovered
+            visible: parent.hovered || parent.visualFocus
             text: parent.accessibleName
         }
     }
@@ -263,7 +277,7 @@ Item {
             x: Metrics.space5 - width / 2
             anchors.verticalCenter: parent.verticalCenter
             symbol: 'media/arrow-back'
-            accessibleName: root.t('Back to Activity')
+            accessibleName: root.t('Back to Chat')
             onClicked: root.back()
         }
         PentadText {
@@ -275,7 +289,7 @@ Item {
                 rightMargin: Metrics.space2
                 verticalCenter: parent.verticalCenter
             }
-            text: root.conversation ? Threads.threadTitle(root.conversation) : root.t('New chat')
+            text: root.conversation ? Threads.threadTitle(root.conversation) || root.t(root.conversation.parentId ? 'New branch' : 'New chat') : root.t('New chat')
             role: 'section'
             font.weight: Font.Medium
             textFormat: Text.PlainText
@@ -299,6 +313,19 @@ Item {
                 })
                 accessibleName: root.t('Undo every change of this chat')
                 onClicked: root.assistant.undoAll(root.threadId)
+            }
+            RoundButton {
+                objectName: 'thread-branch-create'
+                visible: !!root.conversation && typeof root.assistant?.canBranch === 'function'
+                    && root.assistant.canBranch(root.threadId)
+                symbol: 'tools/call-split'
+                accessibleName: root.t('Branch this chat')
+                onClicked: {
+                    const child = root.assistant.branch(root.threadId);
+                    if (child) root.branched(child);
+                }
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) clicked(); }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) clicked(); }
             }
             RoundButton {
                 objectName: 'thread-remove'
@@ -330,11 +357,12 @@ Item {
         onContentYChanged: if (!root.syncingMessages && root.latestInView()) root.hasNewMessages = false
         header: Item {
             width: messages.width
-            height: root.conversation && root.conversation.tainted ? taint.height + Metrics.space3 : 0
+            height: (taint.visible ? taint.height + Metrics.space3 : 0) + (review.visible ? review.height + Metrics.space3 : 0)
             visible: height > 0
             // Outside text is in this thread: every change waits for a click from now on.
             Rectangle {
                 id: taint
+                visible: !!root.conversation && root.conversation.tainted
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width, taintText.implicitWidth + 2 * Metrics.space3 + Metrics.panelIcon + Metrics.space1)
                 height: Math.max(Metrics.controlSmall, taintText.height + Metrics.space2)
@@ -359,6 +387,19 @@ Item {
                         wrapMode: Text.Wrap
                     }
                 }
+            }
+            SmallButton {
+                id: review
+                objectName: 'thread-review-parent-context'
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: taint.visible ? taint.height + Metrics.space3 : 0
+                visible: root.previousMessages.length > 0 && !root.busy
+                    && !root.items.some(item => item.kind === 'user')
+                width: Math.min(implicitWidth, parent.width)
+                text: root.t('Review parent messages')
+                onClicked: root.reviewParentMessages()
+                Keys.onReturnPressed: root.reviewParentMessages()
+                Keys.onEnterPressed: root.reviewParentMessages()
             }
         }
         footer: Item {
@@ -535,6 +576,77 @@ Item {
                         variant: 'primary'
                         text: root.t('Helped')
                         onClicked: root.assistant.verdict(root.threadId, verdictCard.item.id, 'helped')
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: contextDialog
+        objectName: 'thread-context-preview'
+        parent: root
+        anchors.centerIn: parent
+        width: Math.max(0, Math.min(root.width - 2 * Metrics.space2, 400))
+        height: Math.max(0, Math.min(root.height - 2 * Metrics.space2, 360))
+        modal: true
+        focus: true
+        padding: Metrics.space3
+        property string threadId: ''
+        property string excerpt: ''
+        onClosed: { excerpt = ''; threadId = ''; }
+        background: ContinuousSurface { fill: Theme.tokens.surfaceOverlay; extent: Metrics.radiusCard }
+        contentItem: ColumnLayout {
+            spacing: Metrics.space2
+            PentadText {
+                Layout.fillWidth: true
+                text: root.t('Review parent messages')
+                role: 'section'
+                font.weight: Font.Medium
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            }
+            PentadText {
+                Layout.fillWidth: true
+                text: root.t('Only these visible messages will be added to your editable reply. Nothing is sent now.')
+                role: 'caption'
+                color: Theme.tokens.textMuted
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                TextArea {
+                    objectName: 'thread-context-excerpt'
+                    readOnly: true
+                    text: contextDialog.excerpt
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    color: Theme.tokens.text
+                    font.family: Theme.tokens.fontFamily
+                    font.pixelSize: Metrics.textBody
+                    selectByMouse: true
+                    Accessible.name: root.t('Previous messages')
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                SmallButton { text: root.t('Cancel'); onClicked: contextDialog.close() }
+                PentadButton {
+                    objectName: 'thread-context-use'
+                    variant: 'primary'
+                    controlHeight: Metrics.controlSmall
+                    text: root.t('Add to reply')
+                    requestedEnabled: contextDialog.threadId === root.threadId && !root.busy && !!contextDialog.excerpt
+                    onClicked: {
+                        if (contextDialog.threadId !== root.threadId || root.busy) return;
+                        const prior = contextDialog.excerpt;
+                        contextDialog.close();
+                        replyField.text = prior + (replyField.text ? ' | ' + replyField.text : ' | ');
+                        root.outsideDraft = true;
+                        replyField.forceActiveFocus(Qt.OtherFocusReason);
+                        replyField.cursorPosition = replyField.text.length;
                     }
                 }
             }
