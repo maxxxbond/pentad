@@ -47,7 +47,12 @@ Item {
     }
     readonly property var actions: Files.availableActions(toolId, files)
     readonly property var action: Files.findAction(toolId, actionId)
-    readonly property var check: Files.validate(action, files, options)
+    readonly property bool geometryAction: actionId === 'image.resize' || actionId === 'image.crop'
+    readonly property var check: {
+        const base = Files.validate(action, files, options);
+        return base.ok && actionId === 'image.crop' && (!editor.item || !editor.item.readyToCrop)
+            ? {ok:false, reason:'Choose a crop area'} : base;
+    }
     readonly property var outputs: result && result.outputs ? result.outputs : []
     readonly property var handoffItems: Files.outputItems(result)
     readonly property var handoffTargets: handoffItems.length
@@ -80,6 +85,8 @@ Item {
         const preset = services.toolWorkspace.takePreset ? services.toolWorkspace.takePreset(toolId) : null;
         if (preset) {
             if (actions.some(item => item.id === preset.actionId)) selectAction(preset.actionId);
+            // The one-step longest-side action must not inherit a prior custom two-dimensional box.
+            if (preset.actionId === 'image.resize' && preset.options?.size !== undefined && !preset.options?.mode) setOption('mode', 'side');
             for (const key of Object.keys(preset.options || {})) setOption(key, preset.options[key]);
             // Dropped on a one-step target whose action needs nothing more: it starts at once.
             if (preset.run) Qt.callLater(function() { if (root.check.ok && !root.running) root.start('drop'); });
@@ -107,8 +114,9 @@ Item {
         result = null;
         save();
     }
-    function setOption(id, value) {
-        options = Object.assign({}, options, { [id]: value });
+    function setOption(id, value) { setOptions({[id]:value}); }
+    function setOptions(patch) {
+        options = Object.assign({}, options, patch);
         save();
     }
     function choicesFor(option) {
@@ -116,6 +124,7 @@ Item {
     }
     function start(source) {
         if (!check.ok) { message = check.reason; return; }
+        if (running) return;
         const request = Files.requestFor(action, files, options);
         message = '';
         result = null;
@@ -140,6 +149,7 @@ Item {
     readonly property bool picking: !!services.filePicker && services.filePicker.busy
     function finishJob(value) {
         jobId = '';
+        if (!value.ok && !value.cancelled && value.reason === 'The image changed; reopen the preview' && actionId === 'image.crop' && editor.item) editor.item.loadFrame();
         if (value.ok) { result = value; message = ''; }
         else { result = null; message = value.cancelled ? value.reason : value.reason || 'The action failed.'; }
         // A helper that needs a password says so: show the field and put the cursor in it.
@@ -350,7 +360,7 @@ Item {
             actionId: root.actionId
             options: root.options
             interactive: !root.running
-            staged: root.outputs.length === 0
+            staged: root.outputs.length === 0 && !root.geometryAction
             onPicked: function(id) { root.selectAction(id); }
         }
         Repeater {
@@ -411,6 +421,19 @@ Item {
                         function onFocusOptionChanged() { if (root.focusOption === optionBlock.modelData.id) optionField.forceActiveFocus(); }
                     }
                 }
+            }
+        }
+
+        Loader {
+            id: editor
+            width: content.width
+            visible: active
+            active: root.geometryAction && root.files.length > 0
+            sourceComponent: ImageGeometryEditor {
+                cropping: root.actionId === 'image.crop'
+                files: root.files; fileTools: root.services.fileTools; options: root.options; translate: root.tr
+                enabled: !root.running
+                onEdited: patch => root.setOptions(patch)
             }
         }
 

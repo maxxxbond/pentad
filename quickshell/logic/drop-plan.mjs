@@ -25,7 +25,10 @@ export function resultName(actionId, options, item) {
   const opts = options || {};
   switch (actionId) {
   case 'image.convert': return `${stem}.${opts.format || 'jpg'}`;
-  case 'image.resize': return `${stem}-${opts.size === '50%' ? 'half' : opts.size || '1920'}${ext}`;
+  case 'image.crop': return `${stem}-crop${ext}`;
+  case 'image.resize':
+    if (opts.mode === 'fit' || opts.mode === 'fill') return `${stem}-${opts.mode}-${opts.width}x${opts.height}${ext}`;
+    return `${stem}-${opts.size === '50%' ? 'half' : opts.size || '1920'}${ext}`;
   case 'image.compress': return `${stem}-compressed${ext}`;
   case 'image.strip': return `${stem}-clean${ext}`;
   case 'image.rotate': return `${stem}-rotated${ext}`;
@@ -59,12 +62,13 @@ export function resultName(actionId, options, item) {
 // picks it before anything runs. A choice filled from the system (the OCR language) does not
 // count: it already defaults to what is installed. Trim has optional fields that are the whole point of the action,
 // so it always waits for them.
-const WAITS_FOR_INPUT = ['media.trim'];
+const WAITS_FOR_INPUT = ['media.trim', 'image.crop'];
 export function runsOnDrop(tile, items) {
   if (!tile || !tile.actionId || WAITS_FOR_INPUT.includes(tile.actionId)) return false;
   const action = findAction(tile.toolId, tile.actionId);
   if (!action) return false;
   const chosen = tile.options || {};
+  if (action.id === 'image.resize' && !chosen.size && !chosen.mode) return false;
   if ((action.options || []).some(option => option.type === 'choice' && !option.source
     && !Object.prototype.hasOwnProperty.call(chosen, option.id))) return false;
   const options = {};

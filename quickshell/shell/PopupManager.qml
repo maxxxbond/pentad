@@ -35,7 +35,7 @@ QtObject {
     }
     function needsFocusGrab() {
         return hosts.length > 0
-            && (Object.keys(visibleHosts).length > 0 || children.some(entry => entry.child.grabFocus !== false))
+            && (hosts.some(host => !!visibleHosts[host.visibilityKey]) || children.some(entry => entry.child.grabFocus !== false))
             && !hosts.some(host => host.dragOutActive);
     }
     property OutsideGrab focusGrab: OutsideGrab {
@@ -68,11 +68,32 @@ QtObject {
         const entry = surfaces.find(item => item.name === name && item.output === output);
         return entry ? entry.instance : '';
     }
+    // Capture visibility also tracks independent windows (Spotlight, Settings, etc.); these
+    // are not menus and must never acquire the bars' outside-click grab. Hand off only once
+    // the originating surface has actually finished closing, including its exit animation.
+    property var desktopHandoff: null
+    function afterHostHidden(key, action) {
+        const job = { key: key, action: action };
+        desktopHandoff = job;
+        close(); // A deliberate desktop action leaves transient menus on all outputs.
+        settleHandoff();
+    }
+    function settleHandoff() {
+        const job = desktopHandoff;
+        if (!job || visibleHosts[job.key] || needsFocusGrab()) return;
+        Qt.callLater(function() {
+            if (desktopHandoff !== job) return;
+            desktopHandoff = null;
+            if (!visibleHosts[job.key] && !needsFocusGrab()) job.action();
+        });
+    }
     function hostVisibility(key, visible) {
         const next = Object.assign({}, visibleHosts);
         if (visible) next[key] = true;
         else delete next[key];
         visibleHosts = next;
+        if (visible && desktopHandoff) desktopHandoff = null; // A newer surface wins.
+        else if (!visible && desktopHandoff) settleHandoff();
         finishCapturePreparation();
     }
     // capturePreparing() tells hosts to leave the screen: before the frame for a shot that must not
@@ -117,6 +138,7 @@ QtObject {
     }
     function open(name, output, instance) {
         if (!['left', 'right', 'activity'].includes(name)) return false;
+        desktopHandoff = null;
         capturePending = false;
         captureHolding = false;
         if (name === 'activity') closeOwnedChildren('bar', output, 'bar-handoff');
@@ -163,6 +185,7 @@ QtObject {
     }
     function registerChild(child) {
         if (children.some(entry => entry.child === child)) return;
+        if (child.grabFocus !== false) desktopHandoff = null;
         const bar = isBarAnchor(child);
         const host = !bar && (hosts.find(item => item === child.ownerWindow)
             || hosts.find(item => item.open && !!item.hostWindow && item.hostWindow === child.ownerWindow));

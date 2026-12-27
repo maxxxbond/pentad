@@ -1,9 +1,11 @@
 """Image operations (conversion, OCR, barcodes) of the sidebar file tools.
 """
+import base64
 import re
 import threading
 import time
 
+from pentad_tool_heif import check_heif, HEIF_SUFFIXES, INVALID as HEIF_INVALID
 from pentad_tool_core import MAX_TEXT, ToolError, _savings, choice, each, run, split_name
 
 
@@ -33,16 +35,216 @@ def image_convert(job, options):
     return {}
 
 
+# Pixel arguments are integers, not ImageMagick geometry expressions from the UI.
+MAX_EDGE = 32768
+MAX_FRAME_PIXELS = 120_000_000
+STILL_FORMATS = frozenset(('PNG', 'JPEG', 'WEBP', 'GIF', 'BMP', 'BMP2', 'BMP3', 'TIFF', 'AVIF', 'HEIC', 'JXL'))
+SWAPPED = ('LeftTop', 'RightTop', 'RightBottom', 'LeftBottom')
+
+
+def _pixels(value, label, low=1, high=MAX_EDGE):
+    if type(value) not in (int, str) or not re.fullmatch(r'[0-9]{1,7}', str(value)) or not low <= int(value) <= high:
+        raise ToolError(f'{label} must be a whole number from {low} to {high}')
+    return int(value)
+
+
+def _stamp(path):
+    stat = path.stat()
+    return f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}'
+
+
+def _reject_animated_png(path):
+    """Some PNG coders expose only APNG's default image, even to identify -ping.
+    A valid APNG must declare acTL before the first IDAT. Seek over chunks; never
+    allocate from a file-supplied length or rely on its extension or decoder frame count.
+    """
+    with path.open('rb') as stream:
+        if stream.read(8) != b'\x89PNG\r\n\x1a\n':
+            return
+        end = stream.seek(0, 2)
+        stream.seek(8)
+        for index in range(4096):
+            header = stream.read(8)
+            if len(header) != 8:
+                break
+            length, kind = int.from_bytes(header[:4], 'big'), header[4:]
+            if length > 0x7fffffff or stream.tell() + length + 4 > end:
+                break
+            if index == 0 and (kind != b'IHDR' or length != 13):
+                break
+            if kind in (b'acTL', b'fcTL', b'fdAT'):
+                raise ToolError('Cannot edit this animated PNG without losing frames')
+            if kind == b'IDAT':
+                return
+            if kind == b'IEND':
+                break
+            stream.seek(length + 4, 1)
+        raise ToolError('Could not validate the PNG header')
+
+
+def _reject_multipicture_jpeg(path):
+    """MPF/JPEG files have an APP2 MPF index before the first scan (CIPA DC-007).
+    Some JPEG coders read only the primary image. Walk bounded marker headers
+    up to SOS; don't search inside EXIF/ICC/entropy data or trust the extension.
+    Any MPF (even an invalid or single-entry index) is conservatively refused.
+    """
+    with path.open('rb') as stream:
+        if stream.read(2) != b'\xff\xd8':
+            return
+        end = stream.seek(0, 2)
+        stream.seek(2)
+        # Bound both marker count and runs of FF fill bytes. Each length is
+        # unsigned 16-bit and each payload is skipped by seek, not allocated.
+        for _ in range(4096):
+            if stream.read(1) != b'\xff':
+                break
+            marker = stream.read(1)
+            if marker == b'\xff':
+                # Consume one fill byte, leaving the next FF as marker prefix.
+                stream.seek(-1, 1)
+                continue
+            if marker == b'\x01':  # TEM is the only legal standalone marker here.
+                continue
+            if not marker or not 0xc0 <= marker[0] <= 0xfe or 0xd0 <= marker[0] <= 0xd9:
+                break
+            size_raw = stream.read(2)
+            if len(size_raw) != 2:
+                break
+            size = int.from_bytes(size_raw, 'big')
+            stop = stream.tell() + size - 2
+            if size < 2 or stop > end:
+                break
+            if marker == b'\xe2':
+                prefix = stream.read(min(size - 2, 4))
+                if prefix == b'MPF\0':
+                    raise ToolError('Cannot edit this multi-picture JPEG without losing frames')
+                # A non-empty truncated MPF identifier cannot prove a still.
+                if prefix and (b'MPF\0'.startswith(prefix) or prefix.startswith(b'MPF')):
+                    break
+            if marker == b'\xda':  # SOS: MP extensions precede the scan data.
+                # Check the scan header length before leaving the marker stream.
+                components = stream.read(1)
+                if size >= 8 and components and components[0] and size == 6 + 2 * components[0] and stop < end:
+                    return
+                break
+            stream.seek(stop)
+        raise ToolError('Could not validate the JPEG header')
+
+
+def _check_image_container(path):
+    _reject_animated_png(path)
+    _reject_multipicture_jpeg(path)
+    return check_heif(path)
+
+
+def _still_size(job, name):
+    # Read dimensions in the same post-EXIF coordinate system used by the preview and export.
+    # Reject multi-frame images instead of accidentally editing only the first frame.
+    proven_heif = _check_image_container(job.work / name)
+    _, raw, _ = run(['magick', 'identify', '-ping', '-format', '%m %w %h %[orientation] %n\n', name], job.work, 30)
+    rows = raw.decode('ascii', 'replace').splitlines()
+    cols = rows[0].split() if len(rows) == 1 else []
+    if len(cols) != 5 or cols[4] != '1' or cols[0] not in STILL_FORMATS:
+        raise ToolError('Framing requires a single still raster image')
+    if cols[0] in ('HEIC', 'AVIF') and not proven_heif:
+        raise ToolError(HEIF_INVALID)
+    width, height = (_pixels(value, 'Image dimension', high=1_000_000) for value in cols[1:3])
+    if width * height > MAX_FRAME_PIXELS:
+        raise ToolError('Image is too large for the framing editor')
+    return (height, width) if cols[3] in SWAPPED else (width, height)
+
+
+def image_frame(job, options):
+    """Read-only geometry and (on demand) a small, orientation-correct sRGB preview; never published."""
+    path = job.inputs[0]
+    stamp = _stamp(path)
+    name = job.link(path)
+    width, height = _still_size(job, name)
+    value = {'imageFrame': True, 'width': width, 'height': height, 'sourceStamp': stamp}
+    if options.get('preview') is True:
+        _, jpeg, _ = run(['magick', name, '-auto-orient', '+repage', '-thumbnail', '640x400>',
+                          '-background', '#303531', '-alpha', 'remove', '-alpha', 'off', '-colorspace', 'sRGB',
+                          '-strip', '-quality', '80', 'JPEG:-'], job.work, 45)
+        if not jpeg or len(jpeg) > 400_000:
+            raise ToolError('Could not prepare the image preview')
+        value['preview'] = 'data:image/jpeg;base64,' + base64.b64encode(jpeg).decode('ascii')
+    if stamp != _stamp(path):
+        raise ToolError('The image changed; reopen the preview')
+    return value
+
+
+def _rounded(numerator, denominator):
+    return max(1, (2 * numerator + denominator) // (2 * denominator))
+
+
+def _fill(iw, ih, w, h):
+    # Crop first, not after a potentially huge intermediate up-scale of a panorama.
+    cw, ch = (min(iw, _rounded(ih * w, h)), ih) if iw * h >= ih * w else (iw, min(ih, _rounded(iw * h, w)))
+    if w <= cw and h <= ch:
+        ow, oh = w, h
+    elif cw * h <= ch * w:
+        ow, oh = cw, min(ch, _rounded(cw * h, w))
+    else:
+        ow, oh = min(cw, _rounded(ch * w, h)), ch
+    return [*(_crop_args((iw - cw) // 2, (ih - ch) // 2, cw, ch)), '-resize', f'{ow}x{oh}!']
+
+
+def _crop_args(x, y, w, h):
+    return ['+repage', '-gravity', 'NorthWest', '-crop', f'{w}x{h}+{x}+{y}', '+repage']
+
+
 def image_resize(job, options):
-    size = choice(options, 'size', ('3840', '2560', '1920', '1280', '640', '50%'), '1920')
-    geometry = size if size.endswith('%') else f'{size}x{size}>'
-    label = 'half' if size == '50%' else size
+    mode = choice(options, 'mode', ('side', 'fit', 'fill'), 'side')
+    if mode == 'side':
+        size = options.get('size', '1920')
+        if size == '50%':
+            args, label = ['-resize', '50%'], 'half'
+        else:
+            edge = _pixels(size, 'Longest side')
+            args, label = ['-resize', f'{edge}x{edge}>'], str(edge)
+    else:
+        w, h = _pixels(options.get('width'), 'Width'), _pixels(options.get('height'), 'Height')
+        args, label = ['-resize', f'{w}x{h}>'], f'{mode}-{w}x{h}'
     for path in each(job.inputs):
         name = job.link(path)
         suffix = _image_suffix(path)
         out = job.scratch(name + '.out' + suffix)
-        _magick(job, [name, '-auto-orient', '-resize', geometry, out.name])
+        if mode == 'fill':
+            edits = _fill(*_still_size(job, name), w, h)
+        else:
+            _check_image_container(job.work / name)
+            edits = args
+        _magick(job, [name, '-auto-orient', *edits, out.name])
+        if suffix in HEIF_SUFFIXES and not check_heif(out):
+            raise ToolError(HEIF_INVALID)  # A build may fall back to another encoder without failing.
         job.publish(out, f'{split_name(path.name)[0]}-{label}', suffix)
+    return {}
+
+
+def image_crop(job, options):
+    path = job.inputs[0]
+    stamp = options.get('sourceStamp')
+    if stamp != _stamp(path):
+        raise ToolError('The image changed; reopen the preview')
+    x, y = (_pixels(options.get(key), key, low=0, high=1_000_000) for key in ('x', 'y'))
+    w, h = (_pixels(options.get(key), key, high=1_000_000) for key in ('cropWidth', 'cropHeight'))
+    name = job.link(path)
+    iw, ih = _still_size(job, name)
+    if x + w > iw or y + h > ih:
+        raise ToolError('Crop must stay inside the image')
+    edge = options.get('outputSize')
+    resize = []
+    if edge not in (None, ''):
+        edge = _pixels(edge, 'Longest side')
+        resize = ['-resize', f'{edge}x{edge}>']
+    suffix = _image_suffix(path)
+    out = job.scratch(name + '.out' + suffix)
+    _magick(job, [name, '-auto-orient', *_crop_args(x, y, w, h), *resize, out.name])
+    if suffix in HEIF_SUFFIXES and not check_heif(out):
+        raise ToolError(HEIF_INVALID)
+    if stamp != _stamp(path):
+        raise ToolError('The image changed; reopen the preview')
+    job.publish(out, split_name(path.name)[0] + '-crop', suffix)
     return {}
 
 

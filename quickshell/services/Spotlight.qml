@@ -3,6 +3,7 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 import '../logic/spotlight-apps.mjs' as Apps
+import '../logic/window-activation.mjs' as Activation
 import '../logic/spotlight-providers.mjs' as Search
 import '../logic/clipboard-recovery.mjs' as ClipboardRecovery
 import '../logic/spotlight-dispatch.mjs' as Dispatch
@@ -108,6 +109,7 @@ QtObject {
     property var windows: []
     // Every open window, read on open too: an app result switches to its window instead of launching again.
     property var openWindows: []
+    property var choosingWindowsFor: null
     // Result sources: the built-in ones and those widget manifests declare under "spotlight".
     readonly property string helpersDir: services.config.helperPath.replace(/\/[^/]*$/, '')
     readonly property var builtinSources: [
@@ -218,6 +220,7 @@ QtObject {
         { id: 'more', label: tr('More actions'), keys: 'Tab' }
     ]
     onQueryChanged: {
+        choosingWindowsFor = null;
         page = 'results'; previewImage = ''; error = ''; status = ''; folderFallback = null; clipboardRecovery = '';
         if (visible) { session.revision++; dispatcher.cancel(); searchPending = true; queryTimer.restart(); }
     }
@@ -370,8 +373,9 @@ QtObject {
         pasteTarget = services.compositor?.hyprland === false ? null : active;
         pendingPaste = null; pasteTimer.stop();
         pointerSeen = false;
-        openWindows = currentWindows();
-        windows = windowsEnabled ? openWindows.filter(row => row.address !== active?.address) : [];
+        choosingWindowsFor = null;
+        openWindows = currentWindows() || [];
+        windows = windowsEnabled ? openWindows.filter(row => row.available !== false && row.address !== active?.address) : [];
         session.open(); visible = true; search();
         loadHistory();
         loadSources();
@@ -383,38 +387,78 @@ QtObject {
         }
     }
     function currentWindows() {
-        if (typeof services.hyprland?.nativeClientRows !== 'function' || services.preview) return [];
-        return services.hyprland.nativeClientRows().rows.filter(row => row.mapped !== false)
-            .map(row => ({ address: row.address, title: row.title, class: row.class || row.initialClass,
-                initialClass: row.initialClass, focusHistoryID: row.focusHistoryID, workspace: row.workspace?.id ?? '' }));
+        if (services.preview || services.safeMode) return null;
+        return Activation.liveWindows(services.hyprland?.activationSnapshot?.());
     }
-    // Every open window of an app result, most recently focused first.
+    function matchesFor(result, windows, ambiguousOnly) {
+        const id = result?.category === 'app' ? result.actions[0]?.data?.desktopId : '';
+        const app = id && catalog.find(entry => entry.id === id);
+        return app ? Apps.appWindows(app, windows, catalog, !!ambiguousOnly) : [];
+    }
     function appWindowsFor(result) {
-        if (result?.category !== 'app' || !openWindows.length) return [];
-        const id = result.actions[0]?.data?.desktopId;
-        const app = catalog.find(entry => entry.id === id);
-        return app ? Apps.appWindows(app, openWindows, catalog) : [];
+        return matchesFor(result, openWindows).filter(w => w.available);
     }
-    // A window picked in the preview of its app: counts as using the app, like Enter does.
-    function switchToWindow(result, address) {
-        if (services.preview || services.safeMode || pending || !/^0x[0-9a-fA-F]+$/.test(address)) return false;
-        if (result) remember(result);
-        close();
-        return focusWindow(address);
-    }
-    // The open window of an app result, or null.
-    function appWindowFor(result) {
-        if (result?.category !== 'app' || !openWindows.length) return null;
-        const id = result.actions[0]?.data?.desktopId;
-        const app = catalog.find(entry => entry.id === id);
-        return app ? Apps.appWindow(app, openWindows, catalog) : null;
-    }
-    function focusWindow(address) {
-        if (!/^0x[0-9a-fA-F]+$/.test(address)) return false;
-        if (services.compositor?.hyprland === false) return services.compositor.focusWindow(address);
-        services.hyprland.dispatch('hl.dsp.focus({ window = ' + JSON.stringify('address:' + address) + ' })',
-            'focuswindow address:' + address);
+    function appWindowFor(result) { return appWindowsFor(result)[0] || null; }
+    function chooseWindows(result, matches) {
+        dispatcher.cancel(); queryTimer.stop();
+        const token = session.beginQuery();
+        const rows = Sources.windowChoiceResults(matches, result, id => tr('Workspace {id}', { id: id }));
+        session.accept(token, rows);
+        choosingWindowsFor = result;
+        page = 'results'; results = rows; session.selected = 0; selectedIndex = 0; searchPending = false;
         return true;
+    }
+    function handOff(action) {
+        if (!visible || services.safeMode || services.preview) return false;
+        const output = outputName;
+        close();
+        const generation = session.session;
+        services.popups.afterHostHidden('spotlight', () => {
+            if (!visible && session.session === generation && !services.safeMode && !services.preview
+                    && Quickshell.screens.some(screen => screen.name === output)) action();
+        });
+        return true;
+    }
+    function focusWindow(ref) {
+        if (!Activation.currentInstance(ref, currentWindows())) return false;
+        return services.hyprland.activateWindow({ address: ref.address, instanceId: ref.instanceId });
+    }
+    function switchToWindow(result, ref) {
+        if (pending || !Activation.currentInstance(ref, currentWindows())) return false;
+        return handOff(() => {
+            if (result && !Activation.currentInstance(ref, matchesFor(result, currentWindows()))) return;
+            if (focusWindow(ref) && result) remember(result);
+        });
+    }
+    function activateApp(result, newWindow) {
+        const before = matchesFor(result, openWindows), live = currentWindows();
+        const now = matchesFor(result, live);
+        if (!newWindow && !now.length && matchesFor(result, live, true).length) {
+            error = tr('Window cannot be identified'); return false;
+        }
+        if (!newWindow && (before.length || now.length)) {
+            const available = now.filter(w => w.available);
+            // Do not turn a closed/replaced/moved-offline window into a launch or a focus on
+            // another instance. New arrivals can be offered as a fresh explicit choice.
+            if (!available.length || (before.length && !before.some(old => Activation.currentInstance(old, available)))) {
+                error = tr('Window no longer available'); return false;
+            }
+            if (available.length > 1) return chooseWindows(result, available);
+            return switchToWindow(result, available[0]);
+        }
+        if (!newWindow && !live && services.compositor?.capabilities?.desktop) {
+            error = tr('Window list unavailable'); return false;
+        }
+        const id = result.actions[0].data.desktopId;
+        return handOff(() => {
+            // A new instance may have appeared while the overlay faded. Never launch a duplicate
+            // or silently pick it instead of the action the user saw.
+            const fresh = currentWindows();
+            if (!newWindow && ((!fresh && services.compositor?.capabilities?.desktop) || matchesFor(result, fresh).length
+                    || matchesFor(result, fresh, true).length)) return;
+            launchCommand(['sh', '-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh', 'gtk-launch', '--', id],
+                reply => { if (reply.ok) remember(result); else reportFailure(reply); });
+        });
     }
     function loadSources() {
         if (services.preview || services.safeMode) return;
@@ -455,6 +499,7 @@ QtObject {
     // The overlay fades out after close(), so what it shows stays until the fade is over.
     property Timer resetTimer: Timer { interval: 250; onTriggered: if (!root.visible) root.reset() }
     function close() {
+        if (!visible) return;
         visible = false; session.close(); dispatcher.cancel(); queryTimer.stop();
         searchPending = false; actionPending = false;
         resetTimer.restart();
@@ -489,7 +534,7 @@ QtObject {
         if (id && !imageCache.has(id)) loadImage(id, 'prefetch-image', () => {});
     }
     function accept(token) {
-        if (!session.current(token)) return;
+        if (choosingWindowsFor || !session.current(token)) return;
         dispatcher.cancel();
         // "game …" lists games only: the games source and the desktop entries that are games.
         if (Sources.gamesQueryText(query) !== null && sources.some(source => source.id === 'games')) {
@@ -537,7 +582,7 @@ QtObject {
         });
     }
     function search() {
-        if (!visible) return;
+        if (!visible || choosingWindowsFor) return;
         const token = session.beginQuery(); searchPending = true;
         const clean = query.trim();
         if (clean === 'cb' || clean.startsWith('cb ')) {
@@ -593,6 +638,7 @@ QtObject {
         else requestLatest('files', { operation: 'files', query: text }, done);
     }
     function rerank() {
+        if (choosingWindowsFor) return;
         const id = selectedResult?.id;
         results = Dispatch.rankResults(results, history, !query.trim());
         session.results = results; selectedIndex = Math.max(0, results.findIndex(item => item.id === id));
@@ -602,7 +648,11 @@ QtObject {
         if (page === 'actions' && actions.length) actionIndex = (actionIndex + delta + actions.length) % actions.length;
         else if (!pending) { moveDirection = delta < 0 ? -1 : 1; session.move(delta); selectedIndex = session.selected; }
     }
-    function back() { if (page === 'results') return false; page = 'results'; previewImage = ''; return true; }
+    function back() {
+        if (page !== 'results') { page = 'results'; previewImage = ''; return true; }
+        if (!choosingWindowsFor) return false;
+        choosingWindowsFor = null; search(); return true;
+    }
     function showActions() {
         if (page !== 'actions' && !actions.length) return;
         page = page === 'actions' ? 'results' : 'actions'; actionIndex = 0;
@@ -636,6 +686,7 @@ QtObject {
         });
     }
     function primaryLabel(result) {
+        if (result?.category === 'app' && appWindowsFor(result).length > 1) return tr('Choose a window');
         if (result?.category === 'window' || appWindowFor(result)) return tr('Switch to');
         if (result?.category === 'command') return tr('Run');
         if (result?.category === 'source') return tr(result.actions[0]?.label || 'Open');
@@ -718,12 +769,7 @@ QtObject {
             return false;
         }
         const openFolder = !!revealPlan && canOpenContainingFolder;
-        const open = newWindow ? null : appWindowFor(result);
-        if (open) {
-            remember(result);
-            close();
-            return focusWindow(open.address);
-        }
+        if (result.category === 'app') return activateApp(result, !!newWindow);
         const target = pasteTarget;
         const pasting = result.category === 'clipboard' && !remove && !keepOpen && !!target
             && (paste === undefined ? clipboardPastes : paste);
@@ -767,13 +813,11 @@ QtObject {
                 folderFallback = { id: result.id, path: result.preview.path };
                 page = 'results';
             });
-        } else if (result.category === 'app' || result.category === 'web' || (result.category === 'file' && !keepOpen)) {
+        } else if (result.category === 'web' || (result.category === 'file' && !keepOpen)) {
             // The launched app inherits stdio; point it at /dev/null so it never writes
             // into a pipe Quickshell closes with the worker (Electron apps die with EPIPE).
             const path = result.preview?.path || '';
-            const argv = result.category === 'app'
-                ? ['sh', '-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh', 'gtk-launch', '--', result.actions[0].data.desktopId]
-                : ['sh', '-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh', 'xdg-open',
+            const argv = ['sh', '-c', 'exec "$@" </dev/null >/dev/null 2>&1', 'sh', 'xdg-open',
                     result.category === 'web' ? result.actions[0].data.url : path];
             return launchCommand(argv, done);
         } else if (result.category === 'clipboard') {
@@ -793,10 +837,7 @@ QtObject {
     function runResult(result, actionIndex) {
         if (services.preview || services.safeMode || pending || !result) return false;
         if (result.category === 'window') {
-            const address = result.actions[0].data.address;
-            if (!/^0x[0-9a-fA-F]+$/.test(address)) return false;
-            close();
-            return focusWindow(address);
+            return switchToWindow(choosingWindowsFor, result.actions[0].data);
         }
         const entry = result.actions[actionIndex]?.data;
         if (!entry) return false;

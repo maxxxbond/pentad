@@ -78,6 +78,9 @@ QtObject {
         const next = Object.assign({}, root.requests);
         delete next[requestId];
         root.requests = next;
+        // Geometry probes belong to a live editor only. Do not retain decoded thumbnails,
+        // displace real completed exports or put preview data in the draft/job history.
+        if (result && result.imageFrame === true) { root.jobFinished(requestId, result); return; }
         const kept = Object.keys(root.finished).slice(-15);
         const done = {};
         for (const key of kept) done[key] = root.finished[key];

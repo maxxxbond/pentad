@@ -453,11 +453,18 @@ QtObject {
         return true;
     }
 
+    // Readiness for desktop actions is stricter than for painting the last known desktop.
+    function activationSnapshot() {
+        return preview || safeMode || compositor.activationReady === false ? unavailableOverviewSnapshot() : currentOverviewSnapshot();
+    }
+
     // The overview model on demand, rebuilt only when something changed since the last build.
     function currentOverviewSnapshot() {
         if (preview) return overviewSnapshot;
         var cache = overviewCache;
-        if (!cache.dirty && cache.state) return cache.state;
+        // A valuesChanged signal can precede both rawEvent and the deferred identity sync.
+        // Never let an imperative click resolve a reused address from the previous snapshot.
+        if (!cache.dirty && !cache.identityQueued && cache.state) return cache.state;
         var native = nativeClientRows();
         if (cache.identityQueued || !identitiesCover(native.addresses)) refreshNativeIdentities(native);
         cache.dirty = false;
@@ -586,26 +593,38 @@ QtObject {
 
     function focusWindow(ref, forceDispatch) {
         var requestId = newRequestId('focus');
-        if (preview) { finish(requestId, { ok: false, reason: 'preview' }); return requestId; }
-        if (safeMode) { finish(requestId, { ok: false, reason: 'safe-mode' }); return requestId; }
+        dispatchExactFocus(requestId, ref, forceDispatch);
+        return requestId;
+    }
+    // Click handoffs care whether a command was *accepted*, not whether a request ID was
+    // created for its eventual failure. Neither form retries a denied focus or changes workspace.
+    function activateWindow(ref) {
+        return dispatchExactFocus(newRequestId('focus'), ref, false);
+    }
+    function dispatchExactFocus(requestId, ref, forceDispatch) {
+        if (preview) { finish(requestId, { ok: false, reason: 'preview' }); return false; }
+        if (safeMode) { finish(requestId, { ok: false, reason: 'safe-mode' }); return false; }
+        if (root.foreign && compositor.activationReady === false) { finish(requestId, { ok: false, reason: 'unavailable' }); return false; }
         var current = currentOverviewSnapshot();
-        if (current.kind !== 'ready') { finish(requestId, { ok: false, reason: 'unavailable' }); return requestId; }
+        if (current.kind !== 'ready') { finish(requestId, { ok: false, reason: 'unavailable' }); return false; }
         var client = findClient(ref, current.value);
-        if (!client) { finish(requestId, { ok: false, reason: 'device-removed' }); return requestId; }
+        if (!client) { finish(requestId, { ok: false, reason: 'device-removed' }); return false; }
         if (current.value.activeAddress === client.address && !forceDispatch) {
-            finish(requestId, { ok: true }); return requestId;
+            finish(requestId, { ok: true }); return true;
         }
         var selector = 'address:' + client.address;
         try {
-            if (root.foreign) compositor.focusWindow(client.address);
-            else dispatch('hl.dsp.focus({ window = ' + JSON.stringify(selector) + ' })',
+            if (root.foreign) {
+                if (!compositor.focusWindow(client.address)) { finish(requestId, { ok: false, reason: 'unavailable' }); return false; }
+            } else dispatch('hl.dsp.focus({ window = ' + JSON.stringify(selector) + ' })',
                 'focuswindow ' + selector);
             addPending(requestId, 'focus', { address: client.address,
                 ref: { address: client.address, instanceId: client.instanceId } });
+            return true;
         } catch (error) {
             finish(requestId, { ok: false, reason: 'unavailable', detail: String(error) });
         }
-        return requestId;
+        return false;
     }
 
     // The focused client as { address, class }, or null; read before an overlay takes the keyboard.

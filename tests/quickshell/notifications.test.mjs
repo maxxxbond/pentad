@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNotificationController, parseNotificationArchive, groupNotifications, routeNotifications,
-  notificationButtons, hasDefaultAction, findNotificationWindow, formatNotificationTime, popupPolicy,
+  notificationButtons, hasDefaultAction, formatNotificationTime, popupPolicy,
   notificationPopupFrame, notificationText, isNotice, offersOpen, heldSummary, passesDnd } from '../../quickshell/logic/notifications.mjs';
 
 function harness() {
@@ -318,21 +318,6 @@ test('archives keep file images only and accept older archives without images', 
   const legacy = archive.records.map(record => { const copy = { ...record }; delete copy.image; return copy; });
   assert.equal(parseNotificationArchive({ ...archive, records: legacy }).records[0].image, '');
   assert.equal(parseNotificationArchive({ ...archive, records: [{ ...archive.records[0], image: 7 }] }), null);
-});
-
-test('source window prefers matching class, then a matching title, then recent use', () => {
-  const record = { app: 'kitty', desktopEntry: '', title: 'Long build' };
-  const clients = [
-    { address: '0x1', instanceId: 'a', appClass: 'kitty', title: 'zsh' },
-    { address: '0x2', instanceId: 'b', appClass: 'kitty', title: 'Long build — pentad' },
-    { address: '0x3', instanceId: 'c', appClass: 'firefox', title: 'Long build docs' },
-  ];
-  assert.equal(findNotificationWindow(record, clients, ['a', 'b']).instanceId, 'b');
-  assert.equal(findNotificationWindow({ ...record, title: 'Done' }, clients, ['b', 'a']).instanceId, 'b');
-  assert.equal(findNotificationWindow({ ...record, title: 'Done' }, clients, ['a', 'b']).instanceId, 'a');
-  const telegram = { app: 'Telegram Desktop', desktopEntry: 'org.telegram.desktop', title: 'Anna' };
-  assert.equal(findNotificationWindow(telegram, [{ address: '0x4', instanceId: 'd', appClass: 'org.telegram.desktop' }], []).instanceId, 'd');
-  assert.equal(findNotificationWindow({ app: 'mail', desktopEntry: '', title: '' }, clients, []), null);
 });
 
 test('a title that only repeats the app name gives the lead to the body', () => {

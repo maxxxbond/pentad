@@ -1,4 +1,5 @@
 import { english } from './i18n.mjs';
+import { geometryProblem, outputSize } from './image-geometry.mjs';
 import { mimeMatches } from './tool-catalog.mjs';
 
 // Declarative actions for the sidebar file tools. Each action names an operation of
@@ -20,6 +21,9 @@ const pages = (required = true) => text('pages', 'Pages', required ? '1-3, 5, 8-
 // Spoken languages for the speech actions; Detect lets the model decide.
 const LANG = [['auto', 'Detect'], ['en', 'English'], ['uk', 'Ukrainian'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['it', 'Italian'], ['pl', 'Polish'], ['pt', 'Portuguese']];
 
+// Drawn together by ImageGeometryEditor. Flat keys travel through existing jobs/retry/drafts.
+const geometry = (id, value = '') => ({id, default: value, type: 'geometry'});
+
 const toolActions = {
   'pentad.pdf': [
     { id: 'pdf.compress', label: 'Compress', verb: 'Compress', options: [choice('level', 'Quality', [['screen', 'Small'], ['ebook', 'Balanced'], ['printer', 'High']], 'ebook')], timeoutMs: 15 * MINUTE },
@@ -35,7 +39,10 @@ const toolActions = {
   ],
   'pentad.images': [
     { id: 'image.convert', label: 'Convert', verb: 'Convert', options: [choice('format', 'Format', [['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP'], ['avif', 'AVIF'], ['heic', 'HEIC']], 'jpg')] },
-    { id: 'image.resize', label: 'Resize', verb: 'Resize', options: [choice('size', 'Longest side', [['3840', '3840'], ['2560', '2560'], ['1920', '1920'], ['1280', '1280'], ['640', '640'], ['50%', 'Half']], '1920')] },
+    { id: 'image.resize', label: 'Resize', verb: 'Resize', options: [
+      geometry('mode', 'side'), geometry('size', '1920'), geometry('width'), geometry('height')] },
+    { id: 'image.crop', label: 'Crop', verb: 'Crop', max: 1, options: [
+      geometry('x'), geometry('y'), geometry('cropWidth'), geometry('cropHeight'), geometry('sourceStamp'), geometry('outputSize')] },
     { id: 'image.compress', label: 'Compress', verb: 'Compress', options: [choice('quality', 'Quality', [['60', 'Small'], ['75', 'Balanced'], ['85', 'High']], '75')] },
     { id: 'image.strip', label: 'Remove metadata', verb: 'Remove metadata' },
     { id: 'image.rotate', label: 'Rotate', verb: 'Rotate', options: [choice('transform', 'Turn', [['90', 'Right'], ['270', 'Left'], ['180', '180°'], ['flip-h', 'Mirror'], ['flip-v', 'Flip']], '90')] },
@@ -114,8 +121,8 @@ export function languageChoices(codes) {
 // The options a tool view shows: every option except one that waits to be asked for (onRequest),
 // until `asked` names it or it already has a value.
 export function shownOptions(action, asked, options) {
-  return (action?.options || []).filter(option => !option.onRequest || (asked || []).includes(option.id)
-    || String(options?.[option.id] ?? '') !== '');
+  return (action?.options || []).filter(option => option.type !== 'geometry' && (!option.onRequest || (asked || []).includes(option.id)
+    || String(options?.[option.id] ?? '') !== ''));
 }
 
 // Whether an option is shown with the current values: one with `when` { id, equals } only while that
@@ -139,6 +146,8 @@ export function validate(action, items, options) {
   if (count < (action.min || 1)) return { ok: false, reason: `${action.label} needs at least ${action.min} files` };
   if (count > (action.max || 100)) return { ok: false, reason: action.max === 1 ? `${action.label} works on one file at a time` : `${action.label} takes up to ${action.max} files` };
   if (!actionAccepts(action, items)) return { ok: false, reason: `${action.label} does not support some of these files` };
+  const problem = geometryProblem(action.id, options || {});
+  if (problem) return { ok: false, reason: problem };
   for (const option of action.options || []) {
     const value = String(options?.[option.id] ?? '');
     if (option.required && !value.trim()) return { ok: false, reason: `Enter ${option.label.toLowerCase()}` };
@@ -213,7 +222,7 @@ const ACTION_SYMBOLS = {
   'pdf.compress': 'tools/compress', 'pdf.extract': 'tools/content-cut', 'pdf.delete': 'tools/delete', 'pdf.merge': 'tools/call-merge',
   'pdf.split': 'tools/call-split', 'pdf.rotate': 'tools/rotate-right', 'pdf.images': 'tools/image', 'pdf.text': 'tools/text-snippet',
   'pdf.unlock': 'tools/lock-open', 'pdf.lock': 'tools/lock',
-  'image.convert': 'tools/swap-horiz', 'image.resize': 'tools/aspect-ratio', 'image.compress': 'tools/compress',
+  'image.crop': 'screenshot/crop', 'image.convert': 'tools/swap-horiz', 'image.resize': 'tools/aspect-ratio', 'image.compress': 'tools/compress',
   'image.strip': 'tools/location-off', 'image.rotate': 'tools/rotate-right', 'image.pdf': 'tools/picture-as-pdf',
   'image.ocr': 'ocr', 'image.barcode': 'tools/qr-code-2',
   'media.video': 'tools/movie', 'media.gif': 'tools/gif-box', 'media.audio': 'tools/audio-file', 'media.trim': 'tools/content-cut', 'media.vertical': 'tools/aspect-ratio', 'media.fit': 'tools/compress',
@@ -245,13 +254,16 @@ export function outcome(action, options, items, pixels) {
     ? list.length + ' files · ' + formatBytes(list.reduce((sum, item) => sum + Math.max(0, item.sizeBytes || 0), 0))
     : size ? size[0] + ' × ' + size[1] : formatBytes(first.sizeBytes);
   result.after = choiceText(action, chosen) || action.label;
-  if (action.id === 'image.resize') {
-    const value = String(chosen.size || '1920');
-    if (value.endsWith('%')) result.scale = 0.5;
-    else if (size) result.scale = Math.min(1, Number(value) / Math.max(size[0], size[1]));
-    else result.scale = 0.6;
-    result.after = size ? Math.round(size[0] * result.scale) + ' × ' + Math.round(size[1] * result.scale)
-      : value.endsWith('%') ? 'Half size' : 'Longest side ' + value;
+  if (action.id === 'image.resize' || action.id === 'image.crop') {
+    const value = String(chosen.size ?? '1920'), mode = chosen.mode || 'side';
+    const out = size ? outputSize(action.id, chosen, size[0], size[1]) : null;
+    if (out) {
+      result.scale = Math.min(1, out[0] / size[0], out[1] / size[1]);
+      result.after = out[0] + ' × ' + out[1];
+    } else if (action.id === 'image.resize' && !geometryProblem(action.id, chosen)) {
+      result.scale = value === '50%' ? .5 : .6;
+      result.after = mode !== 'side' ? chosen.width + ' × ' + chosen.height : value === '50%' ? 'Half size' : 'Longest side ' + value;
+    }
   } else if (action.id === 'image.convert' && extension && list.length === 1) {
     result.before = extension[1].toUpperCase().replace('JPEG', 'JPG');
   } else if (action.id === 'image.rotate' || action.id === 'pdf.rotate') {

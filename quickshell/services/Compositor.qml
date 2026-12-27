@@ -14,6 +14,8 @@ QtObject {
     readonly property string kind: CompositorLogic.detectKindWith(name => Quickshell.env(name))
     readonly property var capabilities: CompositorLogic.capabilities(kind)
     readonly property bool hyprland: kind === 'hyprland'
+    // A connected process alone does not establish a fresh window identity.
+    readonly property bool activationReady: hyprland || ipc.activationReady
 
     readonly property CompositorHyprland hypr: CompositorHyprland {
         active: root.hyprland

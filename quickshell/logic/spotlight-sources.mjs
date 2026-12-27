@@ -279,16 +279,27 @@ export function searchWindows(query, windows, apps = [], layoutQueries = []) {
     const match = score <= 15 && layoutQueries.length ? layoutMatch(layoutQueries, title, windowClass) : null;
     if (score <= 15 && !match) continue;
     const workspace = cleanText(String(window.workspace ?? ''), 32);
-    results.push({ address: window.address, title, windowClass, workspace,
+    results.push({ address: window.address, instanceId: window.instanceId, title, windowClass, workspace,
       score: (match ? match.score : score) * 0.9, layoutQuery: match?.layoutQuery });
   }
   // An icon lookup can walk the entire app list. Resolve only the retained windows,
   // even when a short alternate spelling matches hundreds of browser tabs.
-  return results.sort(localMatchOrder).slice(0, 10).map(({ address, title, windowClass, workspace, score, layoutQuery }) => ({
+  return results.sort(localMatchOrder).slice(0, 10).map(({ address, instanceId, title, windowClass, workspace, score, layoutQuery }) => ({
     id: `window-${address}`, category: 'window', title: title || windowClass, subtitle: windowClass,
     icon: windowIcon(windowClass, apps), score, workspace, layoutQuery,
-    actions: [action('focus-window', 'Switch to window', 'Enter', { address })],
+    actions: [action('focus-window', 'Switch to window', 'Enter', instanceId ? { address, instanceId } : { address })],
     preview: { type: 'window', content: title, metadata: { Application: windowClass, Workspace: workspace } },
+  }));
+}
+
+// A deliberate app click with multiple windows needs a choice, not a guessed workspace.
+export function windowChoiceResults(matches, appResult, workspaceLabel) {
+  return matches.map(w => ({
+    id: 'window-' + w.instanceId, category: 'window', title: w.title || appResult.title,
+    subtitle: [w.output, workspaceLabel(w.workspace)].filter(Boolean).join(' · '),
+    icon: appResult.icon, score: 0, workspace: w.workspace,
+    actions: [action('focus-window', 'Switch to window', 'Enter', { address: w.address, instanceId: w.instanceId })],
+    preview: { type: 'window', content: w.title, metadata: { Application: appResult.title, Workspace: w.workspace } },
   }));
 }
 

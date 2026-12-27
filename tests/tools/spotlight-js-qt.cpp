@@ -18,9 +18,18 @@ int main(int argc, char **argv) {
         .filePath("quickshell/logic/spotlight-dispatch.mjs"));
     if (dispatch.isError()) { QTextStream(stderr) << dispatch.toString(); return 1; }
     engine.globalObject().setProperty("Dispatch", dispatch);
+    const auto activation = engine.importModule(QDir(QString::fromLocal8Bit(argv[1]))
+        .filePath("quickshell/logic/window-activation.mjs"));
+    if (activation.isError()) { QTextStream(stderr) << activation.toString(); return 1; }
+    engine.globalObject().setProperty("Activation", activation);
     engine.globalObject().setProperty("fixture", QString::fromUtf8(fixture.readAll()));
     const auto result = engine.evaluate(QStringLiteral(R"JS(
         function check(ok, message) { if (!ok) throw new Error(message); }
+        const window = {address:'0x41', instanceId:'first', available:true};
+        check(Activation.currentInstance(window, [window]) === window, 'native window identity');
+        check(Activation.currentInstance({address:'0x41',instanceId:'stale'}, [window]) === null, 'address reused');
+        check(Activation.notificationTarget({wireId:1,actions:[{key:'default'}]}, [], null).kind === 'default',
+            'default belongs to the sender');
         const records = JSON.parse(fixture);
         const options = {locales:['en_US.UTF-8'], layouts:['de,ua'], displayLocale:'uk'};
         check(Dispatch.moveGridSelection(8,12,5,'down') === 11, 'partial emoji row');

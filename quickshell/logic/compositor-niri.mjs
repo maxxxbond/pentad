@@ -61,6 +61,7 @@ export function reduce(state, line) {
     const data = isObject(event[name]) ? event[name] : {};
     const next = Object.assign({}, state);
     let outputsStale = false;
+    let retiredWindows = null;
     switch (name) {
     case 'WorkspacesChanged':
         if (!snapshotRows(data.workspaces))
@@ -92,6 +93,10 @@ export function reduce(state, line) {
     case 'WindowsChanged':
         if (!snapshotRows(data.windows))
             return { state, outputsStale: false, changed: false };
+        if (state.windows.length) {
+            const ids = new Set(data.windows.map(window => window.id));
+            retiredWindows = state.windows.filter(window => !ids.has(window.id)).map(window => window.id);
+        }
         next.windows = data.windows;
         next.windowsReady = true;
         break;
@@ -100,6 +105,7 @@ export function reduce(state, line) {
         next.windows = replaceWindow(state.windows, data.window);
         break;
     case 'WindowClosed':
+        if (Number.isSafeInteger(data.id) && data.id >= 0) retiredWindows = [data.id];
         next.windows = state.windows.filter(item => item.id !== data.id);
         break;
     case 'WindowFocusChanged':
@@ -167,7 +173,7 @@ export function reduce(state, line) {
     default:
         return { state, outputsStale: false, changed: false };
     }
-    return { state: next, outputsStale, changed: true };
+    return { state: next, outputsStale, changed: true, retiredWindows };
 }
 
 // `niri msg --json outputs`: an object keyed by connector. A display that is switched off has no

@@ -29,6 +29,7 @@ function fixture() {
             windows: f.toplevels.values.map(w => w.title), outputs: f.monitors.values.map(m => m.name) }); }
     });
     f.root = f;
+    Object.defineProperty(f, 'activationReady', { get: () => f.active && !f.safeMode && f.niriPhase === 'ready' });
     f.outputsRequest = f.niriOutputs;
     vm.runInContext(methods, f, { timeout: 1000 });
     function tick() {
@@ -152,4 +153,20 @@ test('callbacks received while disconnected do not change the snapshot or cast i
     assert.equal(f.screencasting, true, 'do not switch off sharing just because a new workspaces event arrived');
     f.niriLine({ CastsChanged: { casts: [] } });
     assert.equal(f.screencasting, false, 'a real empty cast snapshot still clears the indicator');
+});
+
+test('Niri close and reopen in the same event-loop turn cannot revive a queued focus', () => {
+    const { f, tick, begin } = fixture();
+    begin();
+    const previous = f.findToplevel('0x15');
+    f.runner.running = true;
+    assert.equal(f.focusWindow('0x15'), true);
+    for (const event of [{ WindowClosed: { id: 21 } }, windows(21, 'first window')]) f.niriLine(event);
+    f.runner.running = false; f.runNext();
+    assert.equal(f.runner.command, undefined, 'cannot use old model before deferred publication');
+    tick(); tick();
+    assert.notEqual(f.findToplevel('0x15'), previous, 'identical rows, different window lifetime');
+    assert.equal(f.runner.command, undefined);
+    assert.equal(f.focusWindow('0x15'), true);
+    assert.deepEqual(f.runner.command, ['niri', 'msg', 'action', 'focus-window', '--id', '21']);
 });

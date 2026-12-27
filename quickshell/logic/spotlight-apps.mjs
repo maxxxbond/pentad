@@ -62,41 +62,69 @@ export function iconCandidates(name, steamIcons = {}) {
   return names.filter(Boolean);
 }
 
-// Window classes and desktop ids compare without case, a ".desktop" suffix or punctuation.
-const classToken = value => String(value || '').toLowerCase().replace(/\.desktop$/, '').replace(/[^a-z0-9]+/g, '');
-const lastPart = value => String(value || '').replace(/\.desktop$/, '').split('.').pop();
+// A desktop ID is an identity, not a search query. Punctuation and namespaces matter:
+// org.one.Viewer and org.two.Viewer are not the same app.
+const token = value => String(value || '').trim().toLowerCase();
+const desktopKey = app => token(app.id).replace(/\.desktop$/, '');
+const wrappers = new Set(['env', 'flatpak', 'snap', 'sh', 'bash', 'python', 'python3', 'wine', 'electron', 'java', 'gtk-launch', 'xdg-open']);
 
-// The open window that belongs to a launcher entry, most recently focused first, or null.
-// A window matches by its class (or the class it started with) against the desktop id, the last
-// part of a reverse-DNS id (org.mozilla.firefox and "firefox"), StartupWMClass, and the program
-// name. The program only counts when no other entry runs it and it gets no URL: Steam games all run
-// `steam steam://…` and browser web apps run the browser, and those must still launch.
+function aliases(app) {
+  const full = desktopKey(app), startup = token(app.startupClass);
+  const names = new Set([full]);
+  if (startup) names.add(startup);
+  const short = full.split('.').pop();
+  if (short && short !== 'desktop') names.add(short);
+  const exec = String(app.exec || ''), name = token(program(exec));
+  if (name && !wrappers.has(name) && !/:\/\//.test(exec)) names.add(name);
+  return names;
+}
+
+// Build once per catalog, not once per launcher row/window binding. A short class is a fallback
+// only if no second desktop entry claims it. A full desktop ID always beats a shared alias.
+let priorCatalog = null, priorOwners = null;
+function ownersOf(catalog) {
+  if (catalog === priorCatalog && priorOwners) return priorOwners;
+  const owners = new Map(), exact = new Map(), declared = new Map();
+  for (const app of catalog) {
+    if (!app || !app.id) continue;
+    const id = desktopKey(app);
+    exact.set(id, id);
+    const startup = token(app.startupClass);
+    if (startup) declared.set(startup, !declared.has(startup) || declared.get(startup) === id ? id : null);
+    for (const key of aliases(app)) {
+      if (!owners.has(key)) owners.set(key, id);
+      else if (owners.get(key) !== id) owners.set(key, null);
+    }
+  }
+  for (const [key, id] of exact) owners.set(key, declared.has(key) && declared.get(key) !== id ? null : id);
+  priorCatalog = catalog; priorOwners = owners;
+  return owners;
+}
+
 export function appWindow(app, windows, apps = []) {
   return appWindows(app, windows, apps)[0] || null;
 }
 
-// Every open window of an app, most recently focused first.
-export function appWindows(app, windows, apps = []) {
+// Order previews by recency, never infer a specific window from that order.
+export function appWindows(app, windows, apps = [], ambiguousOnly = false) {
   if (!app || typeof app.id !== 'string' || !Array.isArray(windows)) return [];
-  const keys = new Set([classToken(app.id), classToken(app.startupClass)]);
-  if (app.id.replace(/\.desktop$/, '').includes('.')) keys.add(classToken(lastPart(app.id)));
-  const exec = String(app.exec || '');
-  const name = program(exec);
-  if (name && !/:\/\//.test(exec)) {
-    let shared = 0;
-    for (let i = 0; Array.isArray(apps) && i < apps.length && shared < 2; i++) if (program(String(apps[i]?.exec || '')) === name) shared++;
-    if (shared <= 1) keys.add(classToken(name));
-  }
-  keys.delete('');
+  const id = desktopKey(app), keys = aliases(app), owners = ownersOf(Array.isArray(apps) ? apps : []);
   const found = [];
   for (const window of windows) {
-    if (!window || typeof window.address !== 'string' || !/^0x[0-9a-f]+$/i.test(window.address)) continue;
-    const classes = [window.class, window.initialClass].filter(Boolean);
-    if (!classes.some(value => keys.has(classToken(value)) || (String(value).includes('.') && keys.has(classToken(lastPart(value))))))
-      continue;
+    if (!window || typeof window.address !== 'string' || !/^0x[0-9a-f]{1,16}$/i.test(window.address)) continue;
+    // A native app ID or current class owned by another entry wins over its old startup class.
+    const values = [window.appId, window.class, window.initialClass].map(token).filter(Boolean);
+    let match = false;
+    for (const key of values) {
+      if (owners.has(key)) {
+        match = ambiguousOnly ? owners.get(key) === null && keys.has(key) : owners.get(key) === id;
+        break;
+      }
+      if (keys.has(key)) { match = !ambiguousOnly; break; }
+    }
+    if (!match) continue;
     const order = Number.isInteger(window.focusHistoryID) && window.focusHistoryID >= 0 ? window.focusHistoryID : Infinity;
     found.push({ window, order });
   }
-  // A stable sort keeps listing order among windows Hyprland gives no focus history.
-  return found.sort((a, b) => (a.order === b.order ? 0 : a.order < b.order ? -1 : 1)).map(item => item.window);
+  return found.sort((a, b) => a.order === b.order ? 0 : a.order < b.order ? -1 : 1).map(item => item.window);
 }

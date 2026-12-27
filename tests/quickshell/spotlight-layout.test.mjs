@@ -81,7 +81,7 @@ const body = ['accept', 'settleQuery', 'search'].map(name =>
 async function run(layoutFallback, windowsEnabled = true) {
   const calls = [];
   const ctx = vm.createContext({
-    Search, Sources, Dispatch, console, query: text, visible: true,
+    Search, Sources, Dispatch, console, query: text, visible: true, choosingWindowsFor: null,
     session: new Dispatch.LauncherSession(), dispatcher: Dispatch.createSearchDispatcher([]),
     services: { config: { documents: { spotlight: { layoutFallback } } }, desktop: { keyboardLayoutValue: keyboard(1) } },
     windows: [window], windowsEnabled, catalog: [browser], commands: [], clipboard: [], emojiRecords: {}, emojiOptions: {},

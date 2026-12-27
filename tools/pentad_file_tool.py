@@ -25,7 +25,7 @@ from pentad_tool_archive import archive_create, archive_extract, checksum
 # page_ranges, parse_pages, parse_time and split_name are re-exported for the unit tests.
 from pentad_tool_core import (MAX_INPUTS, MAX_REQUEST, MAX_TEXT, Cancelled, Job, ToolError, _cancel, check_cancelled, describe,
                               file_path, page_ranges, parse_pages, parse_time, run, split_name)
-from pentad_tool_image import (image_barcode, image_compress, image_convert, image_ocr, image_pdf, image_resize,
+from pentad_tool_image import (image_barcode, image_compress, image_convert, image_crop, image_frame, image_ocr, image_pdf, image_resize,
                                image_rotate, image_strip, ocr_languages)
 from pentad_tool_media import media_audio, media_fit, media_gif, media_reel, media_trim, media_vertical, media_video
 from pentad_tool_speech import media_silence, media_subtitles
@@ -55,6 +55,7 @@ OPERATIONS = {
     'pdf.rotate': (pdf_rotate, 1, MAX_INPUTS), 'pdf.compress': (pdf_compress, 1, MAX_INPUTS), 'pdf.merge': (pdf_merge, 2, MAX_INPUTS),
     'pdf.images': (pdf_images, 1, 1), 'pdf.text': (pdf_text, 1, 1), 'pdf.unlock': (pdf_unlock, 1, 1), 'pdf.lock': (pdf_lock, 1, 1),
     'image.convert': (image_convert, 1, MAX_INPUTS), 'image.resize': (image_resize, 1, MAX_INPUTS),
+    'image.frame': (image_frame, 1, 1), 'image.crop': (image_crop, 1, 1),
     'image.compress': (image_compress, 1, MAX_INPUTS), 'image.strip': (image_strip, 1, MAX_INPUTS),
     'image.rotate': (image_rotate, 1, MAX_INPUTS), 'image.pdf': (image_pdf, 1, MAX_INPUTS),
     'image.ocr': (image_ocr, 1, 20), 'image.barcode': (image_barcode, 1, 20),

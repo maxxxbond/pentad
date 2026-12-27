@@ -147,6 +147,7 @@ QtObject {
         calendarSources: container.calendarSources
     }
     readonly property Notifications notifications: Notifications {
+        applicationCatalog: container.spotlight.catalog
         config: container.config
         hyprland: container.hyprland
         focusSession: container.focusSessions.focusing

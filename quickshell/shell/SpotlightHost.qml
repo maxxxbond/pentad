@@ -30,7 +30,7 @@ PanelWindow {
         activeContent?.pickAt(pointerPosition)
     // The full apps button changes presentation. Moving through home never changes modes.
     property bool browseAll: false
-    readonly property bool home: spotlight.page !== 'details' && !emojiMode && !browseAll
+    readonly property bool home: spotlight.page !== 'details' && !spotlight.choosingWindowsFor && !emojiMode && !browseAll
         && !spotlight.query.trim() && spotlight.results.length > 0
     readonly property int sheetHeight: 8 * 44 + 32
     readonly property int homeTileCount: Math.min(6, spotlight.results.length)
@@ -514,7 +514,15 @@ PanelWindow {
                                         color: entry.selected ? Theme.tokens.text : Theme.tokens.textMuted
                                     }
                                 }
+                                SpotlightWindowLabel {
+                                    visible: !!window.spotlight.choosingWindowsFor
+                                    x: glyph.width + 12; anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.max(0, accessory.x - x - 12)
+                                    title: entry.result.title || ''; location: entry.result.subtitle || ''
+                                    selected: entry.selected
+                                }
                                 Row {
+                                    visible: !window.spotlight.choosingWindowsFor
                                     x: glyph.width + 12; anchors.verticalCenter: parent.verticalCenter
                                     width: Math.max(0, accessory.x - x - 12)
                                     spacing: Metrics.space2
@@ -1058,7 +1066,7 @@ PanelWindow {
                                                     height: pane.shotHeight
                                                     hoverEnabled: true; focusPolicy: Qt.NoFocus; padding: 0
                                                     Accessible.name: modelData.title || ''
-                                                    onClicked: window.spotlight.switchToWindow(pane.result, shot.modelData.address)
+                                                    onClicked: window.spotlight.switchToWindow(pane.result, shot.modelData)
                                                     background: Item {}
                                                     contentItem: Item {
                                                         ContinuousSurface {

@@ -9,7 +9,7 @@ function fixture() {
   const deferred = [];
   const events = [];
   const m = vm.createContext({
-    surfaces: [], children: [], hosts: [], visibleHosts: {}, capturePending: false, captureHolding: false,
+    surfaces: [], children: [], hosts: [], visibleHosts: {}, desktopHandoff: null, capturePending: false, captureHolding: false,
     Qt: { callLater(callback) { deferred.push(callback); } },
     changed() { events.push('changed'); },
     capturePreparing() { events.push('preparing'); },
@@ -400,7 +400,7 @@ test('passive telemetry children do not enable the global focus grab or join its
 
 test('interactive children and visible menus still own focus alongside passive telemetry', () => {
   const { m } = fixture();
-  const host = { barWindow: {}, open: true };
+  const host = { barWindow: {}, open: true, visibilityKey: 'right' };
   m.registerHost(host);
   m.hostVisibility('right', true);
   const passive = { ...child(host), grabFocus: false, window: {} };

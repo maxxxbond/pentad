@@ -254,3 +254,22 @@ test('a fullscreen game on a screen without focus still names that screen', () =
   assert.equal(c.activeFullscreen, false, 'the focused screen has none');
   assert.deepEqual([...c.fullscreenOutputs], ['DP-1']);
 });
+
+test('a same-turn native model notice cannot dispatch to a replacement with the same address', () => {
+  const { c, native, flush } = fixture();
+  const old = c.activationSnapshot().value.clients[1];
+  const events = [];
+  c.compositor.dispatch = command => events.push(command);
+  c.commandFinished = () => {};
+  native.hyprland.toplevels.values[1] = native.window(old.address, 900); // a new native object
+  c.scheduleIdentityRefresh(); // Quickshell emitted valuesChanged but no rawEvent yet.
+  assert.equal(c.overviewCache.dirty, false);
+  assert.equal(c.overviewCache.identityQueued, true);
+  assert.equal(c.activateWindow(old), false);
+  assert.deepEqual(events, []);
+  const fresh = c.activationSnapshot().value.clients[1];
+  assert.notEqual(fresh.instanceId, old.instanceId);
+  assert.equal(c.activateWindow(fresh), true);
+  flush();
+  assert.deepEqual(events, ['focuswindow address:' + fresh.address]);
+});

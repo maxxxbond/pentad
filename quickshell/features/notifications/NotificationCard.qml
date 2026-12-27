@@ -22,7 +22,7 @@ FocusScope {
     readonly property bool summary: record.summary === true
     readonly property bool summaryRoute: summary && !!services.popups && typeof services.popups.open === "function"
     readonly property bool primaryAction: summary ? summaryRoute : Policy.hasDefaultAction(record)
-        || (visible && primaryLookupEnabled && (!!sourceEntry() || hasSourceWindow()))
+        || (visible && primaryLookupEnabled && canActivate())
     readonly property bool canReadFull: readerAvailable && !popup && !hidden && expanded
         && (headlineLabel.truncated || detailLabel.truncated)
     signal fullTextRequested(Item origin)
@@ -52,7 +52,7 @@ FocusScope {
     // Cards without app buttons get one Open button, so a request can be answered without reading it all.
     // A desktop entry is only launched outside preview and safe mode, so the button needs a live default there.
     readonly property bool offersOpen: !notice && Policy.offersOpen(record)
-        && (Policy.hasDefaultAction(record) || !(services.preview || services.safeMode))
+        && (Policy.hasDefaultAction(record) || (visible && canActivate()))
     // The close button and the expand chevron appear on hover or focus; at rest the card shows its time.
     readonly property bool showControls: engaged
     // The star was pressed and the record has more than one thing to mark: the action row offers them
@@ -159,27 +159,11 @@ FocusScope {
         if (popup) expanded = !expanded;
         else expandedChangedByUser(!expanded);
     }
-    function sourceWindow() {
-        const hyprland = services.hyprland;
-        const snapshot = hyprland && typeof hyprland.currentOverviewSnapshot === "function"
-            ? hyprland.currentOverviewSnapshot() : null;
-        if (!snapshot || snapshot.kind !== "ready") return null;
-        return Policy.findNotificationWindow(record, snapshot.value.clients, snapshot.value.mru);
+    function canActivate() {
+        if (summary) return summaryRoute;
+        const state = services.hyprland?.state; // re-evaluate while the displayed desktop changes
+        return Policy.hasDefaultAction(record) || !!services.notifications?.activationFor?.(record);
     }
-    function hasSourceWindow() {
-        // Follow the desktop snapshot while history is actually presented. Do not query window
-        // matches for a drawer that was merely prebuilt or for a room full of hidden cards.
-        const state = services.hyprland ? services.hyprland.state : null;
-        return (!state || state.kind !== "unavailable") && !!sourceWindow();
-    }
-    function sourceEntry() {
-        if (services.preview || services.safeMode) return null;
-        const name = record.desktopEntry || record.app;
-        return name ? DesktopEntries.heuristicLookup(name) : null;
-    }
-    function canActivate() { return summary ? summaryRoute : Policy.hasDefaultAction(record) || !!sourceWindow() || !!sourceEntry(); }
-    // The app's own default action may only navigate internally, and Hyprland ignores most
-    // activation requests, so the matching window is focused as well; launching is the last resort.
     function activate() {
         const key = record.key;
         // The summary after automatic Do not disturb stands for what waits in the center.
@@ -191,18 +175,8 @@ FocusScope {
             root.activated();
             return;
         }
-        const window = sourceWindow();
-        let handled = Policy.hasDefaultAction(record) && services.notifications.invoke(key, "default");
-        if (window) {
-            services.hyprland.focusWindow({ address: window.address, instanceId: window.instanceId });
-            handled = true;
-        } else if (!handled) {
-            const entry = sourceEntry();
-            if (entry) { entry.execute(); handled = true; }
-        }
-        if (!handled) return;
-        services.notifications.dismiss(key);
-        root.activated();
+        const hostKey = popup ? '' : JSON.stringify([outputId, 'right']);
+        if (services.notifications.activateSource(record, services.popups, hostKey)) root.activated();
     }
     function openReply() {
         if (popup) {

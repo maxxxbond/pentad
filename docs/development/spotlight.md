@@ -28,6 +28,8 @@ Motion: opening drops the capsule in and the drop-down follows, the home tiles a
 
 **Mouse.** Hover moves the selection only after the pointer itself moves, so rows sliding under a resting cursor never take it from the keyboard. Moving out of Spotlight does not close it. Clicking outside or using Escape still closes it. The row under the pointer shows Pin (apps) and ⋯; ⋯, a right-click or Tab open the result's actions as a small menu at the pointer (beside the selection from the keyboard), and a press anywhere else closes it. A file row drags out into any app as a `text/uri-list`: while the compositor holds the drag the overlay lets the pointer through, and Spotlight closes once the drag ends.
 
+**Opening an app or window.** One running instance is focused by its current compositor identity after Spotlight has released its layer. Multiple matching windows open a keyboard/pointer chooser with the output and workspace on each row. A new app (or explicit Shift+Enter) is launched once, without a workspace command; application/compositor rules still determine its placement. Closing, reusing an address, losing the output or reopening Spotlight during the fade cancels the old handoff.
+
 Surfaces use Pentad theme tokens and Geist, without outlines or accent fills. The workspace overview remains a separate feature.
 
 | Shortcut | Action |
@@ -121,3 +123,6 @@ Set `languages` to `"auto"` to restore detection, or omit the file. Settings and
 Supported languages: `bn`, `da`, `de`, `en`, `en-gb`, `es`, `es-mx`, `et`, `fi`, `fr`, `hi`, `hu`, `it`, `ja`, `ko`, `lt`, `ms`, `nb`, `nl`, `pl`, `pt`, `ru`, `sv`, `th`, `uk`, `vi`, `zh`, `zh-hant`. Regional locale codes fall back to their supported parent language; Traditional Chinese regions use `zh-hant`.
 
 Dictionaries are compressed inside the shell bundle; only selected languages are decoded/indexed on first emoji search. This is word/keyword matching, not AI interpretation of arbitrary sentences. Sources and licenses: [emoji data](../third-party/emoji.md).
+
+
+On Sway, MangoWC and Niri, the visible desktop may remain mapped while a compositor reconnects. That retained view cannot authorize a window action: the adapter requires a complete current-generation snapshot and checks the window instance again when its queued command is sent. To exercise interrupted subscriptions, recycled IDs and same-turn model updates without a live desktop, run `python3 tests/tooling/workspace_activation_qt.py` with PySide6 installed.

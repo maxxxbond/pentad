@@ -599,27 +599,6 @@ export function notificationText(record) {
     : { headline: body.slice(0, lineBreak).trim(), detail: body.slice(lineBreak + 1).trim() };
 }
 
-// Picks the window that most likely sent the notification: a matching class or app id,
-// preferring a title that mentions the notification title, then the most recently used.
-export function findNotificationWindow(record, clients, mru) {
-  if (!record || !Array.isArray(clients)) return null;
-  const names = sourceNames(record);
-  if (!names.size) return null;
-  const order = Array.isArray(mru) ? mru : [];
-  const title = String(record.title || '').trim().toLowerCase();
-  const rank = (client) => {
-    const index = order.indexOf(client.instanceId);
-    return index < 0 ? order.length : index;
-  };
-  const matches = clients.filter((client) => client && client.instanceId
-    && (names.has(String(client.appClass || '').toLowerCase()) || names.has(String(client.appId || '').toLowerCase())));
-  if (!matches.length) return null;
-  const titled = title.length >= 3
-    ? matches.filter((client) => String(client.title || '').toLowerCase().includes(title)) : [];
-  const pool = titled.length ? titled : matches;
-  return pool.slice().sort((a, b) => rank(a) - rank(b))[0];
-}
-
 // Compact relative time: "now", "5 min", "3 h", then a clock time today, "Yesterday" or a date.
 export function formatNotificationTime(receivedAt, now, labels) {
   const text = labels || {};

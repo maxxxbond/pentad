@@ -10,6 +10,7 @@ SurfaceHost 1.0 SurfaceHost.qml
 ActivityStage 1.0 ActivityStage.qml
 NavigationHost 1.0 NavigationHost.qml
 SpotlightHost 1.0 SpotlightHost.qml
+SpotlightWindowLabel 1.0 SpotlightWindowLabel.qml
 SpotlightSelectionBar 1.0 SpotlightSelectionBar.qml
 SpotlightQuickLook 1.0 SpotlightQuickLook.qml
 SpotlightEmojiGrid 1.0 SpotlightEmojiGrid.qml

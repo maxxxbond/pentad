@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import "../logic/notifications.mjs" as Policy
+import "../logic/window-activation.mjs" as Activation
 import "../logic/notification-focus.mjs" as Focus
 import "../logic/important.mjs" as Important
 import "../logic/sounds.mjs" as Sounds
@@ -14,6 +15,7 @@ QtObject {
     required property var config
     // services.hyprland: automatic Do not disturb follows its fullscreen and screen-sharing flags.
     property var hyprland: null
+    property var applicationCatalog: []
     property bool preview: false
     property bool safeMode: false
     // Hides notification bodies in popups and the center; not persisted across sessions.
@@ -183,6 +185,47 @@ QtObject {
             const next = Object.assign({}, root.pendingRefresh); delete next[id]; root.pendingRefresh = next;
             if (root.nativeById[id]) root.capture(current);
         });
+    }
+    function desktopEntry(id) {
+        return Activation.exactDesktopEntry(id, key => DesktopEntries.byId(key));
+    }
+    function activationFor(record) {
+        if (!record) return null;
+        // A live sender knows which document/chat to open. Never send a second competing focus.
+        if (Policy.hasDefaultAction(record)) return { kind: 'default' };
+        if (preview || safeMode) return null;
+        return Activation.notificationTarget(record, Activation.liveWindows(hyprland?.activationSnapshot?.()),
+            desktopEntry(record.desktopEntry), applicationCatalog);
+    }
+    function activateSource(record, manager, hostKey) {
+        if (preview || safeMode) return false;
+        const plan = activationFor(record);
+        if (!plan) return false;
+        const key = record.key, received = record.receivedAt;
+        const run = function() {
+            if (root.preview || root.safeMode) return;
+            const now = root.state;
+            const current = (now.history || []).find(r => r.key === key) || (now.popups || []).find(r => r.key === key);
+            if (!current || current.receivedAt !== received || current.wireId !== record.wireId) return;
+            const fresh = root.activationFor(current);
+            if (!fresh || fresh.kind !== plan.kind) return;
+            if (plan.kind === 'default') {
+                if (!root.invoke(key, 'default')) return;
+            } else if (plan.kind === 'focus') {
+                if (fresh.ref.instanceId !== plan.ref.instanceId || fresh.ref.address !== plan.ref.address) return;
+                if (!root.hyprland.activateWindow(fresh.ref)) return;
+            } else {
+                if (fresh.id !== plan.id) return;
+                const entry = root.desktopEntry(current.desktopEntry);
+                if (!entry || entry.id !== plan.id) return;
+                entry.execute();
+            }
+            root.dismiss(key);
+        };
+        // Popup cards do not take focus. From the drawer, let its grab go before the app acts.
+        if (manager) manager.afterHostHidden(hostKey, run);
+        else run();
+        return true;
     }
     function dismiss(key) { if (controller) controller.dismiss(key); }
     // Off the screen, still in the center.

@@ -199,7 +199,13 @@ export function createDesktopModel() {
             const address = addressForId(row.id);
             const workspace = nextWorkspaces.get(text(row.workspace));
             if (!address || !workspace || nextToplevels.has(address)) continue;
-            const toplevel = toplevels.get(address) || { address, wayland: null };
+            // IPC container ids can be recycled, including between two complete snapshots.
+            // A PID change is evidence of a replacement; a rename, move or missing PID is not.
+            const previous = toplevels.get(address);
+            const pid = Number.isInteger(row.pid) && row.pid > 0 ? row.pid : -1;
+            const replaced = previous && previous.ownerPid > 0 && pid > 0 && previous.ownerPid !== pid;
+            const toplevel = previous && !replaced ? previous : { address, wayland: null };
+            if (pid > 0) toplevel.ownerPid = pid;
             const appId = text(row.appId);
             const fullscreen = row.fullscreen === true;
             toplevel.title = text(row.title);
@@ -232,7 +238,7 @@ export function createDesktopModel() {
             activeToplevel, focusedWorkspace, focusedMonitor };
     }
 
-    return { sync };
+    return { sync, forgetWindow: address => toplevels.delete(address) };
 }
 
 // A fingerprint of the rows, so a backend publishes only when something the shell shows changed.

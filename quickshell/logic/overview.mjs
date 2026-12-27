@@ -144,6 +144,7 @@ export function normalizeOverviewClients(raw, outputs, labels) {
             fullscreen: isFullscreen(row.fullscreen) || isFullscreen(row.fullscreenClient),
             grouped: strings(row.grouped !== undefined && row.grouped !== null ? row.grouped : row.group),
         });
+        if (row.class && row.initialClass && row.initialClass !== row.class) clients[clients.length - 1].initialClass = text(row.initialClass);
     }
     return clients;
 }

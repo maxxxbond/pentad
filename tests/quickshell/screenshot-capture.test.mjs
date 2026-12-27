@@ -237,7 +237,8 @@ test('close releases the active layer state before clearing frame data', () => {
 
 test('focus restoration dispatches even when activeToplevel still reports the previous client', () => {
   const source = readFileSync(new URL('../../quickshell/services/Hyprland.qml', import.meta.url), 'utf8');
-  const method = source.match(/^    function focusWindow\([^\n]*\) \{.*?^    \}/ms)[0];
+  const method = ['focusWindow', 'dispatchExactFocus'].map(name =>
+    source.match(new RegExp('^    function ' + name + '\\([^\\n]*\\) \\{.*?^    \\}', 'ms'))[0]).join('\n');
   const calls = [];
   const client = { address: '0xa', instanceId: 'window-a' };
   const context = vm.createContext({

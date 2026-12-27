@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import * as Activation from '../../quickshell/logic/window-activation.mjs';
 import { detectIntent } from '../../quickshell/logic/spotlight-intent.mjs';
 import { createSearchDispatcher, LauncherSession, moveGridSelection, parseHistory, rankResults, recordLaunch, restoreHomeTile, togglePinned } from '../../quickshell/logic/spotlight-dispatch.mjs';
 import {
@@ -182,25 +183,21 @@ function spotlightFunction(name, context) {
   return vm.runInNewContext(`(function ${name}(${match[1]}) {${match[2]}})`, context);
 }
 
-test('Spotlight focuses windows through the active compositor', () => {
-  const calls = [];
-  const services = {
-    compositor: { hyprland: false, focusWindow(address) { calls.push(['foreign', address]); return true; } },
-    hyprland: { dispatch(lua, legacy) { calls.push(['hyprland', legacy]); } },
-  };
-  const focusWindow = spotlightFunction('focusWindow', { services });
-  assert.equal(focusWindow('0xa'), true);
-  assert.equal(focusWindow('invalid'), false);
-  assert.deepEqual(calls, [['foreign', '0xa']]);
-  services.compositor.hyprland = true;
-  assert.equal(focusWindow('0xb'), true);
-  assert.deepEqual(calls[1], ['hyprland', 'focuswindow address:0xb']);
+test('Spotlight focuses a still-live compositor instance rather than dispatching a raw address', () => {
+  const calls = [], ref = { address: '0xa', instanceId: 'original' };
+  const ctx = { Activation, services: { hyprland: { activateWindow(r) { calls.push([r.address, r.instanceId]); return true; } } },
+    currentWindows: () => [{ ...ref, available: true }] };
+  const focus = spotlightFunction('focusWindow', ctx);
+  assert.equal(focus({ ...ref, instanceId: 'stale' }), false);
+  assert.equal(focus('0xa'), false);
+  assert.equal(focus(ref), true);
+  assert.deepEqual(calls, [['0xa', 'original']]);
 });
 
 test('Spotlight foreign sessions still exclude the focused window without advertising paste', () => {
   const active = { address: '0xa', class: 'editor' };
   const context = vm.createContext({
-    visible: false, Workspaces: { focusedOutput: () => ({ name: 'DP-1' }) },
+    visible: false, choosingWindowsFor: null, Workspaces: { focusedOutput: () => ({ name: 'DP-1' }) },
     Quickshell: { screens: [{ name: 'DP-1' }] },
     services: {
       compositor: { hyprland: false }, preview: true,
