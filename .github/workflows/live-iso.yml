@@ -119,6 +119,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/pentad-live-*.iso out/pentad-live-*.iso.sha256
       - name: Mirror release ISO to SourceForge
+        id: sf
         if: inputs.tag != '' && github.repository == 'maxxxbond/pentad'
         env:
           SOURCEFORGE_SSH_KEY: ${{ secrets.SOURCEFORGE_SSH_KEY }}
@@ -128,16 +129,22 @@ jobs:
             echo '::warning::SourceForge key is not configured; GitHub remains the download location'; exit 0
           fi
           packaging/live/sourceforge-sync.sh files "$ISO"
+          echo "published=true" >> "$GITHUB_OUTPUT"
       - name: Attach checksum and external ISO location
-        if: inputs.tag != '' && env.ISO_EXTERNAL_ONLY == 'true'
+        if: inputs.tag != '' && steps.sf.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
           test "$GITHUB_REPOSITORY" = maxxxbond/pentad
           name=$(basename "$ISO")
-          printf '%s\n' "https://sourceforge.net/projects/pentad/files/$name/download" > "$ISO.url"
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$ISO.sha256" "$ISO.url"
+          jq -n --arg url "https://sourceforge.net/projects/pentad/files/$name/download" --argjson bytes "$(stat -c %s "$ISO")" '{url:$url,bytes:$bytes}' > "$ISO.sourceforge.json"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$ISO.sha256" "$ISO.sourceforge.json"
+      - name: Require public destination for oversized releases
+        if: inputs.tag != '' && env.ISO_EXTERNAL_ONLY == 'true' && steps.sf.outputs.published != 'true'
+        run: |
+          echo '::error::Oversized ISO has no confirmed public destination'
+          exit 1
       - name: Mirror public Git refs after tagging
         if: inputs.tag != '' && github.repository == 'maxxxbond/pentad'
         env:
