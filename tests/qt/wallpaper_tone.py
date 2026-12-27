@@ -49,7 +49,20 @@ def run():
     # Relative paths are resolved lexically by QML; the loader directory is features/settings.
     (stage/'features'/'settings'/'SettingsDesktopHero.qml').write_text(hero)
     source=(qs/'shell'/'WallpaperWindow.qml').read_text().replace('import Quickshell.Wayland','')
-    source=source.replace('PanelWindow {','Item {\n    property var screen\n    property color color\n    property QtObject mask',1)
+    # Like a native PanelWindow, park the visual content without a scene graph until
+    # the window is shown; the attached GraphicsInfo then changes as it is exposed.
+    source=source.replace('PanelWindow {', """Item {
+    property var screen
+    property color color
+    property QtObject mask
+    default property alias windowContentData: windowContent.data
+    property bool nativeAttached: true
+    property Item nativeContent: Item {
+        id: windowContent
+        parent: window.visible && window.nativeAttached ? window : null
+        width: window.width
+        height: window.height
+    }""", 1)
     source='\n'.join(l for l in source.splitlines() if not l.strip().startswith(('WlrLayershell.', 'exclusionMode:', 'anchors { top: true;')))
     (stage/'shell'/'WallpaperWindow.qml').write_text(source)
     for name in ('WallpaperAnimated.qml','WallpaperVideo.qml'): (stage/'shell'/name).write_text((qs/'shell'/name).read_text())
@@ -156,6 +169,29 @@ onRunningChanged: if (running) Qt.callLater(function() {
     assert patches(raised)==patches(blue),(patches(raised),patches(blue))
     root.previewRaised(False)
     assert json.loads(root.previewState())==idle
+    # Native-content teardown/reattachment is independent of the requested window.
+    # With a GPU the original source must remain selected even while GraphicsInfo
+    # has no window to report; an old raster poster in the cache must not take over.
+    desktop=next(item for item in items(root) if item.objectName()=='desktop')
+    desktop.setProperty('nativeAttached',False)
+    QTest.qWait(120)
+    if not args.raster:
+        cached=stage/'cached-poster.png'; Image.new('RGB',(90,90),(240,40,40)).save(cached)
+        root.seedPoster(str(cached))
+        QTest.qWait(120)
+    assert desktop.property('visible') and desktop.property('source')==idle['image'], (desktop.property('source'),idle)
+    if not args.raster:
+        # A renderer notification may arrive while the native window itself is
+        # being rebuilt. Reading source on that stack must not select a poster or
+        # synchronously mutate the service that source depends on. The transient
+        # shader error is a deterministic model of that notification path.
+        transition=json.loads(root.pulseRendererFailure())
+        assert transition==dict(source=idle['image'],raster=False,helperRequested=False),transition
+        root.seedPoster('')
+    desktop.setProperty('nativeAttached',True)
+    reattached=inspect('reattached','blue')
+    assert patches(reattached)==patches(blue),(patches(reattached),patches(blue))
+    print('Native attachment lifecycle retained source and tint.',flush=True)
     root.mode('none');im=inspect('original','green')
     root.mode('theme');inspect('tinted-again','blue')
     root.palette('#AC291B');inspect('accent-change','red')

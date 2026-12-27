@@ -197,7 +197,7 @@ Item {
                         Image {
                             objectName: "desktop-hero-image-" + monitor.name
                             anchors.fill: parent
-                            source: root.fileUrl(root.pictureFor(monitor.name, !surface.accelerated))
+                            source: root.fileUrl(root.pictureFor(monitor.name, surface.raster))
                             sourceSize.width: 480
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true

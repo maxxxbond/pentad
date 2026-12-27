@@ -21,6 +21,16 @@ Rectangle {
     function mode(mode) { doc("wallpaper", {tint: mode}); }
     function setHover(path, target) { settings.wallpaperTarget = target; settings.wallpaperHover = path; }
     function tintError() { return wallpaper.tintError; }
+    function seedPoster(file) { let entries = {}; if (file) entries[wallpaper.pathFor("DP-1")]=file; wallpaper.tinted=entries; }
+    // Exercise the same synchronous renderer-change notification stack as a native
+    // window attach or a ShaderEffect reporting Error, before the next Qt turn.
+    function pulseRendererFailure() {
+        desktop.paintedWallpaper.shaderFailed = true;
+        let result=JSON.stringify({ source: desktop.source, raster: desktop.paintedWallpaper.raster,
+            helperRequested: wallpaper.rasterTintNeeded });
+        desktop.paintedWallpaper.shaderFailed = false;
+        return result;
+    }
     function previewRaised(on) { desktop.previewRaised = on; }
     function previewState() {
         return JSON.stringify({ raised: desktop.previewRaised, mask: desktop.mask !== null,

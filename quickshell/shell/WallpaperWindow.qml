@@ -33,7 +33,7 @@ PanelWindow {
     property bool holdExpired: false
     readonly property int holdTimeout: 8000
     readonly property bool holding: colorsComing && !holdExpired && !!front && front.path !== ""
-    readonly property string source: holding ? front.path : wallpaper.displayPathFor(outputId, !tintSurface.accelerated)
+    readonly property string source: holding ? front.path : wallpaper.displayPathFor(outputId, tintSurface.raster)
     readonly property string fill: wallpaper.document.fill
     // How the latest change is drawn: "fade", "none", "recolor" (the same image in new colours: a fade
     // through a blur) or a shader transition. "random" is resolved once per change; reduced motion
@@ -77,7 +77,10 @@ PanelWindow {
     readonly property alias paintedWallpaper: tintSurface
     readonly property bool nativeTint: tintSurface.layer.enabled
 
-    visible: previewRaised || source !== "" || livePath !== ""
+    // Native window lifetime follows the chosen wallpaper, not the decoded file or
+    // GraphicsInfo of a child that gets its scene graph from this very window.
+    // Live media with no poster still needs a native surface.
+    visible: previewRaised || original !== ""
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: Theme.tokens.surface
@@ -164,8 +167,10 @@ PanelWindow {
         dropSweep();
         retireBack();
     }
-    onSourceChanged: load()
-    Component.onCompleted: { load(); syncLive(); }
+    // Loading/revealing a ready image can change front and holding. Let the source
+    // binding settle before performing those writes, and coalesce repeated changes.
+    onSourceChanged: Qt.callLater(load)
+    Component.onCompleted: { Qt.callLater(load); syncLive(); }
     // The live layer changes its file only once the previous one has faded out over the stills.
     function syncLive() {
         const wanted = playback === "still" ? "" : livePath;

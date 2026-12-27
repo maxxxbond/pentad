@@ -75,7 +75,7 @@ Item {
             opacity: 0.9
             Image {
                 anchors.fill: parent
-                readonly property string file: root.wallpaper ? root.wallpaper.displayPathFor("", !picture.accelerated) : root.wallpaperPath
+                readonly property string file: root.wallpaper ? root.wallpaper.displayPathFor("", picture.raster) : root.wallpaperPath
                 source: file ? "file://" + file.split("/").map(encodeURIComponent).join("/") : ""
                 sourceSize.width: 960
                 fillMode: Image.PreserveAspectCrop
