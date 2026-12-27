@@ -26,6 +26,7 @@ SettingsSliderEditor 1.0 SettingsSliderEditor.qml
 SettingsWidgetCatalogEditor 1.0 SettingsWidgetCatalogEditor.qml
 SettingsListEditor 1.0 SettingsListEditor.qml
 SettingsWallpaperGallery 1.0 SettingsWallpaperGallery.qml
+SettingsWallpaperPeek 1.0 SettingsWallpaperPeek.qml
 SettingsAccentSwatches 1.0 SettingsAccentSwatches.qml
 SettingsPaletteChoice 1.0 SettingsPaletteChoice.qml
 SettingsDesktopPreview 1.0 SettingsDesktopPreview.qml

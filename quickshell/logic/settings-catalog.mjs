@@ -77,7 +77,7 @@ export const pages = [
         { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
           label: 'Wallpaper colors',
           options: [opt('none', 'Original'), opt('theme', 'Tinted')],
-          help: 'Tinted recolors the image toward your color and follows when it changes. Only with your own color: colors taken from the image would otherwise tint the image again. Needs ImageMagick.',
+          help: 'Tinted follows your interface color, including moving wallpapers. In software rendering mode, videos and GIFs use a tinted still; ImageMagick or Python Pillow is needed.',
           visibleWhen: { key: 'themePalette', equals: 'own' } },
       ] },
       { id: 'gallery', label: 'Wallpaper', items: [

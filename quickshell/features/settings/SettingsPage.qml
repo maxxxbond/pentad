@@ -325,20 +325,11 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     helpText: corner.item && corner.item.help !== undefined ? root.t(corner.item.help) : ""
                 }
-                PentadButton {
-                    id: peekButton
-                    objectName: "settings-page-peek"
+                SettingsWallpaperPeek {
                     visible: corner.peekable
                     anchors.verticalCenter: parent.verticalCenter
-                    variant: "quiet"
-                    width: Metrics.controlSmall
-                    controlHeight: Metrics.controlSmall
-                    iconSource: Qt.resolvedUrl("../../assets/icons/material/window/visibility-symbolic.svg")
-                    iconSize: Metrics.panelIcon
-                    accessibleName: root.t("Hold to see the desktop")
-                    PentadHint { shown: (peekButton.hovered || peekButton.visualFocus) && !peekButton.pressed; text: peekButton.accessibleName }
-                    onPressedChanged: root.services.settings.peeking = pressed
-                    onVisibleChanged: if (!visible) root.services.settings.peeking = false
+                    controller: root.services.settings
+                    accessibleName: root.t("Hold to preview wallpaper")
                 }
             }
             FocusScope {

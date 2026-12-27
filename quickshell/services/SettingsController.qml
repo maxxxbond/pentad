@@ -182,11 +182,15 @@ QtObject {
     readonly property var pageAliases: ({ 'bar-tools': { pageId: 'bar', tabId: 'tools' }, 'wallpaper': { pageId: 'appearance' } })
     // The Wallpaper & appearance page's shared state: the screen the gallery chooses for ("" for every
     // screen; picked on the hero's screens or the gallery), the image the pointer rests on in the gallery
-    // (the screens preview it), and whether the hero's eye is held (the window steps aside to show the
-    // desktop).
+    // (the screens preview it), and the transient hold on the eye. No window state is saved or changed.
     property string wallpaperTarget: ''
     property string wallpaperHover: ''
     property bool peeking: false
+    onWallpaperTargetChanged: peeking = false
+    function peekingOn(output) {
+        return open && peeking && pageId === 'appearance' && !query && !widgetId && !flow && !!output
+            && (!wallpaperTarget || wallpaperTarget === output);
+    }
 
     function openPage(requestedId, requestedTab) {
         const current = { pageId: pageId, tabId: tabId, query: query };

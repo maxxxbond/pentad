@@ -44,6 +44,49 @@ class RecolorWallpaperTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "ImageMagick 'magick' was not found"):
                     recolor_wallpaper.recolor(source, source.with_name("out.png"))
 
+    def test_screen_mode_preserves_alpha_first_frame_and_source_with_or_without_magick(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Test fixture requires Pillow")
+        import shutil
+        from hashlib import sha256
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            src = temp / "input.png"
+            out = temp / "result.png"
+            im = Image.new("RGBA", (3, 1))
+            im.putdata([(20, 200, 80, 255), (20, 200, 80, 76), (20, 200, 80, 0)])
+            im.save(src)
+            digest = sha256(src.read_bytes()).digest()
+            stops = recolor_wallpaper.parse_stops("0:#000000,1:#0000FF")
+            for binary in dict.fromkeys((None, shutil.which("magick"))):
+                with self.subTest(binary=binary), patch.object(recolor_wallpaper.shutil, "which", return_value=binary):
+                    recolor_wallpaper.screen_frame(src, out, stops)
+                    with Image.open(out) as rendered:
+                        rgba = rendered.convert("RGBA")
+                        for x, alpha in enumerate([255, 76, 0]):
+                            r, g, b, a = rgba.getpixel((x, 0))
+                            self.assertEqual(a, alpha)
+                            if a:
+                                self.assertLessEqual(max(r, g), 1)
+                                self.assertAlmostEqual(b, 132, delta=2)
+                self.assertEqual(sha256(src.read_bytes()).digest(), digest)
+            self.assertEqual(sorted(p.name for p in temp.iterdir()), ["input.png", "result.png"])
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            gif, out = temp / "moving.gif", temp / "poster.png"
+            dark = Image.new("RGB", (4, 4), (0, 0, 0))
+            dark.save(gif, save_all=True, append_images=[Image.new("RGB", (4, 4), (255, 255, 255))],
+                      loop=0, duration=60)
+            for binary in dict.fromkeys((None, shutil.which("magick"))):
+                with patch.object(recolor_wallpaper.shutil, "which", return_value=binary):
+                    recolor_wallpaper.screen_frame(gif, out, stops)
+                with Image.open(out) as rendered:
+                    self.assertEqual(rendered.convert("RGB").getpixel((2, 2)), (0, 0, 0))
+                self.assertEqual(sorted(p.name for p in temp.iterdir()), ["moving.gif", "poster.png"])
+
     def test_magick_receives_grayscale_autolevel_clut_pipeline(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             temp = Path(temp_dir)

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtTest
 import Quickshell
+import Quickshell.Wayland
 import qs.features.settings
 import qs.services
 import qs.theme
@@ -108,6 +109,7 @@ ShellRoot {
     WallpaperWindow {
         id: background
         screen: Quickshell.screens[0]
+        previewRaised: controller.peekingOn(outputId)
         services: fakeServices
     }
 
@@ -121,6 +123,13 @@ ShellRoot {
             id: scene
             anchors.fill: parent
             Rectangle { anchors.fill: parent; color: Theme.tokens.surface }
+            SettingsWallpaperPeek {
+                id: eye
+                anchors.top: parent.top
+                anchors.right: parent.right
+                controller: fakeServices.settings
+                accessibleName: "Hold to preview wallpaper"
+            }
             Column {
                 x: 24
                 y: 24
@@ -233,6 +242,36 @@ ShellRoot {
     property int step: 0
     property real stepStarted: Date.now()
     property var plan: [
+        { name: "wallpaper-eye-layers", until: function() {
+            return background.front !== null && win.visible;
+        }, then: function() {
+            controller.openPage("appearance");
+            const output = background.outputId;
+            const other = output + "-other";
+            const front = background.front, path = front.path;
+            root.pointer.mousePress(eye, eye.width / 2, eye.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            root.check("held-eye-targets-all-displays", controller.peekingOn(output) && controller.peekingOn(other));
+            root.check("same-wallpaper-above-icons-and-apps", background.previewRaised
+                && background.WlrLayershell.layer === WlrLayer.Overlay && background.front === front && background.front.path === path);
+            root.check("wallpaper-takes-no-input", background.WlrLayershell.keyboardFocus === WlrKeyboardFocus.None
+                && background.mask === background.previewInput);
+            root.pointer.mouseRelease(eye, eye.width / 2, eye.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            root.check("release-restores-same-background", !controller.peeking && background.mask === null
+                && background.WlrLayershell.layer === WlrLayer.Background && background.front === front);
+            eye.forceActiveFocus();
+            root.pointer.keyPress(Qt.Key_Space, Qt.NoModifier, 0);
+            root.check("keyboard-hold-previews", controller.peeking && background.previewRaised);
+            root.pointer.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+            root.check("escape-ends-only-preview", !controller.peeking && controller.open);
+            root.pointer.keyRelease(Qt.Key_Space, Qt.NoModifier, 0);
+            controller.wallpaperTarget = other;
+            root.pointer.mousePress(eye, eye.width / 2, eye.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            root.check("single-selected-output-only", !background.previewRaised && controller.peekingOn(other));
+            controller.close();
+            root.check("closing-settings-cancels-hold", !controller.peeking && !controller.peekingOn(other));
+            root.pointer.mouseRelease(eye, eye.width / 2, eye.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+            controller.wallpaperTarget = "";
+        } },
         // The shipped picture can finish sampling before Config's startup read returns.
         // Receiving persisted choices is not the same as the user changing the wallpaper.
         { name: "cold-start-before-read", until: function() {
@@ -355,12 +394,12 @@ ShellRoot {
             root.saveWallpaper({ tint: "theme" });
         } },
         { name: "tinted-copy", timeout: 20000, until: function() {
-            return wallpaper.tintError !== "" || (root.frontReady(".jpg") && root.frontPath().indexOf(wallpaper.cacheRoot) === 0);
+            return wallpaper.tintError !== "" || background.nativeTint || (root.frontReady(".png") && root.frontPath().indexOf(wallpaper.cacheRoot) === 0);
         }, then: function() {
-            root.check("tint-renders-recolored-copy", wallpaper.tintError === "" && root.frontPath().indexOf("/pentad/wallpapers/") > 0,
+            root.check("tint-renders-native-or-raster", wallpaper.tintError === "" && (background.nativeTint || root.frontPath().indexOf("/pentad/wallpapers/") > 0),
                 wallpaper.tintError || root.frontPath());
             root.check("accent-samples-original", wallpaper.sampledPath.endsWith("/blue.png"));
-            root.grab(background.front, ".window.png");
+            root.grab(background.paintedWallpaper, ".window.png");
             root.saveWallpaper({ rotate: "15m" });
         } },
         { name: "rotate-timer-runs", until: function() { return wallpaper.rotateTimer.running === true; }, then: function() {

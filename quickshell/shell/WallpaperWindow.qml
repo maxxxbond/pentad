@@ -4,6 +4,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import qs.theme
+import qs.components
 import "../logic/wallpaper.mjs" as WallpaperLogic
 
 // The wallpaper of one screen on the background layer. Images decode at the screen's pixel
@@ -17,6 +18,10 @@ import "../logic/wallpaper.mjs" as WallpaperLogic
 PanelWindow {
     id: window
     required property var services
+    // Settings briefly lifts this exact surface. The fill, selected output, decoded frame,
+    // tint, transition and playback stay intact; application windows are never touched.
+    property bool previewRaised: false
+    readonly property Region previewInput: Region {}
     readonly property var wallpaper: services.wallpaper
     readonly property string outputId: screen ? screen.name : ""
     // The image the screen is set to, before any recoloured copy.
@@ -28,7 +33,7 @@ PanelWindow {
     property bool holdExpired: false
     readonly property int holdTimeout: 8000
     readonly property bool holding: colorsComing && !holdExpired && !!front && front.path !== ""
-    readonly property string source: holding ? front.path : wallpaper.displayPathFor(outputId)
+    readonly property string source: holding ? front.path : wallpaper.displayPathFor(outputId, !tintSurface.accelerated)
     readonly property string fill: wallpaper.document.fill
     // How the latest change is drawn: "fade", "none", "recolor" (the same image in new colours: a fade
     // through a blur) or a shader transition. "random" is resolved once per change; reduced motion
@@ -62,18 +67,25 @@ PanelWindow {
     property var brokenShaders: ({})
     // The live file of the picture on screen; with no still (no ffmpeg) the one the screen is set to.
     readonly property string livePath: wallpaper.liveFor(front ? front.original : (source === "" ? original : ""))
-    readonly property bool covered: !!services.hyprland && Array.isArray(services.hyprland.fullscreenOutputs)
+    readonly property bool covered: !previewRaised && !!services.hyprland && Array.isArray(services.hyprland.fullscreenOutputs)
         && services.hyprland.fullscreenOutputs.indexOf(outputId) >= 0
-    readonly property string playback: WallpaperLogic.livePlayback({ live: livePath, reducedMotion: reducedMotion,
+    // Raster Qt cannot tint moving textures. Keep the matching tinted poster instead of
+    // laying an original-colour animation over it.
+    readonly property string playback: wallpaper.tinting && tintSurface.raster ? "still" : WallpaperLogic.livePlayback({ live: livePath, reducedMotion: reducedMotion,
         held: wallpaper.held === true, covered: covered })
     readonly property alias liveLayer: live
+    readonly property alias paintedWallpaper: tintSurface
+    readonly property bool nativeTint: tintSurface.layer.enabled
 
-    visible: source !== "" || livePath !== ""
+    visible: previewRaised || source !== "" || livePath !== ""
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: Theme.tokens.surface
     WlrLayershell.namespace: "pentad-wallpaper"
-    WlrLayershell.layer: WlrLayer.Background
+    // No implicit grab or keyboard transfer: release goes back to the eye in Settings.
+    // null restores the wallpaper's original/default input region when the hold ends.
+    mask: previewRaised ? previewInput : null
+    WlrLayershell.layer: previewRaised ? WlrLayer.Overlay : WlrLayer.Background
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     function fileUrl(path) {
@@ -255,76 +267,81 @@ PanelWindow {
             }
         }
     }
-    Layer { id: first; objectName: "wallpaperLayerA" }
-    Layer { id: second; objectName: "wallpaperLayerB" }
-
-    // The playing video or GIF. Shown once its first frame is ready, over the still of the same file.
-    Loader {
-        id: live
-        objectName: "wallpaperLive"
-        property string path: ""
-        readonly property bool wanted: path !== "" && path === window.livePath && window.playback !== "still"
+    WallpaperSurface {
+        id: tintSurface
         anchors.fill: parent
-        z: 3
-        active: path !== ""
-        source: path === "" ? "" : WallpaperLogic.isVideoPath(path) ? Qt.resolvedUrl("WallpaperVideo.qml") : Qt.resolvedUrl("WallpaperAnimated.qml")
-        opacity: wanted && status === Loader.Ready && !!item && item.ready ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity {
-            enabled: !window.reducedMotion
-            NumberAnimation { duration: window.fadeDuration; easing.type: Motion.easeStandard }
-        }
-        onOpacityChanged: if (opacity === 0) window.syncLive()
-        onStatusChanged: if (status === Loader.Error) console.warn("WallpaperWindow: cannot play " + path + "; the still stays.")
-        onLoaded: {
-            item.file = Qt.binding(function() { return live.path; });
-            item.fill = Qt.binding(function() { return window.fill; });
-            item.paused = Qt.binding(function() { return window.playback !== "playing"; });
-        }
-    }
+        wallpaper: window.wallpaper
+        Layer { id: first; objectName: "wallpaperLayerA" }
+        Layer { id: second; objectName: "wallpaperLayerB" }
 
-    // Exists only while a sweep runs and is destroyed with its two textures afterwards, so a
-    // settled wallpaper costs nothing beyond its image. Both layers stay shown underneath; the
-    // backing keeps fit and center margins in the window colour meanwhile.
-    Loader {
-        id: overlay
-        objectName: "wallpaperTransition"
-        anchors.fill: parent
-        z: 2
-        active: false
-        sourceComponent: Item {
-            readonly property alias effect: sweepEffect
-            Rectangle {
-                anchors.fill: parent
-                color: window.color
+        // The playing video or GIF. Shown once its first frame is ready, over the still of the same file.
+        Loader {
+            id: live
+            objectName: "wallpaperLive"
+            property string path: ""
+            readonly property bool wanted: path !== "" && path === window.livePath && window.playback !== "still"
+            anchors.fill: parent
+            z: 3
+            active: path !== ""
+            source: path === "" ? "" : WallpaperLogic.isVideoPath(path) ? Qt.resolvedUrl("WallpaperVideo.qml") : Qt.resolvedUrl("WallpaperAnimated.qml")
+            opacity: wanted && status === Loader.Ready && !!item && item.ready ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity {
+                enabled: !window.reducedMotion
+                NumberAnimation { duration: window.fadeDuration; easing.type: Motion.easeStandard }
             }
-            // Zero-sized, so they only provide textures. Not live: each holds the frame it took
-            // when the sweep began, and an image reloading underneath cannot disturb it.
-            ShaderEffectSource {
-                id: fromTexture
-                sourceItem: window.sweepFrom
-                textureSize: window.pixelSize
-                hideSource: false
-                live: false
+            onOpacityChanged: if (opacity === 0) window.syncLive()
+            onStatusChanged: if (status === Loader.Error) console.warn("WallpaperWindow: cannot play " + path + "; the still stays.")
+            onLoaded: {
+                item.file = Qt.binding(function() { return live.path; });
+                item.fill = Qt.binding(function() { return window.fill; });
+                item.paused = Qt.binding(function() { return window.playback !== "playing"; });
             }
-            ShaderEffectSource {
-                id: toTexture
-                sourceItem: window.sweepTo
-                textureSize: window.pixelSize
-                hideSource: false
-                live: false
-            }
-            ShaderEffect {
-                id: sweepEffect
-                anchors.fill: parent
-                property var fromImage: fromTexture
-                property var toImage: toTexture
-                property real progress: window.sweepProgress
-                property real aspect: height > 0 ? width / height : 1
-                property real direction: window.sweepDirection
-                property real centerX: window.sweepCenterX
-                property real centerY: window.sweepCenterY
-                fragmentShader: Qt.resolvedUrl("../assets/shaders/wallpaper-" + window.sweepKind + ".frag.qsb")
+        }
+
+        // Exists only while a sweep runs and is destroyed with its two textures afterwards, so a
+        // settled wallpaper costs nothing beyond its image. Both layers stay shown underneath; the
+        // backing keeps fit and center margins in the window colour meanwhile.
+        Loader {
+            id: overlay
+            objectName: "wallpaperTransition"
+            anchors.fill: parent
+            z: 2
+            active: false
+            sourceComponent: Item {
+                readonly property alias effect: sweepEffect
+                Rectangle {
+                    anchors.fill: parent
+                    color: window.color
+                }
+                // Zero-sized, so they only provide textures. Not live: each holds the frame it took
+                // when the sweep began, and an image reloading underneath cannot disturb it.
+                ShaderEffectSource {
+                    id: fromTexture
+                    sourceItem: window.sweepFrom
+                    textureSize: window.pixelSize
+                    hideSource: false
+                    live: false
+                }
+                ShaderEffectSource {
+                    id: toTexture
+                    sourceItem: window.sweepTo
+                    textureSize: window.pixelSize
+                    hideSource: false
+                    live: false
+                }
+                ShaderEffect {
+                    id: sweepEffect
+                    anchors.fill: parent
+                    property var fromImage: fromTexture
+                    property var toImage: toTexture
+                    property real progress: window.sweepProgress
+                    property real aspect: height > 0 ? width / height : 1
+                    property real direction: window.sweepDirection
+                    property real centerX: window.sweepCenterX
+                    property real centerY: window.sweepCenterY
+                    fragmentShader: Qt.resolvedUrl("../assets/shaders/wallpaper-" + window.sweepKind + ".frag.qsb")
+                }
             }
         }
     }

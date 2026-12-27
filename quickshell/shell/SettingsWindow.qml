@@ -14,6 +14,8 @@ PanelWindow {
         outputs: Quickshell.screens.slice()
         hyprland: window.services.hyprland
         active: window.visible
+        // Never carry a hold onto a replacement connector or a newly plugged-in display.
+        onOutputsChanged: if (window.services.settings.peeking) window.services.settings.peeking = false
     }
     screen: screenHold.target
     visible: services.settings.open
@@ -21,7 +23,10 @@ PanelWindow {
         services.popups.hostVisibility('settings', visible);
         if (visible) card.forceActiveFocus();
     }
-    Component.onDestruction: services.popups.hostVisibility('settings', false)
+    Component.onDestruction: {
+        services.settings.peeking = false;
+        services.popups.hostVisibility('settings', false);
+    }
     anchors {
         top: true
         bottom: true
@@ -40,9 +45,16 @@ PanelWindow {
     WlrLayershell.keyboardFocus: visible && !(services.screenshot && services.screenshot.active)
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
+    Connections {
+        target: window.services.screenshot || null
+        function onActiveChanged() { if (window.services.screenshot.active) window.services.settings.peeking = false; }
+    }
+
     function dismiss() {
         const settings = window.services.settings;
-        if (settings.widgetId !== '') {
+        if (settings.peeking) {
+            settings.peeking = false;
+        } else if (settings.widgetId !== '') {
             settings.closeWidget();
         } else if (settings.flow !== '') {
             if (typeof settings.closeFlow === 'function') settings.closeFlow();
@@ -52,20 +64,12 @@ PanelWindow {
         }
     }
 
-    // The eye on Wallpaper & appearance (services.settings.peeking): while it is held the scrim and the
-    // card step aside, so the desktop shows with its wallpaper and colours. Only opacity: the card keeps
-    // the pointer, so letting go of the eye brings it back.
+    // Keep the eye mapped and its pointer/keyboard grab alive while the wallpaper is above
+    // applications, icons and panels. A preview of another output leaves Settings visible here.
     Item {
         id: stage
         anchors.fill: parent
-        opacity: window.services.settings.peeking ? 0 : 1
-        Behavior on opacity {
-            enabled: !Motion.reducedMotion
-            NumberAnimation {
-                duration: Motion.short
-                easing.type: Motion.easeStandard
-            }
-        }
+        opacity: window.services.settings.peekingOn(window.screen ? window.screen.name : "") ? 0 : 1
         Rectangle {
             id: scrim
             anchors.fill: parent

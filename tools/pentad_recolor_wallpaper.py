@@ -80,6 +80,40 @@ def recolor(input_path: Path, output_path: Path, magick: str = "magick", stops=S
             check=True,
         )
 
+def screen_frame(source: Path, destination: Path, stops) -> None:
+    """Map a single still like the Qt wallpaper shader, without modifying its source.
+
+    Qt's raster scene graph cannot run shaders. Prefer the installed ImageMagick; on
+    installations without it Pillow provides the same fixed luminance map and alpha.
+    The CLI's original auto-level/Moldavite behaviour is independent of this mode.
+    """
+    if not source.is_file():
+        raise FileNotFoundError(f"Input image does not exist: {source}")
+    executable = shutil.which("magick")
+    lut = make_lut(stops)
+    if executable:
+        with tempfile.TemporaryDirectory(prefix="pentad-wallpaper-tone-") as directory:
+            table = Path(directory) / "tone.ppm"
+            table.write_bytes(b"P6\n256 1\n255\n" + lut)
+            # [0] deliberately projects a GIF onto its poster; never produce a numbered
+            # sequence in place of the expected single cache entry. PNG retains alpha.
+            subprocess.run([executable, str(source) + "[0]", "-colorspace", "sRGB",
+                            "-grayscale", "Rec601Luma", "-colorspace", "sRGB",
+                            "-type", "TrueColorAlpha", str(table), "-channel", "RGB",
+                            "-clut", "+channel", "PNG32:" + str(destination)], check=True)
+        return
+    try:
+        from PIL import Image
+    except ImportError as error:
+        raise RuntimeError("Software wallpaper tint requires ImageMagick or Python Pillow.") from error
+    with Image.open(source) as image:
+        rgba = image.convert("RGBA")
+        indices = rgba.convert("L")
+        rgb = Image.merge("RGB", tuple(indices.point(lut[channel::3]) for channel in range(3)))
+        rgb.putalpha(rgba.getchannel("A"))
+        rgb.save(destination, format="PNG")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="pentad recolor-wallpaper",
@@ -94,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         "--stops",
         help="luminance stops as position:#RRGGBB pairs, e.g. 0:#111311,0.75:#869677,1:#EBF0E6",
     )
+    parser.add_argument("--screen", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
         stops = parse_stops(args.stops) if args.stops else STOPS
@@ -110,7 +145,10 @@ def main(argv: list[str] | None = None) -> int:
         print("Output path must be different from the input image.", file=sys.stderr)
         return 2
     try:
-        recolor(source, destination, stops=stops)
+        if args.screen:
+            screen_frame(source, destination, stops)
+        else:
+            recolor(source, destination, stops=stops)
     except FileNotFoundError as error:
         print(str(error), file=sys.stderr)
         return 1

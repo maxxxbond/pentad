@@ -9,8 +9,8 @@ import '../logic/theme.mjs' as ThemeRules
 import qs.theme
 
 // Pentad's own wallpaper: which image each screen shows, the folder the picker browses,
-// accent candidates sampled from the shared image and, when the tint is "theme", copies of
-// the images recolored toward the current theme (cached, rebuilt when the theme changes).
+// accent candidates sampled from the shared image, and one shared tonal ramp for every
+// wallpaper surface. Only raster Qt requests cached recolored posters.
 // A video wallpaper is drawn as a still frame (taken once with ffmpeg and cached) wherever an image
 // is needed, and played over it by the background window; without ffmpeg it plays with no still,
 // and the accent stays as it was. The background windows only render; this object decides.
@@ -55,12 +55,13 @@ QtObject {
     // The file a screen plays over the still: the video or GIF, '' for a plain picture.
     function liveFor(path) { return Rules.isLivePath(path) ? path : ''; }
 
-    // What a screen actually draws: the recolored copy while one is ready, else the still.
-    function displayPathFor(output) {
-        const still = stillFor(pathFor(output));
-        if (!still || !tinting) return still;
-        return tinted[still] || still;
+    // On a normal Qt scene graph WallpaperSurface maps original pixels directly. Only the
+    // software renderer needs a cached copy. Sampling and image names always use the source.
+    function presentedStill(path, raster) {
+        const still = stillFor(path);
+        return still && raster && tinting ? (tinted[still] || still) : still;
     }
+    function displayPathFor(output, raster) { return presentedStill(pathFor(output), raster !== false); }
 
     function save(next) {
         if (preview || safeMode) return '';
@@ -180,7 +181,6 @@ QtObject {
     // resolved theme, so an automatic switch at dusk recolours the wallpaper too.
     onLookChanged: {
         if (root.lastPixels) root.candidates = Palette.accentCandidates(root.lastPixels, { appearance: root.look.appearance });
-        root.refreshTint();
     }
     // Interface colours from the wallpaper grow the whole palette from one of its colours, so the accent
     // follows the image.
@@ -188,6 +188,13 @@ QtObject {
     // A copy recoloured toward the theme only with the user's own colour: with colours taken from the
     // image, the image would tint the theme and the theme the image, round and round.
     readonly property bool tinting: document.tint === 'theme' && !accentFromWallpaper
+    readonly property var toneStops: Palette.screenStops(look)
+    onToneStopsChanged: Qt.callLater(refreshTint)
+    // All clients are in the same process, but each viewport chooses its own render path.
+    // Unknown (before a window is shown) must not start a helper on a normal GPU.
+    property bool rasterTintNeeded: false
+    function requestRasterTint() { rasterTintNeeded = true; }
+    property string hoveredStill: ""
     // The older "Accent follows wallpaper" switch becomes the wallpaper palette source, once.
     property bool accentSourceMoved: false
     function moveAccentSource() {
@@ -249,7 +256,7 @@ QtObject {
     // True while a recoloured copy of `original` in the colours to come is still being made.
     function tintComing(original) {
         const still = stillFor(original);
-        if (!tinting || !still) return false;
+        if (!rasterTintNeeded || !tinting || !still) return false;
         if (tintProcess.running && tintProcess.job && tintProcess.job.original === still) return true;
         return tintQueue.some(function(job) { return job.original === still; });
     }
@@ -264,13 +271,25 @@ QtObject {
         || (sampling && accentFromWallpaper)
         || tintProcess.running || tintQueue.length > 0)
 
-    // Recolored copies, keyed by original path. Jobs run one at a time.
+    // The raster-only poster cache. Jobs run one at a time and are never needed by a GPU renderer.
     property var tinted: ({})
     property var tintQueue: []
-    property string tintError: ''
+    property var rasterErrors: ({})
+    readonly property string tintError: {
+        for (const original of wantedTints) {
+            const failure = rasterErrors[original];
+            if (failure && failure.target === tintTarget(original)) return failure.message;
+        }
+        return '';
+    }
+    readonly property bool missingRasterPoster: rasterTintNeeded && tinting && stillError !== ''
+        && [sharedPath].concat(Object.values(document.outputs)).some(function(path) {
+            const absolute = Rules.expandHome(path, root.home);
+            return Rules.isVideoPath(absolute) && !root.stillFor(absolute);
+        })
     readonly property var wantedTints: {
-        if (!tinting) return [];
-        const paths = [document.path || root.builtinPath].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))
+        if (!rasterTintNeeded || !tinting || preview || safeMode) return [];
+        const paths = [document.path || root.builtinPath].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }), [hoveredStill])
             .filter(function(path) { return path; })
             .map(function(path) { return root.stillFor(Rules.expandHome(path, root.home)); })
             .filter(function(path) { return path; });
@@ -278,12 +297,13 @@ QtObject {
     }
     onWantedTintsChanged: refreshTint()
     function tintTarget(original) {
-        const stops = Palette.stopsArgument(Palette.recolorStops(look));
+        const stops = Palette.stopsArgument(toneStops);
         const stem = original.split('/').pop().replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-').slice(0, 48);
-        return cacheRoot + '/' + Qt.md5(original).slice(0, 12) + '-' + Qt.md5(stops).slice(0, 8) + '-' + stem + '.jpg';
+        return cacheRoot + '/' + Qt.md5(original).slice(0, 12) + '-' + Qt.md5(stops).slice(0, 8) + '-' + stem + '.png';
     }
     function refreshTint() {
-        if (preview || safeMode) return;
+        if (preview || safeMode || !tintProcess) return;
+        if (!wantedTints.length) rasterErrors = {};
         const keep = {};
         const queue = [];
         wantedTints.forEach(function(original) {
@@ -291,20 +311,21 @@ QtObject {
             // A copy in the old colours stays on screen until the new one is made, so the wallpaper
             // never drops back to the untinted image in between.
             if (tinted[original]) keep[original] = tinted[original];
-            if (tinted[original] !== target) queue.push({ original: original, target: target });
+            if (tinted[original] !== target && !(tintProcess.job && tintProcess.job.original === original && tintProcess.job.target === target))
+                queue.push({ original: original, target: target, stops: Palette.stopsArgument(toneStops) });
         });
         tinted = keep;
         tintQueue = queue;
         if (!tintProcess.running) nextTint();
     }
     function nextTint() {
-        if (!tintQueue.length) return;
+        if (!tintQueue.length || tintProcess.running || tintProcess.job) return;
         const job = tintQueue[0];
         tintQueue = tintQueue.slice(1);
         tintProcess.job = job;
         // An existing copy from an earlier session is reused; the helper only runs when missing.
-        tintProcess.command = ['sh', '-c', 'mkdir -p "$1" && { [ -s "$3" ] || { python3 -I "$0" "$2" "$3.part.jpg" --stops "$4" && mv -f "$3.part.jpg" "$3"; }; }',
-            root.helperPath, root.cacheRoot, job.original, job.target, Palette.stopsArgument(Palette.recolorStops(root.look))];
+        tintProcess.command = ['sh', '-c', 'mkdir -p "$1" && { { [ -s "$3" ] && [ "$3" -nt "$2" ]; } || { python3 -I "$0" "$2" "$3.part.png" --screen --stops "$4" && mv -f "$3.part.png" "$3"; }; }',
+            root.helperPath, root.cacheRoot, job.original, job.target, job.stops];
         tintProcess.running = true;
     }
     property Process tintProcess: Process {
@@ -316,10 +337,16 @@ QtObject {
             tintProcess.job = null;
             if (job && code === 0 && root.wantedTints.indexOf(job.original) >= 0 && root.tintTarget(job.original) === job.target) {
                 root.tinted = Object.assign({}, root.tinted, { [job.original]: job.target });
-                root.tintError = '';
+                if (root.rasterErrors[job.original]) {
+                    const errors = Object.assign({}, root.rasterErrors);
+                    delete errors[job.original];
+                    root.rasterErrors = errors;
+                }
                 root.pruneTint(job);
-            } else if (job && code !== 0) {
-                root.tintError = code === 127 ? 'ImageMagick (magick) is not installed.' : (tintErrors.text.trim() || 'Recoloring failed.');
+            } else if (job && code !== 0 && root.wantedTints.indexOf(job.original) >= 0 && root.tintTarget(job.original) === job.target) {
+                const message = code === 127 ? 'Software wallpaper tint requires ImageMagick or Python Pillow.'
+                    : (tintErrors.text.trim() || 'Recoloring failed.');
+                root.rasterErrors = Object.assign({}, root.rasterErrors, { [job.original]: { target: job.target, message: message } });
             }
             Qt.callLater(root.nextTint);
         }

@@ -79,3 +79,5 @@ KeyedRows 1.0 KeyedRows.qml
 QuickLookContent 1.0 QuickLookContent.qml
 QuickLookMedia 1.0 QuickLookMedia.qml
 QuickLookPopup 1.0 QuickLookPopup.qml
+WallpaperTone 1.0 WallpaperTone.qml
+WallpaperSurface 1.0 WallpaperSurface.qml

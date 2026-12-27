@@ -145,8 +145,16 @@ SettingsRow {
     // An action row says what it does under its title, so its help is not hidden behind a "?".
     helpText: !fullBleed && !isAction && (item.help !== undefined) ? t(item.help) : ""
     pending: hasDesired && requestId !== "" && controller.pendingId === requestId
-    error: failed
-    errorText: failed ? controller.error : ""
+    error: failed || errorText !== ""
+    errorText: {
+        if (failed) return controller.error;
+        const wallpaper = item.key === "wallpaperTint" ? services?.wallpaper : null;
+        if (!wallpaper || !wallpaper.tinting) return "";
+        if (wallpaper.missingRasterPoster) return t("Install FFmpeg to show a still of this video in software mode.");
+        if (wallpaper.tintError === "Software wallpaper tint requires ImageMagick or Python Pillow.")
+            return t("Cannot tint this image in software mode. Install ImageMagick or Python Pillow, then switch from Original to Tinted.");
+        return wallpaper.tintError ? t("Cannot tint this image. Try a different wallpaper or switch to Original.") : "";
+    }
     Accessible.description: pending ? t("In progress") : error ? errorText || t("Error") : ""
 
     Connections {
@@ -833,8 +841,7 @@ SettingsRow {
     Component {
         id: lookDemoControl
         SettingsLookDemo {
-            readonly property var wallpaper: field.services ? field.services.wallpaper : null
-            wallpaperPath: wallpaper ? wallpaper.stillFor(wallpaper.sharedPath) : ""
+            wallpaper: field.services ? field.services.wallpaper : null
             sampleTitle: field.t("Notes")
             sampleText: field.t("The quick brown fox jumps over the lazy dog. 0123456789")
             panelTitle: field.t("Wi-Fi")

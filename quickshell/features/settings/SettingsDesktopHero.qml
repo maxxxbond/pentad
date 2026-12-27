@@ -47,11 +47,11 @@ Item {
     }
     // The image a screen shows here: the one under the pointer in the gallery when choosing it would
     // change this screen, else its own wallpaper.
-    function pictureFor(name) {
+    function pictureFor(name, raster) {
         if (!wallpaper) return "";
         const previewing = hover !== "" && (target === "" || target === name);
         const path = previewing ? hover : wallpaper.pathFor(name);
-        return wallpaper.stillFor(path);
+        return wallpaper.presentedStill(path, raster);
     }
     function nameFor(name) {
         if (!wallpaper) return "";
@@ -89,7 +89,11 @@ Item {
             root.hoverCandidates = pixels.length ? Palette.accentCandidates(pixels, { appearance: look === "light" ? "light" : "dark" }) : [];
         }
     }
-    onHoverChanged: if (hover === "") hoverCandidates = []
+    onHoverChanged: {
+        if (hover === "") hoverCandidates = [];
+        if (wallpaper && typeof wallpaper.hoveredStill === "string") wallpaper.hoveredStill = hover;
+    }
+    Component.onDestruction: if (wallpaper && wallpaper.hoveredStill === hover) wallpaper.hoveredStill = ""
 
     Item {
         id: header
@@ -174,6 +178,9 @@ Item {
                 // The screens stand on one line at the bottom, like on a desk.
                 ContinuousSurface {
                     id: bezel
+                    // Every child is inset inside the corner radius. Avoid a mask texture;
+                    // a software Qt scene graph cannot render a MultiEffect mask.
+                    clipContent: false
                     readonly property real screenHeight: Math.max(Metrics.space5, Math.round(monitor.modelData.height * root.scale))
                     y: root.tallest - screenHeight
                     width: monitor.width
@@ -182,14 +189,20 @@ Item {
                     fill: Theme.tokens.surface
                     edge: monitor.chosen || monitor.visualFocus ? root.ink : "transparent"
                     edgeWidth: Metrics.focusRing
-                    Image {
+                    WallpaperSurface {
+                        id: surface
+                        wallpaper: root.wallpaper
                         anchors.fill: parent
                         anchors.margins: Metrics.space1
-                        source: root.fileUrl(root.pictureFor(monitor.name))
-                        sourceSize.width: 480
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        smooth: true
+                        Image {
+                            objectName: "desktop-hero-image-" + monitor.name
+                            anchors.fill: parent
+                            source: root.fileUrl(root.pictureFor(monitor.name, !surface.accelerated))
+                            sourceSize.width: 480
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            smooth: true
+                        }
                     }
                     // A strip of the bar along the top, in the interface colours.
                     Rectangle {

@@ -104,6 +104,12 @@ export function recolorStops(theme) {
   ];
 }
 
+// A fixed transfer for both stills and moving frames: keep shadow detail in dark photos
+// and do not pump contrast between frames, or between a thumbnail and a full screen.
+export function screenStops(theme) {
+  return recolorStops(theme).map(([at, hex]) => [at ** 1.5, hex]);
+}
+
 export function stopsArgument(stops) {
   return stops.map(([position, hex]) => position + ':' + hex).join(',');
 }

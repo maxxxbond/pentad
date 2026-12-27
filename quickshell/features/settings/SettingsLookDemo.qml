@@ -17,6 +17,7 @@ Item {
     property string sampleText: "The quick brown fox jumps over the lazy dog. 0123456789"
     property string panelTitle: "Wi-Fi"
     property string playLabel: "Play the motion"
+    property var wallpaper: null
     property string wallpaperPath: ""
     // Travel of the panel out of the bar, 0..1, with a jelly squash on landing.
     property real travel: 1
@@ -67,13 +68,19 @@ Item {
         anchors.fill: parent
         extent: Metrics.radiusCard
         fill: Theme.tokens.surface
-        Image {
+        WallpaperSurface {
+            id: picture
+            wallpaper: root.wallpaper
             anchors.fill: parent
-            source: root.wallpaperPath ? "file://" + root.wallpaperPath.split("/").map(encodeURIComponent).join("/") : ""
-            sourceSize.width: 960
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
             opacity: 0.9
+            Image {
+                anchors.fill: parent
+                readonly property string file: root.wallpaper ? root.wallpaper.displayPathFor("", !picture.accelerated) : root.wallpaperPath
+                source: file ? "file://" + file.split("/").map(encodeURIComponent).join("/") : ""
+                sourceSize.width: 960
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
         }
         // The bar.
         // It stays above the panel coming out from under it, as on the desktop.

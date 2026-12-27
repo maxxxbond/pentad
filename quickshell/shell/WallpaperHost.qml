@@ -15,6 +15,7 @@ QtObject {
             WallpaperWindow {
                 required property var modelData
                 screen: modelData
+                previewRaised: host.services.settings.peekingOn(modelData ? modelData.name : "")
                 services: host.services
             }
         }
