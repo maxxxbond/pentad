@@ -100,3 +100,5 @@ SettingsTransitionDemo 1.0 SettingsTransitionDemo.qml
 SettingsLookDemo 1.0 SettingsLookDemo.qml
 SettingsModes 1.0 SettingsModes.qml
 SettingsModeEditor 1.0 SettingsModeEditor.qml
+
+SettingsGreeterSync 1.0 SettingsGreeterSync.qml

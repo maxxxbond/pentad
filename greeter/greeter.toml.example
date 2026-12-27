@@ -1,0 +1,50 @@
+# Administrator-owned /etc/pentad-greeter/greeter.toml.
+# IMPORTANT: select the actual physical login keyboard, not the desktop language.
+[keyboard]
+layout = "us"  # set "de" for a standard German keyboard
+variant = ""   # e.g. "nodeadkeys" for German; any valid installed XKB variant
+options = ""
+cursor_theme = ""
+cursor_size = 24
+
+[appearance]
+# Explicit keys always override a manually published appearance snapshot.
+# Leave these optional keys commented to allow Sync Now.
+# scheme = ""  # empty remembers previous selection; dark/light/synced pin it
+# wallpaper = "/usr/share/pentad-greeter/emerald.jpg"  # empty pins no wallpaper
+# fill = "crop"  # crop / fit / stretch / tile / center
+# tint = 0.45
+# blur = 0.6
+# card_radius = 16  # 12–36 logical px
+# A complete optional administrator palette enables the "synced" scheme:
+# [appearance.palette]
+# surface = "#0D0F0D"
+# card = "#191D18"
+# ink = "#F2F4F1"
+# muted = "#989F93"
+# accent = "#869677"
+# accentInk = "#242524"
+# error = "#FF786B"
+# [appearance.avatars]
+# demo = "/etc/pentad-greeter/demo.png"  # trusted local image, <=512x512
+
+[display]
+locale = "C.UTF-8" # must be installed; controls clock/date
+# clock_24h = true
+# clock_size = 96  # 64–144 logical px
+# show_date = true
+
+[defaults]
+user = ""          # override remembered identity, if eligible
+session = ""       # e.g. "wayland:hyprland.desktop"
+remember = true    # only identity, session and scheme after successful start
+uid_min = 1000
+uid_max = 60000
+
+[auth]
+timeout_seconds = 45
+allow_empty_response = false  # only enable for already-configured PAM devices
+auto_start_pam = false        # explicit admin opt-in; otherwise sign-in begins on user action
+
+[power]
+allow = []  # optional "suspend", "reboot", "poweroff"; requires logind permission

@@ -18,6 +18,17 @@ DESTDIR="$pkgdir" PREFIX=/usr packaging/install.sh
 
 After a real install (not a `DESTDIR` stage) on a system with `pacman`, it asks `pentad doctor --required-packages` for missing required packages. On a terminal it offers `sudo pacman -S --needed …` and runs it only after a yes; without a terminal it prints the command. Optional packages are never offered here. An install swaps the whole runtime directory, so files removed upstream do not linger. Outside `DESTDIR`, install and `--uninstall` refuse to run while Pentad is running from that prefix. `--uninstall` removes the launcher and the runtime, and keeps the user's settings and state in `~/.config/pentad` and `~/.local/state/pentad`.
 
+## Experimental standalone Greeter
+
+The normal shell package, installer and setup path do not install or activate
+the separate graphical login manager. They leave the existing greetd command,
+PAM, Noctalia Greeter and display-manager service unchanged.
+[Pentad Greeter](../greeter/README.md) has its own standalone source staging
+script and opt-in test procedure. It is not a Pentad shell dependency, nor a
+package that `pentad doctor --install` should silently install. Real graphical
+authentication and recovery must be verified before an administrator chooses
+to change the existing greetd command.
+
 ## Install tree
 
 - `PREFIX/bin/pentad`: the launcher. It finds the runtime at `../share/pentad/quickshell` relative to itself, following symlinks, so any prefix works without `--path`.

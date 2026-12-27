@@ -1,0 +1,5 @@
+#!/usr/bin/python3 -I
+import sys
+sys.path.insert(0,"/usr/lib/pentad-greeter")
+from pentad_greeter.session import main
+sys.exit(main())

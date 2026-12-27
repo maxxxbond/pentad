@@ -74,6 +74,7 @@ QtObject {
     }
     readonly property Tray tray: Tray { services: container }
     readonly property SettingsController settings: SettingsController { services: container }
+    readonly property GreeterAppearance greeterAppearance: GreeterAppearance { preview: container.preview; safeMode: container.safeMode }
     readonly property Media media: Media { preview: container.preview; safeMode: container.safeMode }
     readonly property Artwork artwork: Artwork { helperPath: container.config.helperPath; preview: container.preview; safeMode: container.safeMode }
     readonly property Lyrics lyrics: Lyrics { media: container.media; helperPath: container.config.helperPath; preview: container.preview; safeMode: container.safeMode }

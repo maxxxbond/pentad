@@ -1,0 +1,7 @@
+#!/usr/bin/python3 -I
+from pathlib import Path
+import sys
+# Installed by the root-only standalone package, never load a user's checkout.
+sys.path.insert(0,"/usr/lib/pentad-greeter")
+from pentad_greeter.app import production
+sys.exit(production())

@@ -179,6 +179,13 @@ Pentad is a shell for Hyprland on Arch Linux and distributions built on it. They
 
 Pentad replaces other shells, such as Noctalia, illogical-impulse, DankMaterialShell, Caelestia or Waybar, rather than running next to them: two shells would both draw a bar and fight over notifications and the wallpaper. `pentad setup` takes the other shell out of autostart for you (see [First steps](#first-steps)).
 
+**Experimental login screen:** [Pentad Greeter](greeter/README.md) is a separate
+source module, not a feature enabled by the shell installer. The existing
+display manager/greeter (such as Noctalia Greeter) stays unchanged. Use the
+standalone documentation to test it in a disposable VM; do not replace a
+working login until real authentication and recovery have been verified.
+
+
 ### Quick start on Arch Linux
 
 The installer shows its plan and waits for confirmation. If you proceed, it adds Pentad's signed repository to `/etc/pacman.conf`, runs a full system update with `pacman -Syu`, and replaces Arch's stock `quickshell` with `pentad-quickshell` if installed. Pentad then updates alongside the rest of your system.

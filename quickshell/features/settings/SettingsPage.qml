@@ -500,6 +500,14 @@ Item {
                 services: root.services
                 documents: root.documents
             }
+            Loader {
+                width: body.width
+                active: root.heroKind === "desktop" && root.services.greeterAppearance !== undefined
+                sourceComponent: SettingsGreeterSync { services: root.services }
+                visible: active && item !== null && root.services.greeterAppearance.installed
+                height: visible ? item.implicitHeight : 0
+                onActiveChanged: if(!active && root.services.greeterAppearance) root.services.greeterAppearance.cancel()
+            }
             Repeater {
                 model: root.sectionRows
                 delegate: Row {
