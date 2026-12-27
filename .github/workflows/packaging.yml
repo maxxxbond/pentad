@@ -55,8 +55,27 @@ jobs:
           # The installer trusts only the key it names; point it at this throwaway repository and key instead.
           sed -i -e "s|^  repository=.*|  repository=file:///tmp/site|" -e "s|^  fingerprint=.*|  fingerprint=$fingerprint|" \
             /tmp/site/install.sh
+          # Simulate an existing user who trusted the previous signing key, with a second
+          # throwaway key. No production key or secret is used by this test.
+          retired_home=$(mktemp -d)
+          chmod 700 "$retired_home"
+          GNUPGHOME="$retired_home" gpg --batch --passphrase '' --quick-gen-key 'Retired fixture <retired@invalid>' ed25519 sign never
+          GNUPGHOME="$retired_home" gpg --batch --armor --export > /tmp/retired.asc
+          retired=$(GNUPGHOME="$retired_home" gpg --batch --with-colons --show-keys /tmp/retired.asc | awk -F: '$1 == "fpr" { print $10; exit }')
+          pacman-key --init
+          pacman-key --add /tmp/retired.asc
+          pacman-key --lsign-key "$retired"
+          pacman-key --list-keys "$retired"
+          sed -i "s|^  retired_fingerprint=.*|  retired_fingerprint=$retired|" /tmp/site/install.sh
+          GNUPGHOME="$retired_home" gpgconf --kill all || true
+          rm -rf "$retired_home"
           pacman -S --noconfirm --needed quickshell  # Arch's package first: the installer has to replace it
           sh /tmp/site/install.sh --yes
+          if pacman-key --list-keys "$retired"; then
+            echo "Retired key was not removed"
+            exit 1
+          fi
+          pacman-key --list-keys "$fingerprint"
           sh /tmp/site/install.sh --yes  # a second run changes nothing
           test "$(grep -c '^\[pentad\]' /etc/pacman.conf)" = 1
           pacman -Qi pentad pentad-quickshell

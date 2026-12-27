@@ -9,7 +9,7 @@ Pentad uses [Semantic Versioning](https://semver.org/) with tags `vX.Y.Z`. Work 
 3. When you want to ship, merge the release pull request. release-please then tags `vX.Y.Z` and publishes the GitHub release with the changelog section as its notes.
 4. The same workflow run continues:
    - **tarball** builds `pentad-X.Y.Z.tar.gz` (prebuilt runtime, no build tools needed) with `scripts/package-release.mjs` and attaches it and its `.sha256` to the release.
-   - **pacman** builds the `pentad` package from the tag in an Arch container, signs it and the repository database, and **pages** publishes the pacman repository `[pentad]` to GitHub Pages and attaches the package to the release. Users get the update with their next `pacman -Syu`. Without the `PACMAN_GPG_PRIVATE_KEY` secret these jobs only warn. See [pacman repository](#pacman-repository).
+   - **pacman** builds the `pentad` package from the tag in an Arch container, signs it and the repository database, and **pages** publishes the pacman repository `[pentad]` to GitHub Pages and attaches the package to the release. Users get the update with their next `pacman -Syu`. Without the `PACMAN_GPG_PRIVATE_KEY_V2` secret or when its key does not match the public fingerprint, the signing preflight blocks release creation before tagging. See [pacman repository](#pacman-repository).
    - **aur** (paused, see below) runs `packaging/aur/publish.sh` for `pentad` and `pentad-git` in an Arch container: it builds each package and pushes the new `PKGBUILD` and `.SRCINFO` to the AUR. Without the `AUR_SSH_PRIVATE_KEY` secret this job only warns.
 
 ### Release notes
@@ -38,7 +38,7 @@ Merge the release pull request when it holds something worth an update for users
 
 The build uses the release package's `PKGBUILD` from the tag itself (`packaging/aur/pentad/PKGBUILD`), so publishing an older tag again builds it the way it shipped. The script refuses to sign with any key other than the one in `packaging/pacman/pentad.asc`.
 
-To replace the key (lost or leaked): make a new one as in the setup below, commit its public half as `packaging/pacman/pentad.asc`, change the fingerprint in the README and in `packaging/pacman/install.sh`, replace the secret, and publish the latest tag again. Everyone has to trust the new key once, as in the README.
+To replace the key (lost or potentially exposed), create the new key on the maintainer's trusted machine and keep an encrypted offline backup. Stage it in a new Actions secret (for this rotation, `PACMAN_GPG_PRIVATE_KEY_V2`) without replacing the existing secret. Commit only its public half as `packaging/pacman/pentad.asc`, update the fingerprint in the README and installer, and update the two workflows to use the new secret. A cached Quickshell binary signed by the retired key is rebuilt from source; never accept it under the new key. The 0.4.2 refresh is skipped during the 0.5.0 transition. Publish the new release, verify its packages/database and site use the new fingerprint, then retire the previous Actions secret. Existing users must manually trust the new key using an independently verified official fingerprint; do not make an old-key signature a trust anchor for the replacement.
 
 ## AUR packages
 
@@ -64,12 +64,12 @@ The maintainer does these once:
    ```sh
    export GNUPGHOME=$(mktemp -d)
    gpg --batch --passphrase '' --quick-gen-key 'Pentad packages <190284497+maxxxbond@users.noreply.github.com>' ed25519 sign never
-   gpg --armor --export-secret-keys > ~/pentad-signing-key.asc
+   gpg --armor --export-secret-keys | gh secret set PACMAN_GPG_PRIVATE_KEY_V2 -R maxxxbond/pentad
    gpg --armor --export > ~/pentad.asc
    gpg --fingerprint
    ```
 
-   `~/pentad-signing-key.asc` is the private key: keep a copy somewhere safe and offline, and never commit it. Repository settings → Secrets and variables → Actions → New repository secret: `PACMAN_GPG_PRIVATE_KEY`, the whole contents of that file. `~/pentad.asc` is the public key: commit it as `packaging/pacman/pentad.asc`, and put the fingerprint (without spaces) into the README's `pacman-key --lsign-key` line.
+   Keep an encrypted offline backup of the private key and revocation material; never commit them or paste them into messages. The authenticated GitHub CLI pipes the key straight to the repository secret. `~/pentad.asc` is the public key: commit it as `packaging/pacman/pentad.asc`, and put the fingerprint (without spaces) into the README's `pacman-key --lsign-key` line.
 4. Repository settings → Pages → Build and deployment → Source: **GitHub Actions**.
 5. Create an account on [aur.archlinux.org](https://aur.archlinux.org/register) and add an SSH public key under My Account. Use a key made only for this (`ssh-keygen -t ed25519 -f aur -C pentad-release`).
 6. Repository settings → Secrets and variables → Actions → New repository secret: `AUR_SSH_PRIVATE_KEY`, the private key's whole contents.

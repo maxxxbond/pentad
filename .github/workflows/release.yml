@@ -23,7 +23,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Verify the staged key can really sign before release-please is allowed to
+  # create a tag. Scoped secret, no builds, no private key in logs/artifacts.
+  verify-signing-key:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify configured package signing key
+        env:
+          PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY_V2 }}
+        run: |
+          set -euo pipefail
+          test -n "$PACMAN_GPG_PRIVATE_KEY" || { echo "::error::New package signing key is not configured"; exit 1; }
+          export GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all >/dev/null 2>&1 || true; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$PACMAN_GPG_PRIVATE_KEY" | gpg --batch --quiet --import 2>/dev/null
+          unset PACMAN_GPG_PRIVATE_KEY
+          expected=$(gpg --batch --with-colons --show-keys packaging/pacman/pentad.asc | awk -F: '$1=="pub"{p=1;next} $1=="fpr"&&p{print $10;p=0}')
+          actual=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="sec"{p=1;next} $1=="fpr"&&p{print $10;p=0}')
+          [[ "$expected" =~ ^[0-9A-F]{40}$ && "$actual" = "$expected" ]] || { echo "::error::New signing key does not match the published fingerprint"; exit 1; }
+          printf '%s\n' 'Pentad package signing preflight' > "$GNUPGHOME/challenge"
+          gpg --batch --pinentry-mode loopback --local-user "$expected" --detach-sign "$GNUPGHOME/challenge"
+          gpg --batch --verify "$GNUPGHOME/challenge.sig" "$GNUPGHOME/challenge"
+          echo "Package signing key verified: $expected"
+
   release-please:
+    needs: verify-signing-key
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -40,8 +68,8 @@ jobs:
           manifest-file: .release-please-manifest.json
 
   version:
-    needs: release-please
-    if: always() && (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
+    needs: [verify-signing-key, release-please]
+    if: always() && needs.verify-signing-key.result == 'success' && (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -95,7 +123,7 @@ jobs:
   # The signed pacman repository [pentad] on GitHub Pages (https://maxxxbond.github.io/pentad/). It builds the
   # release with the PKGBUILD from its own tag, so publishing an older tag again works, and adds pentad-quickshell
   # for Arch's current Qt (pacman-repository.yml renews that one after every Qt update). Without the
-  # PACMAN_GPG_PRIVATE_KEY secret it only warns. docs/development/releasing.md has the one-time setup.
+  # PACMAN_GPG_PRIVATE_KEY_V2 secret the preflight blocks the release before tagging. docs/development/releasing.md has the one-time setup.
   pacman:
     needs: [version, tarball]
     if: always() && needs.tarball.result == 'success'
@@ -116,7 +144,7 @@ jobs:
       - name: Skip without the signing key
         id: key
         env:
-          PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY }}
+          PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY_V2 }}
         run: |
           if [ -n "$PACMAN_GPG_PRIVATE_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
           else echo "::warning::PACMAN_GPG_PRIVATE_KEY is not set, so the pacman repository was not updated."; fi
@@ -131,7 +159,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - if: steps.key.outputs.ready == 'true'
         env:
-          PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY }}
+          PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY_V2 }}
         run: packaging/pacman/build-repo.sh "${{ needs.version.outputs.version }}" release/packaging/aur/pentad/PKGBUILD site
       - if: steps.key.outputs.ready == 'true'
         uses: actions/upload-pages-artifact@v4

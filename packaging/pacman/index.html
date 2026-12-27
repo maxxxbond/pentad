@@ -17,10 +17,19 @@
 with <code>pentad-quickshell</code> built for Qt @QT@.</p>
 <p>Install with one command. It shows what it is about to do and asks first:</p>
 <pre><code>curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh</code></pre>
+<h2>Upgrading from 0.4.2 or earlier</h2>
+<p>The package-signing key changed in 0.5.0. Verify the full new fingerprint against the
+<a href="https://github.com/maxxxbond/pentad#install">official GitHub repository</a>, then rerun the updated installer.
+It will trust the new key and remove the retired Pentad key after confirmation. Never disable signature checks.</p>
 <h2>By hand</h2>
 <p>Trust the signing key once (fingerprint <code>@FINGERPRINT@</code>):</p>
-<pre><code>curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc | sudo pacman-key --add -
+<pre><code>curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc -o /tmp/pentad-public.asc
+gpg --show-keys --with-fingerprint /tmp/pentad-public.asc
+# Only proceed if the full fingerprint above matches.
+sudo pacman-key --add /tmp/pentad-public.asc
 sudo pacman-key --lsign-key @FINGERPRINT@</code></pre>
+<p>If the retired key is installed, remove it after trusting the new key:
+<code>sudo pacman-key --delete 17F12EB62F7BC091FE25022500326A8AA7050737</code>.</p>
 <p>Add the repository at the end of <code>/etc/pacman.conf</code>:</p>
 <pre><code>[pentad]
 Server = https://maxxxbond.github.io/pentad/$arch</code></pre>

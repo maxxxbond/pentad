@@ -25,6 +25,10 @@
 # https://github.com/maxxxbond/pentad/releases/download).
 set -euo pipefail
 
+# Keep the secret out of the environment before even the first package-manager call.
+signing_key=${PACMAN_GPG_PRIVATE_KEY:-}
+unset PACMAN_GPG_PRIVATE_KEY
+
 fail() { printf 'build-repo.sh: %s\n' "$1" >&2; exit 1; }
 usage='usage: packaging/pacman/build-repo.sh <version> <PKGBUILD> <site> | --refresh <site>'
 
@@ -61,23 +65,21 @@ mkdir "$packages"
 # Signing key first, so a missing or wrong key fails before a long build. The key moves from the environment into
 # an unexported variable, so nothing this script starts inherits it; it is checked in a keyring that is removed
 # again at once, and imported for signing only after the builds.
-signing_key=
 fingerprint=
 if [ "${PACMAN_UNSIGNED:-}" != 1 ]; then
-  [ -n "${PACMAN_GPG_PRIVATE_KEY:-}" ] || fail 'PACMAN_GPG_PRIVATE_KEY is empty'
+  [ -n "$signing_key" ] || fail 'PACMAN_GPG_PRIVATE_KEY is empty'
   [ -f "$here/pentad.asc" ] || fail "the public key $here/pentad.asc is missing"
-  signing_key=$PACMAN_GPG_PRIVATE_KEY
   check=$work/check
   install -d -m 700 "$check"
   printf '%s\n' "$signing_key" | GNUPGHOME=$check gpg --batch --quiet --import
-  fingerprint=$(GNUPGHOME=$check gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')
-  expected=$(GNUPGHOME=$check gpg --batch --with-colons --show-keys "$here/pentad.asc" | awk -F: '$1 == "fpr" { print $10; exit }')
+  fingerprint=$(GNUPGHOME=$check gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "sec" { primary=1; next } $1 == "fpr" && primary { print $10; primary=0 }')
+  expected=$(GNUPGHOME=$check gpg --batch --with-colons --show-keys "$here/pentad.asc" | awk -F: '$1 == "pub" { primary=1; next } $1 == "fpr" && primary { print $10; primary=0 }')
   GNUPGHOME=$check gpgconf --kill all 2>/dev/null || true
   rm -rf "$check"
   [ -n "$fingerprint" ] || fail 'PACMAN_GPG_PRIVATE_KEY holds no secret key'
+  [[ $fingerprint =~ ^[0-9A-F]{40}$ ]] || fail "expected exactly one primary signing key"
   [ "$fingerprint" = "$expected" ] || fail "the signing key $fingerprint is not the published key $expected"
 fi
-unset PACMAN_GPG_PRIVATE_KEY
 sign() { gpg --batch --yes --quiet --pinentry-mode loopback --local-user "$fingerprint" --detach-sign --no-armor "$1"; }
 
 # Builds a PKGBUILD as an unprivileged user in a copy of its directory, as publish.sh does for the AUR.
@@ -108,6 +110,19 @@ fetch() {  # <base URL> <file name> [verify]
   fi
   GNUPGHOME=$keyring gpg --batch --quiet --verify "$packages/$2.sig" "$packages/$2" 2>/dev/null ||
     fail "$1/$2 does not carry a good signature from packaging/pacman/pentad.asc"
+}
+
+# Never reuse a binary signed by a retired key. A missing or different published public
+# key means rebuild Quickshell from source; if the same key is published and a cached
+# binary has a bad signature, fetch still fails closed rather than silently accepting it.
+published_key_matches() {
+  local keyfile=$work/published.asc keyring=$work/published-key
+  install -d -m 700 "$keyring"
+  curl -fsSL "$published/pentad.asc" -o "$keyfile" 2>/dev/null || return 1
+  local found
+  found=$(GNUPGHOME=$keyring gpg --batch --with-colons --show-keys "$keyfile" 2>/dev/null |
+    awk -F: '$1 == "pub" { primary=1; next } $1 == "fpr" && primary { print $10; primary=0 }') || return 1
+  [ "$found" = "$fingerprint" ]
 }
 
 built=
@@ -141,7 +156,7 @@ qs_pkgrel=$((BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3]))
 qs_pkgbuild=$here/quickshell/PKGBUILD
 qs_version=$(sed -n 's/^pkgver=//p' "$qs_pkgbuild")
 qs_file=pentad-quickshell-$qs_version-$qs_pkgrel-$arch.pkg.tar.zst
-if [ "${PACMAN_UNSIGNED:-}" != 1 ] && fetch "$published/$arch" "$qs_file" verify 2>/dev/null; then
+if [ "${PACMAN_UNSIGNED:-}" != 1 ] && published_key_matches && fetch "$published/$arch" "$qs_file" verify 2>/dev/null; then
   echo "Reusing the published $qs_file (built for Qt $qt)."
 else
   rm -f "$packages/$qs_file" "$packages/$qs_file.sig"

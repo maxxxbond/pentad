@@ -54,6 +54,64 @@ class PacmanRepositoryTest(unittest.TestCase):
         installer = (PACMAN / "install.sh").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r"^  fingerprint=(\S+)$", installer, re.M), [fingerprint(PACMAN / "pentad.asc")])
 
+    def test_key_rotation_checks_before_retiring(self):
+        installer = (PACMAN / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("retired_fingerprint=17F12EB62F7BC091FE25022500326A8AA7050737", installer)
+        self.assertIn('list_key "$retired_fingerprint" && retired_key=1', installer)
+        self.assertIn('removes the retired Pentad key', installer)
+        consent = installer.index("Nothing was changed.")
+        verified = installer.index('[ "$found" = "$fingerprint" ] || fail')
+        local_sign = installer.index('pacman-key --lsign-key "$fingerprint"')
+        retire = installer.index('pacman-key --delete "$retired_fingerprint"')
+        upgrade = installer.index('pacman -Syu --needed --noconfirm')
+        self.assertLess(consent, verified)
+        self.assertLess(verified, local_sign)
+        self.assertLess(local_sign, retire)
+        self.assertLess(retire, upgrade)
+
+    @unittest.skipUnless(shutil.which("gpg") and shutil.which("curl"), "requires GnuPG and curl")
+    def test_published_key_match_requires_exactly_one_current_primary(self):
+        script = (PACMAN / "build-repo.sh").read_text(encoding="utf-8")
+        helper = re.search(r"^published_key_matches\(\) \{.*?^\}", script, re.M | re.S).group(0)
+        self.assertIn('published_key_matches && fetch "$published/$arch" "$qs_file" verify', script)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            # Public keys only. Keep the retired key in tests, never deployed.
+            keys = [
+                (ROOT / "tests/tooling/fixtures/pacman-retired-key.asc").read_bytes(),
+                (PACMAN / "pentad.asc").read_bytes(),
+            ]
+            keyfile = root / "pentad.asc"
+            keyfile.write_bytes(keys[1])
+            expected = fingerprint(keyfile)
+            for label, blob, status in (
+                ("same", keys[1], 0), ("retired", keys[0], 1),
+                ("bundled", keys[1] + keys[0], 1), ("missing", None, 1),
+            ):
+                with self.subTest(label=label):
+                    if blob is None:
+                        keyfile.unlink(missing_ok=True)
+                    else:
+                        keyfile.write_bytes(blob)
+                    work = root / "work"
+                    work.mkdir(exist_ok=True)
+                    run = subprocess.run(
+                        ["bash", "-o", "pipefail", "-c", helper + '\nwork=$1; published=$2; fingerprint=$3; published_key_matches', "test", str(work), root.as_uri(), expected],
+                        capture_output=True,
+                    )
+                    self.assertEqual(run.returncode, status, run.stderr)
+
+    def test_rotation_secret_staged_under_new_name(self):
+        refresh = (ROOT / ".github/workflows/pacman-repository.yml").read_text(encoding="utf-8")
+        for text in (refresh, self.release):
+            self.assertIn("secrets.PACMAN_GPG_PRIVATE_KEY_V2", text)
+            self.assertNotRegex(text, r"secrets\.PACMAN_GPG_PRIVATE_KEY\s*}")
+        self.assertIn('if [ "$tag" = v0.4.2 ]; then', refresh)
+        self.assertIn("needs: verify-signing-key", self.release)
+        self.assertIn("needs.verify-signing-key.result == 'success'", self.release)
+        self.assertIn("gpg --batch --verify", self.release)
+
+
     def test_quickshell_package_replaces_arch_quickshell(self):
         pkgbuild = (PACMAN / "quickshell/PKGBUILD").read_text(encoding="utf-8")
         self.assertIn("pkgname=pentad-quickshell\n", pkgbuild)
@@ -120,6 +178,7 @@ class PacmanRepositoryTest(unittest.TestCase):
         self.assertNotIn("su builder", script)
         self.assertIn("runuser -u builder -- env -i ", script)
         self.assertLess(script.index("unset PACMAN_GPG_PRIVATE_KEY"), script.index("build_package() {"))
+        self.assertLess(script.index("unset PACMAN_GPG_PRIVATE_KEY"), script.index("pacman -Syu"))
         self.assertGreater(script.index('install -d -m 700 "$GNUPGHOME"'), script.rindex("build_package "))
         for name in ("release.yml", "pacman-repository.yml"):
             workflow = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")

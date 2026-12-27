@@ -200,7 +200,7 @@ The installer shows its plan and waits for confirmation. If you proceed, it adds
 curl -fsSL https://maxxxbond.github.io/pentad/install.sh | sh
 ```
 
-The installer checks the signing key fingerprint (`17F12EB62F7BC091FE25022500326A8AA7050737`) before trusting it. On a system with nothing but `base`, it also installs Hyprland, eza for file icons in the terminal and `noto-fonts` (a bare system has no fonts for applications; Pentad itself brings Geist). `pentad` itself brings kitty (the terminal Hyprland's first config opens with Super+Q), fish, starship and JetBrains Mono Nerd Font for Pentad's terminal look. Running it again changes nothing.
+The installer checks the signing key fingerprint (`BAA6670DFC93673A500A22139E24C4499A8B4410`) before trusting it. On a system with nothing but `base`, it also installs Hyprland, eza for file icons in the terminal and `noto-fonts` (a bare system has no fonts for applications; Pentad itself brings Geist). `pentad` itself brings kitty (the terminal Hyprland's first config opens with Super+Q), fish, starship and JetBrains Mono Nerd Font for Pentad's terminal look. Running it again changes nothing.
 
 `pentad-quickshell` is Quickshell rebuilt for every Qt release in Arch, usually within an hour or two of it. Quickshell uses private parts of Qt, so a build made for the previous Qt can crash the shell after a Qt update, and Arch's own `quickshell` package is rebuilt only some time later. `pentad-quickshell` replaces that package. Should Qt and Quickshell ever disagree anyway, pacman says so right after the update and tells you what to run.
 
@@ -222,12 +222,20 @@ pentad doctor --install
 <details>
 <summary>The same steps by hand</summary>
 
-Trust the signing key once:
+Trust the signing key once. Since 0.5.0, Pentad uses a new package-signing key. Existing users should verify the new fingerprint against this official GitHub repository, then rerun the updated installer once; it imports the new key and removes the retired Pentad key only after confirmation and successful verification. Do not disable pacman's signature checks or trust the new key based on the retired key's signature.
+
+For manual setup, download the public key and compare its full fingerprint with the one below before importing it:
 
 ```sh
-curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc | sudo pacman-key --add -
-sudo pacman-key --lsign-key 17F12EB62F7BC091FE25022500326A8AA7050737
+curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc -o /tmp/pentad-public.asc
+gpg --show-keys --with-fingerprint /tmp/pentad-public.asc
+# Only proceed if the full fingerprint matches the one below.
+sudo pacman-key --add /tmp/pentad-public.asc
+sudo pacman-key --lsign-key BAA6670DFC93673A500A22139E24C4499A8B4410
 ```
+
+If the retired key is installed, remove it only after the new key was trusted: `sudo pacman-key --delete 17F12EB62F7BC091FE25022500326A8AA7050737`.
+
 
 Add these two lines at the end of `/etc/pacman.conf`:
 

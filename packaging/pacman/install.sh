@@ -11,7 +11,8 @@
 main() {
   set -eu
   repository=https://maxxxbond.github.io/pentad
-  fingerprint=17F12EB62F7BC091FE25022500326A8AA7050737
+  fingerprint=BAA6670DFC93673A500A22139E24C4499A8B4410
+  retired_fingerprint=17F12EB62F7BC091FE25022500326A8AA7050737
   conf=/etc/pacman.conf
 
   # Colours only on a terminal that wants them.
@@ -62,12 +63,21 @@ main() {
   # is shown before sudo asks for a password; if it cannot be read, the key is simply added again.
   has_repository=
   grep -q '^[[:space:]]*\[pentad\][[:space:]]*$' "$conf" && has_repository=1
+  # Detect the exact retired primary key, not unrelated locally trusted repository keys.
+  list_key() {
+    if [ -z "$as_root" ]; then
+      pacman-key --list-keys "$1" >/dev/null 2>&1
+    else
+      gpg --homedir /etc/pacman.d/gnupg --batch --list-keys "$1" >/dev/null 2>&1
+    fi
+  }
   trusts_key=
-  if [ -z "$as_root" ]; then
-    pacman-key --list-keys "$fingerprint" >/dev/null 2>&1 && trusts_key=1
-  else
-    gpg --homedir /etc/pacman.d/gnupg --batch --list-keys "$fingerprint" >/dev/null 2>&1 && trusts_key=1
-  fi
+  retired_key=
+  list_key "$fingerprint" && trusts_key=1
+  list_key "$retired_fingerprint" && retired_key=1
+  # When rotating, explicitly validate and locally sign the new key even if a public
+  # copy was already present. Do not remove the retired key before that succeeds.
+  [ -z "$retired_key" ] || trusts_key=
   packages='pentad pentad-quickshell'
   # A bare system gets a compositor, eza for file icons and fonts for applications; pentad itself
   # brings kitty for Hyprland's Super+Q with fish, starship and its font.
@@ -139,6 +149,7 @@ main() {
   [ -z "$current" ] || { heading "Already up to date"; say "${current#?}"; }
   heading 'Also'
   [ -n "$trusts_key" ] || say "  ${cyan}•${reset} trusts the signing key ${dim}$fingerprint${reset}"
+  [ -z "$retired_key" ] || say "  ${cyan}•${reset} removes the retired Pentad key ${dim}$retired_fingerprint${reset}"
   [ -n "$has_repository" ] || say "  ${cyan}•${reset} adds [pentad] to $conf"
   say "  ${cyan}•${reset} updates the rest of the system ${dim}(pacman -Syu --needed $packages)${reset}"
   if say "$replaces" | grep -q 'pentad-quickshell'; then
@@ -163,13 +174,18 @@ main() {
     curl -fsSL "$repository/pentad.asc" -o "$work/pentad.asc" || fail "could not download $repository/pentad.asc"
     # The key is checked against the fingerprint in this script before pacman trusts it.
     found=$(GNUPGHOME="$work" gpg --batch --with-colons --show-keys "$work/pentad.asc" 2>/dev/null |
-      awk -F: '$1 == "fpr" { print $10; exit }')
+      awk -F: '$1 == "pub" { primary=1; next } $1 == "fpr" && primary { print $10; primary=0 }')
     [ "$found" = "$fingerprint" ] || fail "the downloaded key is ${found:-unreadable}, not $fingerprint; nothing was changed."
     # A keyring without its own secret key cannot sign the key it trusts; pacman-key --init makes one.
     $as_root gpg --homedir /etc/pacman.d/gnupg --batch --list-secret-keys 2>/dev/null | grep -q '^sec' ||
       $as_root pacman-key --init
     $as_root pacman-key --add "$work/pentad.asc"
     $as_root pacman-key --lsign-key "$fingerprint"
+  fi
+  # The old project-specific key is retired, not a fallback. Only after the
+  # replacement has been verified and locally signed, and after the plan was accepted.
+  if [ -n "$retired_key" ]; then
+    $as_root pacman-key --delete "$retired_fingerprint"
   fi
 
   if [ -z "$has_repository" ]; then
