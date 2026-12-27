@@ -112,6 +112,16 @@ class PacmanRepositoryTest(unittest.TestCase):
         self.assertIn("gpg --batch --verify", self.release)
 
 
+    def test_startup_ci_keeps_signature_checks_during_rotation(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn('if [ "$published" = "$expected" ]; then', ci)
+        self.assertIn('git archive HEAD | tar -x', ci)
+        self.assertIn('PACMAN_REPO_URL=file:///nonexistent', ci)
+        self.assertIn('gpg --batch --armor --export-secret-keys', ci)
+        self.assertIn('sh "$scratch/site/install.sh" --yes', ci)
+        self.assertNotIn("PACMAN_UNSIGNED=1", ci)
+        self.assertNotIn("SigLevel = Never", ci)
+
     def test_quickshell_package_replaces_arch_quickshell(self):
         pkgbuild = (PACMAN / "quickshell/PKGBUILD").read_text(encoding="utf-8")
         self.assertIn("pkgname=pentad-quickshell\n", pkgbuild)

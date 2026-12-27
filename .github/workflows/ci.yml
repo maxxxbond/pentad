@@ -67,7 +67,7 @@ jobs:
   startup:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa
       - uses: actions/checkout@v7
@@ -82,10 +82,53 @@ jobs:
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$PWD"
-          installer=$(mktemp)
-          trap 'rm -f -- "$installer"' EXIT
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          chmod 755 "$scratch"
+          installer="$scratch/install.sh"
           git show HEAD^:packaging/pacman/install.sh > "$installer"
-          sh "$installer" --yes
+          expected=$(sed -n 's/^  fingerprint=//p' "$installer")
+          # The published site can still hold the previous public key between a
+          # key-rotation commit and the next release. Never trust that retired key
+          # or skip signatures; build a disposable signed repository from this
+          # exact CI checkout instead. The usual path still tests published packages.
+          export GNUPGHOME="$scratch/verify"
+          install -d -m 700 "$GNUPGHOME"
+          published=
+          if curl -fsSL https://maxxxbond.github.io/pentad/pentad.asc -o "$scratch/published.asc"; then
+            published=$(gpg --batch --with-colons --show-keys "$scratch/published.asc" |
+              awk -F: '$1=="pub"{p=1;next} $1=="fpr"&&p{print $10;p=0}') || published=
+          fi
+          unset GNUPGHOME
+          [[ "$expected" =~ ^[0-9A-F]{40}$ ]]
+          if [ "$published" = "$expected" ]; then
+            sh "$installer" --yes
+          else
+            echo "Published key differs or is unavailable; building a temporary repository signed by a disposable CI key."
+            version=$(node -p 'require("./package.json").version')
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            install -d -m 755 "$scratch/source"
+            install -d -m 777 "$scratch/srcdest"
+            git archive HEAD | tar -x -C "$scratch/source"
+            git archive --prefix="pentad-$version/" -o "$scratch/srcdest/pentad-$version.tar.gz" HEAD
+            chmod 644 "$scratch/srcdest/pentad-$version.tar.gz"
+            export GNUPGHOME="$scratch/sign"
+            install -d -m 700 "$GNUPGHOME"
+            gpg --batch --passphrase '' --quick-gen-key 'Pentad startup CI <startup@invalid>' ed25519 sign never
+            gpg --batch --armor --export > "$scratch/source/packaging/pacman/pentad.asc"
+            export PACMAN_GPG_PRIVATE_KEY=$(gpg --batch --armor --export-secret-keys)
+            unset GNUPGHOME
+            SRCDEST="$scratch/srcdest" PACMAN_REPO_URL=file:///nonexistent \
+              "$scratch/source/packaging/pacman/build-repo.sh" "$version" "$scratch/source/packaging/aur/pentad/PKGBUILD" "$scratch/site"
+            unset PACMAN_GPG_PRIVATE_KEY
+            GNUPGHOME="$scratch/sign" gpgconf --kill all || true
+            rm -rf "$scratch/sign"
+            fingerprint=$(GNUPGHOME="$scratch/verify" gpg --batch --with-colons --show-keys "$scratch/site/pentad.asc" |
+              awk -F: '$1=="pub"{p=1;next} $1=="fpr"&&p{print $10;p=0}')
+            [[ "$fingerprint" =~ ^[0-9A-F]{40}$ && "$fingerprint" != "$expected" ]]
+            sed -i -e "s|^  repository=.*|  repository=file://$scratch/site|" -e "s|^  fingerprint=.*|  fingerprint=$fingerprint|" "$scratch/site/install.sh"
+            sh "$scratch/site/install.sh" --yes
+          fi
           pacman -Q pentad-quickshell qt6-base qt6-declarative kwin mesa python
           node --version
       - name: Compare first bar frame against the first parent
