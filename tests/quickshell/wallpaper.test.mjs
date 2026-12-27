@@ -223,11 +223,13 @@ test("videos and GIFs are live wallpapers; videos join the folder, the rotation 
   assert.equal(rules.builtinDefault(["/s/emerald.mp4", "/s/emerald.jpg"], "dark"), "/s/emerald.jpg", "shipped defaults stay pictures");
 });
 
-test("video stills are wanted once per video, from the screens and the folder", async () => {
+test("video stills are wanted once per video, from screens and requested previews", async () => {
   const rules = await import("../../quickshell/logic/wallpaper.mjs");
   assert.deepEqual(rules.videosNeedingStills(["/w/a.mp4", "/w/b.png", "/w/a.mp4"], ["/w/c.webm", "/w/a.mp4", "/w/d.gif"]),
     ["/w/a.mp4", "/w/c.webm"]);
   assert.deepEqual(rules.videosNeedingStills(undefined, null), []);
+  assert.deepEqual(rules.videosNeedingStills(["/w/active.mp4"], []), ["/w/active.mp4"], "folded gallery still renders the active video");
+  assert.deepEqual(rules.videosNeedingStills([], ["/w/visible.webm"]), ["/w/visible.webm"], "only the currently requested preview is queued");
   assert.equal(rules.stillTarget("/c/stills/", "0123456789abcdef0123"), "/c/stills/0123456789abcdef.jpg");
 });
 

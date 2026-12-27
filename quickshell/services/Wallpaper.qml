@@ -361,20 +361,29 @@ QtObject {
         pruneProcess.running = true;
     }
 
-    // Frames of the videos in the folder and on the screens, made one at a time with ffmpeg into
+    // Frames of the videos on the screens and in visible previews, made one at a time with ffmpeg into
     // stillRoot and reused across sessions. A missing ffmpeg stops the queue for this session.
     property var stills: ({})
     property var stillQueue: []
     property var stillFailed: ({})
     property string stillError: ''
+    property var previewStillPaths: ({})
+    function setStillPreviews(owner, paths) {
+        const previews = Object.assign({}, previewStillPaths);
+        if (paths && paths.length) previews[owner] = paths.slice();
+        else delete previews[owner];
+        if (JSON.stringify(previews) !== JSON.stringify(previewStillPaths)) previewStillPaths = previews;
+    }
     readonly property var wantedStills: preview || safeMode ? [] : Rules.videosNeedingStills(
         [document.path].concat(Object.keys(document.outputs).map(function(name) { return document.outputs[name]; }))
             .filter(function(path) { return path; })
-            .map(function(path) { return Rules.expandHome(path, root.home); }), folderImages)
+            .map(function(path) { return Rules.expandHome(path, root.home); }),
+        Object.keys(previewStillPaths).reduce(function(paths, owner) { return paths.concat(previewStillPaths[owner]); }, []))
     onWantedStillsChanged: refreshStills()
     function refreshStills() {
         if (stillError !== '') return;
-        const queue = wantedStills.filter(function(path) { return !root.stills[path] && !root.stillFailed[path]; });
+        const runningVideo = stillProcess.job ? stillProcess.job.video : "";
+        const queue = wantedStills.filter(function(path) { return path !== runningVideo && !root.stills[path] && !root.stillFailed[path]; });
         stillQueue = queue;
         if (!stillProcess.running) nextStill();
     }

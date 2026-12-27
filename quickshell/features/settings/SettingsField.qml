@@ -292,6 +292,15 @@ SettingsRow {
         Row {
             readonly property var wallpaper: field.services ? field.services.wallpaper : null
             spacing: Metrics.space2
+            readonly property string nextPath: wallpaper ? WallpaperRules.pickRandom(wallpaper.images, wallpaper.sharedPath) || wallpaper.sharedPath : ""
+            function updatePreview() {
+                if (wallpaper && typeof wallpaper.setStillPreviews === "function")
+                    wallpaper.setStillPreviews("transition", visible && nextPath ? [nextPath] : []);
+            }
+            onNextPathChanged: updatePreview()
+            onVisibleChanged: updatePreview()
+            Component.onCompleted: updatePreview()
+            Component.onDestruction: if (wallpaper && typeof wallpaper.setStillPreviews === "function") wallpaper.setStillPreviews("transition", [])
             function still(path) {
                 if (!path || !wallpaper) return "";
                 return WallpaperRules.isVideoPath(path) ? (wallpaper.stills[path] || "") : path;
@@ -300,12 +309,7 @@ SettingsRow {
                 anchors.verticalCenter: parent.verticalCenter
                 transition: String(field.displayed || "fade")
                 fromPath: parent.still(parent.wallpaper ? parent.wallpaper.sharedPath : "")
-                toPath: {
-                    const images = parent.wallpaper ? parent.wallpaper.images : [];
-                    const current = parent.wallpaper ? parent.wallpaper.sharedPath : "";
-                    const next = WallpaperRules.pickRandom(images, current);
-                    return parent.still(next || current);
-                }
+                toPath: parent.still(parent.nextPath)
                 accessibleName: field.t("Play the wallpaper change")
             }
             PentadComboBox {
@@ -815,6 +819,10 @@ SettingsRow {
             randomLabel: field.t("Random")
             chooseLabel: field.t("Choose file…")
             emptyTitle: field.t("No images in this folder")
+            browseLabel: field.t("Browse wallpapers")
+            hideLabel: field.t("Hide wallpapers")
+            onPreviewPathsChanged: if (wallpaper && typeof wallpaper.setStillPreviews === "function")
+                wallpaper.setStillPreviews("gallery", previewPaths)
             function apply(path) {
                 if (field.blocked) return;
                 if (target === "") field.change(WallpaperRules.collapseHome(path, home));
@@ -831,6 +839,7 @@ SettingsRow {
                 if (field.controller && typeof field.controller.wallpaperHover === "string") field.controller.wallpaperHover = path;
             }
             Component.onDestruction: {
+                if (wallpaper && typeof wallpaper.setStillPreviews === "function") wallpaper.setStillPreviews("gallery", []);
                 if (field.controller && typeof field.controller.wallpaperHover === "string") field.controller.wallpaperHover = "";
             }
             onChosen: function(path) { apply(path); }

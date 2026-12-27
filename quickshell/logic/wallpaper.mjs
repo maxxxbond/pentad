@@ -112,10 +112,10 @@ export function stillTarget(folder, hash) {
   return String(folder || '').replace(/\/+$/, '') + '/' + String(hash || '').slice(0, 16) + '.jpg';
 }
 
-// The videos whose frames are wanted: every video in the folder, plus the ones the document shows,
+// The videos whose frames are wanted: requested visible previews and the ones the document shows,
 // once each.
-export function videosNeedingStills(shown, folderPaths) {
-  const list = [].concat(Array.isArray(shown) ? shown : [], Array.isArray(folderPaths) ? folderPaths : [])
+export function videosNeedingStills(shown, previewPaths) {
+  const list = [].concat(Array.isArray(shown) ? shown : [], Array.isArray(previewPaths) ? previewPaths : [])
     .filter(path => typeof path === 'string' && isVideoPath(path));
   return list.filter((path, index) => list.indexOf(path) === index);
 }

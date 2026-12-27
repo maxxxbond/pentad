@@ -3,6 +3,8 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
+    "Browse wallpapers": "Переглянути шпалери",
+    "Hide wallpapers": "Згорнути шпалери",
     "Active in Pentad for this session. Hyprland config unchanged.": "Активна в Pentad на поточний сеанс. Налаштування Hyprland не змінено.",
     "{count} bindings share this shortcut": "Цю комбінацію використовують {count} дій",
     "Replace this shortcut for the current session? Undo restores the previous binding. Hyprland configuration stays unchanged.": "Замінити комбінацію на поточний сеанс? Скасування відновить попередню дію. Налаштування Hyprland не зміняться.",

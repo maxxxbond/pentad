@@ -172,7 +172,7 @@ ShellRoot {
     function cardFor(path) {
         if (!gallery) return null;
         const index = gallery.entries.indexOf(path);
-        return index >= 0 ? gallery.repeater.itemAt(index) : null;
+        return index >= 0 ? gallery.cardAt(index) : null;
     }
     function frontPath() { return background.front ? background.front.path : ""; }
     function backLayer() { return background.front === background.firstLayer ? background.secondLayer : background.firstLayer; }
@@ -301,6 +301,10 @@ ShellRoot {
             root.check("accent-source-is-shipped-wallpaper", wallpaper.sharedPath === wallpaper.builtinPath
                 && wallpaper.builtinPath.endsWith("/emerald.jpg"), wallpaper.sharedPath);
             root.check("gallery-lists-folder", root.gallery && root.gallery.count === 3, root.gallery ? String(root.gallery.count) : "no gallery");
+            root.check("gallery-starts-folded", !root.gallery.expanded && root.gallery.gridView === null && root.gallery.previewPaths.length === 0);
+            root.gallery.expanded = true;
+        } },
+        { name: "gallery-opened", until: function() { return root.cardFor(root.folder + "/blue.png") !== null && root.cardFor(root.folder + "/orange.png") !== null; }, then: function() {
             root.firstOrangeCard = root.cardFor(root.folder + "/orange.png");
             root.click(root.cardFor(root.folder + "/blue.png"));
         } },

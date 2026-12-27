@@ -23,6 +23,9 @@ FocusScope {
     property string randomLabel: "Random"
     property string chooseLabel: "Choose file…"
     property string emptyTitle: "No images in this folder"
+    property string browseLabel: "Browse wallpapers"
+    property string hideLabel: "Hide wallpapers"
+    property bool expanded: false
     signal chosen(string path)
     signal randomRequested()
     signal fileRequested()
@@ -36,20 +39,43 @@ FocusScope {
     readonly property int count: entries.length
     readonly property real gap: Metrics.space2
     readonly property int columns: Math.max(1, Math.floor((width + gap) / (152 + gap)))
-    readonly property real cardWidth: Math.max(1, Math.floor((width - gap * (columns - 1)) / columns))
+    // Reserve the last gap for the scroll bar, so GridView never wraps early.
+    readonly property real cardWidth: Math.max(1, Math.floor(width / columns) - gap)
     readonly property real cardHeight: Math.round(cardWidth * 10 / 16)
     readonly property int tabIndex: Math.max(0, entries.indexOf(current))
-    readonly property alias repeater: cards
+    readonly property var gridView: gridLoader.item
+    readonly property var previewPaths: gridView ? gridView.visiblePaths : []
+    readonly property real galleryHeight: Math.max(0, Math.min(2, Math.ceil(count / columns)) * (cardHeight + gap) - gap)
     readonly property var targetMenu: Rules.galleryTargets(screens, target, allScreensLabel, unavailableScreenLabel)
     readonly property bool showTarget: screens.length > 1 || target !== ""
     readonly property bool canApply: enabled && targetMenu.available
     implicitWidth: 480
-    implicitHeight: toolbar.height + Metrics.space3 + (count > 0 ? grid.height : empty.height)
+    readonly property real collapsedHeight: toolbar.height + (toolbar.inlineToggle ? 0 : Metrics.space2 + toggle.height)
+    implicitHeight: collapsedHeight + (expanded ? Metrics.space3 + (count > 0 ? gridLoader.height : empty.height) : 0)
+
+    onVisibleChanged: if (!visible) expanded = false
+    onExpandedChanged: if (!expanded) pointed("")
 
     function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
+    function cardAt(index) { return gridView ? gridView.itemAtIndex(index) : null; }
     function focusCard(index) {
-        const card = cards.itemAt(Math.max(0, Math.min(count - 1, index)));
+        const view = gridView;
+        if (!view || count === 0) return;
+        const target = Math.max(0, Math.min(count - 1, index));
+        view.currentIndex = target;
+        view.positionViewAtIndex(target, GridView.Contain);
+        view.forceLayout();
+        const card = view.itemAtIndex(target);
         if (card) card.forceActiveFocus(Qt.TabFocusReason);
+        else Qt.callLater(function() {
+            if (root.gridView !== view || view.currentIndex !== target) return;
+            const loaded = view.itemAtIndex(target);
+            if (loaded) loaded.forceActiveFocus(Qt.TabFocusReason);
+        });
+    }
+    function collapse() {
+        toggle.forceActiveFocus(Qt.TabFocusReason);
+        expanded = false;
     }
     function chooseTarget(output) {
         if (output !== "" && !screens.some(screen => screen.value === output)) return;
@@ -71,12 +97,27 @@ FocusScope {
             Math.ceil(randomMeasure.advanceWidth) + 2 * Metrics.space2)
         readonly property real fullActionsWidth: fullRandomWidth + actions.spacing + choose.implicitWidth
         readonly property real compactActionsWidth: Metrics.controlSmall + actions.spacing + choose.implicitWidth
+        readonly property real toggleWidth: Math.max(Metrics.controlSmall, Math.ceil(Math.max(browseMeasure.advanceWidth, hideMeasure.advanceWidth)) + 2 * Metrics.space3)
+        readonly property bool inlineToggle: width >= (root.showTarget ? targets.implicitWidth + Metrics.space3 : 0)
+            + fullActionsWidth + Metrics.space2 + toggleWidth && (!root.showTarget || root.targetMenu.available)
         readonly property bool segmented: root.showTarget && root.targetMenu.available
             && width >= targets.implicitWidth + Metrics.space3 + fullActionsWidth
         readonly property bool compact: root.showTarget ? !segmented : fullActionsWidth > width
         readonly property bool stacked: root.showTarget && compact
             && width < compactActionsWidth + Metrics.space3 + 3 * Metrics.controlMedium
         height: Metrics.controlSmall + (stacked ? Metrics.space2 + Metrics.controlSmall : 0)
+        TextMetrics {
+            id: browseMeasure
+            text: root.browseLabel
+            font.family: Theme.tokens.fontFamily
+            font.pixelSize: Metrics.textBody
+        }
+        TextMetrics {
+            id: hideMeasure
+            text: root.hideLabel
+            font.family: Theme.tokens.fontFamily
+            font.pixelSize: Metrics.textBody
+        }
         TextMetrics {
             id: randomMeasure
             text: root.randomLabel
@@ -163,17 +204,58 @@ FocusScope {
         }
     }
 
-    Grid {
-        id: grid
-        y: toolbar.height + Metrics.space3
+    PentadButton {
+        id: toggle
+        objectName: "wallpaper-gallery-toggle"
+        x: toolbar.inlineToggle ? toolbar.x + actions.x - Metrics.space2 - width : Metrics.settingsRowInset
+        y: toolbar.inlineToggle ? 0 : toolbar.height + Metrics.space2
+        width: Math.min(toolbar.toggleWidth, toolbar.width)
+        controlHeight: Metrics.controlSmall
+        text: root.expanded ? root.hideLabel : root.browseLabel
+        requestedEnabled: root.enabled
+        onClicked: {
+            if (root.expanded) root.collapse();
+            else root.expanded = true;
+        }
+    }
+
+    // No delegates or image decodes while folded. GridView creates only the cards in its
+    // bounded viewport and retires the ones scrolled away; the list of paths stays available
+    // for the screen picker and random action even when the gallery is closed.
+    Loader {
+        id: gridLoader
+        objectName: "wallpaper-gallery-loader"
+        y: root.collapsedHeight + Metrics.space3
         width: parent.width
-        visible: root.count > 0
-        columns: root.columns
-        spacing: root.gap
-        Accessible.role: Accessible.List
-        Repeater {
+        height: root.expanded && root.count > 0 ? root.galleryHeight : 0
+        active: root.expanded && root.visible && root.count > 0
+        visible: active
+        sourceComponent: GridView {
             id: cards
+            objectName: "wallpaper-gallery-grid"
             model: root.entries
+            cellWidth: root.cardWidth + root.gap
+            cellHeight: root.cardHeight + root.gap
+            clip: true
+            cacheBuffer: 0
+            boundsBehavior: Flickable.StopAtBounds
+            currentIndex: root.tabIndex
+            readonly property int firstRow: Math.max(0, Math.floor((contentY - originY) / cellHeight))
+            readonly property int lastRow: Math.max(firstRow, Math.ceil((contentY - originY + height) / cellHeight) - 1)
+            readonly property var visiblePaths: root.entries.slice(firstRow * root.columns, (lastRow + 1) * root.columns)
+            Component.onCompleted: positionViewAtIndex(currentIndex, GridView.Contain)
+            onMovementStarted: root.pointed("")
+            Accessible.role: Accessible.List
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AsNeeded
+                implicitWidth: root.gap
+                contentItem: Rectangle {
+                    implicitWidth: Metrics.space1
+                    implicitHeight: Metrics.controlSmall
+                    radius: Metrics.radiusPill
+                    color: Theme.tokens.layerHandle
+                }
+            }
             delegate: Control {
                 id: card
                 required property int index
@@ -183,13 +265,16 @@ FocusScope {
                 objectName: "wallpaperCard_" + index
                 width: root.cardWidth
                 height: root.cardHeight
-                activeFocusOnTab: index === root.tabIndex || activeFocus
+                activeFocusOnTab: index === cards.currentIndex || activeFocus
+                readonly property bool inViewport: index >= cards.firstRow * root.columns && index < (cards.lastRow + 1) * root.columns
+                onActiveFocusChanged: if (activeFocus) cards.currentIndex = index
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: name
                 Accessible.checkable: true
                 Accessible.checked: selected
                 Accessible.onPressAction: root.applyCard(modelData)
                 Keys.onPressed: function(event) {
+                    if (event.key === Qt.Key_Escape) { root.collapse(); event.accepted = true; return; }
                     const step = event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1
                         : event.key === Qt.Key_Up ? -root.columns : event.key === Qt.Key_Down ? root.columns : 0;
                     if (step !== 0) { root.focusCard(index + step); event.accepted = true; return; }
@@ -223,7 +308,8 @@ FocusScope {
                         objectName: "wallpaperThumb"
                         anchors.fill: parent
                         readonly property string still: Rules.isVideoPath(card.modelData) ? (root.stills[card.modelData] || "") : card.modelData
-                        source: still ? root.fileUrl(still) : ""
+                        source: card.inViewport && still ? root.fileUrl(still) : ""
+                        cache: false
                         sourceSize: Qt.size(320, 200)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
@@ -311,7 +397,7 @@ FocusScope {
                     id: cardHover
                     enabled: root.enabled
                     cursorShape: root.canApply ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onHoveredChanged: root.pointed(hovered ? card.modelData : "")
+                    onHoveredChanged: if (card.inViewport) root.pointed(hovered ? card.modelData : "")
                 }
                 TapHandler {
                     enabled: root.enabled
@@ -325,8 +411,8 @@ FocusScope {
     Rectangle {
         id: empty
         objectName: "wallpaperEmpty"
-        y: toolbar.height + Metrics.space3
-        visible: root.count === 0
+        y: root.collapsedHeight + Metrics.space3
+        visible: root.expanded && root.count === 0
         width: parent.width
         height: 136
         radius: Metrics.radiusCard
