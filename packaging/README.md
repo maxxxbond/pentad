@@ -20,14 +20,16 @@ After a real install (not a `DESTDIR` stage) on a system with `pacman`, it asks 
 
 ## Experimental standalone Greeter
 
-The normal shell package, installer and setup path do not install or activate
-the separate graphical login manager. They leave the existing greetd command,
-PAM, Noctalia Greeter and display-manager service unchanged.
-[Pentad Greeter](../greeter/README.md) has its own standalone source staging
-script and opt-in test procedure. It is not a Pentad shell dependency, nor a
-package that `pentad doctor --install` should silently install. Real graphical
-authentication and recovery must be verified before an administrator chooses
-to change the existing greetd command.
+[Pentad Greeter](https://github.com/maxxxbond/pentad-greeter) is a separate
+repository and source package; this shell repository keeps only the optional
+Settings appearance integration. The normal shell package, installer and setup
+path do not install or activate the separate graphical login manager. They leave
+the existing greetd command, PAM, Noctalia Greeter and display-manager service
+unchanged. Greeter is not a Pentad shell dependency, nor a package that
+`pentad doctor --install` should silently install. Follow the separate
+project's staging and isolated VM procedure. Real graphical authentication
+and recovery must be verified before an administrator chooses to change the
+existing greetd command.
 
 ## Install tree
 
