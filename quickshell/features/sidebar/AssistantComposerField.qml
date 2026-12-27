@@ -26,7 +26,7 @@ PentadTextField {
         width: Metrics.controlSmall
         controlHeight: Metrics.controlSmall
         restFill: "transparent"
-        iconSource: Qt.resolvedUrl("../../assets/icons/material/controls/add-symbolic.svg")
+        iconSource: Qt.resolvedUrl("../../assets/icons/pentad/attach-symbolic.svg")
         iconSize: Metrics.panelIcon
         accessibleName: root.attachments ? root.attachments.t("Attach files or links") : ""
         Accessible.expandable: true
@@ -35,7 +35,7 @@ PentadTextField {
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.attachments.open(attachButton); }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.attachments.open(attachButton); }
         PentadToolTip {
-            visible: attachButton.hovered && !root.attachments?.menuOpened
+            visible: (attachButton.hovered || attachButton.visualFocus) && !root.attachments?.menuOpened
             text: attachButton.accessibleName
         }
     }

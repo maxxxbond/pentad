@@ -124,6 +124,23 @@ QtObject {
         put(Object.assign(Talk.newConversation(id, now()), { response: Response.cleanResponse(response) }));
         return id;
     }
+    function canBranch(id) {
+        return active && loaded && storeReady && Threads.canBranch(conversation(id), !!busy[id])
+            && !(journal && journal.undoPending);
+    }
+    function branch(id) {
+        if (!canBranch(id)) return '';
+        const parent = conversation(id);
+        const route = Response.resolveResponse(config.documents.models, 'chat', parent.response);
+        const response = Object.assign({}, Response.cleanResponse(parent.response));
+        if (route.ok) response.model = route.provider.id + '/' + route.model;
+        // A fork must not switch an explicitly chosen but now missing provider to the default.
+        const childId = 'a' + now().toString(36) + '-' + (++serial).toString(36);
+        const child = Threads.branchConversation(parent, childId, now(), response);
+        if (!child || conversation(childId)) return '';
+        put(child);
+        return childId;
+    }
     function setResponse(id, response) {
         const current = conversation(id);
         if (!current || busy[id]) return false;

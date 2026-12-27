@@ -28,3 +28,8 @@ AssistantComposerRail 1.0 AssistantComposerRail.qml
 AssistantAttachments 1.0 AssistantAttachments.qml
 ToolPalette 1.0 ToolPalette.qml
 VideoMarksEditor 1.0 VideoMarksEditor.qml
+ChatGroupRow 1.0 ChatGroupRow.qml
+ChatConnector 1.0 ChatConnector.qml
+ChatFilterBar 1.0 ChatFilterBar.qml
+ChatSessionRow 1.0 ChatSessionRow.qml
+ChatThreadRow 1.0 ChatThreadRow.qml

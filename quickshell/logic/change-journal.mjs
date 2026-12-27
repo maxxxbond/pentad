@@ -67,11 +67,16 @@ export function recordSave(journal, document, before, after, meta, now) {
   const info = isObject(meta) ? meta : {};
   const source = sources.includes(info.source) ? info.source : 'settings';
   const conversation = typeof info.conversation === 'string' && idPattern.test(info.conversation) ? info.conversation : '';
+  // Explicit Settings visits only: never infer a session from timing or document.
+  const session = source === 'settings' && info.source === 'settings' && !conversation
+    && typeof info.session === 'string' && idPattern.test(info.session)
+    && Number.isSafeInteger(info.sessionOrdinal) && info.sessionOrdinal > 0 ? info.session : '';
+  const sessionLabel = session ? trimmedLabel(info.sessionLabel) : '';
   const at = Number.isFinite(now) ? Math.round(now) : 0;
   const entries = current.entries.slice();
   const last = entries[entries.length - 1];
   const keys = changes.map(change => change.key).join(',');
-  if (source !== 'assistant' && source !== 'undo' && last && !last.undone && last.document === document && last.source === source && (last.conversation || '') === conversation
+  if (!session && source !== 'assistant' && source !== 'undo' && last && !last.session && !last.undone && last.document === document && last.source === source && (last.conversation || '') === conversation
       && at - last.at >= 0 && at - last.at <= COALESCE_MS && last.changes.map(change => change.key).join(',') === keys
       && !last.changes.some(change => change.tooLarge) && !changes.some(change => change.tooLarge)) {
     // Keep the first "before", take the newest "after".
@@ -81,7 +86,11 @@ export function recordSave(journal, document, before, after, meta, now) {
       if (own(changes[index], 'after')) next.after = changes[index].after; else next.removed = true;
       return next;
     }) });
-    if (merged.changes.every(change => own(change, 'before') && own(change, 'after') && sameValue(change.before, change.after))) entries.pop();
+    // Keep evidence of an intervening edit even when a slider returns to its
+    // starting value: an older explicit session must not overwrite that later edit.
+    const protectsSession = entries.some(entry => entry.session && entry.document === document
+      && entry.changes.some(change => changes.some(next => next.key === change.key)));
+    if (!protectsSession && merged.changes.every(change => own(change, 'before') && own(change, 'after') && sameValue(change.before, change.after))) entries.pop();
     else entries[entries.length - 1] = merged;
     return { journal: bounded(Object.assign({}, current, { entries })), entry: merged };
   }
@@ -90,6 +99,11 @@ export function recordSave(journal, document, before, after, meta, now) {
   while (taken.has(`c${at.toString(36)}-${serial.toString(36)}`)) serial++;
   const entry = { id: `c${at.toString(36)}-${serial.toString(36)}`, at, source, document, changes };
   if (conversation) entry.conversation = conversation;
+  if (session) {
+    entry.session = session;
+    entry.sessionOrdinal = info.sessionOrdinal;
+    if (sessionLabel) entry.sessionLabel = sessionLabel;
+  }
   if (source === 'assistant' && typeof info.card === 'string' && idPattern.test(info.card)) entry.card = info.card;
   const label = trimmedLabel(info.label);
   if (label) entry.label = label;
@@ -181,7 +195,53 @@ export function parseChanges(input) {
     && Array.isArray(entry.changes) && entry.changes.length > 0 && entry.changes.every(validChange)
     && (entry.conversation === undefined || typeof entry.conversation === 'string' && idPattern.test(entry.conversation))
     && (entry.card === undefined || typeof entry.card === 'string' && idPattern.test(entry.card))
+    && (entry.session === undefined || entry.source === 'settings' && !entry.conversation
+      && typeof entry.session === 'string' && idPattern.test(entry.session)
+      && Number.isSafeInteger(entry.sessionOrdinal) && entry.sessionOrdinal > 0)
+    && (entry.sessionLabel === undefined || typeof entry.sessionLabel === 'string')
     && (entry.label === undefined || typeof entry.label === 'string')
     && (entry.undone === undefined || Number.isFinite(entry.undone)));
   return bounded({ schemaVersion: 1, entries });
+}
+
+// Exact, all-or-nothing preflight of a settings visit. This does not write anything.
+// Every expected value must match; intervening saves of even the same value invalidate
+// the older session. A truncated or partly undone visit is not a complete rollback.
+export function sessionPlan(journal, ids, sessionId, documents) {
+  const fail = (reason, conflicts = []) => ({ ok: false, reason, conflicts, entries: [], ids: [], steps: [] });
+  if (!sessionId || !Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length)
+    return fail('unavailable');
+  const current = parseChanges(journal);
+  if (!journal || !Array.isArray(journal.entries) || journal.entries.length !== current.entries.length)
+    return fail('unavailable');
+  const members = current.entries.filter(entry => entry.session === sessionId);
+  if (members.length !== ids.length || members.some((entry, index) =>
+    !ids.includes(entry.id) || entry.sessionOrdinal !== index + 1 || entry.undone !== undefined
+    || entry.changes.some(change => change.tooLarge))) return fail('unavailable');
+  const selected = new Set(ids);
+  if (current.entries.some((entry, index) => current.entries.findIndex(other => other.id === entry.id) !== index))
+    return fail('unavailable');
+  for (const entry of members) {
+    const later = current.entries.slice(current.entries.indexOf(entry) + 1)
+      .find(other => !selected.has(other.id) && other.document === entry.document
+        && other.changes.some(change => entry.changes.some(prior => prior.key === change.key)));
+    if (later) return fail('conflict', [{ id: entry.id, document: entry.document, later: later.id }]);
+  }
+  const copies = {};
+  const steps = [];
+  for (const entry of members.slice().reverse()) {
+    const before = own(copies, entry.document) ? copies[entry.document] : documents && documents[entry.document];
+    if (!isObject(before)) return fail('unavailable');
+    const after = Object.assign({}, before);
+    for (const change of entry.changes) {
+      const expected = change.removed ? undefined : change.after;
+      if (!sameValue(own(after, change.key) ? after[change.key] : undefined, expected))
+        return fail('conflict', [{ id: entry.id, document: entry.document, key: change.key }]);
+      if (change.had === false) delete after[change.key];
+      else after[change.key] = change.before;
+    }
+    copies[entry.document] = after;
+    steps.push({ id: entry.id, document: entry.document, before, after });
+  }
+  return { ok: true, reason: '', sessionId, entries: members.slice().reverse(), ids: members.map(entry => entry.id), steps, conflicts: [] };
 }

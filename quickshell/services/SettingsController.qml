@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQml
 import '../logic/chat.mjs' as ChatLogic
+import '../logic/change-journal.mjs' as Journal
 import '../logic/language-picker.mjs' as LanguagePicker
 import '../logic/settings-bindings.mjs' as Bindings
 import '../logic/settings-catalog.mjs' as Catalog
@@ -20,6 +21,39 @@ QtObject {
     property string toolRequest: ""
     property string tabId: Nav.initialNav(Catalog.pages).tabId
     property string query: ''
+    // Each actual visit to a Settings page/tab is a distinct manual session. A
+    // hidden controller, welcome wizard, reset/undo or external save is not included.
+    property string journalSession: ''
+    property int journalOrdinal: 0
+    property double journalLastAt: 0
+    function rotateJournalSession() {
+        journalSession = '';
+        journalOrdinal = 0;
+        journalLastAt = 0;
+    }
+    onOpenChanged: rotateJournalSession()
+    onPageIdChanged: rotateJournalSession()
+    onTabIdChanged: rotateJournalSession()
+    onWidgetIdChanged: rotateJournalSession()
+    onFlowChanged: rotateJournalSession()
+    function journalMeta(item, document, value) {
+        if (!open || widgetId || flow || !recordUndo || welcomeOpen
+            || !Journal.journaledDocuments.includes(document)
+            || !Journal.diffDocuments(services.config.documents[document], value).length)
+            return null;
+        const page = Catalog.pages.find(entry => entry.id === pageId);
+        if (!page || !(page.sections || []).some(section =>
+            (!section.tab || section.tab === tabId) && (section.items || []).some(candidate =>
+                candidate.key === item.key && candidate.document === item.document && candidate.path === item.path))) return null;
+        const now = Date.now();
+        if (!journalSession || now - journalLastAt > 300000 || now < journalLastAt) {
+            rotateJournalSession();
+            journalSession = 's' + now.toString(36) + '-' + Math.floor(Math.random() * 0x100000000).toString(36);
+        }
+        journalLastAt = now;
+        return {source: 'settings', session: journalSession, sessionOrdinal: ++journalOrdinal,
+            sessionLabel: page.label, label: item.label || ''};
+    }
     property string pendingId: ''
     property string pendingKey: ''
     property string error: ''
@@ -264,7 +298,7 @@ QtObject {
             return '';
         }
         const previous = item.document !== undefined ? Bindings.readValue(services.config.documents, item) : undefined;
-        const requestId = services.config.save(checked.name, checked.document);
+        const requestId = services.config.save(checked.name, checked.document, undefined, journalMeta(item, checked.name, checked.document));
         const reduced = Logic.reduceCommit(currentState(), item.key, requestId);
         if (!reduced.accepted) return '';
         applyState(reduced.state);
@@ -359,6 +393,7 @@ QtObject {
             root.applyState(Logic.reduceFinished(root.currentState(), requestId, result));
             if (!wasPending) return;
             if (root.error !== '') {
+                root.rotateJournalSession();
                 root.pendingChange = null;
                 root.resetQueue = [];
                 root.status = '';
