@@ -203,10 +203,11 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/live-iso.yml
-    # Only the deploy hooks are read there: they rebuild pentad.mbxnd.com and mbxnd.com once the ISO is attached.
+    # Deployment hooks and the dedicated SourceForge key are scoped to publication.
     secrets:
       PENTAD_SITE_DEPLOY_HOOK: ${{ secrets.PENTAD_SITE_DEPLOY_HOOK }}
       MBXND_DEPLOY_HOOK: ${{ secrets.MBXND_DEPLOY_HOOK }}
+      SOURCEFORGE_SSH_KEY: ${{ secrets.SOURCEFORGE_SSH_KEY }}
     with:
       tag: ${{ needs.version.outputs.tag }}
 

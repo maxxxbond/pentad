@@ -18,13 +18,18 @@ on:
         required: false
       MBXND_DEPLOY_HOOK:
         required: false
+      SOURCEFORGE_SSH_KEY:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
         description: Existing release tag to attach the ISO to (for example v0.3.0); empty builds a test ISO
         required: false
         default: ''
-
+      mirror_existing:
+        description: Mirror an existing release to SourceForge without rebuilding or modifying GitHub assets
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,12 +40,15 @@ concurrency:
 
 jobs:
   iso:
+    if: inputs.mirror_existing != true
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Make room
         # The build needs about 15 GB; the runner's preinstalled SDKs are not used here.
         run: |
@@ -68,9 +76,9 @@ jobs:
           size=$(stat -c %s "$iso")
           echo "ISO: $iso, $((size / 1048576)) MiB"
           echo "ISO=$PWD/$iso" >> "$GITHUB_ENV"
-          # GitHub release assets are limited to 2 GiB.
-          if [ "$size" -ge 2147483648 ]; then echo "::error::$iso is $((size / 1048576)) MiB, over the 2 GiB release asset limit"; exit 1; fi
-          if [ "$size" -ge 1992294400 ]; then echo "::warning::$iso is $((size / 1048576)) MiB, close to the 2 GiB release asset limit"; fi
+          # Oversized images can be published to SourceForge, not GitHub.
+          if [ "$size" -ge 2147483648 ]; then echo "ISO_EXTERNAL_ONLY=true" >> "$GITHUB_ENV"; fi
+          if [ "$size" -ge 1992294400 ]; then echo "::warning::$iso is $((size / 1048576)) MiB, close to or above the GitHub asset limit"; fi
       - name: Boot it in QEMU
         env:
           TAG: ${{ inputs.tag }}
@@ -105,11 +113,37 @@ jobs:
           path: out/pentad-live-*
           compression-level: 0
           retention-days: 7
-      - if: inputs.tag != ''
+      - if: inputs.tag != '' && env.ISO_EXTERNAL_ONLY != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/pentad-live-*.iso out/pentad-live-*.iso.sha256
+      - name: Mirror release ISO to SourceForge
+        if: inputs.tag != '' && github.repository == 'maxxxbond/pentad'
+        env:
+          SOURCEFORGE_SSH_KEY: ${{ secrets.SOURCEFORGE_SSH_KEY }}
+        run: |
+          if [ -z "$SOURCEFORGE_SSH_KEY" ]; then
+            if [ "${ISO_EXTERNAL_ONLY:-false}" = true ]; then echo '::error::Oversized ISO requires SourceForge publishing'; exit 1; fi
+            echo '::warning::SourceForge key is not configured; GitHub remains the download location'; exit 0
+          fi
+          packaging/live/sourceforge-sync.sh files "$ISO"
+      - name: Attach checksum and external ISO location
+        if: inputs.tag != '' && env.ISO_EXTERNAL_ONLY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          test "$GITHUB_REPOSITORY" = maxxxbond/pentad
+          name=$(basename "$ISO")
+          printf '%s\n' "https://sourceforge.net/projects/pentad/files/$name/download" > "$ISO.url"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$ISO.sha256" "$ISO.url"
+      - name: Mirror public Git refs after tagging
+        if: inputs.tag != '' && github.repository == 'maxxxbond/pentad'
+        env:
+          SOURCEFORGE_SSH_KEY: ${{ secrets.SOURCEFORGE_SSH_KEY }}
+        run: |
+          if [ -n "$SOURCEFORGE_SSH_KEY" ]; then packaging/live/sourceforge-sync.sh code; fi
       - name: Rebuild pentad.mbxnd.com and mbxnd.com
         if: inputs.tag != ''
         # Both sites read the newest release at build time. Each secret is the Workers Builds deploy hook URL
@@ -124,3 +158,33 @@ jobs:
             if [ -z "$hook" ]; then echo "$name is not set; that site keeps its last build."; continue; fi
             curl -fsS -X POST "$hook" > /dev/null && echo "$name: rebuild started" || echo "::warning::$name failed; rebuild that site by hand."
           done
+
+  mirror-existing:
+    if: inputs.mirror_existing == true && github.repository == 'maxxxbond/pentad'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Download the published ISO and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ $TAG =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo '::error::Specify an existing release tag'; exit 1; }
+          name=pentad-live-${BASH_REMATCH[1]}.iso
+          mkdir -p out
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --pattern "$name.sha256" --dir out
+          echo "ISO=$PWD/out/$name" >> "$GITHUB_ENV"
+      - name: Mirror ISO to SourceForge
+        env:
+          SOURCEFORGE_SSH_KEY: ${{ secrets.SOURCEFORGE_SSH_KEY }}
+        run: |
+          packaging/live/sourceforge-sync.sh files "$ISO"
+      - name: Mirror public Git refs
+        env:
+          SOURCEFORGE_SSH_KEY: ${{ secrets.SOURCEFORGE_SSH_KEY }}
+        run: packaging/live/sourceforge-sync.sh code

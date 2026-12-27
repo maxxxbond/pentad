@@ -77,3 +77,9 @@ The maintainer does these once:
 The AUR creates `pentad` and `pentad-git` on the first push. The first release publishes them.
 
 Pull requests that release-please opens are created with the workflow token, so other workflows do not run on them. They only change `package.json`, `CHANGELOG.md` and `.release-please-manifest.json`.
+
+## SourceForge download mirror
+
+The canonical repository is GitHub. [SourceForge](https://sourceforge.net/projects/pentad/files/) mirrors the public `main` branch, release tags, and the smoke-tested live ISO with its SHA-256 checksum. The dedicated `SOURCEFORGE_SSH_KEY` Actions secret is used only in the publishing steps, with SourceForge's published host-key fingerprints pinned. Do not reuse the package signing or personal SSH keys.
+
+For an already published ISO, run **Actions → Live ISO → Run workflow**, select its release tag and enable `mirror_existing`. This downloads the existing ISO and checksum, validates the bytes and uploads them without rebuilding or changing the original release. Future release ISOs at or above 2 GiB are published to SourceForge, with the checksum and a `.iso.url` text file on the GitHub release. Smaller release ISOs remain on GitHub as well. Test images remain workflow artifacts and are never published to SourceForge. No remote branches, tags or old downloads are automatically deleted.

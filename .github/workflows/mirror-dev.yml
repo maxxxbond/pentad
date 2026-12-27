@@ -22,3 +22,19 @@ jobs:
           fetch-depth: 0
       - name: Move dev to main
         run: git push origin HEAD:refs/heads/dev
+
+  sourceforge:
+    if: github.repository == 'maxxxbond/pentad'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Mirror public source and tags to SourceForge
+        env:
+          SOURCEFORGE_SSH_KEY: ${{ secrets.SOURCEFORGE_SSH_KEY }}
+        run: |
+          if [ -z "$SOURCEFORGE_SSH_KEY" ]; then echo 'SourceForge mirror is not configured'; exit 0; fi
+          packaging/live/sourceforge-sync.sh code

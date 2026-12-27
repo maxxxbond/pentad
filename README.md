@@ -256,7 +256,7 @@ The repository has `x86_64` packages of each release.
 
 ### Other ways
 
-- **Try it from a USB stick** without installing: every release has `pentad-live-<version>.iso`, EndeavourOS with Hyprland and Pentad that starts straight into Pentad ([details](packaging/live/README.md)). Same requirements as above; NVIDIA cards run on the open Nouveau driver there.
+- **Try it from a USB stick** without installing: every release has `pentad-live-<version>.iso` ([SourceForge mirror](https://sourceforge.net/projects/pentad/files/)), EndeavourOS with Hyprland and Pentad that starts straight into Pentad ([details](packaging/live/README.md)). Same requirements as above; NVIDIA cards run on the open Nouveau driver there.
 - **Arch Linux** with your own Hyprland config: the same command; it leaves Hyprland alone when it is already installed. Then run `pentad setup` inside Hyprland (see [First steps](#first-steps)).
 - **Arch Linux, newest commit:** `git clone https://github.com/maxxxbond/pentad.git`, then `cd pentad/packaging/arch && makepkg -si` builds the `pentad-git` package from `main` (it needs `git` and `base-devel`, and replaces `pentad`). Update it by pulling and running `makepkg -si` again.
 - **Release tarball**, with no build tools: unpack `pentad-<version>.tar.gz`, enter the directory and run `packaging/install.sh`.
