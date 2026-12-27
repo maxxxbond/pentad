@@ -56,7 +56,6 @@ PanelWindow {
         height: Math.max(1, Math.min(implicitHeight, parent.height - 2 * Metrics.space6))
         services: window.services
         focus: true
-        onAppsRequested: window.services.settings.finishWelcomeAtApps()
         onFinished: openSettings => window.services.settings.finishWelcome(openSettings)
     }
 }

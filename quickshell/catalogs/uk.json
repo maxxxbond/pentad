@@ -278,8 +278,6 @@
     "Blocks trackers by itself, and full ad blockers work in it.": "Сам блокує стеження, і в ньому працюють повноцінні блокувальники реклами.",
     "Simple, with search, tabs and archives built in.": "Простий, із вбудованим пошуком, вкладками й архівами.",
     "Plays nearly every format with mpv inside, and keeps the playlist beside the video.": "Відтворює майже всі формати, бо всередині mpv, і тримає список відтворення поруч із відео.",
-    "Do you play games?": "Граєте в ігри?",
-    "Set up games": "Налаштувати ігри",
     "It can't start without {list}. Everything for games brings it.": "Без {list} не запуститься. Це встановить «Усе для ігор».",
     "{name}, installs": "{name}, буде встановлено",
     "{items} and {last}": "{items} і {last}",

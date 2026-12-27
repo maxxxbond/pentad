@@ -1441,7 +1441,18 @@ ShellRoot {
                 if (widgets) widgets.zone = 'right';
             } else if (step === 17) {
                 stop();
-                root.save('.welcome.png', function() { root.scene = 'capture-source'; steps.start(); });
+                root.save('.welcome.png', function() {
+                    const card = welcomeLoader.item;
+                    if (card) card.go(Number.MAX_SAFE_INTEGER);
+                    Qt.callLater(function() {
+                        const start = root.findNamed(card, 'welcome-next');
+                        const settings = root.findNamed(card, 'welcome-open-settings');
+                        root.check('welcome-finishes-without-game-setup', !!card && card.last && start && start.visible
+                            && settings && settings.visible && !root.findNamed(card, 'welcome-games-open'));
+                        root.scene = 'capture-source';
+                        steps.start();
+                    });
+                });
             } else if (step === 18) {
                 stop();
                 capture.grabToImage(function(result) {
