@@ -3,11 +3,8 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
-<<<<<<< HEAD
-=======
     "Transparency": "Прозорість",
     "Downloaded. Review the setup above before applying.": "Завантажено. Перегляньте налаштування вище перед застосуванням.",
->>>>>>> feat/settings-breakpoints
     "Recolor apps": "Перефарбовувати застосунки",
     "Accent from": "Акцент із",
     "Accent": "Акцент",
