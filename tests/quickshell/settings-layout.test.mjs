@@ -71,13 +71,40 @@ test('a card of one list panel keeps a reserved room and scrolls past its ceilin
   const { pages } = await import('../../quickshell/logic/settings-catalog.mjs');
   assert.deepEqual(bodyRoom([{ control: 'panel', panel: 'wifi' }]), { min: 4 * ROW, max: 8 * ROW });
   assert.deepEqual(bodyRoom([{ control: 'panel', panel: 'about' }]), { min: 0, max: 0 });
-  // Ordinary rows, or a panel among them, size to their content.
+  // Ordinary rows size to their content.
   assert.deepEqual(bodyRoom([{ control: 'toggle' }]), { min: 0, max: 0 });
-  assert.deepEqual(bodyRoom([{ control: 'toggle' }, { control: 'panel', panel: 'wifi' }]), { min: 0, max: 0 });
   assert.deepEqual(bodyRoom(null), { min: 0, max: 0 });
   for (const [panel, [least, most]] of Object.entries(PANEL_ROOM))
     assert.ok(Number.isInteger(least) && Number.isInteger(most) && least >= 0 && most > least, panel);
   // Every panel in the table is a real panel of the catalog.
   const known = new Set(pages.flatMap(page => page.sections).flatMap(section => section.items).map(item => item.panel));
   for (const panel of Object.keys(PANEL_ROOM)) assert.ok(known.has(panel), panel);
+});
+
+test('a switch above a list counts one row in the list card\'s room', async () => {
+  const { bodyRoom, ROW } = await import('../../quickshell/logic/settings-layout.mjs');
+  assert.deepEqual(bodyRoom([{ control: 'toggle' }, { control: 'panel', panel: 'music-sources' }]), { min: 3 * ROW, max: 6 * ROW });
+  assert.deepEqual(bodyRoom([{ control: 'panel', panel: 'wifi' }, { control: 'panel', panel: 'about' }]), { min: 0, max: 0 });
+  // A sequence, as QML hands a delegate's list over.
+  const sequence = { length: 1, 0: { control: 'panel', panel: 'wifi' } };
+  assert.deepEqual(bodyRoom(sequence), { min: 4 * ROW, max: 8 * ROW });
+});
+
+test('cards between wide editors share the columns, each to the shortest one', async () => {
+  const { masonry } = await import('../../quickshell/logic/settings-layout.mjs');
+  const card = (id, rows) => ({ id, items: Array.from({ length: rows }, () => ({ control: 'toggle' })) });
+  const wide = section => section.id === 'gallery';
+  const [a, b, c, d] = [card('a', 10), card('b', 2), card('c', 2), card('d', 2)];
+  const gallery = { id: 'gallery', items: [] };
+  const blocks = masonry([a, b, c, gallery, d], 2, wide);
+  assert.equal(blocks.length, 3);
+  assert.deepEqual(blocks[0].columns.map(column => column.map(section => section.id)), [['a'], ['b', 'c']]);
+  assert.deepEqual(blocks[1], { wide: true, sections: [gallery] });
+  assert.deepEqual(blocks[2].columns.map(column => column.map(section => section.id)), [['d'], []]);
+  // One column keeps the page's order.
+  assert.deepEqual(masonry([a, b, c], 1, wide)[0].columns, [[a, b, c]]);
+  assert.deepEqual(masonry([], 3, wide), []);
+  // Sections wrapped as the page wraps them ({ source, items }).
+  const wrapped = [a, b].map(section => ({ id: section.id, source: section, items: section.items }));
+  assert.deepEqual(masonry(wrapped, 2, wide)[0].columns.map(column => column.map(section => section.id)), [['a'], ['b']]);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupedItems, pageColumns, sectionGrid, sectionRows, wideSection } from '../../quickshell/logic/settings-groups.mjs';
+import { groupedItems, pageColumns, wideSection } from '../../quickshell/logic/settings-groups.mjs';
 import { pages } from '../../quickshell/logic/settings-catalog.mjs';
 
 const sw = (key, chipGroup) => ({ key, control: 'toggle', chipGroup });
@@ -43,36 +43,13 @@ test('the catalog bands the light hours and the quiet hours', () => {
   assert.deepEqual(bands.map(band => band.items.map(item => item.key)), [['lightFrom', 'darkFrom'], ['focusFrom', 'focusTo']]);
 });
 
-test('settings cards use all available columns without reordering or splitting galleries', () => {
-  const ordinary = Array.from({ length: 5 }, (_, id) => ({ id, items: [sw('toggle')] }));
-  const gallery = { id: 'gallery', items: [{ control: 'wallpapers' }] };
-  const sections = ordinary.concat([gallery, ...ordinary]);
-  assert.deepEqual(sectionRows([], 2), []);
-  for (const columns of [1, 2, 3, 5]) {
-    const rows = sectionRows(sections, columns);
-    assert.deepEqual(rows.flat(), sections);
-    assert.equal(rows[0].length, columns);
-    assert.deepEqual(rows.find(row => row.includes(gallery)), [gallery]);
-    assert.ok(rows.every(row => row.length > 0 && row.length <= columns));
-  }
-  for (const page of pages) assert.deepEqual(sectionRows(page.sections, 3).flat(), page.sections);
-});
 
-test('every card is one column wide and only editors with their own grids span the row', () => {
-  const cards = Array.from({ length: 5 }, () => ({ items: [sw('toggle')] }));
-  const gallery = { items: [{ control: 'wallpapers' }] };
-  assert.deepEqual(sectionGrid([], 2), { tracks: 2, spans: [] });
-  assert.deepEqual(sectionGrid(cards, 3), { tracks: 3, spans: [1, 1, 1, 1, 1] });
-  assert.deepEqual(sectionGrid(cards.slice(0, 2).concat([gallery], cards.slice(2)), 2), { tracks: 2, spans: [1, 1, 2, 1, 1, 1] });
-  assert.deepEqual(sectionGrid(cards, 0), { tracks: 1, spans: [1, 1, 1, 1, 1] });
-  for (const page of pages) {
-    for (const columns of [1, 2, 3]) {
-      const { tracks, spans } = sectionGrid(page.sections, columns);
-      assert.equal(tracks, columns);
-      assert.equal(spans.length, page.sections.length);
-      assert.ok(spans.every((span, index) => span === (wideSection(page.sections[index]) ? columns : 1)));
-    }
-  }
+
+test('only editors with their own grids are wide', () => {
+  assert.equal(wideSection({ items: [{ control: 'wallpapers' }] }), true);
+  assert.equal(wideSection({ items: [{ control: 'panel', panel: 'displays' }] }), true);
+  assert.equal(wideSection({ items: [{ control: 'panel', panel: 'wifi' }, sw('toggle')] }), false);
+  assert.equal(wideSection(null), false);
 });
 
 test('a page asks for no more columns than it shows cards side by side', () => {
