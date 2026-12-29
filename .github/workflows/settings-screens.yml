@@ -38,14 +38,14 @@ jobs:
             node scripts/test-quickshell-headless.mjs --scenario settings-screens --report "$out/$label.json" --appearance dark
           echo "exit $?"
           ls -la "$out" | head -50
-          for f in "$out"/*.json; do echo "=== $f"; head -c 20000 "$f"; done
+          for f in "$out"/*.json "$out"/*.log; do echo "=== $f"; head -c 30000 "$f"; done
           exit 0
       - name: Commit pictures
         shell: bash
         run: |
           label=$(cat .screens-label 2>/dev/null || echo run)
           mkdir -p "screens/$label"
-          cp out/*.jpg out/*.json "screens/$label/" 2>/dev/null
+          cp out/*.jpg out/*.json out/*.log "screens/$label/" 2>/dev/null || true
           git config user.name "screens-bot"; git config user.email "screens-bot@users.noreply.github.com"
           git add -f "screens/$label"
           git commit -q -m "screens-out $label"
