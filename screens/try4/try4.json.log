@@ -1,0 +1,59 @@
+[32m  INFO[0m: Launching config: "/tmp/pentad-qs-test-Pk9WkU/config/quickshell-fixture/shell.qml"
+[32m  INFO[0m: Shell ID: "11e0f6f09d67e1c222606dd47cfe85ce" Path ID "11e0f6f09d67e1c222606dd47cfe85ce"
+[32m  INFO[0m: Saving logs to "/tmp/pentad-qs-test-Pk9WkU/runtime/quickshell/by-id/5q1907sqt/log.qslog"
+[33m  WARN[0m: --- WARNING ---
+[33m  WARN[0m: WAYLAND_DISPLAY is present but QT_QPA_PLATFORM is "offscreen"
+[33m  WARN[0m: If you are actually running wayland, set QT_QPA_PLATFORM to "wayland" or most functionality will be broken.
+[33m  WARN[97m scene[0m: QML FloatingWindow (parent or ancestor of ProxyFloatingWindow) at @shell.qml[309:5]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML FloatingWindow (parent or ancestor of ProxyFloatingWindow) at @shell.qml[309:5]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[0m: $HYPRLAND_INSTANCE_SIGNATURE is unset. Cannot connect to hyprland.
+[32m  INFO[0m: Configuration Loaded
+[33m  WARN[0m: This plugin does not support setting window masks
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: @features/system/NetworkControls.qml[29:-1]: TypeError: Cannot read property 'operation' of null
+[33m  WARN[97m scene[0m: @features/system/NetworkControls.qml[31:-1]: TypeError: Cannot read property 'rescanning' of null
+[33m  WARN[97m scene[0m: @features/system/NetworkControls.qml[470:-1]: TypeError: Cannot read property 'preview' of null
+[33m  WARN[97m scene[0m: @features/system/NetworkControls.qml[28:-1]: TypeError: Cannot read property 'active' of null
+[33m  WARN[97m scene[0m: @features/system/NetworkControls.qml[25:-1]: TypeError: Cannot read property 'kind' of undefined
+[33m  WARN[97m scene[0m: @features/system/NetworkControls.qml[24:-1]: TypeError: Cannot read property 'state' of null
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: @features/settings/SettingsField.qml[875:-1]: TypeError: Cannot read property 'controller' of null
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `width` is deprecated. Set `implicitWidth` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[33m  WARN[97m scene[0m: QML ProxyFloatingWindow at @shell.qml[-1:-1]: Setting `height` is deprecated. Set `implicitHeight` instead.
+[34m DEBUG[97m qml[0m: PENTAD_TEST {"status":"pass","checks":[{"name":"capture appearance.1200x780.view","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.appearance.1200x780.view.jpg"},{"name":"capture appearance.1200x780.full","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.appearance.1200x780.full.jpg"},{"name":"capture appearance.2304x1296.view","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.appearance.2304x1296.view.jpg"},{"name":"capture appearance.2304x1296.full","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.appearance.2304x1296.full.jpg"},{"name":"capture network.1200x780.view","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.network.1200x780.view.jpg"},{"name":"capture network.1200x780.full","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.network.1200x780.full.jpg"},{"name":"capture network.2304x1296.view","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.network.2304x1296.view.jpg"},{"name":"capture network.2304x1296.full","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.network.2304x1296.full.jpg"},{"name":"capture bar-layout.1200x780.view","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.bar-layout.1200x780.view.jpg"},{"name":"capture bar-layout.1200x780.full","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.bar-layout.1200x780.full.jpg"},{"name":"capture bar-layout.2304x1296.view","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.bar-layout.2304x1296.view.jpg"},{"name":"capture bar-layout.2304x1296.full","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.bar-layout.2304x1296.full.jpg"},{"name":"capture bar-tools.1200x780.view","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.bar-tools.1200x780.view.jpg"},{"name":"capture bar-tools.1200x780.full","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.bar-tools.1200x780.full.jpg"},{"name":"capture bar-tools.2304x1296.view","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.bar-tools.2304x1296.view.jpg"},{"name":"capture bar-tools.2304x1296.full","passed":true,"detail":"/__w/pentad/pentad/out/try4.json.png.bar-tools.2304x1296.full.jpg"}]}

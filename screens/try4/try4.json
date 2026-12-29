@@ -1,0 +1,109 @@
+{
+  "status": "fail",
+  "scenario": "settings-screens",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Noto Sans"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "capture appearance.1200x780.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.appearance.1200x780.view.jpg"
+    },
+    {
+      "name": "capture appearance.1200x780.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.appearance.1200x780.full.jpg"
+    },
+    {
+      "name": "capture appearance.2304x1296.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.appearance.2304x1296.view.jpg"
+    },
+    {
+      "name": "capture appearance.2304x1296.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.appearance.2304x1296.full.jpg"
+    },
+    {
+      "name": "capture network.1200x780.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.network.1200x780.view.jpg"
+    },
+    {
+      "name": "capture network.1200x780.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.network.1200x780.full.jpg"
+    },
+    {
+      "name": "capture network.2304x1296.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.network.2304x1296.view.jpg"
+    },
+    {
+      "name": "capture network.2304x1296.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.network.2304x1296.full.jpg"
+    },
+    {
+      "name": "capture bar-layout.1200x780.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.bar-layout.1200x780.view.jpg"
+    },
+    {
+      "name": "capture bar-layout.1200x780.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.bar-layout.1200x780.full.jpg"
+    },
+    {
+      "name": "capture bar-layout.2304x1296.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.bar-layout.2304x1296.view.jpg"
+    },
+    {
+      "name": "capture bar-layout.2304x1296.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.bar-layout.2304x1296.full.jpg"
+    },
+    {
+      "name": "capture bar-tools.1200x780.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.bar-tools.1200x780.view.jpg"
+    },
+    {
+      "name": "capture bar-tools.1200x780.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.bar-tools.1200x780.full.jpg"
+    },
+    {
+      "name": "capture bar-tools.2304x1296.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.bar-tools.2304x1296.view.jpg"
+    },
+    {
+      "name": "capture bar-tools.2304x1296.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/try4.json.png.bar-tools.2304x1296.full.jpg"
+    },
+    {
+      "name": "qml-runtime-errors",
+      "status": "fail",
+      "detail": "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @features/system/NetworkControls.qml[29:-1]: TypeError: Cannot read property 'operation' of null\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: @features/system/NetworkControls.qml[31:-1]: TypeError: Cannot read property 'rescanning' of null\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: @features/system/NetworkControls.qml[470:-1]: TypeError: Cannot read property 'preview' of null\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: @features/system/NetworkControls.qml[28:-1]: TypeError: Cannot read property 'active' of null\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: @features/system/NetworkControls.qml[25:-1]: TypeError: Cannot read property 'kind' of undefined\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: @features/system/NetworkControls.qml[24:-1]: TypeError: Cannot read property 'state' of null\n\u001b[33m  WARN\u001b[97m scene\u001b[0m: @features/settings/SettingsField.qml[875:-1]: TypeError: Cannot read property 'controller' of null"
+    }
+  ],
+  "artifacts": [
+    "/__w/pentad/pentad/out/try4.json.log"
+  ]
+}
