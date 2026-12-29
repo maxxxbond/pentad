@@ -25,7 +25,7 @@ import { defaults as calendarDefaults, parseCalendars } from './calendars.mjs';
 import { appearanceDefaults, appearances, isTime as isClockTime } from './appearance.mjs';
 import { SCREEN_OFF_CHOICES as batteryScreenOffChoices } from './battery-care.mjs';
 import { MODES as sessionRestoreModes } from './session-restore.mjs';
-import { MODES as windowModes, DEFAULT_MODE as windowModeDefault } from './window-mode.mjs';
+import { MODES as windowModes, DEFAULT_MODE as windowModeDefault, SETTINGS_WINDOW_MODES as settingsWindowModes, DEFAULT_SETTINGS_WINDOW as settingsWindowDefault } from './window-mode.mjs';
 import { STYLES as windowBorderStyles, DEFAULT_STYLE as windowBordersDefault } from './window-borders.mjs';
 import { SEND_METHODS as sendMethods, SEND_DEFAULT as sendDefault } from './center-panel.mjs';
 import { FOCUS_CHOICES } from './focus-session.mjs';
@@ -77,7 +77,7 @@ export const defaultWidgets = [
   { instanceId: 'shelf-main', moduleId: 'pentad.shelf', slot: 'tools', enabled: false, settings: {} },
 ];
 export const defaults = {
-  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, transparentWindows: false, windowTransparency: 40, reducedMotion: false, motionStyle: 'jelly', palette: 'own', ownAccent: '', savedAccents: [], notificationColors: {},
+  theme: { schemaVersion: 1, appearance: 'dark', accent: '#869677', fontFamily: 'Geist', blur: false, transparentWindows: true, windowTransparency: 0, reducedMotion: false, motionStyle: 'jelly', palette: 'own', ownAccent: '', savedAccents: [], notificationColors: {},
     lightFrom: appearanceDefaults.lightFrom, darkFrom: appearanceDefaults.darkFrom, appThemes: appearanceDefaults.appThemes },
   layout: { schemaVersion: 1, barHeight: 40, showActiveTitle: true, showWorkspaces: true, showSeconds: false, clockLayout: 'stacked', clockSize: 18, trayIcons: 'soft', widgets: defaultWidgets,
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [], trayHidden: [],
@@ -113,7 +113,7 @@ export const defaults = {
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
     gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy, gameHubShelf: hubDefaults.gameHubShelf, gameHubColour: hubDefaults.gameHubColour, gameHubCutouts: hubDefaults.gameHubCutouts, gameDiagnostics: hubDefaults.gameDiagnostics, gameSaveBackups: hubDefaults.gameSaveBackups, gameWeekCard: hubDefaults.gameWeekCard, gameFriends: hubDefaults.gameFriends,
-    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, windowBorders: windowBordersDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
+    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, settingsWindow: settingsWindowDefault, windowBorders: windowBordersDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
     soundVolumeKeys: soundDefaults.soundVolumeKeys, soundRatchet: soundDefaults.soundRatchet, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors, assistantChat: true },
@@ -170,6 +170,9 @@ export function parseDocument(name, text) {
       if (!isClockTime(value.lightFrom) || !isClockTime(value.darkFrom)) throw new Error('Invalid automatic appearance times');
       if (typeof value.transparentWindows !== 'boolean' || !Number.isInteger(value.windowTransparency)
           || value.windowTransparency < 0 || value.windowTransparency > 80) throw new Error('Invalid window transparency');
+      // One slider now: 0 % is solid. An older document with the switch off keeps solid windows.
+      if (value.transparentWindows === false) value.windowTransparency = 0;
+      value.transparentWindows = true;
       if (typeof value.appThemes !== 'boolean') throw new Error('Invalid app theme switch');
       if (value.ownAccent !== '' && !isHexColor(value.ownAccent)) throw new Error('Invalid own accent');
       if (!Array.isArray(value.savedAccents) || value.savedAccents.length > savedAccentLimit || !value.savedAccents.every(isHexColor))
@@ -318,6 +321,7 @@ export function parseDocument(name, text) {
       if (!LIGHTBAR_CHOICES.includes(value.gamepadLightbar)) throw new Error('Invalid light bar choice');
       if (!isHexColor(value.gamepadLightbarColor)) throw new Error('Invalid light bar color');
       if (!windowModes.includes(value.windowMode)) throw new Error('Invalid window mode');
+      if (!settingsWindowModes.includes(value.settingsWindow)) throw new Error('Invalid settings window mode');
       if (!windowBorderStyles.includes(value.windowBorders)) throw new Error('Invalid window borders');
       if (!sendMethods.includes(value.sendFiles)) throw new Error('Invalid send method');
       if (typeof value.assistantChat !== 'boolean') throw new Error('Invalid assistantChat');

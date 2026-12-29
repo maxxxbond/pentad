@@ -21,8 +21,9 @@ Control {
     readonly property bool reducedMotion: Theme.tokens.reducedMotion
     readonly property string firstPath: flipped ? toPath : fromPath
     readonly property string secondPath: flipped ? fromPath : toPath
-    implicitWidth: Metrics.controlSmall * 2
-    implicitHeight: Metrics.controlSmall
+    // A 16:9 screen as tall as a row's control allows, so it reads as a small picture of the desktop.
+    implicitWidth: 64
+    implicitHeight: 36
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
@@ -70,6 +71,14 @@ Control {
         edge: root.visualFocus ? Theme.tokens.accent : "transparent"
         edgeWidth: Metrics.focusRing
 
+        // Without a second picture in the folder the change still plays, between two plain screens.
+        Rectangle {
+            anchors.fill: parent
+            radius: Metrics.radiusSmall
+            visible: root.firstPath === "" || root.secondPath === ""
+            color: Theme.tokens.accent
+            opacity: root.flipped ? root.progress : 1 - root.progress
+        }
         // Both pictures are drawn into textures; the shader mixes them while it runs.
         Image {
             id: oldPicture

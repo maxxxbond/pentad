@@ -238,10 +238,12 @@ test("the game hub's accent ink reaches 4.5:1 where one of the two inks can", ()
 test("window transparency overrides only the requested backdrop alpha", () => {
   assert.equal(windowAlpha(base), 1);
   assert.equal(windowAlpha({ ...base, transparentWindows: false, windowTransparency: 40 }, 0.9), 0.9);
+  // 0 % is solid: the surface keeps its own backdrop alpha.
+  assert.equal(windowAlpha({ ...base, transparentWindows: true, windowTransparency: 0 }, 0.9), 0.9);
   for (const [windowTransparency, alpha] of [[0, 1], [40, 0.6], [80, 0.2]]) {
     const theme = { ...base, transparentWindows: true, windowTransparency };
     assert.equal(windowAlpha(theme), alpha);
-    assert.equal(windowAlpha(theme, 0.9), alpha);
+    if (windowTransparency > 0) assert.equal(windowAlpha(theme, 0.9), alpha);
     assert.deepEqual(resolveTheme(theme), resolveTheme(base));
   }
 });

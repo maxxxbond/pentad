@@ -4724,6 +4724,8 @@
     "Speed is recommended for this computer: it has {memory} of memory.": "Для цього комп’ютера радимо швидкість: у ньому {memory} оперативної пам’яті.",
     "Tiled side by side, or floating like on most desktops": "Плиткою поруч або вільно, як на більшості стільниць",
     "New windows": "Нові вікна",
+    "Settings window": "Вікно налаштувань",
+    "Floating opens Settings over your windows, so they stay where they are. Tiled opens it in the layout like other windows, which moves them aside. While new windows float, Settings floats too. Applies the next time Settings opens.": "«Вільно» відкриває налаштування поверх вікон, і вони лишаються на місці. «Плиткою» відкриває їх у розкладці, як інші вікна, і ті посуваються. Поки нові вікна вільні, налаштування теж вільні. Діє з наступного відкриття налаштувань.",
     "Pentad draws a thin quiet line around the window in use and a fainter one around the rest. From Hyprland keeps the borders your Hyprland config sets.": "Pentad малює тонку спокійну лінію навколо активного вікна й ще слабшу навколо решти. «З Hyprland» залишає обводки з твого конфігу Hyprland.",
     "From Hyprland": "З Hyprland",
     "Some keys still call {shell}": "Деякі клавіші досі викликають {shell}",

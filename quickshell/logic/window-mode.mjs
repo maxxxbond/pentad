@@ -1,6 +1,8 @@
 // How new windows are arranged: tiled by Hyprland's layout (its own behaviour) or floating, the way
 // most other desktops place them. Floating is a runtime window rule that Pentad adds while it runs;
 // the user's Hyprland files are never written. services/WindowMode.qml applies it.
+import { windowSize } from './settings-layout.mjs';
+
 export const MODES = Object.freeze(['tile', 'float']);
 export const DEFAULT_MODE = 'tile';
 // The rule's name on a Lua config, so applying it again replaces it instead of adding another.
@@ -59,12 +61,15 @@ export function windowsToTile(lifted, text) {
   return (Array.isArray(lifted) ? lifted : []).filter(address => floating.has(String(address)));
 }
 
-// Use logical output coordinates, including negative origins on secondary screens.
+// Settings opens at one of a few standard sizes (logic/settings-layout.mjs), the largest that fits
+// in 90 % of the screen, centred on it. Logical output coordinates, including negative origins on
+// secondary screens.
 export function settingsGeometry(screen) {
   if (!screen || ![screen.x, screen.y, screen.width, screen.height].every(Number.isFinite)
       || screen.width <= 0 || screen.height <= 0) return null;
-  const width = Math.min(screen.width, Math.max(480, Math.round(screen.width * 0.9)));
-  const height = Math.min(screen.height, Math.max(400, Math.round(screen.height * 0.9)));
+  const size = windowSize(screen);
+  const width = size.width;
+  const height = size.height;
   return { width, height, x: Math.round(screen.x + (screen.width - width) / 2),
     y: Math.round(screen.y + (screen.height - height) / 2) };
 }
@@ -87,6 +92,13 @@ export function settingsPlacement(address, screen, usingLua) {
 // when Settings closes; the placement above only lifts it afterwards. A Lua config names the rule,
 // so applying it again replaces it.
 export const SETTINGS_RULE_NAME = 'pentad-settings-window';
+// Settings → Windows → Settings window: Pentad floats its Settings window (the default), or leaves it to
+// Hyprland's layout like any other new window.
+export const SETTINGS_WINDOW_MODES = Object.freeze(['float', 'tile']);
+export const DEFAULT_SETTINGS_WINDOW = 'float';
+export function normalizeSettingsWindow(value) {
+  return SETTINGS_WINDOW_MODES.includes(value) ? value : DEFAULT_SETTINGS_WINDOW;
+}
 
 // An anchored pattern for an exact app id or title. Characters a regex, hyprlang or a Lua string
 // would read specially match any one character instead, so the rule can never break or widen

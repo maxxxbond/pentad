@@ -33,14 +33,19 @@ export function groupedItems(items) {
   return out;
 }
 
+// Editors with their own grids (galleries, catalogs, the display arrangement) span the whole row.
+export function wideSection(section) {
+  return !!section && Array.isArray(section.items) && section.items.some(item => ['wallpapers', 'catalog', 'modelsHero',
+    'modelProviders', 'installedModels', 'modelRoles'].includes(item.control) || (item.control === 'panel'
+      && ['layout-studio', 'catalog', 'displays', 'studio-cards', 'widget-sources', 'setup-check'].includes(item.panel)));
+}
+
 // Keep keyboard order identical to reading order. Editors with their own grids span the row.
 export function sectionRows(sections, columns) {
   const rows = [];
   let row = [];
   for (const section of sections) {
-    const wide = section.items.some(item => ['wallpapers', 'catalog', 'modelsHero', 'modelProviders',
-      'installedModels', 'modelRoles'].includes(item.control) || (item.control === 'panel'
-        && ['layout-studio', 'catalog', 'displays', 'studio-cards', 'widget-sources', 'setup-check'].includes(item.panel)));
+    const wide = wideSection(section);
     if (wide || row.length >= columns) {
       if (row.length) rows.push(row);
       row = [];
@@ -52,16 +57,28 @@ export function sectionRows(sections, columns) {
   return rows;
 }
 
-// Keep one delegate per section when the compositor resizes a newly mapped window.
-// A row of two and a row of three, for example, use three and two tracks per card.
+// One track per column: every card is one column wide, so cards never stretch, and an editor with
+// its own grid spans them all. A row that is not full leaves its last columns empty.
 export function sectionGrid(sections, columns) {
-  const rows = sectionRows(sections, columns);
-  let tracks = 1;
-  for (const row of rows) {
-    if (tracks % row.length !== 0) tracks *= row.length;
-  }
+  const tracks = Math.max(1, Math.floor(columns) || 1);
   const spans = [];
-  for (const row of rows)
-    for (let i = 0; i < row.length; i++) spans.push(tracks / row.length);
+  for (const row of sectionRows(sections, tracks))
+    for (const section of row) spans.push(wideSection(section) ? tracks : 1);
   return { tracks, spans };
+}
+
+// The most cards a page shows side by side, over all its tabs, so the page asks for no wider a frame
+// than it fills; Infinity when an editor spans the row. Tool options and corner settings take no card.
+export function pageColumns(page) {
+  if (!page || !Array.isArray(page.sections)) return 1;
+  const cards = page.sections.filter(section => section.tool === undefined
+    && Array.isArray(section.items) && section.items.some(item => item.corner !== true));
+  if (cards.some(wideSection)) return Infinity;
+  const tabs = Array.isArray(page.tabs) && page.tabs.length ? page.tabs.map(tab => tab.id) : [undefined];
+  let most = 1;
+  for (const tab of tabs) {
+    const count = cards.filter(section => tab === undefined || section.tab === undefined || section.tab === tab).length;
+    most = Math.max(most, count);
+  }
+  return most;
 }

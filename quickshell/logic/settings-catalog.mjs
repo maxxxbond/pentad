@@ -48,11 +48,10 @@ export const pages = [
       'colors', 'palette', 'wallpaper', 'material', 'background', 'desktop', 'image', 'picture', 'random', 'tint', 'screen', 'monitor'],
     sections: [
       { id: 'transparency', label: 'Windows and menus', items: [
-        toggle('transparentWindows', 'theme', 'transparentWindows', 'Translucent windows', false, {
-          keywords: ['transparency', 'opacity', 'menus', 'background'],
-          help: 'Show what is behind Pentad windows and menus. Text and icons stay solid.' }),
         { key: 'windowTransparency', kind: 'integer', control: 'slider', document: 'theme', path: 'windowTransparency',
-          min: 0, max: 80, step: 1, unit: '%', default: 40, label: 'Background transparency' },
+          min: 0, max: 80, step: 1, unit: '%', default: 0, label: 'Background transparency',
+          keywords: ['translucent', 'transparency', 'opacity', 'menus', 'background'],
+          help: 'Show what is behind Pentad windows and menus. Text and icons stay solid. At 0 % they are solid.' },
       ] },
       { id: 'motion', label: 'Font & motion', items: [
         { key: 'fontFamily', kind: 'text', control: 'font', document: 'theme', path: 'fontFamily', default: 'Geist',
@@ -65,7 +64,7 @@ export const pages = [
           options: [pictogram('jelly', 'Jelly', 'pentad/motion-jelly-symbolic.svg'), pictogram('smooth', 'Smooth', 'pentad/motion-smooth-symbolic.svg'),
             pictogram('none', 'Reduce motion', 'pentad/motion-none-symbolic.svg')],
           help: 'Wave: panels come out of the bar soft and spring back when they land. Line: they glide into place without a bounce. Dash: most shell transitions are turned off. The preview plays the motion.' },
-        toggle('appThemes', 'theme', 'appThemes', 'Apps too', true,
+        toggle('appThemes', 'theme', 'appThemes', 'Recolor apps', true,
           { help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, switches a GTK 3 theme to its light or dark variant when both are installed, and gives kitty, fish, btop, lazygit and yazi the Pentad colors.' }),
       ] },
       { id: 'gallery', label: 'Wallpaper', items: [
@@ -95,20 +94,20 @@ export const pages = [
       ] },
       { id: 'colors', label: 'Interface color', items: [
         { key: 'themePalette', kind: 'select', control: 'segmented', document: 'theme', path: 'palette', default: 'own',
-          label: 'Colors from',
+          label: 'Accent from',
           options: [iconed('wallpaper', 'Wallpaper', 'material/tools/image-symbolic.svg'),
             iconed('own', 'Your color', 'material/screenshot/palette-symbolic.svg')],
           help: 'Wallpaper: the background, panels, text and accent grow from a color of the current image and follow it when it changes; the image itself stays as it is. Your color: everything grows from the color you pick, and the Pentad color gives the built-in neutral palette. Every color keeps the contrast the built-in palette has; when a color cannot give that, Pentad keeps its own colors.' },
         { key: 'accent', kind: 'color', control: 'color', presetsFrom: 'saved-accents', document: 'theme', path: 'accent', default: '#869677',
-          label: 'Color',
+          label: 'Accent',
           help: 'The Pentad color comes first. A color you pick with the rainbow disc or type in is kept in the row for next time.',
           visibleWhen: { key: 'themePalette', equals: 'own' } },
         { key: 'wallpaperAccent', kind: 'color', control: 'swatches', document: 'theme', path: 'accent', default: '#869677',
-          label: 'Lead color',
+          label: 'Accent',
           help: 'Colors found in the current wallpaper, adjusted for contrast with the theme. The whole palette grows from the one you pick. Neutral images give none. The first color with the back mark is your own color.',
           visibleWhen: { key: 'themePalette', equals: 'wallpaper' } },
         { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
-          label: 'Wallpaper colors',
+          label: 'Recolor wallpaper',
           options: [opt('none', 'Original'), opt('theme', 'Tinted')],
           help: 'Tinted follows your interface color, including moving wallpapers. In software rendering mode, videos and GIFs use a tinted still; ImageMagick or Python Pillow is needed.',
           visibleWhen: { key: 'themePalette', equals: 'own' } },
@@ -616,11 +615,16 @@ export const pages = [
           help: 'Tiled windows share the screen without overlapping. Floating windows open over each other, and the ones already open are lifted too. '
             + 'With Hyprland\'s usual mouse keys, hold Super and drag a window to move it, or drag with the right button to resize it. '
             + 'Pentad sets this in Hyprland while it runs; your Hyprland config is not changed.' },
+        { key: 'settingsWindow', kind: 'select', control: 'segmented', document: 'interface', path: 'settingsWindow', default: 'float',
+          label: 'Settings window', keywords: ['settings', 'tiling', 'tiled', 'floating'],
+          options: [opt('float', 'Floating'), opt('tile', 'Tiled')],
+          help: 'Floating opens Settings over your windows, so they stay where they are. Tiled opens it in the layout like other windows, which moves them aside. '
+            + 'While new windows float, Settings floats too. Applies the next time Settings opens.' },
       ] },
       { id: 'borders', label: 'Borders', items: [
-        { key: 'windowBorders', kind: 'select', control: 'segmented', document: 'interface', path: 'windowBorders', default: 'own',
+        { key: 'windowBorders', kind: 'select', control: 'segmented', document: 'interface', path: 'windowBorders', default: 'pentad',
           label: 'Window borders', keywords: ['border', 'outline', 'frame', 'colour', 'color', 'gradient'],
-          options: [opt('own', 'From Hyprland'), opt('pentad', 'Pentad')],
+          options: [opt('pentad', 'Pentad'), opt('own', 'From Hyprland')],
           help: 'Pentad draws a thin quiet line around the window in use and a fainter one around the rest. '
             + 'From Hyprland keeps the borders your Hyprland config sets.' },
       ] },
@@ -630,15 +634,16 @@ export const pages = [
     id: 'notifications', group: 'behavior', icon: 'material/notifications-symbolic.svg', label: 'Notifications',
     summary: 'How alerts appear, and when they keep quiet',
     keywords: ['notifications', 'dnd', 'do not disturb', 'popup', 'banner', 'duration', 'focus', 'quiet', 'mute', 'app', 'schedule', 'fullscreen', 'screen share'],
+    tabs: [{ id: 'general', label: 'General' }, { id: 'important', label: 'Always important' }],
     sections: [
-      { id: 'general', label: 'General', items: [
+      { id: 'general', tab: 'general', label: 'General', items: [
         toggle('dnd', 'notifications', 'dnd', 'Do not disturb', false),
         { key: 'dndMode', kind: 'select', control: 'segmented', document: 'interface', path: 'dndMode', default: 'important',
           label: 'While Do not disturb is on', keywords: ['do not disturb', 'dnd', 'important', 'silence', 'off', 'mute all'],
           options: [opt('important', 'Only important'), opt('all', 'Nothing')],
           help: 'Only important lets important apps, people and calls through, and critical alerts. Nothing keeps every popup away; all of them still wait in the notification center.' },
       ] },
-      { id: 'popups', label: 'Popups', items: [
+      { id: 'popups', tab: 'general', label: 'Popups', items: [
         { key: 'notificationStyle', kind: 'select', control: 'cards', document: 'interface', path: 'notificationStyle', default: 'toast',
           label: 'Style', keywords: ['look', 'card'],
           options: [pictured('toast', 'Compact', 'notice-toast'), pictured('bold', 'Large', 'notice-bold'),
@@ -651,7 +656,7 @@ export const pages = [
           min: 1, max: 5, step: 1, label: 'On screen at once',
           help: 'Older popups move to the notification center.' },
       ] },
-      { id: 'focus', half: true, label: 'Automatic Do not disturb', items: [
+      { id: 'focus', tab: 'general', half: true, label: 'Automatic Do not disturb', items: [
         toggle('focusFullscreen', 'interface', 'focusFullscreen', 'While a window is fullscreen', true, { rare: true,
           keywords: ['game', 'video', 'film', 'presentation', 'focus'],
           help: 'Games, films and slides are not interrupted. Critical notifications still appear.' }),
@@ -669,7 +674,7 @@ export const pages = [
           keywords: ['summary', 'missed', 'game', 'fullscreen', 'catch up', 'held'],
           help: 'When automatic Do not disturb ends, one card says how many notifications arrived meanwhile and from which apps. Press it to open the notification center.' }),
       ] },
-      { id: 'focus-sessions', half: true, label: 'Focus sessions', items: [
+      { id: 'focus-sessions', tab: 'general', half: true, label: 'Focus sessions', items: [
         { key: 'focusLength', kind: 'select', control: 'steps', document: 'interface', path: 'focusLength', default: 25,
           label: 'Session length', keywords: ['focus', 'pomodoro', 'timer', 'work', 'session'],
           options: [opt(15, '15 min'), opt(25, '25 min'), opt(50, '50 min'), opt(90, '90 min')],
@@ -678,11 +683,11 @@ export const pages = [
           keywords: ['screen time', 'usage', 'wellbeing', 'statistics', 'apps'],
           help: 'How long each app had the focused window today, shown in the Focus tab. Kept on this computer for 14 days.' }),
       ] },
-      { id: 'apps', label: 'Levels', items: [
+      { id: 'apps', tab: 'general', label: 'Levels', items: [
         { key: 'notificationApps', kind: 'text', control: 'panel', panel: 'notification-apps', label: 'Apps',
           keywords: ['level', 'levels', 'important', 'normal', 'quiet', 'off', 'app', 'apps'] },
       ] },
-      { id: 'important', label: 'Always important', items: [
+      { id: 'important', tab: 'important', label: 'Always important', items: [
         { key: 'importantNotifications', kind: 'text', control: 'panel', panel: 'important-notifications', label: 'Important',
           keywords: ['important', 'priority', 'people', 'favourite', 'words', 'keywords', 'light', 'notch', 'calls', 'urgent'] },
       ] },

@@ -3,7 +3,7 @@
 // rest. Pentad's borders are runtime options it sets while it runs; the user's Hyprland files are never
 // written. services/WindowBorders.qml applies them.
 export const STYLES = Object.freeze(['own', 'pentad']);
-export const DEFAULT_STYLE = 'own';
+export const DEFAULT_STYLE = 'pentad';
 export const BORDER_SIZE = 1;
 // How much of the outline's opacity the windows not in use keep.
 export const INACTIVE_OPACITY = 0.4;
