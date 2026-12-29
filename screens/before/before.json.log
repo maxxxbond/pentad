@@ -1,0 +1,11 @@
+[32m  INFO[0m: Launching config: "/tmp/pentad-qs-test-JyMhTV/config/quickshell-fixture/shell.qml"
+[32m  INFO[0m: Shell ID: "1245c72a3964f08d55bb586be23b151d" Path ID "1245c72a3964f08d55bb586be23b151d"
+[32m  INFO[0m: Saving logs to "/tmp/pentad-qs-test-JyMhTV/runtime/quickshell/by-id/pf10w5sqt/log.qslog"
+[33m  WARN[0m: --- WARNING ---
+[33m  WARN[0m: WAYLAND_DISPLAY is present but QT_QPA_PLATFORM is "offscreen"
+[33m  WARN[0m: If you are actually running wayland, set QT_QPA_PLATFORM to "wayland" or most functionality will be broken.
+[31m ERROR[0m: Failed to load configuration
+[31m ERROR[0m:   caused by @shell.qml[17:28]: Type Services unavailable
+[31m ERROR[0m:   caused by @services/Services.qml[120:50]: Type Shell.PopupManager unavailable
+[31m ERROR[0m:   caused by @shell/PopupManager.qml[41:37]: Type OutsideGrab unavailable
+[31m ERROR[0m:   caused by @components/OutsideGrab.qml[56:9]: No PanelWindow backend loaded.
