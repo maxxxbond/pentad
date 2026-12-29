@@ -44,11 +44,17 @@ jobs:
           install -d -m 777 "$scratch/captures"
           git archive HEAD | tar -x -C "$scratch/src"
           install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
+          # Use the same deterministic render loop as the established startup benchmark.
+          sed -i "s/LANG: 'C.UTF-8',/LANG: 'C.UTF-8', QSG_RENDER_LOOP: 'basic', QSG_RHI_BACKEND: 'opengl', LIBGL_ALWAYS_SOFTWARE: '1', QT_QPA_PLATFORM: 'wayland',/" "$scratch/src/scripts/test-quickshell.mjs"
+          # This release added an exported-screenshot connection; the showcase fake needs a null target.
+          sed -i "/readonly property var desktop: root.fakeDesktop/a\\        readonly property var screenshot: null" "$scratch/src/quickshell/tests/showcase.qml"
+          # Diagnostic-only fixture changes: report whether the native grab was accepted.
+          sed -i "s/capture.grabToImage(function(result)/console.log('showcase-grab-request', capture.visible, capture.width, capture.height); capture.grabToImage(function(result)/" "$scratch/src/quickshell/tests/showcase.qml"
           wall="$scratch/src/quickshell/assets/wallpapers"
           magick "$wall/emerald.jpg" -modulate 100,130,40 -quality 92 "$scratch/amber.jpg"
           report="$scratch/captures/showcase.json"
           timeout -k 10 240 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" "PENTAD_SHOWCASE_WALLPAPERS=$wall/emerald.jpg:$wall/dusk.jpg:$scratch/amber.jpg" \
-            node "$scratch/src/scripts/test-quickshell-headless.mjs" --scenario showcase --scale 1 --report "$report" || { cat "$report" "$report.log" || true; mkdir -p website-screenshots; cp "$scratch/captures/"* website-screenshots/; exit 1; }
+            node "$scratch/src/scripts/test-quickshell-headless.mjs" --scenario showcase --scale 2 --report "$report" || { cat "$report" "$report.log" || true; mkdir -p website-screenshots; cp "$scratch/captures/"* website-screenshots/; exit 1; }
           node -e 'const r = require(process.argv[1]); if (r.status !== "pass") process.exit(1); console.log(r.checks)' "$report"
           mkdir -p website-screenshots
           cp "$report" website-screenshots/fixture-report.json
