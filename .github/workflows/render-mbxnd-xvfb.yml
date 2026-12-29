@@ -19,7 +19,7 @@ jobs:
           python-version: '3.13'
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth libxcb-cursor0 libgl1 libglx-mesa0 mesa-utils imagemagick tesseract-ocr tesseract-ocr-eng fonts-dejavu-core poppler-utils
+          sudo apt-get install -y xvfb xauth libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 libxkbcommon-x11-0 libxcb-xinerama0 libxcb-util1 libx11-xcb1 libxcb-shape0 libxcb-randr0 libxcb-xfixes0 libxcb-sync1 libxcb-shm0 libxcb-glx0 libgl1 libglx-mesa0 mesa-utils imagemagick tesseract-ocr tesseract-ocr-eng fonts-dejavu-core poppler-utils
           pip install PySide6==6.12.1
       - run: |
           test "$(git -C shell-release rev-parse HEAD)" = 1fb7c1ba1ad1225d9d7249e284351447eb464382
@@ -32,7 +32,8 @@ jobs:
           cp "$f/"*.qml "$d/shell/quickshell/tests/"
           cp "$f/"*.py "$d/"
           python "$d/prepare-scenes.py"
-          export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic LIBGL_ALWAYS_SOFTWARE=1 QT_SCALE_FACTOR=2
+          ldd "$(python -c 'import PySide6; print(PySide6.__path__[0])')/Qt/plugins/platforms/libqxcb.so"
+          export QT_DEBUG_PLUGINS=1 QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=rhi QSG_RHI_BACKEND=opengl QSG_RENDER_LOOP=basic LIBGL_ALWAYS_SOFTWARE=1 QT_SCALE_FACTOR=2
           xvfb-run -a -s '-screen 0 3000x2000x24 -nolisten tcp' python "$d/render-tools.py"
           xvfb-run -a -s '-screen 0 3000x2000x24 -nolisten tcp' python "$d/render-more.py"
       - uses: actions/upload-artifact@v4
