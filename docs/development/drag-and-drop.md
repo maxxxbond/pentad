@@ -231,10 +231,10 @@ hyprctl plugin load "$(realpath build/drag-motion/libpentad-drag-motion.so)"
 
 Settings → System → Experimental → "Drag motion in every app" (`interface.dragMotion`). With the switch on, `services/DragMotion.qml` asks `tools/pentad_hypr_plugin.py` to:
 
-1. build the plugin on this computer against the installed Hyprland headers (`pkg-config hyprland`; Arch's `hyprland` package ships them), into `$XDG_CACHE_HOME/pentad/hypr-plugins/drag-motion/<key>/`. The key covers the running Hyprland's commit and the plugin source, so a Hyprland update builds again and older builds are removed. Building needs `cmake` and a C++ compiler; no root password is involved, unlike `hyprpm update`.
+1. build the plugin on this computer against the installed Hyprland headers (`pkg-config hyprland`; Arch's `hyprland` package ships them), into `$XDG_CACHE_HOME/pentad/hypr-plugins/drag-motion/<key>/`. The key covers the running Hyprland's commit and the plugin source, so a Hyprland update builds again and older builds are removed. Building needs `cmake`, a C++ compiler (`gcc` or `clang`), `make` and `pkg-config` (`pkgconf` on Arch); compilation itself does not need root, unlike `hyprpm update`.
 2. load it with `hyprctl plugin load`. Hyprland forgets plugins when it exits, so the shell loads it again at every start while the switch is on. Turning the switch off runs `hyprctl plugin unload`.
 
-The line under the switch shows the state: building, running, or why it failed (missing cmake, compiler or headers, a failed build, a refused load), with Try again.
+The line under the switch shows the state: building, running, or why it failed. Missing build tools are checked together. On native Arch-based systems with pacman, available packages and Polkit authorization, Settings offers explicit installation of only the missing `cmake`, `gcc`, `make` or `pkgconf` tools in one transaction. Nothing is installed at startup. After permission and installation, the helper rechecks tools and installed headers; the shell only attempts to load the plugin when the switch is still on, without overriding its crash guard. Unsupported package managers, unavailable packages or missing/mismatched Hyprland headers have manual guidance. Pentad does not install or upgrade Hyprland from this action.
 
 ### When it goes wrong
 

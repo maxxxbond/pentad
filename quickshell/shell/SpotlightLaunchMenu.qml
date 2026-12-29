@@ -119,7 +119,7 @@ ContinuousSurface {
         PentadButton {
             objectName: 'spotlight-launch-manage'
             width: parent.width
-            text: menu.services.text(profileList.count === 0 && !menu.loading ? 'Create a launch profile' : 'Manage launch profiles')
+            text: menu.services.text(menu.rows && LaunchProfiles.needsTailscaleSetup(menu.rows) ? 'Set up isolated Tailscale' : profileList.count === 0 && !menu.loading ? 'Create a launch profile' : 'Manage launch profiles')
             restFill: menu.selection === profileList.count ? Theme.tokens.layerSelected : Theme.tokens.surfaceRaised
             focusPolicy: Qt.NoFocus
             onClicked: menu.manage()

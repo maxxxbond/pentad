@@ -300,6 +300,16 @@ profile settings untouched.
 
 #### Isolated Tailscale setup
 
+If a saved Tailscale launch profile is unavailable in Spotlight, choose **Set up isolated
+Tailscale**. The Applications settings report missing local tools, an absent or untrusted
+root launcher, a missing service namespace/socket, or unconfirmed non-interactive sudo
+permission. When the separate daemon allows an unprivileged status query, Pentad also reports
+enrollment and active exit-node mismatches without contacting the ordinary Tailscale daemon.
+Use **Check again** after completing the administrator setup. An inaccessible status query is
+not proof of a working exit node: the root launcher checks the actual node, isolated routes,
+resolver and output guard before any app starts. All saved Tailscale profiles currently use the same isolated service; only its
+one active exit node is eligible for launch. Pentad does not switch the exit node automatically.
+
 This opt-in setup requires systemd, Tailscale, iproute2, nftables and sudo. Install the three files from a trusted Pentad release. These examples use the repository's `tools/` directory, which the built runtime ships as `helpers/`.
 
 ```sh

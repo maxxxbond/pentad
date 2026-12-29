@@ -23,6 +23,8 @@ QtObject {
         && config.documents.interface.dragMotion === true
     property var status: Rules.idle()
     property bool busy: false
+    property var dependencyPlan: Rules.emptyDependencyPlan()
+    property bool resolving: false
     // A change that came in while a request was running; applied when it finishes.
     property bool dirty: false
     property bool everLoaded: false
@@ -47,23 +49,52 @@ QtObject {
     function apply(force) {
         if (!root.active) return;
         if (root.busy) { root.dirty = true; return; }
-        if (!root.wanted && !root.everLoaded) { root.status = Rules.idle(); return; }
+        if (!root.wanted && !root.everLoaded) {
+            root.status = Rules.idle(); root.dependencyPlan = Rules.emptyDependencyPlan(); return;
+        }
         root.busy = true;
         root.dirty = false;
         healthyTimer.stop();
         const enabling = root.wanted;
+        root.dependencyPlan = Rules.emptyDependencyPlan();
         if (enabling) root.status = Rules.working();
         // A first build compiles C++ and can take a few minutes on a slow machine.
         root.request({ operation: enabling ? 'enable' : 'disable', plugin: 'drag-motion', force: force === true },
             enabling ? 660000 : 20000, function (reply) {
             root.busy = false;
             root.status = Rules.fromReply(reply);
+            root.dependencyPlan = Rules.dependencyPlanFromReply(reply);
             if (root.status.phase === 'on') { root.everLoaded = true; healthyTimer.restart(); }
             if (root.status.phase === 'off') root.everLoaded = false;
             if (root.dirty || root.wanted !== enabling) root.apply(false);
         });
     }
     function retry() { root.apply(true); }
+
+    // Only the explicit Settings action reaches this operation. The helper computes the
+    // package list again; there is no package input from QML and no automatic privilege prompt.
+    function resolveDependencies() {
+        if (!root.active || !root.wanted || root.busy || !root.dependencyPlan.canInstall) return;
+        root.resolving = true;
+        root.busy = true;
+        root.dirty = false;
+        const previousPlan = root.dependencyPlan;
+        root.status = Rules.working();
+        root.request({ operation: 'resolve-dependencies', plugin: 'drag-motion' }, 750000, function (reply) {
+            root.resolving = false;
+            root.busy = false;
+            const rechecked = Rules.dependencyPlanFromReply(reply);
+            root.dependencyPlan = rechecked.reason ? rechecked : previousPlan;
+            if (!root.active) { root.status = Rules.idle(); return; }
+            if (!root.wanted) { root.apply(false); return; }
+            if (reply.ok === true && rechecked.reason === 'ready') {
+                // A normal enable re-checks prerequisites and the crash guard.
+                root.apply(false);
+                return;
+            }
+            root.status = Rules.fromReply(reply);
+        });
+    }
 
     onWantedChanged: apply(false)
     onActiveChanged: if (active && wanted) apply(false)

@@ -3,6 +3,7 @@ import QtQuick
 import qs.components
 import qs.theme
 import "../../logic/wallpaper.mjs" as Paths
+import "../../logic/launch-profile-view.mjs" as LaunchProfiles
 
 Column {
     id: root
@@ -70,6 +71,48 @@ Column {
     }
     SettingsRow {
         width: root.width
+        visible: root.tailscale || Object.values(root.routes.profiles || {}).some(profile => profile.kind === "tailscale")
+            || Object.values(root.rules).some(rule => rule.kind === "tailscale")
+        label: root.t("Isolated Tailscale")
+        wideControl: true
+        Column {
+            width: parent.width
+            spacing: Metrics.space2
+            PentadText {
+                width: parent.width
+                role: "caption"
+                wrapMode: Text.WordWrap
+                text: !root.routes.ok ? root.t("Could not read application routes.")
+                    : root.routes.tailscaleSetup?.reason
+                        ? LaunchProfiles.reasonText(root.routes.tailscaleSetup.reason, source => root.t(source))
+                            + (root.routes.tailscaleSetup.missing?.length ? " · " + root.routes.tailscaleSetup.missing.join(", ") : "")
+                        : root.routes.tailscaleSetup?.exitVerified
+                            ? root.t("Separate service online") + " · " + (root.routes.tailscaleSetup.exitIps || []).join(", ")
+                            : root.t("The exit node and network guard are checked again at launch.")
+            }
+            PentadText {
+                width: parent.width
+                role: "caption"
+                wrapMode: Text.WordWrap
+                text: root.t("The separate service requires administrator setup and its own Tailscale sign-in. Your regular Tailscale connection is not changed.")
+            }
+            Flow {
+                width: parent.width
+                spacing: Metrics.space2
+                PentadButton {
+                    text: root.t("Setup guide")
+                    onClicked: Qt.openUrlExternally("https://github.com/maxxxbond/pentad/blob/main/docs/development/quickshell.md#isolated-tailscale-setup")
+                }
+                PentadButton {
+                    text: root.t("Check again")
+                    requestedEnabled: !!root.links && !root.links.saving
+                    onClicked: root.links.load()
+                }
+            }
+        }
+    }
+    SettingsRow {
+        width: root.width
         label: root.t("Application")
         controlWidth: 260
         PentadComboBox {
@@ -124,7 +167,7 @@ Column {
             : root.links?.saveFailed ? root.t("Could not save. Check the route and try again.")
             : root.tailscale ? (root.routes.tailscaleReady
                 ? root.t("Launch is blocked if the configured Tailscale exit node is unavailable.")
-                : root.t("Set up the isolated Tailscale profile before launching this app."))
+                : LaunchProfiles.reasonText(root.routes.tailscaleSetup?.reason || "tailscale-profile", source => root.t(source)))
             : !root.vpn ? root.t("Only apps that support proxy environment variables use this proxy.")
             : !root.routes.vpnReady ? root.t("WireGuard needs iproute2 and the vopono daemon. Launch is blocked without them.")
             : root.t("Launch is blocked if the WireGuard route is unavailable.")

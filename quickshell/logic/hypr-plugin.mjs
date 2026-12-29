@@ -9,6 +9,31 @@ export const HEALTHY_AFTER_MS = 60000;
 export const idle = () => ({ phase: 'off', reason: '', detail: '' });
 export const working = () => ({ phase: 'working', reason: '', detail: '' });
 
+const INSTALL_PACKAGES = ['cmake', 'gcc', 'make', 'pkgconf'];
+export const emptyDependencyPlan = () => ({ packages: [], canInstall: false, reason: '' });
+
+export function dependencyPlanFromReply(reply) {
+  const value = reply && reply.dependencyPlan;
+  if (!value || !Array.isArray(value.packages) || typeof value.reason !== 'string'
+      || value.packages.some(name => !INSTALL_PACKAGES.includes(name))
+      || new Set(value.packages).size !== value.packages.length) return emptyDependencyPlan();
+  return { packages: value.packages.slice(), canInstall: value.canInstall === true
+      && value.reason === 'missing-tools' && value.packages.length > 0, reason: value.reason };
+}
+
+const DEPENDENCY_REASONS = {
+  'missing-tools': 'Install the missing build tools to enable drag motion.',
+  'no-pacman': 'Automatic installation is unavailable on this system. Install the build tools manually.',
+  'unsupported-distro': 'Automatic installation is only available on supported Arch-based systems.',
+  'no-pkexec': 'Automatic installation needs a system authorization service. Install the build tools manually.',
+  'package-unavailable': 'The required tools are not available in the configured package repositories.',
+  'no-headers': 'The Hyprland development headers are missing. Install headers matching your running Hyprland manually.',
+  'headers-mismatch': 'The installed Hyprland headers do not match a supported running version. Check them manually and log out and back in if Hyprland was updated.',
+  'dependency-check-failed': 'The build dependencies could not be verified. Check them manually.',
+};
+
+export const dependencyText = (plan) => plan && DEPENDENCY_REASONS[plan.reason] || '';
+
 export function fromReply(reply) {
   if (reply && reply.ok === true) return { phase: reply.state === 'on' ? 'on' : 'off', reason: '', detail: '' };
   const reason = reply && typeof reply.reason === 'string' && reply.reason ? reply.reason : 'io';
@@ -20,9 +45,16 @@ export function fromReply(reply) {
 const REASONS = {
   'no-hyprland': 'Hyprland is not running, so the plugin cannot load.',
   'no-source': 'The plugin source is missing from this copy of Pentad.',
-  'no-cmake': 'Building it needs CMake. Install cmake and try again.',
-  'no-compiler': 'Building it needs a C++ compiler. Install gcc or clang and try again.',
-  'no-headers': 'Building it needs the Hyprland headers (pkg-config hyprland). They come with the hyprland package.',
+  'no-cmake': 'The CMake build tool is missing.',
+  'no-compiler': 'A C++ compiler is missing.',
+  'no-make': 'The Make build tool is missing.',
+  'no-pkg-config': 'The pkg-config build tool is missing.',
+  'no-headers': DEPENDENCY_REASONS['no-headers'],
+  'headers-mismatch': DEPENDENCY_REASONS['headers-mismatch'],
+  'dependency-check-failed': DEPENDENCY_REASONS['dependency-check-failed'],
+  'install-denied': 'Installation canceled or authorization denied.',
+  'install-failed': 'The system could not install the build tools.',
+  'install-timeout': 'Installation timed out. Check the system package manager before trying again.',
   'build-failed': 'The plugin did not build against this Hyprland version.',
   'load-failed': 'Hyprland refused to load the plugin. If Hyprland was just updated, log out and back in.',
   crashed: 'Hyprland stopped soon after the plugin loaded, so it stays off for now.',

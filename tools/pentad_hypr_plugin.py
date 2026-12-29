@@ -5,6 +5,8 @@
   enable    {"operation": "enable", "plugin": "drag-motion", "force": false}
   disable   {"operation": "disable", "plugin": "drag-motion"}
   healthy   {"operation": "healthy", "plugin": "drag-motion"}
+  dependency-plan {"operation": "dependency-plan", "plugin": "drag-motion"}
+  resolve-dependencies {"operation": "resolve-dependencies", "plugin": "drag-motion"}
 
 One JSON request line on stdin, one JSON reply line on stdout.
 
@@ -29,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -41,13 +44,16 @@ PLUGINS = {
 }
 BUILD_TIMEOUT = 600
 HYPRCTL_TIMEOUT = 15
+PACKAGE_TIMEOUT = 30
+BUILD_PACKAGES = ("cmake", "gcc", "make", "pkgconf")
 
 
 class PluginError(Exception):
-    def __init__(self, reason: str, detail: str = ""):
+    def __init__(self, reason: str, detail: str = "", plan: dict | None = None):
         super().__init__(reason)
         self.reason = reason
         self.detail = detail
+        self.plan = plan
 
 
 def tail(text: str, lines: int = 12) -> str:
@@ -108,11 +114,17 @@ def hyprctl(*args: str) -> str:
     return done.stdout
 
 
-def hyprland_commit() -> str:
+def hyprland_version() -> dict:
     try:
         version = json.loads(hyprctl("version", "-j"))
     except ValueError as error:
         raise PluginError("no-hyprland", "hyprctl version") from error
+    if not isinstance(version, dict):
+        raise PluginError("no-hyprland", "hyprctl version")
+    return version
+
+
+def hyprland_commit(version: dict) -> str:
     commit = str(version.get("commit") or version.get("tag") or "")
     if not commit:
         raise PluginError("no-hyprland", "hyprctl version")
@@ -146,16 +158,105 @@ def find_compiler() -> str:
     return ""
 
 
-def build(plugin: str, spec: dict, commit: str) -> Path:
+def native_arch() -> bool:
+    # Do not assume that a pacman binary installed on a different distro is its native manager.
+    try:
+        values = {}
+        for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key in ("ID", "ID_LIKE"):
+                values[key] = value.strip().strip('"').strip("'").lower().split()
+        return any(name in ("arch", "cachyos", "endeavouros", "manjaro", "garuda") for names in values.values() for name in names)
+    except OSError:
+        return False
+
+
+def dependency_plan(version: dict) -> dict:
+    missing = []
+    for package, available in (("cmake", shutil.which("cmake")), ("gcc", find_compiler()),
+                               ("make", shutil.which("make")), ("pkgconf", shutil.which("pkg-config"))):
+        if not available:
+            missing.append(package)
+    def plan(reason: str, can_install: bool = False) -> dict:
+        return {"packages": missing, "canInstall": can_install, "reason": reason}
+    # A missing pkg-config is repairable, but missing/mismatched compositor headers are NOT
+    # a reason to install or upgrade Hyprland. The compositor must remain in the user's control.
+    if "pkgconf" not in missing:
+        try:
+            headers = run(["pkg-config", "--modversion", "hyprland"], HYPRCTL_TIMEOUT)
+            minimum = run(["pkg-config", "--atleast-version=0.57.2", "hyprland"], HYPRCTL_TIMEOUT)
+        except PluginError:
+            return plan("dependency-check-failed")
+        if headers.returncode != 0:
+            return plan("no-headers")
+        if minimum.returncode != 0:
+            return plan("headers-mismatch")
+        # For a release, a different version is a definite mismatch. For development builds,
+        # exact hash validation remains in the plugin's PLUGIN_INIT.
+        tag = str(version.get("tag") or "").removeprefix("v")
+        installed = headers.stdout.strip()
+        if re.fullmatch(r"\d+\.\d+\.\d+", tag) and installed != tag:
+            return plan("headers-mismatch")
+    if not missing:
+        return plan("ready")
+    if not shutil.which("pacman"):
+        return plan("no-pacman")
+    if not native_arch():
+        return plan("unsupported-distro")
+    if not shutil.which("pkexec"):
+        return plan("no-pkexec")
+    try:
+        available = run(["pacman", "-Si", "--", *missing], PACKAGE_TIMEOUT)
+    except PluginError:
+        return plan("dependency-check-failed")
+    if available.returncode != 0:
+        return plan("package-unavailable")
+    return plan("missing-tools", True)
+
+
+def dependency_failure(plan: dict) -> PluginError:
+    missing = plan["packages"]
+    reason = plan["reason"]
+    if reason not in ("no-headers", "headers-mismatch", "dependency-check-failed"):
+        reason = {"cmake": "no-cmake", "gcc": "no-compiler", "make": "no-make",
+                  "pkgconf": "no-pkg-config"}.get(missing[0] if missing else "", "dependency-check-failed")
+    return PluginError(reason, plan=plan)
+
+
+def resolve_dependencies(spec: dict) -> dict:
+    # The input never contains packages; re-derive the exact allowlisted plan immediately
+    # before the one explicitly requested installation. Re-check actual tools afterward.
+    instance()
+    if not (spec["source"] / "CMakeLists.txt").is_file():
+        raise PluginError("no-source")
+    version = hyprland_version()
+    plan = dependency_plan(version)
+    if plan["reason"] == "ready":
+        return {"ok": True, "dependencyPlan": plan}
+    if not plan["canInstall"]:
+        raise dependency_failure(plan)
+    packages = plan["packages"]
+    if not packages or any(package not in BUILD_PACKAGES for package in packages):
+        raise PluginError("dependency-check-failed", plan=plan)
+    from pentad_widgets import install_packages, WidgetError
+    try:
+        install_packages({"packages": packages})
+    except WidgetError as error:
+        reason = {"denied": "install-denied", "timeout": "install-timeout"}.get(error.reason, "install-failed")
+        raise PluginError(reason, error.detail, dependency_plan(version)) from error
+    verified = dependency_plan(hyprland_version())
+    if verified["reason"] != "ready":
+        raise dependency_failure(verified)
+    return {"ok": True, "dependencyPlan": verified}
+
+
+def build(plugin: str, spec: dict, commit: str, version: dict) -> Path:
     source = spec["source"]
     if not (source / "CMakeLists.txt").is_file():
         raise PluginError("no-source", str(source))
-    if not shutil.which("cmake"):
-        raise PluginError("no-cmake")
-    if not find_compiler():
-        raise PluginError("no-compiler")
-    if not shutil.which("pkg-config") or run(["pkg-config", "--exists", "hyprland"], HYPRCTL_TIMEOUT).returncode != 0:
-        raise PluginError("no-headers")
+    plan = dependency_plan(version)
+    if plan["reason"] != "ready":
+        raise dependency_failure(plan)
     key = hashlib.sha256((commit + source_hash(source)).encode()).hexdigest()[:16]
     directory = xdg("XDG_CACHE_HOME", ".cache") / "pentad" / "hypr-plugins" / plugin / key
     built = sorted(directory.glob("*.so"))
@@ -192,7 +293,8 @@ def enable(plugin: str, spec: dict, force: bool) -> dict:
     pending = str(entry.get("pending", ""))
     if pending and pending != current and not force:
         raise PluginError("crashed")
-    library = build(plugin, spec, hyprland_commit())
+    version = hyprland_version()
+    library = build(plugin, spec, hyprland_commit(version), version)
     state[plugin] = {"pending": current, "path": str(library)}
     write_state(state)
     done = run(["hyprctl", "plugin", "load", str(library)], HYPRCTL_TIMEOUT)
@@ -245,6 +347,11 @@ def handle(request: dict) -> dict:
         return healthy(plugin)
     if operation == "status":
         return status(plugin, spec)
+    if operation == "dependency-plan":
+        instance()
+        return {"ok": True, "dependencyPlan": dependency_plan(hyprland_version())}
+    if operation == "resolve-dependencies":
+        return resolve_dependencies(spec)
     return {"ok": False, "reason": "unknown-operation"}
 
 
@@ -259,6 +366,8 @@ def main() -> int:
         reply = handle(request)
     except PluginError as error:
         reply = {"ok": False, "reason": error.reason, "detail": error.detail}
+        if error.plan is not None:
+            reply["dependencyPlan"] = error.plan
     except OSError as error:
         reply = {"ok": False, "reason": "io", "detail": str(error)}
     print(json.dumps(reply), flush=True)
