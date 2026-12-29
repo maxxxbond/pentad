@@ -77,6 +77,17 @@ QtObject {
         return commands.length > 0;
     }
 
+    // Tiles the open Settings window (`tiled`) or floats it at its standard size, at once; the choice
+    // itself is saved in the interface document by the caller.
+    function setSettingsTiled(address, tiled, screen) {
+        if (!enabled || !compositor.hyprland) return false;
+        if (!tiled) return placeSettings(address, screen);
+        const command = Rules.floatCommand(address, false, compositor.usingLua);
+        if (!command.length) return false;
+        compositor.dispatch(compositor.usingLua ? command[2] : command.slice(2).join(' '));
+        return true;
+    }
+
     function sync() {
         if (!root.enabled || !root.ready)
             return;

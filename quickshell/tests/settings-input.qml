@@ -100,8 +100,9 @@ ShellRoot {
         const add = find(panel, "settings-input-add-layout");
         check("layout-is-a-checked-chip", shown(us) && us.checked === true, us ? "checked " + us.checked : "layout chip missing");
         check("add-layout-is-a-button", shown(add), "add button missing");
-        check("variants-are-chips-with-standard-picked", shown(find(panel, "settings-input-variant-standard"))
-            && find(panel, "settings-input-variant-standard").checked && shown(find(panel, "settings-input-variant-dvorak")));
+        const variants = find(panel, "settings-input-variants");
+        check("variants-are-one-list-with-standard-picked", shown(variants) && variants.currentIndex === 0
+            && variants.model.some(item => item.value === "dvorak"));
         check("single-layout-has-no-remove", !shown(find(panel, "settings-input-remove")));
         check("single-layout-has-no-switch", !shown(find(panel, "settings-input-switch")));
         check("keyboard-card-has-no-repeat-sliders", !find(panel, "settings-input-slider-repeat_delay"));
@@ -145,17 +146,18 @@ ShellRoot {
         const ua = find(panel, "settings-input-layout-ua");
         check("added-layout-is-picked", shown(ua) && ua.checked === true);
         check("picked-layout-offers-make-default-and-remove", shown(find(panel, "settings-input-up")) && shown(find(panel, "settings-input-remove")));
-        check("picked-layout-shows-its-variants", shown(find(panel, "settings-input-variant-winkeys")) && !shown(find(panel, "settings-input-variant-dvorak")));
+        const picker = find(panel, "settings-input-variants");
+        check("picked-layout-shows-its-variants", shown(picker) && picker.model.some(item => item.value === "winkeys")
+            && !picker.model.some(item => item.value === "dvorak"));
         const caps = find(panel, "settings-input-switch-grp:caps_toggle");
         check("switch-is-a-row-of-chips", shown(caps) && shown(find(panel, "settings-input-switch-bar")));
         if (caps) caps.toggled();
-        const winkeys = find(panel, "settings-input-variant-winkeys");
-        if (winkeys) winkeys.toggled();
+        if (picker) picker.activated(picker.model.findIndex(item => item.value === "winkeys"));
         Qt.callLater(measureThree);
     }
     function measureThree() {
         check("switch-chip-sets-the-option", input.values.kb_options === "grp:caps_toggle", "kb_options " + input.values.kb_options);
-        check("variant-chip-sets-the-variant", input.values.kb_variant === ",winkeys", "kb_variant " + input.values.kb_variant);
+        check("variant-list-sets-the-variant", input.values.kb_variant === ",winkeys", "kb_variant " + input.values.kb_variant);
         const up = find(panel, "settings-input-up");
         if (up) up.clicked();
         Qt.callLater(measureFour);

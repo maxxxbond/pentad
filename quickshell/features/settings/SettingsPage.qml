@@ -11,6 +11,7 @@ import "../../logic/settings-bindings.mjs" as Bindings
 import "../../logic/settings-schema.mjs" as Schema
 import "../../logic/settings-state.mjs" as State
 import "../../logic/settings-groups.mjs" as Groups
+import "../../logic/settings-layout.mjs" as Layout
 
 Item {
     id: root
@@ -27,7 +28,24 @@ Item {
         : Catalog.pages.find(function(entry) { return entry.id === root.pageId; }) || null
     readonly property var tabList: page && page.tabs ? page.tabs : []
     readonly property bool hasTabs: tabList.length > 0
-    readonly property real gutter: Metrics.space5
+    // The page stands in a frame of fixed breakpoints (logic/settings-layout.mjs): one, two or three
+    // card columns, centred, with whatever room the window has beyond a breakpoint as equal margins
+    // on both sides, so cards keep one width at every window size. A page that never shows more cards
+    // side by side than that takes a narrower frame.
+    // `aside` asks for a column at the frame's trailing edge for something that stands beside the page
+    // (a widget's live stand); the desktop preview takes it on its own page.
+    property bool aside: false
+    // The Settings window's own switch between floating and tiled, in the header's corner on every
+    // page. Only the window that can move itself turns it on.
+    property bool tilingControl: false
+    property bool tiled: false
+    signal tilingToggled()
+    readonly property var frame: Layout.pageFrame(width, aside ? Groups.pageColumns(page) + 1 : Groups.pageColumns(page))
+    readonly property real gutter: frame.margin
+    readonly property bool sideColumn: (aside || desktop) && frame.columns >= 2
+    // Where the side column starts, and the width the cards have beside it.
+    readonly property real asideX: gutter + frame.width - Layout.CARD_WIDTH
+    readonly property real bodyWidth: sideColumn ? frame.width - Layout.CARD_WIDTH - Layout.CARD_GAP : frame.width
     // Where the first card starts, for what stands beside the page (the live stand).
     readonly property real bodyTop: header.height + Metrics.space4
     // Header API, driven by the settings controller.
@@ -152,8 +170,7 @@ Item {
             for (const item of section.items) if (item.corner === true) return item;
         return null;
     }
-    readonly property int columns: Math.max(1, Math.floor((body.width + Metrics.settingsCardGap)
-        / (Metrics.settingsColumnMin + Metrics.settingsCardGap)))
+    readonly property int columns: Math.max(1, sideColumn ? frame.columns - 1 : frame.columns)
     readonly property var grid: Groups.sectionGrid(visibleSections, columns)
     readonly property string summary: page && page.summary !== undefined ? root.t(page.summary) : ""
     // The page's hero card; on a page with tabs it belongs to the first tab.
@@ -309,7 +326,7 @@ Item {
                 objectName: "settings-page-corner"
                 readonly property var item: root.cornerItem
                 readonly property bool peekable: root.heroKind === "desktop"
-                visible: item !== null || peekable
+                visible: item !== null || peekable || root.tilingControl
                 anchors.verticalCenter: parent.verticalCenter
                 x: top.mirrored ? 0 : top.width - width
                 spacing: Metrics.space2
@@ -340,6 +357,21 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     controller: root.services.settings
                     accessibleName: root.t("Hold to preview wallpaper")
+                }
+                PentadButton {
+                    id: tilingButton
+                    objectName: "settings-window-tiling"
+                    visible: root.tilingControl
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "quiet"
+                    width: Metrics.controlSmall
+                    controlHeight: Metrics.controlSmall
+                    iconSource: Qt.resolvedUrl(root.tiled ? "../../assets/icons/pentad/window-float-symbolic.svg"
+                        : "../../assets/icons/pentad/window-tile-symbolic.svg")
+                    iconSize: Metrics.panelIcon
+                    accessibleName: root.tiled ? root.t("Float this window") : root.t("Tile this window")
+                    PentadHint { shown: tilingButton.hovered || tilingButton.visualFocus; text: tilingButton.accessibleName }
+                    onClicked: root.tilingToggled()
                 }
             }
             FocusScope {
@@ -488,14 +520,13 @@ Item {
     // Keep the sample in view while the controls scroll. Short windows leave the monitor
     // chooser in the scrolling column so there is always room to edit a setting.
     readonly property bool desktop: heroKind === "desktop"
-    readonly property bool beside: desktop && width - 2 * gutter >= 2 * Metrics.settingsColumnMin + Metrics.settingsCardGap
+    readonly property bool beside: desktop && sideColumn
     readonly property bool pinScreens: beside && height - bodyTop >= 560
     Column {
         id: preview
-        x: root.beside ? root.width - root.gutter - width : root.gutter
+        x: root.beside ? root.asideX : root.gutter
         y: root.bodyTop
-        width: root.beside ? Math.max(Metrics.settingsColumnMin, Math.round((root.width - 2 * root.gutter) / 3))
-            : Math.max(0, root.width - 2 * root.gutter)
+        width: root.beside ? Layout.CARD_WIDTH : root.frame.width
         spacing: Metrics.settingsCardGap
         visible: root.desktop
         Loader {
@@ -525,14 +556,14 @@ Item {
         id: scroll
         x: 0
         y: root.desktop && !root.beside ? preview.y + preview.height : header.height
-        width: root.beside ? preview.x - Metrics.settingsCardGap + root.gutter : parent.width
+        width: root.sideColumn ? root.asideX - Layout.CARD_GAP : parent.width
         height: Math.max(0, parent.height - y)
         contentWidth: availableWidth
         clip: true
         Column {
             id: body
             x: root.gutter
-            width: Math.max(0, scroll.availableWidth - 2 * root.gutter)
+            width: root.bodyWidth
             topPadding: Metrics.space4
             bottomPadding: Metrics.space6
             // The same gap between cards across and down: the bento grid.
@@ -566,6 +597,10 @@ Item {
                         Layout.minimumWidth: 0
                         Layout.preferredWidth: 1
                         prominent: true
+                        // A card of one list panel keeps its room and scrolls inside past its ceiling.
+                        readonly property var room: Layout.bodyRoom(modelData.items)
+                        bodyMin: room.min
+                        bodyMax: room.max
                         // An untitled section (the Models page's poster strip and provider cards) shows no caption.
                         title: modelData.source.untitled === true ? "" : root.t(modelData.source.label)
                         // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,
@@ -745,19 +780,13 @@ Item {
                 height: visible ? item.implicitHeight : 0
                 onActiveChanged: if(!active && root.services.greeterAppearance) root.services.greeterAppearance.cancel()
             }
+            // Share, import and the private sync, as tiles at the end of the page.
             Loader {
                 width: body.width
                 asynchronous: true
-                active: root.visible && root.heroKind === "desktop" && root.services.cloudSync !== undefined
-                sourceComponent: SettingsCloudSync { services: root.services }
-                visible: active && item !== null
-                height: visible ? item.implicitHeight : 0
-            }
-            Loader {
-                width: body.width
-                asynchronous: true
-                active: root.visible && root.heroKind === "desktop" && root.services.desktopSetup !== undefined
-                sourceComponent: SettingsDesktopShare { services: root.services }
+                active: root.visible && root.heroKind === "desktop"
+                    && (root.services.cloudSync !== undefined || root.services.desktopSetup !== undefined)
+                sourceComponent: SettingsDesktopActions { services: root.services }
                 visible: active && item !== null
                 height: visible ? item.implicitHeight : 0
             }

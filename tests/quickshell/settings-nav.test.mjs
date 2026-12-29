@@ -6,6 +6,7 @@ import {
   selectTab,
   moveSelection,
   flatPages,
+  navPages,
 } from '../../quickshell/logic/settings-nav.mjs';
 
 const page = (id, group, tabs) => ({
@@ -145,4 +146,10 @@ test('moveSelection does not mutate the input navigation', () => {
   const out = moveSelection(nav, pages, 1);
   assert.notEqual(out, nav);
   assert.deepEqual(nav, { pageId: 'bar', tabId: '', query: '' });
+});
+
+test('the sidebar leaves out pages that only open a module of their own', () => {
+  const pages = [{ id: 'a', group: 'behavior' }, { id: 'games', group: 'behavior', opens: 'game-hub' }, { id: 'b', group: 'system' }];
+  assert.deepEqual(navPages(pages).map(page => page.id), ['a', 'b']);
+  assert.equal(moveSelection({ pageId: 'a', tabId: '', query: '' }, pages, 1).pageId, 'b');
 });
