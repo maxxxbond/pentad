@@ -171,7 +171,7 @@ Item {
         return null;
     }
     readonly property int columns: Math.max(1, sideColumn ? frame.columns - 1 : frame.columns)
-    readonly property var grid: Groups.sectionGrid(visibleSections, columns)
+    readonly property var blocks: Frames.masonry(visibleSections, columns, function(section) { return Groups.wideSection(section); })
     readonly property string summary: page && page.summary !== undefined ? root.t(page.summary) : ""
     // The page's hero card; on a page with tabs it belongs to the first tab.
     readonly property string heroKind: page && page.hero !== undefined
@@ -255,6 +255,187 @@ Item {
         interval: 4000
         running: root.confirmingReset
         onTriggered: root.confirmingReset = false
+    }
+
+    // One section card of the page, in whichever column the masonry puts it.
+    component SectionCard: SettingsSection {
+        id: section
+        required property var modelData
+        // An inline component keeps its own ids, so the page is handed in.
+        required property var page
+        objectName: "settings-page-section"
+        prominent: true
+        // A card of one list panel keeps its room and scrolls inside past its ceiling.
+        readonly property var room: Frames.bodyRoom(modelData.items)
+        bodyMin: room.min
+        bodyMax: room.max
+        // An untitled section (the Models page's poster strip and provider cards) shows no caption.
+        title: modelData.source.untitled === true ? "" : page.t(modelData.source.label)
+        // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,
+        // device panels, the Models page's cards) draws no card.
+        framed: page.framedSection(modelData.items)
+        summary: modelData.source.summary !== undefined ? page.t(modelData.source.summary) : ""
+        readonly property var tiles: page.tileItems(modelData)
+        helpText: modelData.source.help !== undefined
+            ? page.t(modelData.source.help) : ""
+        infoAccessibleName: page.t("About this section")
+        // Switches with icons, as a grid of tiles balanced over as few rows as fit.
+        Item {
+            visible: section.tiles.length > 0
+            width: section.width
+            // 8 above the tiles and 12 below: with the card's own 4 the last tile keeps 16 to the
+            // card's edge, the air the heading has above it, and 12 to a row that follows.
+            height: visible ? Metrics.space2 + tileGrid.height + Metrics.space3 : 0
+            Column {
+                id: tileGrid
+                readonly property int fit: Math.max(1, Math.floor((width + spacing) / (Metrics.settingsTileMin + spacing)))
+                readonly property int rowCount: Math.max(1, Math.ceil(section.tiles.length / fit))
+                readonly property int columns: Math.max(1, Math.ceil(section.tiles.length / rowCount))
+                readonly property real tileWidth: (width - (columns - 1) * spacing) / columns
+                x: Metrics.settingsRowInset
+                y: Metrics.space2
+                width: section.width - 2 * Metrics.settingsRowInset
+                spacing: Metrics.space3
+                Repeater {
+                    model: Math.ceil(section.tiles.length / tileGrid.columns)
+                    // One row of tiles; the row whose tile has its options open grows a panel under it.
+                    delegate: Item {
+                        id: tileRow
+                        required property int index
+                        readonly property var rowTiles: section.tiles.slice(index * tileGrid.columns, (index + 1) * tileGrid.columns)
+                        readonly property int openAt: page.openTool === "" ? -1
+                            : rowTiles.findIndex(function(item) { return item.tool === page.openTool; })
+                        readonly property var panelSection: openAt >= 0 ? page.toolSection(page.openTool) : null
+                        readonly property bool openOn: openAt >= 0 && !!Bindings.readValue(page.documents, rowTiles[openAt])
+                        width: tileGrid.width
+                        height: Metrics.settingsTileHeight + (panelSection ? tileGrid.spacing + panel.height + 2 * Metrics.space2 : 0)
+                        Shape {
+                            objectName: "settings-tile-panel-shape"
+                            visible: tileRow.panelSection !== null
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                strokeWidth: 0
+                                strokeColor: "transparent"
+                                fillColor: tileRow.openOn ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, 2 * Metrics.stateSelected))
+                                    : Theme.tokens.surface
+                                PathSvg {
+                                    path: tileRow.panelSection === null ? "" : page.joinPath(
+                                        tileRow.openAt * (tileGrid.tileWidth + tileGrid.spacing), tileGrid.tileWidth,
+                                        Metrics.settingsTileHeight, tileRow.width, panel.height + 2 * Metrics.space2, tileGrid.spacing,
+                                        Metrics.controlSmall / 2 + Metrics.space1 / 2 + Metrics.space3)
+                                }
+                            }
+                        }
+                        Row {
+                            spacing: tileGrid.spacing
+                            Repeater {
+                                model: tileRow.rowTiles
+                                delegate: SettingsToggleTile {
+                                    required property var modelData
+                                    width: tileGrid.tileWidth
+                                    item: modelData
+                                    controller: page.services.settings
+                                    documents: page.documents
+                                    services: page.services
+                                    hasMore: page.toolSection(modelData.tool) !== null
+                                    moreOpen: hasMore && page.openTool === modelData.tool
+                                    onMoreClicked: page.openTool = moreOpen ? "" : modelData.tool
+                                }
+                            }
+                        }
+                        // The tool's options, as rows on the panel.
+                        Column {
+                            id: panel
+                            // Named like a section's field column, so the rows lie flat on the panel with hairlines between them.
+                            objectName: "settings-section-fields"
+                            visible: tileRow.panelSection !== null
+                            y: Metrics.settingsTileHeight + tileGrid.spacing + Metrics.space2
+                            width: tileRow.width
+                            Repeater {
+                                model: tileRow.panelSection ? Groups.groupedItems(tileRow.panelSection.items) : []
+                                delegate: SettingsField {
+                                    required property var modelData
+                                    width: panel.width
+                                    item: modelData
+                                    controller: page.services.settings
+                                    documents: page.documents
+                                    services: page.services
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        readonly property var split: page.splitRare(section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; }))
+        readonly property bool unfolded: page.unfolded[section.modelData.id] === true
+        Repeater {
+            model: Groups.groupedItems(section.split.common)
+            delegate: SettingsField {
+                required property var modelData
+                width: section.width
+                item: modelData
+                controller: page.services.settings
+                documents: page.documents
+                services: page.services
+                headerSlot: section.accessorySlot
+            }
+        }
+        // Rare rows wait under one quiet row that names what it holds.
+        SettingsRow {
+            id: foldRow
+            objectName: "settings-more-" + section.modelData.id
+            visible: section.split.rare.length > 0
+            width: section.width
+            label: page.t("More options")
+            activeFocusOnTab: visible
+            Accessible.role: Accessible.Button
+            Accessible.name: label
+            Accessible.onPressAction: page.toggleFold(section.modelData.id)
+            Keys.onPressed: function(event) {
+                if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    page.toggleFold(section.modelData.id);
+                    event.accepted = true;
+                }
+            }
+            function click() { page.toggleFold(section.modelData.id); }
+            Row {
+                spacing: Metrics.space2
+                PentadText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !section.unfolded
+                    width: Math.min(implicitWidth, section.width / 2)
+                    role: "caption"
+                    color: Theme.tokens.textMuted
+                    elide: Text.ElideRight
+                    wrapMode: Text.NoWrap
+                    text: {
+                        const names = section.split.rare.slice(0, 2).map(function(item) { return page.t(item.label, item.labelArgs); });
+                        const more = section.split.rare.length - names.length;
+                        return names.join(", ") + (more > 0 ? " +" + more : "");
+                    }
+                }
+                PentadChevron {
+                    anchors.verticalCenter: parent.verticalCenter
+                    direction: section.unfolded ? "up" : "down"
+                    engaged: foldHover.hovered || foldRow.activeFocus
+                    pixelSize: Metrics.panelIcon
+                }
+            }
+            HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: { foldRow.forceActiveFocus(); page.toggleFold(section.modelData.id); } }
+        }
+        Repeater {
+            model: section.unfolded ? Groups.groupedItems(section.split.rare) : []
+            delegate: SettingsField {
+                required property var modelData
+                width: section.width
+                item: modelData
+                controller: page.services.settings
+                documents: page.documents
+                services: page.services
+            }
+        }
     }
 
     Item {
@@ -577,197 +758,55 @@ Item {
                 services: root.services
                 documents: root.documents
             }
-            GridLayout {
+            // Cards between two wide editors share the frame's columns (Frames.masonry): each card goes
+            // to the shortest column, so none is stretched to a neighbour's height and no row leaves a
+            // hole; an editor with its own grid spans the frame. Order within a column is the page's.
+            // One delegate per section, placed by hand: a resize past a breakpoint only moves the
+            // existing cards, so focus and drafts stay intact.
+            Item {
+                id: cardArea
+                objectName: "settings-page-cards"
                 width: body.width
-                columns: root.grid.tracks
-                columnSpacing: Metrics.settingsCardGap
-                rowSpacing: Metrics.settingsCardGap
-                uniformCellWidths: true
+                height: 0
+                onWidthChanged: relayout()
+                function relayout() {
+                    const gap = Metrics.settingsCardGap;
+                    const sections = root.visibleSections;
+                    const index = {};
+                    for (let i = 0; i < sections.length; i++) index[sections[i].id] = i;
+                    let top = 0;
+                    for (const block of root.blocks) {
+                        const lists = block.wide ? [block.sections] : block.columns;
+                        const columnWidth = lists.length > 0 ? (width - (lists.length - 1) * gap) / lists.length : width;
+                        const tops = lists.map(function() { return top; });
+                        for (let c = 0; c < lists.length; c++) {
+                            for (const section of lists[c]) {
+                                const card = cards.itemAt(index[section.id]);
+                                if (!card) continue;
+                                card.width = columnWidth;
+                                card.x = c * (columnWidth + gap);
+                                card.y = tops[c];
+                                tops[c] += card.height + gap;
+                            }
+                        }
+                        top = Math.max.apply(null, tops.concat([top]));
+                    }
+                    height = Math.max(0, top - gap);
+                }
+                Connections {
+                    target: root
+                    function onBlocksChanged() { Qt.callLater(cardArea.relayout); }
+                }
                 Repeater {
-                    // Width changes only move the existing cards. Keep focus and drafts intact.
+                    id: cards
                     model: root.visibleSections
-                    delegate: SettingsSection {
-                        id: section
-                        required property int index
-                        required property var modelData
-                        objectName: "settings-page-section"
-                        Layout.columnSpan: root.grid.spans[index] || 1
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumWidth: 0
-                        Layout.preferredWidth: 1
-                        prominent: true
-                        // A card of one list panel keeps its room and scrolls inside past its ceiling.
-                        readonly property var room: Frames.bodyRoom(modelData.items)
-                        bodyMin: room.min
-                        bodyMax: room.max
-                        // An untitled section (the Models page's poster strip and provider cards) shows no caption.
-                        title: modelData.source.untitled === true ? "" : root.t(modelData.source.label)
-                        // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,
-                        // device panels, the Models page's cards) draws no card.
-                        framed: root.framedSection(modelData.items)
-                        summary: modelData.source.summary !== undefined ? root.t(modelData.source.summary) : ""
-                        readonly property var tiles: root.tileItems(modelData)
-                        helpText: modelData.source.help !== undefined
-                            ? root.t(modelData.source.help) : ""
-                        infoAccessibleName: root.t("About this section")
-                        // Switches with icons, as a grid of tiles balanced over as few rows as fit.
-                        Item {
-                            visible: section.tiles.length > 0
-                            width: section.width
-                            // 8 above the tiles and 12 below: with the card's own 4 the last tile keeps 16 to the
-                            // card's edge, the air the heading has above it, and 12 to a row that follows.
-                            height: visible ? Metrics.space2 + tileGrid.height + Metrics.space3 : 0
-                            Column {
-                                id: tileGrid
-                                readonly property int fit: Math.max(1, Math.floor((width + spacing) / (Metrics.settingsTileMin + spacing)))
-                                readonly property int rowCount: Math.max(1, Math.ceil(section.tiles.length / fit))
-                                readonly property int columns: Math.max(1, Math.ceil(section.tiles.length / rowCount))
-                                readonly property real tileWidth: (width - (columns - 1) * spacing) / columns
-                                x: Metrics.settingsRowInset
-                                y: Metrics.space2
-                                width: section.width - 2 * Metrics.settingsRowInset
-                                spacing: Metrics.space3
-                                Repeater {
-                                    model: Math.ceil(section.tiles.length / tileGrid.columns)
-                                    // One row of tiles; the row whose tile has its options open grows a panel under it.
-                                    delegate: Item {
-                                        id: tileRow
-                                        required property int index
-                                        readonly property var rowTiles: section.tiles.slice(index * tileGrid.columns, (index + 1) * tileGrid.columns)
-                                        readonly property int openAt: root.openTool === "" ? -1
-                                            : rowTiles.findIndex(function(item) { return item.tool === root.openTool; })
-                                        readonly property var panelSection: openAt >= 0 ? root.toolSection(root.openTool) : null
-                                        readonly property bool openOn: openAt >= 0 && !!Bindings.readValue(root.documents, rowTiles[openAt])
-                                        width: tileGrid.width
-                                        height: Metrics.settingsTileHeight + (panelSection ? tileGrid.spacing + panel.height + 2 * Metrics.space2 : 0)
-                                        Shape {
-                                            objectName: "settings-tile-panel-shape"
-                                            visible: tileRow.panelSection !== null
-                                            preferredRendererType: Shape.CurveRenderer
-                                            ShapePath {
-                                                strokeWidth: 0
-                                                strokeColor: "transparent"
-                                                fillColor: tileRow.openOn ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, 2 * Metrics.stateSelected))
-                                                    : Theme.tokens.surface
-                                                PathSvg {
-                                                    path: tileRow.panelSection === null ? "" : root.joinPath(
-                                                        tileRow.openAt * (tileGrid.tileWidth + tileGrid.spacing), tileGrid.tileWidth,
-                                                        Metrics.settingsTileHeight, tileRow.width, panel.height + 2 * Metrics.space2, tileGrid.spacing,
-                                                        Metrics.controlSmall / 2 + Metrics.space1 / 2 + Metrics.space3)
-                                                }
-                                            }
-                                        }
-                                        Row {
-                                            spacing: tileGrid.spacing
-                                            Repeater {
-                                                model: tileRow.rowTiles
-                                                delegate: SettingsToggleTile {
-                                                    required property var modelData
-                                                    width: tileGrid.tileWidth
-                                                    item: modelData
-                                                    controller: root.services.settings
-                                                    documents: root.documents
-                                                    services: root.services
-                                                    hasMore: root.toolSection(modelData.tool) !== null
-                                                    moreOpen: hasMore && root.openTool === modelData.tool
-                                                    onMoreClicked: root.openTool = moreOpen ? "" : modelData.tool
-                                                }
-                                            }
-                                        }
-                                        // The tool's options, as rows on the panel.
-                                        Column {
-                                            id: panel
-                                            // Named like a section's field column, so the rows lie flat on the panel with hairlines between them.
-                                            objectName: "settings-section-fields"
-                                            visible: tileRow.panelSection !== null
-                                            y: Metrics.settingsTileHeight + tileGrid.spacing + Metrics.space2
-                                            width: tileRow.width
-                                            Repeater {
-                                                model: tileRow.panelSection ? Groups.groupedItems(tileRow.panelSection.items) : []
-                                                delegate: SettingsField {
-                                                    required property var modelData
-                                                    width: panel.width
-                                                    item: modelData
-                                                    controller: root.services.settings
-                                                    documents: root.documents
-                                                    services: root.services
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        readonly property var split: root.splitRare(section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; }))
-                        readonly property bool unfolded: root.unfolded[section.modelData.id] === true
-                        Repeater {
-                            model: Groups.groupedItems(section.split.common)
-                            delegate: SettingsField {
-                                required property var modelData
-                                width: section.width
-                                item: modelData
-                                controller: root.services.settings
-                                documents: root.documents
-                                services: root.services
-                                headerSlot: section.accessorySlot
-                            }
-                        }
-                        // Rare rows wait under one quiet row that names what it holds.
-                        SettingsRow {
-                            id: foldRow
-                            objectName: "settings-more-" + section.modelData.id
-                            visible: section.split.rare.length > 0
-                            width: section.width
-                            label: root.t("More options")
-                            activeFocusOnTab: visible
-                            Accessible.role: Accessible.Button
-                            Accessible.name: label
-                            Accessible.onPressAction: root.toggleFold(section.modelData.id)
-                            Keys.onPressed: function(event) {
-                                if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                    root.toggleFold(section.modelData.id);
-                                    event.accepted = true;
-                                }
-                            }
-                            function click() { root.toggleFold(section.modelData.id); }
-                            Row {
-                                spacing: Metrics.space2
-                                PentadText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: !section.unfolded
-                                    width: Math.min(implicitWidth, section.width / 2)
-                                    role: "caption"
-                                    color: Theme.tokens.textMuted
-                                    elide: Text.ElideRight
-                                    wrapMode: Text.NoWrap
-                                    text: {
-                                        const names = section.split.rare.slice(0, 2).map(function(item) { return root.t(item.label, item.labelArgs); });
-                                        const more = section.split.rare.length - names.length;
-                                        return names.join(", ") + (more > 0 ? " +" + more : "");
-                                    }
-                                }
-                                PentadChevron {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    direction: section.unfolded ? "up" : "down"
-                                    engaged: foldHover.hovered || foldRow.activeFocus
-                                    pixelSize: Metrics.panelIcon
-                                }
-                            }
-                            HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: { foldRow.forceActiveFocus(); root.toggleFold(section.modelData.id); } }
-                        }
-                        Repeater {
-                            model: section.unfolded ? Groups.groupedItems(section.split.rare) : []
-                            delegate: SettingsField {
-                                required property var modelData
-                                width: section.width
-                                item: modelData
-                                controller: root.services.settings
-                                documents: root.documents
-                                services: root.services
-                            }
-                        }
+                    onItemAdded: Qt.callLater(cardArea.relayout)
+                    onItemRemoved: Qt.callLater(cardArea.relayout)
+                    delegate: SectionCard {
+                        page: root
+                        width: cardArea.width
+                        height: implicitHeight
+                        onHeightChanged: Qt.callLater(cardArea.relayout)
                     }
                 }
             }

@@ -107,12 +107,68 @@ export const PANEL_ROOM = Object.freeze({
   'game-adapters': [0, 8],
 });
 
-// The body room of a section card, `{ min, max }` in pixels (0 for no limit): set only for a card
-// that holds one list panel and nothing else, so rows of ordinary settings never scroll.
+// A list of items as QML hands it over: a delegate's list arrives as a sequence, which
+// Array.isArray does not take for an array.
+function listOf(items) {
+  if (!items || typeof items.length !== 'number') return [];
+  const out = [];
+  for (let i = 0; i < items.length; i++) if (items[i]) out.push(items[i]);
+  return out;
+}
+
+// The body room of a section card, `{ min, max }` in pixels (0 for no limit): set for a card that
+// holds one list panel, alone or after a few ordinary rows (a switch above the list), which count
+// one row each. Cards of ordinary settings never scroll.
 export function bodyRoom(items) {
-  // QML hands a delegate's list over as a sequence, which Array.isArray does not take for an array.
-  const count = items && typeof items.length === 'number' ? items.length : 0;
-  if (count !== 1 || !items[0] || items[0].control !== 'panel') return { min: 0, max: 0 };
-  const room = PANEL_ROOM[items[0].panel];
-  return room ? { min: room[0] * ROW, max: room[1] * ROW } : { min: 0, max: 0 };
+  const list = listOf(items);
+  const panels = list.filter(item => item.control === 'panel' && PANEL_ROOM[item.panel] !== undefined);
+  if (panels.length !== 1 || list.some(item => item.control === 'panel' && item !== panels[0])) return { min: 0, max: 0 };
+  const room = PANEL_ROOM[panels[0].panel];
+  const rows = list.length - 1;
+  return { min: (room[0] + (room[0] > 0 ? rows : 0)) * ROW, max: (room[1] + rows) * ROW };
+}
+
+// About how tall a section's card is, in rows, to share cards among columns before they are drawn:
+// a heading, a row per setting, a list panel's ceiling, a few rows for any other panel or editor.
+export function sectionRows(section) {
+  const items = listOf(section && section.items);
+  const room = bodyRoom(items);
+  if (room.max > 0) return 1 + room.max / ROW;
+  let rows = 1;
+  const tiles = section && section.tiles === true
+    ? items.filter(item => item.control === 'toggle' && item.icon !== undefined).length : 0;
+  if (tiles) rows += 2 * Math.ceil(tiles / 3);
+  for (const item of items) {
+    if (tiles && item.control === 'toggle' && item.icon !== undefined) continue;
+    if (item.rare === true) continue;
+    rows += item.control === 'panel' ? 4 : ['chips', 'cards', 'steps', 'costCards', 'swatches', 'color'].includes(item.control) ? 2 : 1;
+  }
+  return rows;
+}
+
+// The page's cards in reading order as blocks: a card with its own grid (`wide(section)`) spans the
+// frame on its own, and the cards between two of them are shared among `columns` columns, each card
+// to the column that is shortest so far (the leftmost on a tie), so the columns end close together
+// and no card is stretched to its neighbour's height. Within a column the order stays the page's.
+export function masonry(sections, columns, wide) {
+  const count = Math.max(1, Math.floor(columns) || 1);
+  const isWide = typeof wide === 'function' ? wide : () => false;
+  const blocks = [];
+  let open = null;
+  for (const section of listOf(sections)) {
+    if (isWide(section)) {
+      open = null;
+      blocks.push({ wide: true, sections: [section] });
+      continue;
+    }
+    if (!open) {
+      open = { wide: false, columns: Array.from({ length: count }, () => []), heights: Array(count).fill(0) };
+      blocks.push(open);
+    }
+    let target = 0;
+    for (let i = 1; i < count; i++) if (open.heights[i] < open.heights[target]) target = i;
+    open.columns[target].push(section);
+    open.heights[target] += sectionRows(section.source || section) + 0.4;
+  }
+  return blocks.map(block => block.wide ? block : { wide: false, columns: block.columns });
 }

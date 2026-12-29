@@ -40,33 +40,6 @@ export function wideSection(section) {
       && ['layout-studio', 'catalog', 'displays', 'studio-cards', 'widget-sources', 'setup-check'].includes(item.panel)));
 }
 
-// Keep keyboard order identical to reading order. Editors with their own grids span the row.
-export function sectionRows(sections, columns) {
-  const rows = [];
-  let row = [];
-  for (const section of sections) {
-    const wide = wideSection(section);
-    if (wide || row.length >= columns) {
-      if (row.length) rows.push(row);
-      row = [];
-    }
-    if (wide) rows.push([section]);
-    else row.push(section);
-  }
-  if (row.length) rows.push(row);
-  return rows;
-}
-
-// One track per column: every card is one column wide, so cards never stretch, and an editor with
-// its own grid spans them all. A row that is not full leaves its last columns empty.
-export function sectionGrid(sections, columns) {
-  const tracks = Math.max(1, Math.floor(columns) || 1);
-  const spans = [];
-  for (const row of sectionRows(sections, tracks))
-    for (const section of row) spans.push(wideSection(section) ? tracks : 1);
-  return { tracks, spans };
-}
-
 // The most cards a page shows side by side, over all its tabs, so the page asks for no wider a frame
 // than it fills; Infinity when an editor spans the row. Tool options and corner settings take no card.
 export function pageColumns(page) {
