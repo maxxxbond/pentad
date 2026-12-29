@@ -1,0 +1,189 @@
+{
+  "status": "fail",
+  "scenario": "settings-screens",
+  "environment": {
+    "runtime": true,
+    "wayland": true,
+    "displayKind": "private-virtual",
+    "font": {
+      "requested": "Geist",
+      "resolved": "Noto Sans"
+    },
+    "gallery": {
+      "appearance": "dark",
+      "scale": "1",
+      "accent": "#869677",
+      "reducedMotion": false
+    }
+  },
+  "checks": [
+    {
+      "name": "capture sound-devices.1200x800.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-devices.1200x800.view.jpg"
+    },
+    {
+      "name": "capture sound-devices.1200x800.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-devices.1200x800.full.jpg"
+    },
+    {
+      "name": "capture sound-devices.1640x960.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-devices.1640x960.view.jpg"
+    },
+    {
+      "name": "capture sound-devices.1640x960.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-devices.1640x960.full.jpg"
+    },
+    {
+      "name": "capture sound-output.1200x800.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-output.1200x800.view.jpg"
+    },
+    {
+      "name": "capture sound-output.1200x800.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-output.1200x800.full.jpg"
+    },
+    {
+      "name": "capture sound-output.1640x960.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-output.1640x960.view.jpg"
+    },
+    {
+      "name": "capture sound-output.1640x960.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-output.1640x960.full.jpg"
+    },
+    {
+      "name": "capture sound-microphone.1200x800.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-microphone.1200x800.view.jpg"
+    },
+    {
+      "name": "capture sound-microphone.1200x800.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-microphone.1200x800.full.jpg"
+    },
+    {
+      "name": "capture sound-microphone.1640x960.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-microphone.1640x960.view.jpg"
+    },
+    {
+      "name": "capture sound-microphone.1640x960.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-microphone.1640x960.full.jpg"
+    },
+    {
+      "name": "capture sound-profiles.1200x800.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-profiles.1200x800.view.jpg"
+    },
+    {
+      "name": "capture sound-profiles.1200x800.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-profiles.1200x800.full.jpg"
+    },
+    {
+      "name": "capture sound-profiles.1640x960.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-profiles.1640x960.view.jpg"
+    },
+    {
+      "name": "capture sound-profiles.1640x960.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.sound-profiles.1640x960.full.jpg"
+    },
+    {
+      "name": "capture bar-layout.1200x800.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.bar-layout.1200x800.view.jpg"
+    },
+    {
+      "name": "capture bar-layout.1200x800.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.bar-layout.1200x800.full.jpg"
+    },
+    {
+      "name": "capture bar-layout.1640x960.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.bar-layout.1640x960.view.jpg"
+    },
+    {
+      "name": "capture bar-layout.1640x960.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.bar-layout.1640x960.full.jpg"
+    },
+    {
+      "name": "capture bar-tools.1200x800.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.bar-tools.1200x800.view.jpg"
+    },
+    {
+      "name": "capture bar-tools.1200x800.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.bar-tools.1200x800.full.jpg"
+    },
+    {
+      "name": "capture bar-tools.1640x960.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.bar-tools.1640x960.view.jpg"
+    },
+    {
+      "name": "capture bar-tools.1640x960.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.bar-tools.1640x960.full.jpg"
+    },
+    {
+      "name": "capture spotlight.1200x800.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.spotlight.1200x800.view.jpg"
+    },
+    {
+      "name": "capture spotlight.1200x800.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.spotlight.1200x800.full.jpg"
+    },
+    {
+      "name": "capture spotlight.1640x960.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.spotlight.1640x960.view.jpg"
+    },
+    {
+      "name": "capture spotlight.1640x960.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.spotlight.1640x960.full.jpg"
+    },
+    {
+      "name": "capture games.1200x800.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.games.1200x800.view.jpg"
+    },
+    {
+      "name": "capture games.1200x800.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.games.1200x800.full.jpg"
+    },
+    {
+      "name": "capture games.1640x960.view",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.games.1640x960.view.jpg"
+    },
+    {
+      "name": "capture games.1640x960.full",
+      "status": "pass",
+      "detail": "/__w/pentad/pentad/out/final2.json.png.games.1640x960.full.jpg"
+    },
+    {
+      "name": "qml-runtime-errors",
+      "status": "fail",
+      "detail": "\u001b[33m  WARN\u001b[97m scene\u001b[0m: @features/settings/SettingsField.qml[875:-1]: TypeError: Cannot read property 'controller' of null"
+    }
+  ],
+  "artifacts": [
+    "/__w/pentad/pentad/out/final2.json.log"
+  ]
+}
