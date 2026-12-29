@@ -3,6 +3,8 @@
   "locale": "uk_UA",
   "plural": "east-slavic",
   "messages": {
+    "Transparency": "Прозорість",
+    "Downloaded. Review the setup above before applying.": "Завантажено. Перегляньте налаштування вище перед застосуванням.",
     "Recolor apps": "Перефарбовувати застосунки",
     "Accent from": "Акцент із",
     "Accent": "Акцент",
