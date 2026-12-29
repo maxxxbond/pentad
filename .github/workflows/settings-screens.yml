@@ -1,0 +1,52 @@
+# Temporary: renders every Settings page at several window sizes and commits the pictures. Not for merging.
+name: Settings screens
+on:
+  push:
+    branches: [ci/settings-screens]
+permissions:
+  contents: write
+jobs:
+  screens:
+    if: "!contains(github.event.head_commit.message, 'screens-out')"
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 40
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa ttf-dejavu papirus-icon-theme
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Pentad Quickshell
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          sh packaging/pacman/install.sh --yes
+      - name: Render
+        shell: bash
+        run: |
+          set +e
+          out="$PWD/out"; install -d -m 777 "$out"
+          scratch=$(mktemp -d); chmod 755 "$scratch"; install -d -m 755 "$scratch/bin"
+          install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
+          chmod -R a+rX "$PWD"
+          label=$(cat .screens-label 2>/dev/null || echo run)
+          timeout -k 10 1500 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" PENTAD_SCREEN_SIZES="$(cat .screens-sizes 2>/dev/null)" PENTAD_SCREEN_PAGES="$(cat .screens-pages 2>/dev/null)" \
+            node scripts/test-quickshell-headless.mjs --scenario settings-screens --report "$out/$label.json" --appearance dark
+          echo "exit $?"
+          ls -la "$out" | head -50
+          for f in "$out"/*.json; do echo "=== $f"; head -c 20000 "$f"; done
+          exit 0
+      - name: Commit pictures
+        shell: bash
+        run: |
+          label=$(cat .screens-label 2>/dev/null || echo run)
+          mkdir -p "screens/$label"
+          cp out/*.jpg out/*.json "screens/$label/" 2>/dev/null
+          git config user.name "screens-bot"; git config user.email "screens-bot@users.noreply.github.com"
+          git add -f "screens/$label"
+          git commit -q -m "screens-out $label"
+          git push origin HEAD:ci/settings-screens
