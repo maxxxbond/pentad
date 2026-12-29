@@ -143,6 +143,36 @@ ShellRoot {
             }
         }
         property var instantReplay: null
+        property var desktopSetup: QtObject {
+            property bool ready: true
+            property bool busy: false
+            property string ioStep: ""
+            property string savedPath: ""
+            property var chosen: null
+            property var chosenSummary: null
+            property var lastUndo: null
+            property string error: ""
+            property var receipt: null
+            function saveExport() {}
+            function chooseImport() {}
+            function cancelImport() {}
+            function applyChosen() {}
+        }
+        property var cloudSync: QtObject {
+            property bool loaded: true
+            property bool locked: false
+            property bool paired: false
+            property bool cryptoAvailable: true
+            property bool busy: false
+            property bool requiresPull: false
+            property int revision: 0
+            property string error: ""
+            property string notice: ""
+            property string recoveryPath: ""
+            function refresh() {}
+            function init(confirmed) {}
+            function chooseRecovery() {}
+        }
         property var config: fakeConfig
         property var screenshot: fakeScreenshot
         property var plugins: fakePlugins

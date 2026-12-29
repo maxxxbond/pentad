@@ -110,8 +110,15 @@ export const PANEL_ROOM = Object.freeze({
 // The body room of a section card, `{ min, max }` in pixels (0 for no limit): set only for a card
 // that holds one list panel and nothing else, so rows of ordinary settings never scroll.
 export function bodyRoom(items) {
+<<<<<<< HEAD
   const list = Array.isArray(items) ? items : [];
   if (list.length !== 1 || list[0].control !== 'panel') return { min: 0, max: 0 };
   const room = PANEL_ROOM[list[0].panel];
+=======
+  // QML hands a delegate's list over as a sequence, which Array.isArray does not take for an array.
+  const count = items && typeof items.length === 'number' ? items.length : 0;
+  if (count !== 1 || !items[0] || items[0].control !== 'panel') return { min: 0, max: 0 };
+  const room = PANEL_ROOM[items[0].panel];
+>>>>>>> feat/settings-breakpoints
   return room ? { min: room[0] * ROW, max: room[1] * ROW } : { min: 0, max: 0 };
 }

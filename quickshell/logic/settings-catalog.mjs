@@ -49,7 +49,11 @@ export const pages = [
     sections: [
       { id: 'transparency', label: 'Windows and menus', items: [
         { key: 'windowTransparency', kind: 'integer', control: 'slider', document: 'theme', path: 'windowTransparency',
+<<<<<<< HEAD
           min: 0, max: 80, step: 1, unit: '%', default: 0, label: 'Background transparency',
+=======
+          min: 0, max: 80, step: 1, unit: '%', default: 0, label: 'Transparency',
+>>>>>>> feat/settings-breakpoints
           keywords: ['translucent', 'transparency', 'opacity', 'menus', 'background'],
           help: 'Show what is behind Pentad windows and menus. Text and icons stay solid. At 0 % they are solid.' },
       ] },

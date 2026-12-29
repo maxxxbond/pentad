@@ -231,7 +231,7 @@ SettingsSection {
         }) : root.t(({
                 created: "Local pairing created. Upload when ready.",
                 uploaded: "Encrypted copy uploaded.",
-                review: "Downloaded. Review the Share desktop card below before applying.",
+                review: "Downloaded. Review the setup above before applying.",
                 paired: "Paired locally. Download the cloud copy before replacing it.",
                 deleted: "Encrypted cloud copy deleted.",
                 forgotten: "Local pairing forgotten. The cloud copy was not deleted."
