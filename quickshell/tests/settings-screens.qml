@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import QtTest
 import Quickshell
+import Quickshell.Io
 import qs.features.settings
 import qs.services
 import qs.theme
@@ -304,6 +305,7 @@ ShellRoot {
         services: fakeServices
     }
 
+    Process { id: shot }
     FloatingWindow {
         id: win
         width: 1200
@@ -359,8 +361,13 @@ ShellRoot {
                 const target = root.captureBase + "." + name + ".jpg";
                 const size = half ? Qt.size(Math.round(scene.width / 2), Math.round(scene.height / 2)) : Qt.size(scene.width, scene.height);
                 scene.grabToImage(function(result) { done = true; root.check("capture " + name, result.saveToFile(target), target); }, size);
-                for (let i = 0; i < 60 && !done; i++) wait(50);
-                if (!done) root.check("capture " + name, false, "timeout");
+                for (let i = 0; i < 40 && !done; i++) wait(50);
+                if (!done) {
+                    root.check("grab " + name, false, "timeout, using spectacle");
+                    shot.command = ["spectacle", "-b", "-n", "-f", "-o", target.replace(/\.jpg$/, ".png")];
+                    shot.running = true;
+                    for (let i = 0; i < 100 && shot.running; i++) wait(50);
+                }
             }
             function test_all() {
                 Theme.resolve(Object.assign({}, ConfigLogic.defaults.theme, { appearance: Quickshell.env("PENTAD_GALLERY_APPEARANCE") || "dark" }));

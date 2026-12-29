@@ -12,7 +12,7 @@ jobs:
     container: archlinux:base-devel
     timeout-minutes: 40
     steps:
-      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa ttf-dejavu papirus-icon-theme
+      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa ttf-dejavu papirus-icon-theme spectacle
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -45,7 +45,7 @@ jobs:
         run: |
           label=$(cat .screens-label 2>/dev/null || echo run)
           mkdir -p "screens/$label"
-          cp out/*.jpg out/*.json out/*.log "screens/$label/" 2>/dev/null || true
+          cp out/*.jpg out/*.png out/*.json out/*.log "screens/$label/" 2>/dev/null || true
           git config user.name "screens-bot"; git config user.email "screens-bot@users.noreply.github.com"
           git add -f "screens/$label"
           git commit -q -m "screens-out $label"
