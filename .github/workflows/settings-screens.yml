@@ -25,6 +25,8 @@ jobs:
           set -euo pipefail
           git config --global --add safe.directory "$PWD"
           sh packaging/pacman/install.sh --yes
+      - name: Offscreen
+        run: python ci-tools/offscreen.py quickshell
       - name: Render
         shell: bash
         run: |

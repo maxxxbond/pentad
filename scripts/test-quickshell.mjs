@@ -466,7 +466,7 @@ print(json.dumps(data))
         env.PENTAD_GALLERY_ACCENT = gallery.accent;
         env.PENTAD_GALLERY_REDUCED_MOTION = gallery.reducedMotion ? '1' : '0';
         report.environment.gallery = gallery;
-        if (scenario === 'settings-screens') { env.PENTAD_SCREEN_SIZES = process.env.PENTAD_SCREEN_SIZES || ''; env.PENTAD_SCREEN_PAGES = process.env.PENTAD_SCREEN_PAGES || ''; }
+        if (scenario === 'settings-screens') { env.QT_QPA_PLATFORM = 'offscreen'; env.QT_QUICK_BACKEND = 'software'; env.PENTAD_SCREEN_SIZES = process.env.PENTAD_SCREEN_SIZES || ''; env.PENTAD_SCREEN_PAGES = process.env.PENTAD_SCREEN_PAGES || ''; }
       }
       const child = spawn('qs', ['--no-duplicate', '--path', stagedConfig], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
       let output = '';
