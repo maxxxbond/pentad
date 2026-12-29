@@ -7,6 +7,7 @@ import qs.components
 import "../features/settings"
 import "../logic/settings-state.mjs" as State
 import "../logic/window-mode.mjs" as WindowMode
+import "../logic/settings-catalog.mjs" as Catalog
 
 FloatingWindow {
     id: window
@@ -41,6 +42,23 @@ FloatingWindow {
     readonly property var client: !placed && toplevel && services.windowMode.enabled && services.windowMode.settingsFloats && services.compositor.hyprland
         ? services.compositor.toplevels.values.find(item => item.wayland === window.toplevel) || null : null
     readonly property string address: client ? services.hyprland.canonicalAddress(client.address) : ""
+    // This window's Hyprland client for as long as it is open, for the tiling switch in the header.
+    readonly property var ownClient: toplevel && services.windowMode.enabled && services.compositor.hyprland
+        ? services.compositor.toplevels.values.find(item => item.wayland === window.toplevel) || null : null
+    readonly property bool tiled: services.windowMode.settingsWindow === "tile"
+    readonly property var settingsWindowItem: {
+        for (const page of Catalog.pages)
+            for (const section of page.sections)
+                for (const item of section.items) if (item.key === "settingsWindow") return item;
+        return null;
+    }
+    // Saves the choice and moves this window at once: into the layout, or floating at its standard size.
+    function toggleTiling() {
+        const next = !tiled;
+        if (settingsWindowItem) services.settings.commit(settingsWindowItem, next ? "tile" : "float");
+        if (ownClient)
+            services.windowMode.setSettingsTiled(services.hyprland.canonicalAddress(ownClient.address), next, initialScreen.target);
+    }
     onAddressChanged: if (address) Qt.callLater(place)
     onInitialBoxChanged: if (initialBox && address) Qt.callLater(place)
     function place() {
@@ -126,6 +144,9 @@ FloatingWindow {
                     anchors.fill: parent
                     visible: window.services.settings.query === '' && window.services.settings.widgetId === ''
                     services: window.services
+                    tilingControl: window.ownClient !== null && window.settingsWindowItem !== null
+                    tiled: window.tiled
+                    onTilingToggled: window.toggleTiling()
                 }
                 Loader {
                     anchors.fill: parent

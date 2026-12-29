@@ -81,9 +81,10 @@ QtObject {
     // A live stand (PentadStand) is a side menu's width (390) plus its inset on each side, so a
     // widget stands on it at the size it has in the shell.
     readonly property int standWidth: 422
-    // Initial size only. The compositor owns resizing after the window opens.
+    // Initial size when no screen is known: the regular standard size (logic/settings-layout.mjs).
+    // The compositor owns resizing after the window opens.
     readonly property int settingsWindowWidth: 1200
-    readonly property int settingsWindowHeight: 780
+    readonly property int settingsWindowHeight: 800
     readonly property int radiusRow: 16
     readonly property int radiusBlock: attachedRadius - activityPadding
     readonly property int panelControl: 28

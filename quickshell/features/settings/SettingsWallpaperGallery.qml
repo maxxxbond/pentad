@@ -93,8 +93,8 @@ FocusScope {
         width: Math.max(0, parent.width - 2 * Metrics.settingsRowInset)
         // Measure the expanded actions without depending on the compact icon, so the
         // breakpoint cannot oscillate as the icon gives room back to the picker.
-        readonly property real fullRandomWidth: Math.max(Metrics.controlSmall,
-            Math.ceil(randomMeasure.advanceWidth) + 2 * Metrics.space2)
+        // Random is a die: one icon at any width, its name in the hint.
+        readonly property real fullRandomWidth: Metrics.controlSmall
         readonly property real fullActionsWidth: fullRandomWidth + actions.spacing + choose.implicitWidth
         readonly property real compactActionsWidth: Metrics.controlSmall + actions.spacing + choose.implicitWidth
         readonly property real toggleWidth: Math.max(Metrics.controlSmall, Math.ceil(Math.max(browseMeasure.advanceWidth, hideMeasure.advanceWidth)) + 2 * Metrics.space3)
@@ -115,12 +115,6 @@ FocusScope {
         TextMetrics {
             id: hideMeasure
             text: root.hideLabel
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: Metrics.textBody
-        }
-        TextMetrics {
-            id: randomMeasure
-            text: root.randomLabel
             font.family: Theme.tokens.fontFamily
             font.pixelSize: Metrics.textBody
         }
@@ -165,10 +159,10 @@ FocusScope {
                 id: random
                 objectName: "wallpaperRandom"
                 variant: "quiet"
-                width: toolbar.compact ? Metrics.controlSmall : toolbar.fullRandomWidth
+                width: Metrics.controlSmall
                 controlHeight: Metrics.controlSmall
-                text: toolbar.compact ? "" : root.randomLabel
-                iconSource: toolbar.compact ? Qt.resolvedUrl("../../assets/icons/pentad/shuffle-symbolic.svg") : ""
+                text: ""
+                iconSource: Qt.resolvedUrl("../../assets/icons/pentad/dice-symbolic.svg")
                 accessibleName: root.randomLabel
                 requestedEnabled: root.canApply && (root.images || []).length > 1
                 onClicked: root.randomRequested()
@@ -177,8 +171,8 @@ FocusScope {
                 Item {
                     id: randomHintAnchor
                     anchors.fill: parent
-                    readonly property bool wantsHint: toolbar.compact && (randomHover.hovered || random.visualFocus)
-                    HoverHandler { id: randomHover; enabled: toolbar.compact }
+                    readonly property bool wantsHint: randomHover.hovered || random.visualFocus
+                    HoverHandler { id: randomHover }
                     PentadHint {
                         id: randomHint
                         objectName: "wallpaper-random-hint"

@@ -22,6 +22,13 @@ Item {
     // One muted line under a prominent heading inside the card.
     property string summary: ""
     default property alias content: fields.data
+    // The room the card's body keeps (`bodyMin`, even while a list is short or still loading) and
+    // the most it takes (`bodyMax`); rows past that scroll inside the card, so a long list never
+    // stretches the page and one that fills in later never makes it jump. 0 sets no limit.
+    property real bodyMin: 0
+    property real bodyMax: 0
+    readonly property real bodyHeight: Math.max(bodyMin, bodyMax > 0 ? Math.min(bodyMax, fields.implicitHeight) : fields.implicitHeight)
+    readonly property bool bodyScrolls: bodyMax > 0 && fields.implicitHeight > bodyMax + 0.5
     // Controls on the heading's line, at its trailing edge: a panel's power switch or a quiet state
     // ("Searching…"). A panel puts its own item here (`parent: headerSlot`), so its state stays with it.
     readonly property alias accessorySlot: accessory
@@ -41,8 +48,8 @@ Item {
     // edge, less the caption button's own padding.
     readonly property real captionInset: Metrics.settingsRowInset - Metrics.space1
     // A titled card keeps 4 px under its last row, so the air below the rows matches the air above the heading.
-    implicitHeight: titleInside ? insideHeight + fields.implicitHeight + Metrics.space1
-        : header.height + (bodyVisible && fields.implicitHeight > 0 ? captionGap + fields.implicitHeight : 0)
+    implicitHeight: titleInside ? insideHeight + bodyHeight + Metrics.space1
+        : header.height + (bodyVisible && fields.implicitHeight > 0 ? captionGap + bodyHeight : 0)
     Accessible.name: title
     Accessible.role: Accessible.Grouping
 
@@ -124,7 +131,7 @@ Item {
         x: 0
         y: root.titleInside ? 0 : header.height + root.captionGap
         width: root.width
-        height: root.titleInside ? Math.max(root.height, root.implicitHeight) : fields.implicitHeight
+        height: root.titleInside ? Math.max(root.height, root.implicitHeight) : root.bodyHeight
         fill: Theme.tokens.surfaceRaised
         extent: Metrics.radiusCard
     }
@@ -191,13 +198,56 @@ Item {
         elide: Text.ElideRight
         wrapMode: Text.NoWrap
     }
-    Column {
-        id: fields
-        objectName: "settings-section-fields"
+    Flickable {
+        id: bodyView
+        objectName: "settings-section-body"
         x: 0
         y: root.titleInside ? root.insideHeight : header.height + root.captionGap
         width: root.width
+        height: root.bodyHeight
         visible: root.bodyVisible
-        spacing: 0
+        contentWidth: width
+        contentHeight: fields.implicitHeight
+        interactive: root.bodyScrolls
+        clip: root.bodyScrolls
+        boundsBehavior: Flickable.StopAtBounds
+        // A hairline under the body's top edge only while rows are scrolled underneath it.
+        Rectangle {
+            parent: bodyView
+            z: 2
+            x: Metrics.settingsRowInset
+            width: bodyView.width - 2 * Metrics.settingsRowInset
+            height: 1
+            color: Theme.tokens.outline
+            visible: root.bodyScrolls && bodyView.contentY > 0
+        }
+        ScrollBar.vertical: ScrollBar {
+            id: bodyBar
+            objectName: "settings-section-scrollbar"
+            policy: root.bodyScrolls ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+            implicitWidth: 10
+            Accessible.name: "Vertical scroll bar"
+            contentItem: Item {
+                implicitWidth: 8
+                implicitHeight: 36
+                opacity: bodyBar.active || bodyBar.hovered ? 1 : 0
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: Metrics.space1 / 2
+                    radius: Metrics.radiusPill
+                    color: bodyBar.pressed ? Theme.tokens.accent
+                        : bodyBar.hovered ? Theme.tokens.textFaint : Theme.tokens.layerHandle
+                }
+            }
+            background: Item {}
+        }
+        Column {
+            id: fields
+            objectName: "settings-section-fields"
+            x: 0
+            y: 0
+            width: bodyView.width
+            spacing: 0
+        }
     }
 }

@@ -4,6 +4,7 @@ import qs.components
 import qs.theme
 import "../../logic/pentads.mjs" as Pentads
 import "../../logic/widget-settings.mjs" as Builder
+import "../../logic/settings-layout.mjs" as Frames
 
 // Settings of one widget instance, built from its manifest: General (fields + Frame) and Placement.
 // The page is rendered by SettingsPage, so it shares its header, tabs, Reset and Saved/Undo.
@@ -33,16 +34,16 @@ Item {
             settings: zonesKey ? { _zones: zonesKey.split(",") } : ({}), slot: placement.slot, framePreview: !standBeside });
     }
 
-    // The page keeps at least this much beside the stand, or the stand steps aside.
-    readonly property real pageMin: 480
-    readonly property bool standBeside: manifest !== null && placement !== null && width - Metrics.standWidth - 2 * Metrics.space5 >= pageMin
+    // The stand takes the page frame's last column while the frame has two or more, or steps aside.
+    readonly property bool standBeside: manifest !== null && placement !== null && Frames.pageFrame(width).columns >= 2
 
     function t(source, args) { return services.text(source, args); }
 
     SettingsPage {
         id: inner
         objectName: "widget-settings-page"
-        width: root.standBeside ? root.width - Metrics.standWidth - Metrics.space5 : root.width
+        width: root.width
+        aside: root.standBeside
         height: root.height
         visible: root.page !== null
         services: root.services
@@ -53,7 +54,7 @@ Item {
 
     // Built only while it is shown: a stand that stepped aside runs no widget.
     Loader {
-        x: inner.width
+        x: inner.asideX + Math.round((Frames.CARD_WIDTH - Metrics.standWidth) / 2)
         y: inner.bodyTop
         width: Metrics.standWidth
         active: root.standBeside

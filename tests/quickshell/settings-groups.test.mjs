@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupedItems, sectionGrid, sectionRows } from '../../quickshell/logic/settings-groups.mjs';
+import { groupedItems, pageColumns, sectionGrid, sectionRows, wideSection } from '../../quickshell/logic/settings-groups.mjs';
 import { pages } from '../../quickshell/logic/settings-catalog.mjs';
 
 const sw = (key, chipGroup) => ({ key, control: 'toggle', chipGroup });
@@ -58,19 +58,33 @@ test('settings cards use all available columns without reordering or splitting g
   for (const page of pages) assert.deepEqual(sectionRows(page.sections, 3).flat(), page.sections);
 });
 
-test('resizing changes spans in place and keeps each row full', () => {
+test('every card is one column wide and only editors with their own grids span the row', () => {
   const cards = Array.from({ length: 5 }, () => ({ items: [sw('toggle')] }));
-  assert.deepEqual(sectionGrid([], 2), { tracks: 1, spans: [] });
-  assert.deepEqual(sectionGrid(cards, 3), { tracks: 6, spans: [2, 2, 2, 3, 3] });
+  const gallery = { items: [{ control: 'wallpapers' }] };
+  assert.deepEqual(sectionGrid([], 2), { tracks: 2, spans: [] });
+  assert.deepEqual(sectionGrid(cards, 3), { tracks: 3, spans: [1, 1, 1, 1, 1] });
+  assert.deepEqual(sectionGrid(cards.slice(0, 2).concat([gallery], cards.slice(2)), 2), { tracks: 2, spans: [1, 1, 2, 1, 1, 1] });
+  assert.deepEqual(sectionGrid(cards, 0), { tracks: 1, spans: [1, 1, 1, 1, 1] });
   for (const page of pages) {
-    for (const columns of [1, 2, 3, 4, 6]) {
+    for (const columns of [1, 2, 3]) {
       const { tracks, spans } = sectionGrid(page.sections, columns);
+      assert.equal(tracks, columns);
       assert.equal(spans.length, page.sections.length);
-      for (const row of sectionRows(page.sections, columns)) {
-        const widths = spans.splice(0, row.length);
-        assert.ok(widths.every(width => Number.isInteger(width) && width > 0));
-        assert.equal(widths.reduce((sum, width) => sum + width, 0), tracks);
-      }
+      assert.ok(spans.every((span, index) => span === (wideSection(page.sections[index]) ? columns : 1)));
     }
   }
+});
+
+test('a page asks for no more columns than it shows cards side by side', () => {
+  const card = tab => ({ tab, items: [sw('toggle')] });
+  assert.equal(pageColumns({ sections: [card()] }), 1);
+  assert.equal(pageColumns({ sections: [card(), card()] }), 2);
+  assert.equal(pageColumns({ sections: [card(), card(), card(), card()] }), 4);
+  // Per tab, with untabbed cards on every tab.
+  assert.equal(pageColumns({ tabs: [{ id: 'a' }, { id: 'b' }], sections: [card('a'), card('b'), card('b'), card()] }), 3);
+  // A tool's options and a corner setting take no card; a gallery spans the row.
+  assert.equal(pageColumns({ sections: [card(), { tool: 'x', items: [sw('toggle')] }, { items: [{ control: 'segmented', corner: true }] }] }), 1);
+  assert.equal(pageColumns({ sections: [card(), { items: [{ control: 'wallpapers' }] }] }), Infinity);
+  assert.equal(pageColumns(null), 1);
+  for (const page of pages) assert.ok(pageColumns(page) >= 1, page.id);
 });
