@@ -336,6 +336,7 @@ ShellRoot {
             }
         }
         TestCase {
+            id: screensCase
             name: "settings-screens"
             when: false
             function flick() {
@@ -391,6 +392,12 @@ ShellRoot {
                 console.log("PENTAD_TEST " + JSON.stringify({ status: "pass", checks: root.checks }));
                 Qt.quit();
             }
+        }
+        Timer {
+            interval: 300
+            running: true
+            repeat: false
+            onTriggered: screensCase.test_all()
         }
     }
 }
