@@ -4,7 +4,7 @@ import qs.components
 import qs.theme
 import "../../logic/pentads.mjs" as Pentads
 import "../../logic/widget-settings.mjs" as Builder
-import "../../logic/settings-layout.mjs" as Layout
+import "../../logic/settings-layout.mjs" as Frames
 
 // Settings of one widget instance, built from its manifest: General (fields + Frame) and Placement.
 // The page is rendered by SettingsPage, so it shares its header, tabs, Reset and Saved/Undo.
@@ -35,7 +35,7 @@ Item {
     }
 
     // The stand takes the page frame's last column while the frame has two or more, or steps aside.
-    readonly property bool standBeside: manifest !== null && placement !== null && Layout.pageFrame(width).columns >= 2
+    readonly property bool standBeside: manifest !== null && placement !== null && Frames.pageFrame(width).columns >= 2
 
     function t(source, args) { return services.text(source, args); }
 
@@ -54,7 +54,7 @@ Item {
 
     // Built only while it is shown: a stand that stepped aside runs no widget.
     Loader {
-        x: inner.asideX + Math.round((Layout.CARD_WIDTH - Metrics.standWidth) / 2)
+        x: inner.asideX + Math.round((Frames.CARD_WIDTH - Metrics.standWidth) / 2)
         y: inner.bodyTop
         width: Metrics.standWidth
         active: root.standBeside

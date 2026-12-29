@@ -11,7 +11,7 @@ import "../../logic/settings-bindings.mjs" as Bindings
 import "../../logic/settings-schema.mjs" as Schema
 import "../../logic/settings-state.mjs" as State
 import "../../logic/settings-groups.mjs" as Groups
-import "../../logic/settings-layout.mjs" as Layout
+import "../../logic/settings-layout.mjs" as Frames
 
 Item {
     id: root
@@ -40,12 +40,12 @@ Item {
     property bool tilingControl: false
     property bool tiled: false
     signal tilingToggled()
-    readonly property var frame: Layout.pageFrame(width, aside ? Groups.pageColumns(page) + 1 : Groups.pageColumns(page))
+    readonly property var frame: Frames.pageFrame(width, aside ? Groups.pageColumns(page) + 1 : Groups.pageColumns(page))
     readonly property real gutter: frame.margin
     readonly property bool sideColumn: (aside || desktop) && frame.columns >= 2
     // Where the side column starts, and the width the cards have beside it.
-    readonly property real asideX: gutter + frame.width - Layout.CARD_WIDTH
-    readonly property real bodyWidth: sideColumn ? frame.width - Layout.CARD_WIDTH - Layout.CARD_GAP : frame.width
+    readonly property real asideX: gutter + frame.width - Frames.CARD_WIDTH
+    readonly property real bodyWidth: sideColumn ? frame.width - Frames.CARD_WIDTH - Frames.CARD_GAP : frame.width
     // Where the first card starts, for what stands beside the page (the live stand).
     readonly property real bodyTop: header.height + Metrics.space4
     // Header API, driven by the settings controller.
@@ -526,7 +526,7 @@ Item {
         id: preview
         x: root.beside ? root.asideX : root.gutter
         y: root.bodyTop
-        width: root.beside ? Layout.CARD_WIDTH : root.frame.width
+        width: root.beside ? Frames.CARD_WIDTH : root.frame.width
         spacing: Metrics.settingsCardGap
         visible: root.desktop
         Loader {
@@ -556,7 +556,7 @@ Item {
         id: scroll
         x: 0
         y: root.desktop && !root.beside ? preview.y + preview.height : header.height
-        width: root.sideColumn ? root.asideX - Layout.CARD_GAP : parent.width
+        width: root.sideColumn ? root.asideX - Frames.CARD_GAP : parent.width
         height: Math.max(0, parent.height - y)
         contentWidth: availableWidth
         clip: true
@@ -598,7 +598,7 @@ Item {
                         Layout.preferredWidth: 1
                         prominent: true
                         // A card of one list panel keeps its room and scrolls inside past its ceiling.
-                        readonly property var room: Layout.bodyRoom(modelData.items)
+                        readonly property var room: Frames.bodyRoom(modelData.items)
                         bodyMin: room.min
                         bodyMax: room.max
                         // An untitled section (the Models page's poster strip and provider cards) shows no caption.
