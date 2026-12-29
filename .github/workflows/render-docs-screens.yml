@@ -12,7 +12,7 @@ jobs:
     container: archlinux:base-devel
     timeout-minutes: 30
     steps:
-      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa imagemagick fontconfig noto-fonts papirus-icon-theme ffmpeg qpdf ghostscript tesseract tesseract-data-eng qrencode go-yq xorriso python-gobject
+      - run: pacman -Syu --noconfirm --needed git python dbus mesa xorg-server-xvfb xorg-xauth xorg-xdpyinfo imagemagick fontconfig noto-fonts papirus-icon-theme ffmpeg qpdf ghostscript tesseract tesseract-data-eng qrencode go-yq xorriso python-gobject
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -45,7 +45,8 @@ jobs:
           cp .github/render-fixtures/docs-gallery.qml "$scratch/src/quickshell/tests/sidebar-file-tools.qml"
           # The production runtime is untouched; extend the existing test-runner deadline for the gallery.
           sed -i "s/scenario === 'showcase' ? 120/scenario === 'sidebar-file-tools' ? 115 : scenario === 'showcase' ? 120/" "$scratch/src/scripts/test-quickshell.mjs"
-          install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
+          install -d -m 700 -o nobody -g nobody "$scratch/runtime"
+          sed -i "s/LANG: 'C.UTF-8',/LANG: 'C.UTF-8', QSG_RENDER_LOOP: 'basic', QSG_RHI_BACKEND: 'opengl', LIBGL_ALWAYS_SOFTWARE: '1', QT_QPA_PLATFORM: 'xcb', XAUTHORITY: process.env.XAUTHORITY || '', DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS || '',/" "$scratch/src/scripts/test-quickshell.mjs"
           sample="$scratch/src/quickshell/tests/fixtures/file-tools"
           cp "$sample/pages.pdf" "$sample/quarterly-report.pdf"
           cp "$scratch/src/quickshell/assets/wallpapers/emerald.jpg" "$sample/wallpaper.jpg"
@@ -58,7 +59,7 @@ jobs:
           report="$scratch/captures/gallery.json"
           mkdir -p docs-screenshots
           set +e
-          timeout -k 10 150 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" node "$scratch/src/scripts/test-quickshell-headless.mjs" --scenario sidebar-file-tools --scale 1 --reduced-motion --report "$report"
+          timeout -k 10 150 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" "XDG_RUNTIME_DIR=$scratch/runtime" "WAYLAND_DISPLAY=unused-xcb-fixture" "PENTAD_HEADLESS=1" "QT_QPA_PLATFORM=xcb" xvfb-run -a -s "-screen 0 1680x1050x24 -nolisten tcp +extension GLX" dbus-run-session -- node "$scratch/src/scripts/test-quickshell.mjs" --scenario sidebar-file-tools --scale 1 --reduced-motion --report "$report"
           status=$?
           set -e
           cat "$report" "$report.log" || true
