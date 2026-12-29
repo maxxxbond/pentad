@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.5.1](https://github.com/maxxxbond/pentad/compare/v0.5.0...v0.5.1) (2026-12-29)
+
+
+### Features
+
+* **extensions:** add opt-in Spotlight actions and launch profiles ([5800b27](https://github.com/maxxxbond/pentad/commit/5800b275fe784e815e47da79649fdcc01ce8f9e6))
+* **extensions:** add Spotlight contributions and experimental launch profiles ([b852e1c](https://github.com/maxxxbond/pentad/commit/b852e1c1d6d894f4bf1daff0bebec47dc6338e9f))
+* **game-hub:** adopt approved Story design and integrate current main ([a8d3495](https://github.com/maxxxbond/pentad/commit/a8d3495712528b5864cd156655d7b19f538ee8bc))
+* **game-hub:** adopt Story recap design ([0ff3679](https://github.com/maxxxbond/pentad/commit/0ff3679b03bae9ebf0cf4aef9edf04b231e0e5e5))
+* **game-hub:** redesign weekly stats and share recap ([c508fb7](https://github.com/maxxxbond/pentad/commit/c508fb79ff50db4790daa33e448418e6c01b8bfc))
+* **network:** route selected apps through a Tailscale exit node ([3e1ce74](https://github.com/maxxxbond/pentad/commit/3e1ce747faa5d69c43c4955939b86a1c72e1371c))
+* **network:** route selected apps through a Tailscale exit node ([629ee1a](https://github.com/maxxxbond/pentad/commit/629ee1a4c8e151b0c4bcd39f062d20ca24b78efc))
+* **packaging:** stage reviewed Capture package in the signed repository ([1631529](https://github.com/maxxxbond/pentad/commit/16315294b48f3e1d56214fc59b792281eb28ae97))
+* **packaging:** stage reviewed Capture package in the signed repository ([7779bb4](https://github.com/maxxxbond/pentad/commit/7779bb49c848abbf0c6b04865db3344a8ab5c92b))
+* **panel:** separate Tailscale and Syncthing controls ([3d9783c](https://github.com/maxxxbond/pentad/commit/3d9783c437a266a640691a3a558ab40ec8b7ba1c))
+* **ring:** show compatible tools and actions during file drags ([b4105c0](https://github.com/maxxxbond/pentad/commit/b4105c0085d6e6ee72550a0ea4c09455e04e87a5))
+* **settings:** let Settings open as a tiled window ([23d40e2](https://github.com/maxxxbond/pentad/commit/23d40e21e613d6dc0628894d322acb2a00b4f5d5))
+* **settings:** let Settings open as a tiled window ([da21461](https://github.com/maxxxbond/pentad/commit/da21461a3e1b4d116fe00ac6ab070829e3b35e0c))
+* **settings:** reorganize settings and add appearance controls ([47411cc](https://github.com/maxxxbond/pentad/commit/47411cc468b5b9b0fe1b8d4bd9a10ec0bfc524d3))
+* **shell:** add portable desktop ecosystem, Studio, SDK and opt-in sync ([a7d08d6](https://github.com/maxxxbond/pentad/commit/a7d08d63fa0ec688241c575a521ae85bf81ecabd))
+* **shell:** portable desktop ecosystem, Studio, SDK and optional encrypted sync ([3070d91](https://github.com/maxxxbond/pentad/commit/3070d9159d471dcd3f6389146db96cf102c4c7ae))
+* **spotlight:** add guided local filters and explicit assistant drafts ([7ee92d1](https://github.com/maxxxbond/pentad/commit/7ee92d18e1d7534bb08886fefb43966f7683eaff))
+* **spotlight:** add local query filters and explicit assistant drafts ([10b209f](https://github.com/maxxxbond/pentad/commit/10b209f68000f7fc29b55da2991326fa07cfb010))
+* **spotlight:** make local filters discoverable and guided ([b5ae6c6](https://github.com/maxxxbond/pentad/commit/b5ae6c60fa12891eebfeb6b1b6b16f42aa4b80fd))
+* **voice:** integrate dictation provider setup and chat preference ([ec619df](https://github.com/maxxxbond/pentad/commit/ec619df0d08961cf4e6c0db156770067e3e9a680))
+* **voice:** integrate native dictation provider setup ([3f0454b](https://github.com/maxxxbond/pentad/commit/3f0454b8eadd54b3d77237ecb2c530c61747ab69))
+
+
+### Fixes
+
+* **i18n:** reuse existing voice translation keys ([adc2e52](https://github.com/maxxxbond/pentad/commit/adc2e5216d8a0a431910081c629bee1d411ce0c9))
+* **icons:** preserve symbolic tint at partial opacity ([6783589](https://github.com/maxxxbond/pentad/commit/6783589baed8bb72bf0e3b24fef8d1c39f556869))
+* **input:** install dictation apps through available package routes ([9355d6e](https://github.com/maxxxbond/pentad/commit/9355d6e0f3f38fefa0a2a5aaca16a585f0a3c7ff))
+* **input:** restore Install controls for dictation apps ([221f09b](https://github.com/maxxxbond/pentad/commit/221f09b795d21cbb563ec75f912e92e2d20b3025))
+* **preview:** stop decoders when Quick Look closes ([0ec0b16](https://github.com/maxxxbond/pentad/commit/0ec0b160bb9c1a8d339ac585b57b643964e2d4ff))
+* **ring:** keep placement stable after interaction ([68735ac](https://github.com/maxxxbond/pentad/commit/68735ac1b62f2873ab5620d1466dd3abc286f634))
+* **screenshot:** use the theme accent for copy confirmation ([4dacee8](https://github.com/maxxxbond/pentad/commit/4dacee89da2e22ac1409d37b4766548a062e14fe))
+* **settings:** clarify shortcut recovery after reload ([0bc92a6](https://github.com/maxxxbond/pentad/commit/0bc92a66c5972f3cd9481321bc904f3f46b564f8))
+* **settings:** float the Settings window from its first frame ([6f58460](https://github.com/maxxxbond/pentad/commit/6f584603d0bd005e685ff15caa1d6c1024152a55))
+* **settings:** float the Settings window from its first frame ([7b42257](https://github.com/maxxxbond/pentad/commit/7b42257ba5e60f0cb2f63b3963a57550764a33e2))
+* **settings:** fold and lazily load wallpaper gallery ([#163](https://github.com/maxxxbond/pentad/issues/163)) ([9971dce](https://github.com/maxxxbond/pentad/commit/9971dce4c2220949e8f1f24f47f7e38c73c17cdb))
+* **settings:** give wallpaper previews more room ([67b9bec](https://github.com/maxxxbond/pentad/commit/67b9bec21c1a31c633ad3a0475b78817d53db756))
+* **settings:** repair experimental dependencies and isolated launch ([#180](https://github.com/maxxxbond/pentad/issues/180)) ([eea8600](https://github.com/maxxxbond/pentad/commit/eea860061b914d2778e66570ae3f497868d1bc7c))
+* **spotlight:** recover missing application icons ([33c48bb](https://github.com/maxxxbond/pentad/commit/33c48bb2000567ab0039d0ff121da69ac8f6a426))
+* **ui:** integrate session restore and smooth Spotlight edges ([9cc868e](https://github.com/maxxxbond/pentad/commit/9cc868e3e50432ebee1a1e3007792cea60ad9003))
+* **ui:** integrate session restore and smooth Spotlight edges ([f548b39](https://github.com/maxxxbond/pentad/commit/f548b39cd8beb9aeee1ddab1c90f741c25da9e94))
+* **ui:** make passive hints pointer-transparent ([f04a79a](https://github.com/maxxxbond/pentad/commit/f04a79a74a2308bbf4a34c9d58aad86e2535153a))
+* **ui:** make passive hints pointer-transparent ([7c69843](https://github.com/maxxxbond/pentad/commit/7c69843c12da25962439b88086e33b4a0190ab62))
+* **ui:** never move a hint's bubble between windows ([724ce19](https://github.com/maxxxbond/pentad/commit/724ce19331a02199ffc1a339fb3892fd4ed6e2a6))
+* **ui:** never move a hint's bubble between windows ([b6d389d](https://github.com/maxxxbond/pentad/commit/b6d389d7c489a58207ac5194a760d5ac144e33ac))
+
+
+### Performance
+
+* **game-hub:** read large frame logs with Rust ([e842dec](https://github.com/maxxxbond/pentad/commit/e842decc3721dceec4ddde2e36e79bbb6ca7a53e))
+* **game-hub:** read large frame logs with Rust ([3b4dcf1](https://github.com/maxxxbond/pentad/commit/3b4dcf1030b0d3250cc0ef54a3313345ea8d7c21))
+* **spotlight:** reduce work per file search ([c0d53d4](https://github.com/maxxxbond/pentad/commit/c0d53d465fe65f10b660e7acd5363f5e9c81aebc))
+
 ## [0.5.0](https://github.com/maxxxbond/pentad/compare/v0.4.2...v0.5.0) (2026-12-27)
 
 
