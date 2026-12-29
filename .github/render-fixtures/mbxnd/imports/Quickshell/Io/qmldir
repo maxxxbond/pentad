@@ -1,0 +1,4 @@
+module Quickshell.Io
+SplitParser 1.0 SplitParser.qml
+Socket 1.0 Socket.qml
+Process 1.0 Process.qml

@@ -1,0 +1,7 @@
+module Quickshell
+PopupWindow 1.0 PopupWindow.qml
+Region 1.0 Region.qml
+singleton QsWindow 1.0 QsWindow.qml
+singleton Edges 1.0 Edges.qml
+singleton PopupAdjustment 1.0 PopupAdjustment.qml
+PopupAnchor 1.0 PopupAnchor.qml
