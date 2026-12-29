@@ -48,7 +48,7 @@ jobs:
           magick "$wall/emerald.jpg" -modulate 100,130,40 -quality 92 "$scratch/amber.jpg"
           report="$scratch/captures/showcase.json"
           timeout -k 10 240 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" "PENTAD_SHOWCASE_WALLPAPERS=$wall/emerald.jpg:$wall/dusk.jpg:$scratch/amber.jpg" \
-            node "$scratch/src/scripts/test-quickshell-headless.mjs" --scenario showcase --scale 2 --report "$report"
+            node "$scratch/src/scripts/test-quickshell-headless.mjs" --scenario showcase --scale 1 --report "$report" || { cat "$report" "$report.log" || true; mkdir -p website-screenshots; cp "$scratch/captures/"* website-screenshots/; exit 1; }
           node -e 'const r = require(process.argv[1]); if (r.status !== "pass") process.exit(1); console.log(r.checks)' "$report"
           mkdir -p website-screenshots
           cp "$report" website-screenshots/fixture-report.json
@@ -59,12 +59,13 @@ jobs:
             scene=${tail%%:*}
             source="$report.png"
             [ -z "$scene" ] || source="$source.$scene.png"
-            magick "$source" -resize 1600x1000 -strip -define png:exclude-chunks=date,time "website-screenshots/$name.png"
+            magick "$source" -resize "1600x1000>" -strip -define png:exclude-chunks=date,time "website-screenshots/$name.png"
             identify -format "%f %wx%h\n" "website-screenshots/$name.png"
           done
           # Each scene is a still; do not describe the slideshow as a live recording.
           sha256sum website-screenshots/*.png > website-screenshots/SHA256SUMS
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: pentad-website-screenshots-v0.5.1
           path: website-screenshots/
