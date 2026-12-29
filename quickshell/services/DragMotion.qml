@@ -3,24 +3,21 @@ import QtQuick
 import QtQml
 import "../logic/hypr-plugin.mjs" as Rules
 
-// The experimental drag motion plugin for Hyprland (native/drag-motion, tools/pentad_hypr_plugin.py).
-//
-// While interface.dragMotion is on, the plugin is built on this computer if needed and loaded into
-// Hyprland; the icon of any drag, from any app, then leans and trails with the pointer's speed. Hyprland
-// forgets plugins when it exits, so the shell loads it again at every start. Turning the setting off
-// unloads it. A minute after a load the plugin is marked healthy; if Hyprland ends before that, the next
-// start leaves it off ("crashed") until the person presses Try again. The shell itself never depends on
-// the plugin: every failure only ends up as a line in Settings. Preview and safe mode never run it.
+// One independent loader and crash guard per Hyprland drag plugin.
+// Disabling an effect must not unload the Ring's gesture observer.
 QtObject {
     id: root
     property var config
+    property string pluginName: 'drag-motion'
+    property string setting: 'dragMotion'
+    property bool supported: true
     property bool preview: false
     property bool safeMode: false
 
     readonly property string helperPath: config && config.helperPath ? config.helperPath.replace(/pentad-files\.py$/, 'pentad_hypr_plugin.py') : ''
-    readonly property bool active: !preview && !safeMode && helperPath !== '' && !!config && config.settled === true
+    readonly property bool active: supported && !preview && !safeMode && helperPath !== '' && !!config && config.settled === true
     readonly property bool wanted: !!config && !!config.documents && !!config.documents.interface
-        && config.documents.interface.dragMotion === true
+        && config.documents.interface[root.setting] === true
     property var status: Rules.idle()
     property bool busy: false
     property var dependencyPlan: Rules.emptyDependencyPlan()
@@ -59,7 +56,7 @@ QtObject {
         root.dependencyPlan = Rules.emptyDependencyPlan();
         if (enabling) root.status = Rules.working();
         // A first build compiles C++ and can take a few minutes on a slow machine.
-        root.request({ operation: enabling ? 'enable' : 'disable', plugin: 'drag-motion', force: force === true },
+        root.request({ operation: enabling ? 'enable' : 'disable', plugin: root.pluginName, force: force === true },
             enabling ? 660000 : 20000, function (reply) {
             root.busy = false;
             root.status = Rules.fromReply(reply);
@@ -80,7 +77,7 @@ QtObject {
         root.dirty = false;
         const previousPlan = root.dependencyPlan;
         root.status = Rules.working();
-        root.request({ operation: 'resolve-dependencies', plugin: 'drag-motion' }, 750000, function (reply) {
+        root.request({ operation: 'resolve-dependencies', plugin: root.pluginName }, 750000, function (reply) {
             root.resolving = false;
             root.busy = false;
             const rechecked = Rules.dependencyPlanFromReply(reply);
@@ -96,11 +93,11 @@ QtObject {
         });
     }
 
-    onWantedChanged: apply(false)
-    onActiveChanged: if (active && wanted) apply(false)
+    onWantedChanged: Qt.callLater(root.apply, false)
+    onActiveChanged: if (active && wanted) Qt.callLater(root.apply, false)
 
     property Timer healthyTimer: Timer {
         interval: Rules.HEALTHY_AFTER_MS
-        onTriggered: if (root.status.phase === 'on') root.request({ operation: 'healthy', plugin: 'drag-motion' }, 10000, function () {})
+        onTriggered: if (root.status.phase === 'on') root.request({ operation: 'healthy', plugin: root.pluginName }, 10000, function () {})
     }
 }

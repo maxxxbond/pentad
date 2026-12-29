@@ -13,6 +13,15 @@ import "../logic/ring.mjs" as Model
 QtObject {
     id: root
     required property var config
+    property bool hyprlandBackend: false
+    readonly property DragMotion dragPlugin: DragMotion {
+        config: root.config
+        preview: root.preview
+        safeMode: root.safeMode
+        supported: root.hyprlandBackend
+        pluginName: 'drag-ring'
+        setting: 'dragRing'
+    }
     property var hotkeys: null
     property var hyprland: null
     property bool preview: false
@@ -28,6 +37,7 @@ QtObject {
     property bool visible: false
     // True while the key or button that opened the ring is still down: letting go runs the choice.
     // False once it stays open on its own, to be clicked.
+    property bool dropOnly: false
     property bool held: false
     // The window that had the keyboard when the ring opened; a `keys` piece presses there.
     property var target: null
@@ -46,8 +56,15 @@ QtObject {
         root.held = hold === true;
         root.visible = true;
     }
+    function openDrop() {
+        if (!root.writable || !root.dragPlugin.supported || !root.dragPlugin.wanted || root.visible)
+            return;
+        root.dropOnly = true;
+        root.open(false);
+    }
     function close() {
         root.visible = false;
+        root.dropOnly = false;
         root.held = false;
     }
     function release() {

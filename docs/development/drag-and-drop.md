@@ -209,6 +209,17 @@ The fixture shows every state and runs one zone through a whole drop; its frames
 
 Choose files (catalog) and Choose/Add (inside a tool) open the desktop's own file chooser through `tools/pentad_pick_files.py`: the xdg-desktop-portal FileChooser, or zenity when no portal answers. The drawer is a layer above normal windows, so `FilePicker` hides it while the chooser is open and reopens it afterwards, including on cancel. Chosen files arrive through `ToolWorkspace.picked` and the usual reader, so they behave like a drop: Choose files finds a compatible tool, Choose fills the current tool and Add appends to its files. Qt's built-in dialog remains only as a fallback where the service is missing. The headless scenario drives this path with a fake helper; the real portal dialog needs a manual check on the desktop.
 
+## Shift during a drag
+
+On Hyprland, **Settings → Ring → Shift while dragging** (`interface.dragRing`) defaults
+to on. The separate `pentad-drag-ring` plugin in `native/drag-motion/ring.cpp` observes
+a Wayland drag starting and a subsequent press of either Shift key. It sends
+`custom>>pentad:drag-ring` on Socket2 without consuming Shift or forwarding file data.
+The [Ring](ring.md#dropping-files-on-the-ring) receives the offer through Wayland.
+The helper builds this plugin directly using a C++23 compiler and pkg-config. It has its
+own cache and crash guard, independent of the animation switch. Preview and safe mode
+skip loading. The ordinary Ring shortcut remains available if loading fails.
+
 ## Drag motion plugin (experimental)
 
 A Wayland drag image is a still picture that the compositor moves, so the lean and trail of the held drag card only happen over Pentad's own surfaces. `native/drag-motion` is a small Hyprland plugin that does the same for the icon of any drag, from any app: it tilts and lags the compositor-drawn drag icon by the pointer's velocity. It is optional and off by default.
@@ -231,10 +242,10 @@ hyprctl plugin load "$(realpath build/drag-motion/libpentad-drag-motion.so)"
 
 Settings → System → Experimental → "Drag motion in every app" (`interface.dragMotion`). With the switch on, `services/DragMotion.qml` asks `tools/pentad_hypr_plugin.py` to:
 
-1. build the plugin on this computer against the installed Hyprland headers (`pkg-config hyprland`; Arch's `hyprland` package ships them), into `$XDG_CACHE_HOME/pentad/hypr-plugins/drag-motion/<key>/`. The key covers the running Hyprland's commit and the plugin source, so a Hyprland update builds again and older builds are removed. Building needs `cmake`, a C++ compiler (`gcc` or `clang`), `make` and `pkg-config` (`pkgconf` on Arch); compilation itself does not need root, unlike `hyprpm update`.
+1. build the plugin on this computer against installed Hyprland headers (`pkg-config hyprland`), into `$XDG_CACHE_HOME/pentad/hypr-plugins/drag-motion/<key>/`. The key covers the running Hyprland commit and plugin source. CMake and make are optional; the helper can compile the single translation unit directly using a C++23 compiler. Compilation does not need root.
 2. load it with `hyprctl plugin load`. Hyprland forgets plugins when it exits, so the shell loads it again at every start while the switch is on. Turning the switch off runs `hyprctl plugin unload`.
 
-The line under the switch shows the state: building, running, or why it failed. Missing build tools are checked together. On native Arch-based systems with pacman, available packages and Polkit authorization, Settings offers explicit installation of only the missing `cmake`, `gcc`, `make` or `pkgconf` tools in one transaction. Nothing is installed at startup. After permission and installation, the helper rechecks tools and installed headers; the shell only attempts to load the plugin when the switch is still on, without overriding its crash guard. Unsupported package managers, unavailable packages or missing/mismatched Hyprland headers have manual guidance. Pentad does not install or upgrade Hyprland from this action.
+Settings shows the status for each plugin independently. On native Arch-based systems with pacman, available packages and Polkit authorization, Install & retry explicitly installs only the missing compiler (`gcc`) or `pkgconf` in one transaction. Nothing is installed at startup. The helper rechecks tools and installed headers; the shell only attempts to load the selected plugin when the switch is still on, without overriding its crash guard. Unsupported package managers, unavailable packages or missing/mismatched Hyprland headers have manual guidance. Pentad does not install or upgrade Hyprland from this action.
 
 ### When it goes wrong
 
@@ -255,4 +266,4 @@ Use one route, not both: leave the Settings switch off when hyprpm manages the p
 
 ### Verification
 
-`tests/tools/test_pentad_hypr_plugin.py` builds a stand-in library with the real CMake against a fake `hyprctl` and `hyprland.pc`, and covers build, load, unload, the rebuild after a Hyprland update, the crash guard and each missing piece. The plugin's behaviour inside a real Hyprland and the Settings rows in the real shell need a manual check.
+`tests/tools/test_pentad_hypr_plugin.py` builds stand-in libraries with the local compiler against a fake `hyprctl` and `hyprland.pc`, and covers build, load, unload, the rebuild after a Hyprland update, the crash guard and each missing piece. The plugin's behaviour inside a real Hyprland and the Settings rows in the real shell need a manual check.

@@ -65,13 +65,14 @@ function resolutionService(overrides = {}) {
   let reply;
   const root = {
     active: true,
+    pluginName: "drag-ring",
     wanted: true,
     busy: false,
     resolving: false,
     dependencyPlan: installPlan,
     status: fromReply({ ok: false, reason: 'no-cmake' }),
     apply(force) { calls.push(['apply', force, this.wanted]); },
-    request(payload, _timeout, done) { calls.push([payload.operation, Object.keys(payload).sort().join(',')]); reply = done; },
+    request(payload, _timeout, done) { calls.push([payload.operation, Object.keys(payload).sort().join(','), payload.plugin]); reply = done; },
     ...overrides,
   };
   root.resolveDependencies = runInNewContext('(' + resolverSource + ')', { root, Rules });
@@ -85,11 +86,11 @@ test('dependency install is explicit, deduplicated and retries without crash-gua
   assert.equal(root.busy, true);
   assert.equal(root.resolving, true);
   root.resolveDependencies();
-  assert.deepEqual(calls, [['resolve-dependencies', 'operation,plugin']]);
+  assert.deepEqual(calls, [['resolve-dependencies', 'operation,plugin', 'drag-ring']]);
   complete({ ok: true, dependencyPlan: readyPlan });
   assert.equal(root.resolving, false);
   assert.equal(root.busy, false);
-  assert.deepEqual(calls, [['resolve-dependencies', 'operation,plugin'], ['apply', false, true]]);
+  assert.deepEqual(calls, [['resolve-dependencies', 'operation,plugin', 'drag-ring'], ['apply', false, true]]);
 });
 
 test('disabled or inactive state cannot cause auto-enable on a late installation reply', () => {

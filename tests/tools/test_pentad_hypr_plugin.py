@@ -26,9 +26,10 @@ FAKE_HYPRCTL = textwrap.dedent('''\
     elif args[:2] == ["plugin", "load"]:
         if os.environ.get("FAKE_HYPR_REFUSE"):
             print("error: version mismatch"); sys.exit(1)
-        loaded.append("pentad-drag-motion"); json.dump(loaded, open(store, "w")); print("ok")
+        loaded.append("pentad-drag-ring" if "drag-ring" in args[2] else "pentad-drag-motion"); json.dump(loaded, open(store, "w")); print("ok")
     elif args[:2] == ["plugin", "unload"]:
-        json.dump([n for n in loaded if n != "pentad-drag-motion"], open(store, "w")); print("ok")
+        name = "pentad-drag-ring" if "drag-ring" in args[2] else "pentad-drag-motion"
+        json.dump([n for n in loaded if n != name], open(store, "w")); print("ok")
 ''')
 
 CMAKE = textwrap.dedent('''\
@@ -38,7 +39,7 @@ CMAKE = textwrap.dedent('''\
 ''')
 
 
-@unittest.skipUnless(shutil.which('cmake') and (shutil.which('c++') or shutil.which('g++')), 'needs cmake and a C++ compiler')
+@unittest.skipUnless(shutil.which('pkg-config') and (shutil.which('c++') or shutil.which('g++')), 'needs pkg-config and a C++ compiler')
 class HyprPluginTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -82,6 +83,18 @@ class HyprPluginTest(unittest.TestCase):
         self.assertNotIn('pending', self.state()['drag-motion'])
         self.assertEqual(self.call({'operation': 'disable', 'plugin': 'drag-motion'}), {'ok': True, 'state': 'off'})
         self.assertEqual(self.call({'operation': 'status', 'plugin': 'drag-motion'})['state'], 'off')
+
+    def test_ring_and_motion_have_independent_lifetimes(self):
+        source = self.root / 'shell/native/drag-motion'
+        shutil.copy(source / 'plugin.cpp', source / 'ring.cpp')
+        ring = {'plugin': 'drag-ring'}
+        motion = {'plugin': 'drag-motion'}
+        self.assertEqual(self.call(dict(ring, operation='enable'))['state'], 'on')
+        self.assertEqual(self.call(dict(motion, operation='status'))['state'], 'off')
+        self.assertEqual(self.call(dict(motion, operation='enable'))['state'], 'on')
+        self.assertEqual(self.call(dict(motion, operation='disable'))['state'], 'off')
+        self.assertEqual(self.call(dict(ring, operation='status'))['state'], 'on')
+        self.assertEqual(self.call(dict(ring, operation='disable'))['state'], 'off')
 
     def test_a_new_hyprland_build_replaces_the_old_one(self):
         self.call({'operation': 'enable', 'plugin': 'drag-motion'})
@@ -127,7 +140,8 @@ class DependencyResolutionTest(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, True)
         (self.root / "CMakeLists.txt").touch()
-        self.spec = {"source": self.root}
+        (self.root / "plugin.cpp").touch()
+        self.spec = {"source": self.root, "unit": "plugin.cpp"}
         for target, new in (("shutil.which", lambda name: name if name in self.tools else None),
                             ("run", self.fake_run), ("native_arch", lambda: self.arch),
                             ("instance", lambda: "one"), ("hyprland_version", lambda: self.version)):
@@ -157,8 +171,8 @@ class DependencyResolutionTest(unittest.TestCase):
     def test_complete_plan_is_read_only_and_fixed(self):
         self.tools.update(("pacman", "pkexec"))
         plan = self.plan()
-        self.assertEqual(plan, {"packages": ["cmake", "gcc", "make", "pkgconf"], "canInstall": True, "reason": "missing-tools"})
-        self.assertEqual(self.calls, [["pacman", "-Si", "--", "cmake", "gcc", "make", "pkgconf"]])
+        self.assertEqual(plan, {"packages": ["gcc", "pkgconf"], "canInstall": True, "reason": "missing-tools"})
+        self.assertEqual(self.calls, [["pacman", "-Si", "--", "gcc", "pkgconf"]])
 
     def test_no_package_manager_no_polkit_or_non_native(self):
         self.assertEqual(self.plan()["reason"], "no-pacman")
@@ -182,6 +196,10 @@ class DependencyResolutionTest(unittest.TestCase):
         self.assertEqual(self.plan()["reason"], "ready")
         self.assertEqual(self.plan()["packages"], [])
 
+    def test_direct_compiler_requires_neither_cmake_nor_make(self):
+        self.tools.update(("c++", "pkg-config"))
+        self.assertEqual(self.plan(), {"packages": [], "canInstall": False, "reason": "ready"})
+
     def test_headers_missing_or_mismatch_never_auto_install(self):
         self.tools.update(("pkg-config", "pacman", "pkexec"))
         for version, reason in ((None, "no-headers"), ("0.57.1", "headers-mismatch"), ("0.58.0", "headers-mismatch")):
@@ -194,7 +212,7 @@ class DependencyResolutionTest(unittest.TestCase):
     def test_explicit_resolve_one_fixed_transaction_and_verify(self):
         self.tools.update(("pacman", "pkexec", "make"))
         def install(request):
-            self.assertEqual(request, {"packages": ["cmake", "gcc", "pkgconf"]})
+            self.assertEqual(request, {"packages": ["gcc", "pkgconf"]})
             self.install_tools()
             return {"ok": True}
         with patch("pentad_widgets.install_packages", side_effect=install) as installer:
@@ -226,7 +244,7 @@ class DependencyResolutionTest(unittest.TestCase):
         with patch("pentad_widgets.install_packages", return_value={"ok": True}):
             with self.assertRaises(self.helper.PluginError) as raised:
                 self.helper.resolve_dependencies(self.spec)
-            self.assertEqual(raised.exception.reason, "no-cmake")
+            self.assertEqual(raised.exception.reason, "no-compiler")
         def install(_request):
             self.install_tools()
             self.headers_version = None
@@ -246,13 +264,13 @@ class DependencyResolutionTest(unittest.TestCase):
             path = bindir / name
             path.write_text(f"#!{sys.executable}\n" + body)
             path.chmod(0o700)
-        executable("pacman", "import sys\nassert sys.argv[1:] == ['-Si', '--', 'cmake', 'gcc', 'make', 'pkgconf']\n")
+        executable("pacman", "import sys\nassert sys.argv[1:] == ['-Si', '--', 'gcc', 'pkgconf']\n")
         executable("pkexec", textwrap.dedent(f"""\
             import json, pathlib, sys
             args = sys.argv[1:]
             assert args[:2] == ["sh", "-c"]
             assert "pacman -S --needed --noconfirm" in args[2]
-            assert args[3:] == ["pentad-packages", "cmake", "gcc", "make", "pkgconf"]
+            assert args[3:] == ["pentad-packages", "gcc", "pkgconf"]
             pathlib.Path({str(log)!r}).write_text(json.dumps(args[3:]))
             for tool in ("cmake", "c++", "make", "pkg-config"):
                 target = pathlib.Path({str(bindir)!r}) / tool
@@ -276,7 +294,7 @@ class DependencyResolutionTest(unittest.TestCase):
             result = actual.resolve_dependencies(self.spec)
             self.assertTrue(result["ok"])
             self.assertEqual(result["dependencyPlan"]["reason"], "ready")
-        self.assertEqual(json.loads(log.read_text()), ["pentad-packages", "cmake", "gcc", "make", "pkgconf"])
+        self.assertEqual(json.loads(log.read_text()), ["pentad-packages", "gcc", "pkgconf"])
 
     def test_request_cannot_supply_untrusted_package_names(self):
         self.install_tools()

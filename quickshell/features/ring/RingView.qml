@@ -59,6 +59,8 @@ Item {
         return info.translate ? root.services.text(info.label) : info.label;
     }
     function keyOf(item) {
+        if (item && item.kind === 'drop' && item.hint)
+            return root.services.text(item.hint.source, item.hint.args);
         if (!item || item.kind !== 'action' || !root.services.hotkeys)
             return '';
         return String(root.services.hotkeys.keyFor(item.id) || '').split('+').join(' + ');

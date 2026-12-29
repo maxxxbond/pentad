@@ -4,11 +4,11 @@ import qs.components
 import qs.theme
 import "../../logic/hypr-plugin.mjs" as Plugin
 
-// Inline state beneath the switch. No second card or error frame inside Experimental.
+// Inline status for independent Ring and drag motion switches. No nested error frame.
 Item {
     id: root
     required property var services
-    readonly property var plugin: services.dragMotion || null
+    required property var plugin
     readonly property var status: plugin ? plugin.status : Plugin.idle()
     readonly property var plan: plugin?.dependencyPlan || ({})
     readonly property var packages: plan.packages ? Array.from(plan.packages) : []
