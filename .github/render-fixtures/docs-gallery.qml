@@ -117,7 +117,7 @@ ShellRoot {
       { id: 'images', file: 'wallpaper.jpg', action: 'image.resize', options: { mode: 'side', size: '1280' }, suffix: '.images.png' },
       { id: 'image-text', file: 'sample-document.png', action: 'image.ocr', options: { language: 'eng' }, run: true, suffix: '.image-text.png' },
       { id: 'media', file: 'screen-recording.mp4', action: 'media.video', options: { quality: 'balanced', height: '1080' }, suffix: '.video-compress.png' },
-      { id: 'archive', file: 'sample.zip', extra: 'documents.zip', action: 'archive.extract', suffix: '.archive-extract.png' },
+      { id: 'archive', file: 'sample.zip', action: 'archive.extract', suffix: '.archive-extract.png' },
       { id: 'checksum', file: 'sample.iso', action: 'checksum', options: { algorithm: 'sha256', expected: 'de65c97299f034ebdfc3b4eddc6d9fcfda18aa79ae91a17033dbe4161276f9c5' }, suffix: '.checksum.png' },
       { id: 'codec', value: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJleGFtcGxlLnRlc3QiLCJzdWIiOiJkZW1vIiwiZXhwIjoyMDAwMDAwMDAwfQ.example', setup: 'jwt', suffix: '.encode-decode.png' },
       { id: 'timestamp', value: '1765843200', suffix: '.timestamp.png' },
