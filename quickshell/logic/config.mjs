@@ -113,7 +113,7 @@ export const defaults = {
     gameCallsThrough: hubDefaults.gameCallsThrough, gameHighlights: hubDefaults.gameHighlights,
     gameSummary: hubDefaults.gameSummary,
     gameFrameStats: hubDefaults.gameFrameStats, gameDownloads: hubDefaults.gameDownloads, replayPrivacy: hubDefaults.replayPrivacy, gameHubShelf: hubDefaults.gameHubShelf, gameHubColour: hubDefaults.gameHubColour, gameHubCutouts: hubDefaults.gameHubCutouts, gameDiagnostics: hubDefaults.gameDiagnostics, gameSaveBackups: hubDefaults.gameSaveBackups, gameWeekCard: hubDefaults.gameWeekCard, gameFriends: hubDefaults.gameFriends,
-    dragMotion: false, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, settingsWindow: settingsWindowDefault, windowBorders: windowBordersDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
+    dragMotion: false, dragRing: true, gamepadShell: gamepadDefaults.gamepadShell, gamepadGuide: gamepadDefaults.gamepadGuide, gamepadRumble: gamepadDefaults.gamepadRumble, gamepadLightbar: gamepadDefaults.gamepadLightbar, gamepadLightbarColor: gamepadDefaults.gamepadLightbarColor, windowMode: windowModeDefault, settingsWindow: settingsWindowDefault, windowBorders: windowBordersDefault, sendFiles: sendDefault, idlePlayer: true, idleSpotify: true, idleYouTubeMusic: true,
     sounds: soundDefaults.sounds, soundVolume: soundDefaults.soundVolume, soundCapture: soundDefaults.soundCapture,
     soundRecording: soundDefaults.soundRecording, soundNotifications: soundDefaults.soundNotifications,
     soundVolumeKeys: soundDefaults.soundVolumeKeys, soundRatchet: soundDefaults.soundRatchet, soundDevices: soundDefaults.soundDevices, soundErrors: soundDefaults.soundErrors, assistantChat: true },
@@ -314,6 +314,7 @@ export function parseDocument(name, text) {
       if (!validMarks(value.videoMarks)) throw new Error('Invalid marks on vertical videos');
       validateGraphics(value);
       validateHub(value);
+      if (typeof value.dragRing !== 'boolean') throw new Error('Invalid drag Ring toggle');
       if (typeof value.dragMotion !== 'boolean') throw new Error('Invalid drag motion toggle');
       if (typeof value.gamepadShell !== 'boolean') throw new Error('Invalid gamepad toggle');
       if (!GUIDE_CHOICES.includes(value.gamepadGuide)) throw new Error('Invalid guide button owner');

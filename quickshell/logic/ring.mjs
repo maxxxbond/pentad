@@ -229,6 +229,8 @@ function findAction(actions, id) {
 // false for a piece that cannot run yet (an action that is gone, an empty command).
 export function describe(item, actions) {
   if (!item) return { label: '', icon: '', ready: false, translate: false };
+  if (item.kind === 'group' && item.drop) return describe(item.drop, actions);
+  if (item.kind === 'drop') return { label: item.label, icon: item.icon, ready: true, translate: !item.translated };
   if (item.kind === 'action') {
     const found = findAction(actions, item.id);
     if (!found) return { label: item.id, icon: FALLBACK_ICON, ready: false, translate: false };

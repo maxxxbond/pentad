@@ -38,6 +38,26 @@ again. Preview and safe mode open the ring and run nothing. The Ring is withheld
 On a compositor without global shortcuts, `pentad hotkey ring` opens the ring in click mode: there is no key
 release to wait for.
 
+### Dropping files on the Ring
+
+Start dragging a file, then press either Shift key. On Hyprland, **Settings → Ring →
+Shift while dragging** is on by default. It loads a separate plugin even when drag
+animation is off. The status under the switch reports build and load failures.
+On other compositors or without the plugin, use the regular Ring shortcut
+during the drag. Release the file over a visible piece. Leaving the output, cancelling the
+drag or dropping in the centre dismisses the Ring. Releasing the shortcut never runs a
+command during a drag.
+
+The temporary pieces reuse the Tools panel's drop plan. Compatible pinned tools keep
+their directions. Free places show Stash, Tools, available sending destinations and
+suggestions such as image conversion. Drag over Tools to reveal up to five compatible
+tools, or over a first-ring tool to reveal its quick actions. Release on the inner piece
+to open it with the file, or move outward and release on a specific action. Returning
+to the centre clears the choice. A source that withholds its data until release
+gets general targets. The receiving panel checks the actual input before applying a
+preset. Sending requires a local file list and an explicit drop on the named destination.
+Apps, commands and key sequences never receive the offer.
+
 ## The shelf at the pointer
 
 The `shelf` action (default `Super+Shift+B`) opens a small card beside the pointer. It is never larger than

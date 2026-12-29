@@ -451,6 +451,7 @@ QtObject {
     }
     // The Ring: a round menu of the person's own actions at the pointer (logic/ring.mjs).
     readonly property Ring ring: Ring {
+        hyprlandBackend: container.compositor.hyprland
         config: container.config
         hotkeys: container.hotkeys
         hyprland: container.hyprland

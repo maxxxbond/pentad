@@ -27,6 +27,12 @@ export function reasonText(reason, t) {
     case 'app-running': return t('Quit this app before changing its launch profile.');
     case 'process-list-unavailable': return t('Could not check running processes.');
     case 'tunnel': return t('WireGuard route unavailable.');
+    case 'tailscale-dependencies': return t('Required Tailscale tools are missing.');
+    case 'tailscale-launcher': return t('The trusted isolated launcher is not installed.');
+    case 'tailscale-service': return t('The separate Tailscale service is not running.');
+    case 'tailscale-permission': return t('Passwordless launch permission could not be verified.');
+    case 'tailscale-enrollment': return t('Sign in to the separate Tailscale device.');
+    case 'tailscale-exit-node-mismatch': return t('The isolated service uses a different exit node.');
     case 'tailscale-profile': return t('Check the isolated Tailscale profile and its launch permission.');
     case 'tailscale-exit-node': return t('The configured Tailscale exit node is unavailable.');
     case 'browser-unavailable': return t('A separate browser profile is unavailable for this app.');
@@ -53,8 +59,15 @@ export function profileRows(routes, t, { appsOnly = false, running = false, sepa
     const occupied = appsOnly && running && !freshBrowser;
     const ready = routes.experimental === true && status?.ready === true && !occupied;
     const reason = occupied ? 'app-running' : !routes.experimental ? 'experimental-disabled' : status?.reason;
-    return { id, name: profile.name, kind: profile.kind, target: profile.target || '', ready, freshBrowser,
+    return { id, reason, name: profile.name, kind: profile.kind, target: profile.target || '', ready, freshBrowser,
       label: kindLabel(profile.kind, t), detail: !ready ? reasonText(reason, t)
-        : freshBrowser ? t('New browser profile · no existing cookies') : '' };
+        : profile.kind === 'tailscale' && status?.exitVerified !== true
+          ? t('Exit node will be checked at launch.')
+          : freshBrowser ? t('New browser profile · no existing cookies') : '' };
   }).sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
+export function needsTailscaleSetup(rows) {
+  return rows.some(row => row.kind === 'tailscale' && !row.ready
+    && typeof row.reason === 'string' && row.reason.startsWith('tailscale-'));
 }

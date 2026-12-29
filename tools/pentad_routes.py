@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -18,9 +19,74 @@ TAILSCALE_LAUNCHER = '/usr/local/libexec/pentad-tailscale-launch'
 
 
 def tailscale_ready():
-    return bool(shutil.which('sudo') and os.access(TAILSCALE_LAUNCHER, os.X_OK)
-                and Path('/run/netns/pentad-tailscale').exists()
-                and Path('/run/pentad-tailscale/tailscaled.sock').is_socket())
+    return bool(shutil.which('sudo') and trusted_launcher()
+                and TAILSCALE_NAMESPACE.exists()
+                and TAILSCALE_SOCKET.is_socket())
+
+
+TAILSCALE_NAMESPACE = Path('/run/netns/pentad-tailscale')
+TAILSCALE_SOCKET = Path('/run/pentad-tailscale/tailscaled.sock')
+
+
+def trusted_launcher():
+    """Only recognize an executable, root-owned launcher through protected directories."""
+    try:
+        path = Path(TAILSCALE_LAUNCHER)
+        for part in (path, *path.parents):
+            info = part.lstat()
+            if info.st_uid != 0 or info.st_mode & 0o022 or stat.S_ISLNK(info.st_mode):
+                return False
+        return path.is_file() and os.access(path, os.X_OK)
+    except OSError:
+        return False
+
+
+def tailscale_diagnostics():
+    """Non-interactive read-only readiness; never contact the ordinary daemon."""
+    needed = ('tailscale', 'tailscaled', 'ip', 'nft', 'sudo')
+    missing = [name for name in needed if not shutil.which(name)]
+    if missing:
+        return dict(reason='tailscale-dependencies', missing=missing)
+    if not trusted_launcher():
+        return dict(reason='tailscale-launcher')
+    if not TAILSCALE_NAMESPACE.exists() or not TAILSCALE_SOCKET.is_socket():
+        return dict(reason='tailscale-service')
+    try:
+        if os.path.samefile('/proc/self/ns/net', TAILSCALE_NAMESPACE):
+            return dict(reason='tailscale-service')
+    except OSError:
+        return dict(reason='tailscale-service')
+    # Listing authority does not invoke the launcher or prompt for a password.
+    try:
+        check = subprocess.run(['sudo', '-n', '-l', '--', TAILSCALE_LAUNCHER],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=2, check=False)
+        if check.returncode:
+            return dict(reason='tailscale-permission')
+    except (OSError, subprocess.SubprocessError):
+        return dict(reason='tailscale-permission')
+    # A separate daemon may not permit a non-root status query. Its root
+    # launcher still validates the configured exit node and kill switch at launch.
+    try:
+        check = subprocess.run(['tailscale', f'--socket={TAILSCALE_SOCKET}', 'status', '--json'],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=2, check=False)
+        if check.returncode:
+            return dict(reason='', exitVerified=False)
+        status = json.loads(check.stdout)
+        if status.get('BackendState') in ('NeedsLogin', 'NeedsMachineAuth'):
+            return dict(reason='tailscale-enrollment')
+        if status.get('BackendState') != 'Running':
+            return dict(reason='tailscale-service')
+        node = status.get('ExitNodeStatus') or {}
+        if node.get('Online') is not True:
+            return dict(reason='tailscale-exit-node')
+        ips = sorted({str(ipaddress.ip_interface(ip).ip) for ip in node.get('TailscaleIPs', [])})
+        if not ips:
+            return dict(reason='tailscale-exit-node')
+        return dict(reason='', exitVerified=True, exitIps=ips)
+    except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError):
+        return dict(reason='', exitVerified=False)
+
+
 
 
 
@@ -128,7 +194,10 @@ def profile_status(profile, vpn_ready, tail_ready, sandbox_ready, running_vms):
         return dict(ready=ready, reason='' if ready else 'tunnel')
     if kind == 'tailscale':
         # The root launcher checks the actual active exit node at launch, without changing it.
-        return dict(ready=tail_ready, reason='' if tail_ready else 'tailscale-profile')
+        reason = tail_ready.get('reason') or ''
+        if not reason and tail_ready.get('exitVerified') and str(ipaddress.ip_address(target)) not in tail_ready.get('exitIps', []):
+            reason = 'tailscale-exit-node-mismatch'
+        return dict(ready=not reason, reason=reason, exitVerified=tail_ready.get('exitVerified') is True)
     if kind == 'sandbox':
         return dict(ready=sandbox_ready, reason='' if sandbox_ready else 'sandbox-unavailable')
     ready = running_vms is not None and target in running_vms
@@ -298,7 +367,7 @@ def handle(req):
         record = write_document(root, 'app-routes', json.dumps(doc, indent=2) + '\n', req['revision'])
     elif op != 'read':
         raise ValueError
-    tail_ready = tailscale_ready()
+    tail_ready = tailscale_diagnostics()
     vpn_ready = wireguard_ready()
     sandbox_ready = Context.sandbox_ready(os.environ)
     vm_ready = Context.vm_ready()
@@ -307,7 +376,7 @@ def handle(req):
                 experimental=doc['experimental'], profiles=profiles,
                 profileStatus={key: profile_status(profile, vpn_ready, tail_ready, sandbox_ready, running_vms)
                                for key, profile in profiles.items()},
-                tailscaleReady=tail_ready, vpnReady=vpn_ready, sandboxReady=sandbox_ready, vmReady=vm_ready,
+                tailscaleReady=not tail_ready.get("reason"), tailscaleSetup=tail_ready, vpnReady=vpn_ready, sandboxReady=sandbox_ready, vmReady=vm_ready,
                 browserSupport=Context.browser_support() if doc['experimental'] and Context.wayland_socket(os.environ) else {})
 
 

@@ -813,7 +813,10 @@ QtObject {
     }
     function launchProfileSettings() {
         if (page !== 'launch-profiles' || !services.settings) return false;
-        return handOff(() => services.settings.openField('system', 'launchProfiles'));
+        const needsSetup = LaunchProfiles.needsTailscaleSetup(launchRows);
+        return handOff(() => needsSetup
+            ? services.settings.openField('network', 'appRoutes')
+            : services.settings.openField('system', 'launchProfiles'));
     }
     function showActions() {
         if (page !== 'actions' && !actions.length) return;

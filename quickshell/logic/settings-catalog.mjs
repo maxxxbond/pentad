@@ -1029,6 +1029,11 @@ export const pages = [
     sections: [
       { id: 'ring-keys', label: 'Opens with',
         help: 'The ring opens where the pointer is. Esc or the middle of the ring closes it without running anything.', items: [
+        toggle('dragRing', 'interface', 'dragRing', 'Shift while dragging', true, {
+          keywords: ['drag', 'drop', 'files', 'tools', 'plugin', 'hyprland'],
+          help: 'On Hyprland, drag a file and press Shift to see compatible tools. This plugin needs a C++ compiler, pkg-config and the Hyprland headers.' }),
+        { key: 'dragRingStatus', kind: 'text', control: 'panel', panel: 'drag-motion', label: 'Status',
+          visibleWhen: { key: 'dragRing', equals: true } },
         { key: 'ringKeys', kind: 'text', control: 'panel', panel: 'ring-keys', label: 'Opens with' },
       ] },
       { id: 'ring-pieces', label: 'Pieces',
@@ -1153,8 +1158,8 @@ export const pages = [
           keywords: ['isolated', 'sandbox', 'vpn', 'proxy', 'wireguard', 'tailscale', 'vm', 'virtual machine', 'launch profiles'] },
         toggle('dragMotion', 'interface', 'dragMotion', 'Drag motion in every app', false, {
           keywords: ['drag', 'drop', 'tilt', 'lean', 'icon', 'plugin', 'hyprland', 'hyprpm', 'experimental', 'animation'],
-          help: 'A Hyprland plugin that leans the dragged icon and lets it trail the pointer, in every app. '
-            + 'Pentad builds it on this computer, which needs cmake and a C++ compiler, and builds it again after Hyprland updates.' }),
+          help: 'The dragged icon follows your pointer with a slight tilt. '
+            + 'Pentad builds this plugin with a C++ compiler and the Hyprland headers.' }),
         { key: 'dragMotionStatus', kind: 'text', control: 'panel', panel: 'drag-motion', label: 'Status',
           visibleWhen: { key: 'dragMotion', equals: true } },
       ] },

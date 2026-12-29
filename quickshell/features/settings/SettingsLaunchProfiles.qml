@@ -24,7 +24,9 @@ Column {
     property var life: ({alive: true})
     readonly property string type: LaunchProfiles.kinds[kind.currentIndex] || "proxy"
     readonly property bool needsTarget: type !== "sandbox"
-    spacing: Metrics.space3
+    spacing: Metrics.space2
+    readonly property real inset: Metrics.settingsRowInset
+    readonly property real innerWidth: Math.max(0, width - 2 * inset)
     function t(source, args) { return services.text(source, args); }
     function edit(id) {
         if (!writable) return;
@@ -74,22 +76,30 @@ Column {
         }
     }
 
-    component EditActions: Row {
+    component EditActions: Flow {
         id: actions
         required property var profile
         spacing: Metrics.space1
+        readonly property real naturalWidth: editAction.implicitWidth + removeAction.implicitWidth + spacing + (actions.profile.kind === "vm" ? consoleAction.implicitWidth + spacing : 0)
         PentadButton {
+            id: editAction
+            controlHeight: Metrics.controlSmall
             text: root.t("Edit"); objectName: "launch-profile-edit-" + actions.profile.id
             variant: "quiet"
             requestedEnabled: root.writable && !root.editing && !root.consoleBusy
             onClicked: root.edit(actions.profile.id)
         }
         PentadButton {
+            id: removeAction
+            controlHeight: Metrics.controlSmall
             text: root.t("Remove"); variant: "quiet"
             requestedEnabled: root.writable && !root.editing && !root.consoleBusy
             onClicked: root.links.save({profileId: actions.profile.id, profile: null})
         }
         PentadButton {
+            id: consoleAction
+            controlHeight: Metrics.controlSmall
+            restFill: Theme.tokens.surfaceOverlay
             visible: actions.profile.kind === "vm"
             text: root.t("Open VM console")
             requestedEnabled: root.writable && actions.profile.ready && !root.consoleBusy
@@ -106,56 +116,79 @@ Column {
         }
     }
 
-    SettingsRow {
+    Column {
+        objectName: "settings-section-fields"
         width: root.width
-        label: root.t("Launch profiles in Spotlight")
-        iconSource: Qt.resolvedUrl("../../assets/icons/material/shield-symbolic.svg")
-        PentadToggle {
-            objectName: "launch-profiles-toggle"
-            accessibleName: root.t("Launch profiles in Spotlight")
-            requestedEnabled: root.writable
-            checked: root.active
-            onClicked: {
-                root.links.save({experimental: checked});
-                checked = Qt.binding(() => root.active);
+        SettingsRow {
+            width: root.width
+            label: root.t("Launch profiles in Spotlight")
+            iconSource: Qt.resolvedUrl("../../assets/icons/material/shield-symbolic.svg")
+            PentadToggle {
+                objectName: "launch-profiles-toggle"
+                accessibleName: root.t("Launch profiles in Spotlight")
+                requestedEnabled: root.writable
+                checked: root.active
+                onClicked: {
+                    root.links.save({experimental: checked});
+                    checked = Qt.binding(() => root.active);
+                }
             }
         }
     }
     PentadText {
-        width: root.width; role: "caption"; color: Theme.tokens.textMuted
+        x: root.inset; width: root.innerWidth; role: "caption"; color: Theme.tokens.textMuted
         text: root.t("Choose a proxy, VPN or offline sandbox when opening an app. This applies to a new process, never an existing window.")
         wrapMode: Text.WordWrap
     }
     PentadText {
-        width: root.width; role: "caption"; color: Theme.tokens.error
+        x: root.inset; width: root.innerWidth; role: "caption"; color: Theme.tokens.error
         visible: root.routes.ok === false || !!root.links?.saveFailed
         text: root.links?.saveFailed ? root.t("Could not save. Check the profile and try again.")
             : root.t("Could not read application routes.")
         wrapMode: Text.WordWrap
     }
     Column {
-        visible: root.active; width: root.width; spacing: Metrics.space2
-        Row {
-            width: parent.width; spacing: Metrics.space2
+        visible: root.active
+        x: root.inset; width: root.innerWidth
+        spacing: Metrics.space2
+        Item {
+            id: header
+            width: parent.width
+            readonly property bool stacked: heading.implicitWidth + headerActions.naturalWidth + Metrics.space3 > width
+            height: stacked ? heading.implicitHeight + Metrics.space2 + headerActions.implicitHeight
+                : Math.max(heading.implicitHeight, headerActions.implicitHeight)
             PentadText {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, parent.width - add.width - refresh.width - 2 * parent.spacing)
+                id: heading
+                y: header.stacked ? 0 : (header.height - height) / 2
+                width: header.stacked ? parent.width : Math.max(0, parent.width - headerActions.width - Metrics.space3)
                 text: root.t("Saved launch profiles"); role: "section"; font.weight: Font.Medium
                 wrapMode: Text.WordWrap
             }
-            PentadButton {
-                id: refresh
-                objectName: "launch-profiles-refresh"
-                text: root.t("Refresh")
-                requestedEnabled: root.writable && !root.consoleBusy
-                onClicked: root.links.load()
-            }
-            PentadButton {
-                id: add
-                objectName: "launch-profile-add"
-                text: root.t("Add")
-                requestedEnabled: root.writable && !root.editing && !root.consoleBusy
-                onClicked: root.edit("")
+            Flow {
+                id: headerActions
+                x: header.stacked ? 0 : parent.width - width
+                y: header.stacked ? heading.height + Metrics.space2 : (header.height - height) / 2
+                width: Math.min(naturalWidth, parent.width)
+                readonly property real naturalWidth: refresh.implicitWidth + add.implicitWidth + spacing
+                spacing: Metrics.space1
+                PentadButton {
+                    id: refresh
+                    objectName: "launch-profiles-refresh"
+                    text: root.t("Refresh")
+                    controlHeight: Metrics.controlSmall
+                    variant: "quiet"
+                    requestedEnabled: root.writable && !root.consoleBusy
+                    onClicked: root.links.load()
+                }
+                PentadButton {
+                    id: add
+                    objectName: "launch-profile-add"
+                    text: root.t("Add")
+                    controlHeight: Metrics.controlSmall
+                    restFill: Theme.tokens.surfaceOverlay
+                    requestedEnabled: root.writable && !root.editing && !root.consoleBusy
+                    onClicked: root.edit("")
+                }
             }
         }
         PentadText {
@@ -166,7 +199,7 @@ Column {
         }
         ContinuousSurface {
             width: parent.width; height: editor.implicitHeight + 2 * Metrics.space3
-            extent: Metrics.radiusCard; fill: Theme.tokens.surfaceRaised; clipContent: false
+            extent: Metrics.radiusCard; fill: Theme.tokens.surface; clipContent: false
             visible: !!root.editing
             Column {
                 id: editor
@@ -237,17 +270,17 @@ Column {
                 id: profileRow
                 required property var modelData
                 objectName: "launch-profile-row-" + modelData.id
-                width: root.width
-                readonly property bool compact: width < 440
+                width: root.innerWidth
+                readonly property bool compact: width < Math.max(360, controls.naturalWidth + 240)
                 height: content.implicitHeight + 2 * Metrics.space2
                 Rectangle {
                     anchors.top: parent.top
-                    x: Metrics.space2; width: parent.width - 2*x; height: 1
+                    width: parent.width; height: 1
                     color: Theme.tokens.outline
                 }
                 Column {
                     id: content
-                    x: Metrics.space2; y: Metrics.space2; width: Math.max(0, parent.width - 2*x)
+                    y: Metrics.space2; width: parent.width
                     spacing: Metrics.space1
                     Row {
                         width: parent.width; spacing: Metrics.space2
@@ -276,19 +309,19 @@ Column {
                                 color: Theme.tokens.textMuted; role: "caption"; wrapMode: Text.WordWrap
                             }
                         }
-                        Row {
+                        EditActions {
                             id: controls
                             visible: !profileRow.compact
+                            width: naturalWidth
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: Metrics.space1
-                            EditActions { profile: profileRow.modelData }
+                            profile: profileRow.modelData
                         }
                     }
-                    Flow {
+                    EditActions {
                         id: compactControls
                         visible: profileRow.compact
-                        width: parent.width; spacing: Metrics.space1
-                        EditActions { profile: profileRow.modelData }
+                        width: parent.width
+                        profile: profileRow.modelData
                     }
                 }
             }
@@ -298,7 +331,9 @@ Column {
             text: root.failure; role: "caption"; color: Theme.tokens.error; wrapMode: Text.WordWrap
         }
         PentadButton {
-            text: root.t("Manage default application routes")
+            text: LaunchProfiles.needsTailscaleSetup(root.rows) ? root.t("Set up isolated Tailscale") : root.t("Manage default application routes")
+            controlHeight: Metrics.controlSmall
+            width: Math.min(implicitWidth, parent.width)
             variant: "quiet"; requestedEnabled: !!root.services.settings
             onClicked: root.services.settings.openField("network", "appRoutes")
         }

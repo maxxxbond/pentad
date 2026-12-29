@@ -6,6 +6,13 @@ import Quickshell.Wayland
 import qs.theme
 import qs.components
 import qs.features.ring
+import "../logic/drag-drop.mjs" as DropLogic
+import "../logic/drag-chip.mjs" as Chip
+import "../logic/ring-drop.mjs" as Drops
+import "../logic/tool-catalog.mjs" as Tools
+import "../logic/shelf.mjs" as Shelf
+import "../logic/stash-actions.mjs" as Sending
+import "../logic/phone.mjs" as Phone
 import "../logic/ring.mjs" as Ring
 import "../logic/workspaces.mjs" as Workspaces
 
@@ -21,7 +28,7 @@ PanelWindow {
     id: window
     required property var services
     readonly property var ring: services.ring
-    readonly property var slots: ring.slots
+    readonly property var slots: window.dropMode ? window.dragSlots : ring.slots
     // Where the pointer was when the ring opened, and the ring's centre (pulled in from the edges).
     property point origin: Qt.point(0, 0)
     property point centre: Qt.point(0, 0)
@@ -32,6 +39,7 @@ PanelWindow {
     property bool armed: false
     property var choice: ({ slot: -1, sub: -1, group: -1 })
     property var fired: null
+    property string outputId: ''
     property double openedAt: 0
 
     anchors {
@@ -47,7 +55,9 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     onClosed: window.ring.close()
     Component.onCompleted: {
-        window.screen = Workspaces.focusedScreen(window.services.hyprland?.state, Quickshell.screens);
+        const output = Workspaces.focusedScreen(window.services.hyprland?.state, Quickshell.screens);
+        window.screen = output;
+        window.outputId = output ? output.name : '';
         window.openedAt = Date.now();
         if (pointer.containsMouse)
             window.place(pointer.mouseX, pointer.mouseY);
@@ -99,6 +109,8 @@ PanelWindow {
     }
     // The key or button went up.
     function letGo() {
+        if (window.dropMode)
+            return;
         if (window.placed)
             window.interacted = true;
         const item = Ring.chosen(window.choice, window.slots);
@@ -196,7 +208,137 @@ PanelWindow {
         }
     }
 
+    // Keep an active drag separate from the shortcut release and keyboard paths.
+    property bool dragging: false
+    property var dragSlots: []
+    readonly property bool dropMode: window.dragging || !!window.ring.dropOnly
+    property bool localSendInstalled: false
+    property var dragItems: []
+    readonly property var dragPhone: window.dragging ? window.services.phone : null
+    onDragPhoneChanged: if (window.dragPhone)
+        window.dragPhone.acquire('ring-drop')
+    Component.onDestruction: if (window.dragPhone)
+        window.dragPhone.release('ring-drop')
+    Connections {
+        target: window.dragPhone
+        function onPrimaryChanged() {
+            if (window.dragging && window.choice.slot < 0 && !window.interacted)
+                window.buildSlots();
+        }
+    }
+    Process {
+        id: localSendProbe
+        command: ["sh", "-c", "command -v localsend >/dev/null"]
+        onExited: code => {
+            window.localSendInstalled = code === 0;
+            if (window.dragging && window.choice.slot < 0 && !window.interacted)
+                window.buildSlots();
+        }
+    }
+    function buildSlots() {
+        const services = window.services;
+        const shelf = services.shelf;
+        const phone = services.phone?.primary;
+        const files = window.dragItems.filter(item => item.kind === 'file').map(item => item.uri);
+        const routes = files.length && files.length === window.dragItems.length ? Sending.routeActions({
+            uris: files, phone: phone, localSendInstalled: window.localSendInstalled,
+            method: services.config.documents.interface.sendFiles
+        }, services.i18n).map(row => Object.assign({}, row, { device: phone?.id })) : [];
+        window.dragSlots = Drops.dropSlots(window.ring.slots, window.ring.actions,
+            Tools.toolEntries(services.plugins.catalog), window.dragItems, shelf && shelf.ready && shelf.writable, routes);
+    }
+    function startDrag(drag) {
+        window.dragItems = Chip.offerItems(drag);
+        window.dragging = true;
+        window.ring.held = false;
+        window.buildSlots();
+        if (window.ring.writable && window.dragItems.some(item => item.kind === 'file'))
+            localSendProbe.running = true;
+        window.targetAt(drag);
+    }
+    function targetAt(drag) {
+        window.point(drag.x, drag.y);
+        const item = Drops.dropTarget(window.choice, window.slots, drag.x - window.centre.x, drag.y - window.centre.y);
+        if (!item && window.choice.group < 0)
+            window.choice = { slot: -1, sub: -1, group: -1 };
+        return item;
+    }
+    function receiveDrop(drop, item) {
+        if (!item || !window.ring.writable || window.fired || !(drop.supportedActions & Qt.CopyAction))
+            return false;
+        const services = window.services;
+        if (item.stash) {
+            const shelf = services.shelf;
+            const data = DropLogic.readShelfOffer(drop);
+            const request = data.ok ? DropLogic.shelfDropRequest(data.offer) : null;
+            return !!(request && shelf?.ready && shelf.writable && shelf[request.method](request.uris || request.offer));
+        }
+        const offer = DropLogic.readOffer(drop);
+        if (item.send) {
+            const files = offer.ok && offer.mime === 'text/uri-list' ? Shelf.parseUriList(offer.value) : null;
+            if (!files || !files.ok || files.uris.length !== window.dragItems.length
+                    || !files.uris.every((uri, index) => uri === window.dragItems[index].uri))
+                return false;
+            if (item.send === 'send-localsend') {
+                const parsed = Shelf.localFilePaths(files.uris);
+                if (!window.localSendInstalled || !parsed.ok)
+                    return false;
+                Quickshell.execDetached(['localsend'].concat(parsed.paths));
+                return true;
+            }
+            const phone = services.phone;
+            if (!phone?.active || !item.device || phone.primary?.id !== item.device
+                    || !Phone.can(phone.primary, 'share') || !Phone.shareableUris(files.uris).ok)
+                return false;
+            phone.share(item.device, files.uris);
+            return true;
+        }
+        const workspace = services.toolWorkspace;
+        const input = Drops.toolInput(offer, item, window.outputId);
+        if (!input || !workspace || workspace.picked || !services.popups
+                || (input.targetId && !Tools.toolEntries(services.plugins.catalog).some(entry => entry.manifest.id === input.targetId)))
+            return false;
+        if (!services.popups.open('left', input.outputId))
+            return false;
+        workspace.picked = input;
+        return true;
+    }
+    // A drag may end before the layer receives its first Wayland enter.
+    Timer {
+        id: arrival
+        interval: 1000
+        running: !!window.ring.dropOnly && !window.dragging
+        onTriggered: window.ring.close()
+    }
+    DropArea {
+        anchors.fill: parent
+        onEntered: function (drag) {
+            if (window.fired || !window.ring.writable || !DropLogic.offerMime(drag.formats) || !(drag.supportedActions & Qt.CopyAction)) {
+                drag.accepted = false;
+                return;
+            }
+            window.startDrag(drag);
+            // Keep tracking from the centre, where there is no target yet.
+            drag.accept(Qt.CopyAction);
+        }
+        onPositionChanged: function (drag) {
+            if (window.targetAt(drag))
+                drag.accept(Qt.CopyAction);
+            else
+                drag.accepted = false;
+        }
+        onDropped: function (drop) {
+            if (window.receiveDrop(drop, window.targetAt(drop)))
+                drop.accept(Qt.CopyAction);
+            else
+                drop.accepted = false;
+            window.ring.close();
+        }
+        onExited: window.ring.close()
+    }
+
     MouseArea {
+        enabled: !window.dropMode
         id: pointer
         anchors.fill: parent
         hoverEnabled: true
@@ -224,6 +366,7 @@ PanelWindow {
         }
     }
     FocusScope {
+        enabled: !window.dropMode
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: window.ring.close()

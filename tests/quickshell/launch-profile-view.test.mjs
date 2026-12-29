@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { profileRows, reasonText, iconPath } from '../../quickshell/logic/launch-profile-view.mjs';
+import { profileRows, reasonText, iconPath, needsTailscaleSetup } from '../../quickshell/logic/launch-profile-view.mjs';
 
 const t = s => s;
 const routes = {
@@ -49,4 +49,19 @@ test('only positively supported browsers can open a fresh separate VPN instance'
   assert(profileRows(readyVpn,t,{appsOnly:true,running:true}).every(row=>!row.ready));
   assert(profileRows(routes,t,{appsOnly:true,running:true,separateBrowser:true}).every(row=>!row.ready));
   assert(profileRows(readyVpn,t,{separateBrowser:true}).every(row=>!row.freshBrowser));
+});
+
+test('blocked Tailscale rows retain specific reason for setup navigation', () => {
+  const blocked = {
+    ...routes,
+    profiles: {tail: {name:'Ukr',kind:'tailscale',target:'100.64.0.2'}},
+    profileStatus: {tail:{ready:false,reason:'tailscale-service'}}
+  };
+  const [row] = profileRows(blocked,t,{appsOnly:true});
+  assert.equal(row.reason,'tailscale-service');
+  assert.equal(row.detail,'The separate Tailscale service is not running.');
+  assert(!row.ready);
+  assert(needsTailscaleSetup([row]));
+  assert(!needsTailscaleSetup([{...row,ready:true}]));
+  assert(!needsTailscaleSetup([{...row,reason:'app-running'}]));
 });

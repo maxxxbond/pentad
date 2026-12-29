@@ -543,7 +543,10 @@ SettingsRow {
     }
     Component {
         id: dragMotionComponent
-        SettingsDragMotion { services: field.services }
+        SettingsDragMotion {
+            services: field.services
+            plugin: field.item.key === "dragRingStatus" ? field.services.ring?.dragPlugin ?? null : field.services.dragMotion || null
+        }
     }
     Component {
         id: gamepadComponent

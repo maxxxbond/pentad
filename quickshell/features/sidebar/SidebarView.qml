@@ -274,14 +274,7 @@ Item {
         };
         return purposes[manifest.id] || manifest.tool.category;
     }
-    function toolSymbol(id) {
-        return ({ 'pentad.json': 'tools/data-object', 'pentad.text-cleaner': 'media/format-align-left',
-            'pentad.units': 'tools/straighten', 'pentad.qr': 'tools/qr-code-2', 'pentad.chat': 'tools/chat-bubble',
-            'pentad.pdf': 'tools/picture-as-pdf', 'pentad.images': 'tools/image', 'pentad.image-text': 'ocr',
-            'pentad.media': 'tools/movie', 'pentad.archive': 'tools/folder-zip', 'pentad.checksum': 'tools/fingerprint',
-            'pentad.translate': 'translate', 'pentad.codec': 'tools/code', 'pentad.timestamp': 'tools/schedule',
-            'pentad.color': 'tools/palette', 'pentad.text-case': 'tools/match-case', 'pentad.yaml': 'tools/data-array' })[id] || 'tools/extension';
-    }
+    function toolSymbol(id) { return ToolLogic.toolSymbol(id); }
     function cancelFileRead() {
         const previous = fileReadRequestId;
         fileReadRequestId = '';
@@ -416,12 +409,20 @@ Item {
     }
     function consumePicked() {
         const picked = root.toolState.picked;
-        if (!picked) return;
+        if (!picked || (picked.outputId && picked.outputId !== root.outputId)) return;
         root.toolState.picked = null;
-        root.droppedInput = false;
+        root.droppedInput = !!picked.outputId;
         root.toolState.nextChoice = picked.targetId ? picked.choice || '' : '';
         if (!picked.targetId) root.toolState.selectedTool = '';
-        root.loadUris(picked.uris, picked.targetId);
+        if (picked.outputId) {
+            root.ingressError = '';
+            root.cancelFileRead();
+            if (picked.text !== undefined) {
+                root.routeItems([ToolLogic.classifyText(picked.text)], picked.targetId);
+                return;
+            }
+        }
+        root.loadUris(picked.uris, picked.targetId, picked.preset);
     }
     Connections {
         target: root.toolState

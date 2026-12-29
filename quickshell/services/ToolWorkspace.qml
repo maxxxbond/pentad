@@ -18,8 +18,14 @@ QtObject {
     property var preset: null
     // Native drags of tool results currently in progress; the drawer stays open while any run.
     property int exports: 0
-    // Files chosen in the desktop file chooser, waiting for the sidebar: { uris, targetId, choice }.
+    // File chooser or Ring input waiting for its sidebar. An unplugged output must not
+    // retain a drop indefinitely or deliver it when a screen with the same name returns.
     property var picked: null
+    property Timer dropExpiry: Timer {
+        interval: 3000
+        running: !!root.picked && !!root.picked.outputId
+        onTriggered: root.picked = null
+    }
     // Replace/append decision for the next delivery to the selected tool (Add appends).
     property string nextChoice: ''
     // An action another surface asks the tool to show (Settings' "Marks on vertical videos"), without input.
