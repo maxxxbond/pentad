@@ -385,7 +385,7 @@ ShellRoot {
                             const w = Number(parts[0]), h = Number(parts[1]);
                             const name = page.id + (tab ? "-" + tab : "") + "." + s;
                             shoot(name + ".view", w, h, false, w > 1700);
-                            if (w === 1200 || w === 2304 || w === 1728) shoot(name + ".full", w, h, true, true);
+                            if (w >= 1200) shoot(name + ".full", w, h, true, true);
                         }
                     }
                 }
