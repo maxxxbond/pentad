@@ -1,0 +1,74 @@
+# Ephemeral screenshot generator; do not merge.
+name: Documentation screenshots 0.5.1
+on:
+  push:
+    branches:
+      - render/v0.5.1-docs-screens
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 30
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python dbus kwin mesa imagemagick fontconfig noto-fonts papirus-icon-theme ffmpeg qpdf ghostscript tesseract tesseract-data-eng qrencode go-yq xorriso python-gobject
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install trusted signed packages in disposable CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          git show 1fb7c1ba1ad1225d9d7249e284351447eb464382:packaging/pacman/install.sh > /tmp/website-render-install
+          sh /tmp/website-render-install --yes
+          install -d /usr/share/fonts/pentad
+          install -m 644 quickshell/assets/fonts/Geist-Variable.ttf /usr/share/fonts/pentad/Geist-Variable.ttf
+          fc-cache -f
+          qs --version
+      - name: Render actual 0.5.1 sidebar tools, with local sample inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          chmod 755 "$scratch"
+          install -d -m 755 "$scratch/src" "$scratch/bin"
+          install -d -m 777 "$scratch/captures"
+          git archive 1fb7c1ba1ad1225d9d7249e284351447eb464382 | tar -x -C "$scratch/src"
+          test "$(node -p "require('$scratch/src/package.json').version")" = 0.5.1
+          cp .github/render-fixtures/docs-gallery.qml "$scratch/src/quickshell/tests/sidebar-file-tools.qml"
+          # The production runtime is untouched; extend the existing test-runner deadline for the gallery.
+          sed -i "s/scenario === 'showcase' ? 120/scenario === 'sidebar-file-tools' ? 115 : scenario === 'showcase' ? 120/" "$scratch/src/scripts/test-quickshell.mjs"
+          install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
+          sample="$scratch/src/quickshell/tests/fixtures/file-tools"
+          cp "$sample/pages.pdf" "$sample/quarterly-report.pdf"
+          cp "$scratch/src/quickshell/assets/wallpapers/emerald.jpg" "$sample/wallpaper.jpg"
+          magick -size 1200x900 xc:white -fill black -font /usr/share/fonts/pentad/Geist-Variable.ttf -pointsize 58 -gravity center -annotate 0 'PENTAD\nSample document\nEverything stays local.' "$sample/sample-document.png"
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=24 -t 2 -c:v libx264 -pix_fmt yuv420p "$sample/screen-recording.mp4"
+          mkdir "$scratch/iso-content"; printf 'Synthetic release fixture\n' > "$scratch/iso-content/README.txt"
+          xorriso -as mkisofs -o "$sample/sample.iso" "$scratch/iso-content" >/dev/null 2>&1
+          expected=$(sha256sum "$sample/sample.iso" | cut -d ' ' -f1)
+          sed -i "s/de65c97299f034ebdfc3b4eddc6d9fcfda18aa79ae91a17033dbe4161276f9c5/$expected/" "$scratch/src/quickshell/tests/sidebar-file-tools.qml"
+          report="$scratch/captures/gallery.json"
+          mkdir -p docs-screenshots
+          set +e
+          timeout -k 10 150 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" node "$scratch/src/scripts/test-quickshell-headless.mjs" --scenario sidebar-file-tools --scale 1 --reduced-motion --report "$report"
+          status=$?
+          set -e
+          cat "$report" "$report.log" || true
+          cp "$scratch/captures/"* docs-screenshots/ || true
+          test "$status" = 0
+          printf 'Pentad v0.5.1\ncommit 1fb7c1ba1ad1225d9d7249e284351447eb464382\nActual sidebar with separate render-only fixture and synthetic local files; no user data.\n' > docs-screenshots/provenance.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pentad-docs-screenshots-v0.5.1
+          path: docs-screenshots/
+          if-no-files-found: warn
+          retention-days: 7
