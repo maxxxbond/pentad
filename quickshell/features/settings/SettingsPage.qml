@@ -261,8 +261,8 @@ Item {
     component SectionCard: SettingsSection {
         id: section
         required property var modelData
-        // An inline component keeps its own ids, so the page is handed in.
-        required property var page
+        // An inline component keeps its own ids, so the page is handed in as `host`.
+        required property var host
         objectName: "settings-page-section"
         prominent: true
         // A card of one list panel keeps its room and scrolls inside past its ceiling.
@@ -270,15 +270,15 @@ Item {
         bodyMin: room.min
         bodyMax: room.max
         // An untitled section (the Models page's poster strip and provider cards) shows no caption.
-        title: modelData.source.untitled === true ? "" : page.t(modelData.source.label)
+        title: modelData.source.untitled === true ? "" : section.host.t(modelData.source.label)
         // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,
         // device panels, the Models page's cards) draws no card.
-        framed: page.framedSection(modelData.items)
-        summary: modelData.source.summary !== undefined ? page.t(modelData.source.summary) : ""
-        readonly property var tiles: page.tileItems(modelData)
+        framed: section.host.framedSection(modelData.items)
+        summary: modelData.source.summary !== undefined ? section.host.t(modelData.source.summary) : ""
+        readonly property var tiles: section.host.tileItems(modelData)
         helpText: modelData.source.help !== undefined
-            ? page.t(modelData.source.help) : ""
-        infoAccessibleName: page.t("About this section")
+            ? section.host.t(modelData.source.help) : ""
+        infoAccessibleName: section.host.t("About this section")
         // Switches with icons, as a grid of tiles balanced over as few rows as fit.
         Item {
             visible: section.tiles.length > 0
@@ -303,10 +303,10 @@ Item {
                         id: tileRow
                         required property int index
                         readonly property var rowTiles: section.tiles.slice(index * tileGrid.columns, (index + 1) * tileGrid.columns)
-                        readonly property int openAt: page.openTool === "" ? -1
-                            : rowTiles.findIndex(function(item) { return item.tool === page.openTool; })
-                        readonly property var panelSection: openAt >= 0 ? page.toolSection(page.openTool) : null
-                        readonly property bool openOn: openAt >= 0 && !!Bindings.readValue(page.documents, rowTiles[openAt])
+                        readonly property int openAt: section.host.openTool === "" ? -1
+                            : rowTiles.findIndex(function(item) { return item.tool === section.host.openTool; })
+                        readonly property var panelSection: openAt >= 0 ? section.host.toolSection(section.host.openTool) : null
+                        readonly property bool openOn: openAt >= 0 && !!Bindings.readValue(section.host.documents, rowTiles[openAt])
                         width: tileGrid.width
                         height: Metrics.settingsTileHeight + (panelSection ? tileGrid.spacing + panel.height + 2 * Metrics.space2 : 0)
                         Shape {
@@ -319,7 +319,7 @@ Item {
                                 fillColor: tileRow.openOn ? Qt.tint(Theme.tokens.surfaceRaised, Qt.alpha(Theme.tokens.accent, 2 * Metrics.stateSelected))
                                     : Theme.tokens.surface
                                 PathSvg {
-                                    path: tileRow.panelSection === null ? "" : page.joinPath(
+                                    path: tileRow.panelSection === null ? "" : section.host.joinPath(
                                         tileRow.openAt * (tileGrid.tileWidth + tileGrid.spacing), tileGrid.tileWidth,
                                         Metrics.settingsTileHeight, tileRow.width, panel.height + 2 * Metrics.space2, tileGrid.spacing,
                                         Metrics.controlSmall / 2 + Metrics.space1 / 2 + Metrics.space3)
@@ -334,12 +334,12 @@ Item {
                                     required property var modelData
                                     width: tileGrid.tileWidth
                                     item: modelData
-                                    controller: page.services.settings
-                                    documents: page.documents
-                                    services: page.services
-                                    hasMore: page.toolSection(modelData.tool) !== null
-                                    moreOpen: hasMore && page.openTool === modelData.tool
-                                    onMoreClicked: page.openTool = moreOpen ? "" : modelData.tool
+                                    controller: section.host.services.settings
+                                    documents: section.host.documents
+                                    services: section.host.services
+                                    hasMore: section.host.toolSection(modelData.tool) !== null
+                                    moreOpen: hasMore && section.host.openTool === modelData.tool
+                                    onMoreClicked: section.host.openTool = moreOpen ? "" : modelData.tool
                                 }
                             }
                         }
@@ -357,9 +357,9 @@ Item {
                                     required property var modelData
                                     width: panel.width
                                     item: modelData
-                                    controller: page.services.settings
-                                    documents: page.documents
-                                    services: page.services
+                                    controller: section.host.services.settings
+                                    documents: section.host.documents
+                                    services: section.host.services
                                 }
                             }
                         }
@@ -367,17 +367,17 @@ Item {
                 }
             }
         }
-        readonly property var split: page.splitRare(section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; }))
-        readonly property bool unfolded: page.unfolded[section.modelData.id] === true
+        readonly property var split: section.host.splitRare(section.modelData.items.filter(function(item) { return section.tiles.indexOf(item) < 0; }))
+        readonly property bool unfolded: section.host.unfolded[section.modelData.id] === true
         Repeater {
             model: Groups.groupedItems(section.split.common)
             delegate: SettingsField {
                 required property var modelData
                 width: section.width
                 item: modelData
-                controller: page.services.settings
-                documents: page.documents
-                services: page.services
+                controller: section.host.services.settings
+                documents: section.host.documents
+                services: section.host.services
                 headerSlot: section.accessorySlot
             }
         }
@@ -387,18 +387,18 @@ Item {
             objectName: "settings-more-" + section.modelData.id
             visible: section.split.rare.length > 0
             width: section.width
-            label: page.t("More options")
+            label: section.host.t("More options")
             activeFocusOnTab: visible
             Accessible.role: Accessible.Button
             Accessible.name: label
-            Accessible.onPressAction: page.toggleFold(section.modelData.id)
+            Accessible.onPressAction: section.host.toggleFold(section.modelData.id)
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                    page.toggleFold(section.modelData.id);
+                    section.host.toggleFold(section.modelData.id);
                     event.accepted = true;
                 }
             }
-            function click() { page.toggleFold(section.modelData.id); }
+            function click() { section.host.toggleFold(section.modelData.id); }
             Row {
                 spacing: Metrics.space2
                 PentadText {
@@ -410,7 +410,7 @@ Item {
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
                     text: {
-                        const names = section.split.rare.slice(0, 2).map(function(item) { return page.t(item.label, item.labelArgs); });
+                        const names = section.split.rare.slice(0, 2).map(function(item) { return section.host.t(item.label, item.labelArgs); });
                         const more = section.split.rare.length - names.length;
                         return names.join(", ") + (more > 0 ? " +" + more : "");
                     }
@@ -423,7 +423,7 @@ Item {
                 }
             }
             HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: { foldRow.forceActiveFocus(); page.toggleFold(section.modelData.id); } }
+            TapHandler { onTapped: { foldRow.forceActiveFocus(); section.host.toggleFold(section.modelData.id); } }
         }
         Repeater {
             model: section.unfolded ? Groups.groupedItems(section.split.rare) : []
@@ -431,9 +431,9 @@ Item {
                 required property var modelData
                 width: section.width
                 item: modelData
-                controller: page.services.settings
-                documents: page.documents
-                services: page.services
+                controller: section.host.services.settings
+                documents: section.host.documents
+                services: section.host.services
             }
         }
     }
@@ -803,7 +803,7 @@ Item {
                     onItemAdded: Qt.callLater(cardArea.relayout)
                     onItemRemoved: Qt.callLater(cardArea.relayout)
                     delegate: SectionCard {
-                        page: root
+                        host: root
                         width: cardArea.width
                         height: implicitHeight
                         onHeightChanged: Qt.callLater(cardArea.relayout)
