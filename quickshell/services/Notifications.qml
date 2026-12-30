@@ -326,8 +326,10 @@ QtObject {
         return revision >= 0 && controller ? controller.savedSwitch() : false;
     }
     property string modeDnd: 'leave'
+    property bool modeDndPending: false
     signal manualDndRequested(bool enabled)
     function applyModeDnd(value) {
+        modeDndPending = false;
         modeDnd = value.policy;
         if (!controller) return;
         controller.setSavedDndPaused(value.policy === 'off');
@@ -335,11 +337,12 @@ QtObject {
     }
     // Modes must wait for a manual switch edit to reach the archive before committing its
     // journal. Use the same writer and queue; never race a notification-history save.
-    function persistModeDnd() {
-        if (saving || persistenceDisabled || preview || safeMode || !restoreComplete) return '';
+    function persistModeDnd(enabled) {
+        if (saving || preview || safeMode || !restoreComplete || config.documentStates.notifications?.kind !== 'ready') return '';
         saveDebounce.stop();
+        modeDndPending = true;
         saveQueued = true;
-        saveArchive();
+        saveArchive(enabled);
         return expectedSaveId;
     }
     function reportModeProblem(message) {
@@ -391,10 +394,14 @@ QtObject {
         saveQueued = true;
         saveDebounce.restart();
     }
-    function saveArchive() {
-        if (!saveQueued || saving || persistenceDisabled || !controller) return;
+    function saveArchive(enabled) {
+        const modeWrite = typeof enabled === 'boolean';
+        if (!saveQueued || saving || !controller || (!modeWrite && (persistenceDisabled || modeDndPending))) return;
         saveQueued = false; saving = true; saveRevision = localRevision;
-        const requestId = config.save("notifications", controller.archive());
+        // After a conflict, retry the switch against the reloaded archive. The ordinary
+        // history writer stays paused so its older copy cannot replace competing records.
+        const archive = persistenceDisabled ? config.documents.notifications : controller.archive();
+        const requestId = config.save("notifications", modeWrite ? Object.assign({}, archive, { dnd: enabled }) : archive);
         expectedSaveId = requestId;
     }
     function handleConfigResult(requestId, result) {
@@ -630,10 +637,9 @@ QtObject {
     readonly property bool quiet: state.dnd === true || state.focus === true
     function toggleDnd(enabled) {
         if (!controller) return;
+        if (!enabled && state.focus === true && modeDnd !== 'on') root.snoozed = root.focus.reason;
         if (modeDnd !== 'leave') { manualDndRequested(enabled); return; }
-        if (enabled) { controller.setDnd(true); return; }
-        if (state.focus === true) root.snoozed = root.focus.reason;
-        controller.setDnd(false);
+        controller.setDnd(enabled);
     }
     readonly property var popupPolicy: Policy.popupPolicy(config.documents.interface)
     onPopupPolicyChanged: if (controller) controller.setPopupPolicy(popupPolicy)

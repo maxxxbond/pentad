@@ -59,6 +59,7 @@ export function parseIndex(text, options) {
     seen.add(entry.id);
     return true;
   });
+  if (value.entries.length && !entries.length) return { ok: false, entries: [], reason: 'invalid' };
   return { ok: true, entries, dropped: value.entries.length - entries.length };
 }
 

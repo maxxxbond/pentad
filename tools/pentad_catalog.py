@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent))
@@ -74,33 +75,46 @@ def parse_index(raw):
         raise Error("unsupported-index")
     seen, entries = set(), []
     for entry in value["entries"]:
-        if valid_entry(entry, allow_placeholder=True) and entry["id"] not in seen:
+        if valid_entry(entry) and entry["id"] not in seen:
             entries.append(entry)
             seen.add(entry["id"])
+    if value["entries"] and not entries:
+        raise Error("invalid-index")
     return {"schemaVersion": 1, "entries": entries}
 
 
-def read_json(path, limit=MAX_INDEX):
+def read_bytes(path, limit=MAX_INDEX):
     if path.is_symlink():
         raise Error("symlink")
     with path.open("rb") as handle:
         raw = handle.read(limit + 1)
     if len(raw) > limit:
         raise Error("too-large")
-    return json.loads(raw)
+    return raw
 
 
-def atomic_json(path, value):
-    # Reject redirected user/cache folders, including ancestors.
-    if any(part.is_symlink() for part in [path, *path.parents]):
-        raise Error("symlink")
+def read_json(path, limit=MAX_INDEX):
+    return json.loads(read_bytes(path, limit))
+
+
+def atomic_json(path, value, *, replace=True, compact=False):
+    reject_links(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(prefix=".catalog-", dir=path.parent)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump(value, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-        os.replace(name, path)
+            if compact:
+                json.dump(value, handle, ensure_ascii=False, separators=(",", ":"))
+            else:
+                json.dump(value, handle, ensure_ascii=False, indent=2)
+                handle.write("\n")
+        if replace:
+            os.replace(name, path)
+        else:
+            try:
+                os.link(name, path)
+            except FileExistsError:
+                raise Error("exists-local") from None
     finally:
         Path(name).unlink(missing_ok=True)
 
@@ -117,30 +131,35 @@ def fetch_index():
 
 
 def refresh(request, env=os.environ, fetcher=fetch_index, now=time.time, bundle=BUNDLE):
-    folder = widgets.cache_home(env) / "pentad/catalog"
-    reject_links(folder / "refresh.lock")
-    folder.mkdir(parents=True, exist_ok=True)
-    with (folder / "refresh.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return refresh_locked(env, fetcher, now, bundle, allow_fetch=False)
-        return refresh_locked(env, fetcher, now, bundle)
+    folder = widgets.cache_home(env).resolve() / "pentad/catalog"
+    try:
+        reject_links(folder / "refresh.lock")
+        folder.mkdir(parents=True, exist_ok=True)
+        with (folder / "refresh.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return refresh_locked(folder, fetcher, now, bundle, allow_fetch=False)
+            return refresh_locked(folder, fetcher, now, bundle)
+    except (OSError, Error) as error:
+        if isinstance(error, Error) and error.reason == "canceled":
+            raise
+        # A cache we cannot use must not prevent browsing the copy we ship.
+        return refresh_locked(None, fetcher, now, bundle, allow_fetch=False)
 
 
-def refresh_locked(env, fetcher, now, bundle, allow_fetch=True):
-    folder = widgets.cache_home(env) / "pentad/catalog"
-    cached, state = folder / "index.json", folder / "refresh.json"
+def refresh_locked(folder, fetcher, now, bundle, allow_fetch=True):
     best, stamp = {"schemaVersion": 1, "entries": []}, -1
-    for path in (bundle, cached):
+    for path in (bundle, folder / "index.json") if folder is not None else (bundle,):
         try:
-            if path.is_symlink() or path.stat().st_size > MAX_INDEX:
-                continue
-            parsed = parse_index(path.read_bytes())
+            parsed = parse_index(read_bytes(path))
             if path.stat().st_mtime >= stamp:
                 best, stamp = parsed, path.stat().st_mtime
         except (OSError, Error):
             pass
+    if folder is None:
+        return {"ok": True, "entries": best["entries"], "offline": True}
+    cached, state = folder / "index.json", folder / "refresh.json"
     try:
         previous = read_json(state)
     except (OSError, ValueError, Error):
@@ -156,10 +175,13 @@ def refresh_locked(env, fetcher, now, bundle, allow_fetch=True):
         # Record failed attempts too, so reopening never hammers an unavailable server.
         atomic_json(state, {"checkedAt": at, "offline": True})
         try:
-            best = parse_index(fetcher())
-            atomic_json(cached, best)
+            fetched = parse_index(fetcher())
+            atomic_json(cached, fetched, compact=True)
+            best = fetched
             offline = False
-        except (OSError, ValueError, Error):
+        except (OSError, ValueError, Error) as error:
+            if isinstance(error, Error) and error.reason == "canceled":
+                raise
             offline = True
         atomic_json(state, {"checkedAt": at, "offline": offline})
     return {"ok": True, "entries": best["entries"], "offline": offline}
@@ -206,17 +228,32 @@ def validate_translation(value):
     return value
 
 
-def tree_hash(tree):
+def tree_hash(tree, *, installed=False, content=None, caches=True):
+    reject_links(tree)
     widgets.check_tree(tree)
     digest = hashlib.sha256()
     for path in sorted(tree.rglob("*")):
-        if ".git" in path.relative_to(tree).parts or not path.is_file():
+        relative = path.relative_to(tree)
+        if ".git" in relative.parts or (installed and relative == Path(widgets.MARKER)) \
+                or (not caches and "__pycache__" in relative.parts):
             continue
-        digest.update(path.relative_to(tree).as_posix().encode())
+        digest.update(relative.as_posix().encode())
         digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
+        if path.is_dir():
+            digest.update(b"d")
+        else:
+            digest.update(b"x" if path.stat().st_mode & 0o111 else b"f")
+            raw = content[1] if content is not None and path == content[0] else path.read_bytes()
+            digest.update(hashlib.sha256(raw).digest())
     return digest.hexdigest()
+
+
+def canonical_homes(env):
+    # The configured XDG roots may point into a dotfile checkout. Keep rejecting links
+    # under those roots, including package folders and cached inspection tokens.
+    return dict(env, XDG_CONFIG_HOME=str(widgets.config_home(env).resolve()),
+                XDG_CACHE_HOME=str(widgets.cache_home(env).resolve()),
+                XDG_DATA_HOME=str(adapters.data_home(env).resolve()))
 
 
 def inspect(request, env=os.environ):
@@ -231,15 +268,20 @@ def inspect(request, env=os.environ):
                 raise Error("needs-newer")
         except (OSError, ValueError, KeyError, TypeError):
             raise Error("needs-newer") from None
-    if entry["kind"] == "adapter":
-        reply = adapters.inspect(dict(entry, expectedId=entry["id"]), env)
-        clone = adapters.clones_root(env) / reply["token"]
-    else:
-        root = widgets.clones_root(env)
-        root.mkdir(parents=True, exist_ok=True)
-        widgets.prune_clones(root)
-        clone = Path(tempfile.mkdtemp(prefix="clone-", dir=root))
-        try:
+    env = canonical_homes(env)
+    clone = None
+    try:
+        if entry["kind"] == "adapter":
+            root = adapters.clones_root(env)
+            reject_links(root)
+            reply = adapters.inspect(dict(entry, expectedId=entry["id"]), env)
+            clone = root / reply["token"]
+        else:
+            root = widgets.clones_root(env)
+            reject_links(root)
+            root.mkdir(parents=True, exist_ok=True)
+            widgets.prune_clones(root)
+            clone = Path(tempfile.mkdtemp(prefix="clone-", dir=root))
             widgets.clone_repository(entry["url"], clone / "tree", commit=entry["commit"])
             tree = clone / "tree" / entry["path"]
             widgets.check_tree(tree)
@@ -252,14 +294,15 @@ def inspect(request, env=os.environ):
                 validate_translation(manifest)
             if entry["kind"] != "translation" and (not isinstance(manifest, dict) or manifest.get("id") != entry["id"]):
                 raise Error("wrong-id")
-            atomic_json(clone / "source.json", {"url": entry["url"], "commit": entry["commit"], "path": entry["path"]})
+            atomic_json(clone / "source.json", {"url": entry["url"], "commit": entry["commit"], "path": entry["path"], "catalog": True})
             reply = {"ok": True, "token": clone.name, "manifest": manifest}
-        except Exception:
+        tree = clone / "tree" / entry["path"]
+        digest = tree_hash(tree)
+        atomic_json(clone / "catalog.json", {"entry": entry, "hash": digest})
+    except Exception:
+        if clone is not None:
             shutil.rmtree(clone, ignore_errors=True)
-            raise
-    tree = clone / "tree" / entry["path"]
-    digest = tree_hash(tree)
-    atomic_json(clone / "catalog.json", {"entry": entry, "hash": digest})
+        raise
     # Only report actual PATH evidence for bounded, well-formed declared commands.
     # The QML registry still validates the complete manifest before consent.
     requirements = reply.get("manifest", {}).get("requires", []) if isinstance(reply.get("manifest"), dict) else []
@@ -297,66 +340,139 @@ def owned(record, env):
         and hashlib.sha256(path.read_bytes()).hexdigest() == record.get("fileHash")
 
 
+def matching_record(record, entry, env):
+    if not isinstance(record, dict):
+        return None
+    for candidate in (record, record.get("previous")):
+        if not isinstance(candidate, dict):
+            continue
+        origin = candidate.get("entry")
+        if valid_entry(origin) and origin["id"] == entry["id"] and origin["kind"] == entry["kind"] and owned(candidate, env):
+            return {"entry": origin, "fileHash": candidate["fileHash"]}
+    return None
+
+
+@contextmanager
+def install_lock(env):
+    path = widgets.cache_home(env) / "pentad/catalog/install.lock"
+    reject_links(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Error("conflict") from None
+        yield
+
+
+def package_is_owned(directory, kind):
+    try:
+        reject_links(directory / widgets.MARKER)
+        marker = widgets.read_marker(directory) if kind == "widget" else adapters.read_marker(directory)
+        if not marker or not marker.get("catalog"):
+            return False
+        if any(directory.rglob(".git")):
+            return False
+        if kind == "widget":
+            recorded = marker.get("catalogHash")
+            # Pentad 0.5.0 and 0.5.1 installed from the catalog without recording a hash, and a
+            # widget's Python helpers leave bytecode behind; neither is a change by the person.
+            return recorded is None or recorded == tree_hash(directory, installed=True) \
+                or recorded == tree_hash(directory, installed=True, caches=False)
+        adapters.check_tree(directory)
+        return marker.get("files") == adapters.file_hashes(directory)
+    except (OSError, Error, adapters.AdapterError):
+        return False
+
+
 def install(request, env=os.environ):
     token, kind = request.get("token", ""), request.get("kind")
     if not isinstance(token, str) or not widgets.TOKEN_PATTERN.fullmatch(token) or kind not in KINDS:
         raise Error("invalid")
+    env = canonical_homes(env)
     clone = (adapters.clones_root(env) if kind == "adapter" else widgets.clones_root(env)) / token
+    reject_links(clone / "catalog.json")
     record = read_json(clone / "catalog.json")
     entry = record["entry"]
-    if not valid_entry(entry) or entry["kind"] != kind or request.get("consent") != record["hash"] \
-            or tree_hash(clone / "tree" / entry["path"]) != record["hash"]:
+    if not valid_entry(entry) or entry["kind"] != kind or request.get("consent") != record["hash"]:
         raise Error("consent-changed")
-    if kind == "widget":
-        reject_links(widgets.plugins_root(env) / entry["id"])
-        return widgets.install({"token": token, "path": entry["path"], "expectedId": entry["id"],
-                                "replace": True, "catalog": True}, env)
-    if kind == "adapter":
-        reject_links(adapters.adapters_root(env) / entry["id"])
-        return adapters.install({"token": token, "hash": request.get("hash"), "replace": True}, env)
+    with install_lock(env):
+        return install_package(request, env, token, clone, entry, record["hash"])
+
+
+def install_package(request, env, token, clone, entry, digest):
+    kind = entry["kind"]
+    tree = clone / "tree" / entry["path"]
+    reject_links(tree)
+    if kind in ("widget", "adapter"):
+        reject_links(clone / "source.json")
+        package = widgets if kind == "widget" else adapters
+        directory = (widgets.plugins_root(env) if kind == "widget" else adapters.adapters_root(env)) / entry["id"]
+        reject_links(directory)
+        def verify(staging, origin):
+            if (staging / widgets.MARKER).exists() or any(origin.get(key) != entry[key] for key in ("url", "path", "commit")) \
+                    or tree_hash(staging) != digest:
+                raise Error("consent-changed")
+            if (directory.exists() or directory.is_symlink()) and not package_is_owned(directory, kind):
+                raise Error("exists-local")
+            return digest
+        return package.install({"token": token, "path": entry["path"], "expectedId": entry["id"],
+                                "hash": request.get("hash"), "replace": True}, env, verify_catalog=verify)
     path = data_file(entry, env)
     marker = record_file(entry, env)
-    old, old_value = None, None
-    if path.exists() or path.is_symlink():
+    reject_links(path)
+    reject_links(marker)
+    old = None
+    if path.exists():
         try:
-            old = read_json(marker)
-            if old["entry"]["id"] != entry["id"] or old["entry"]["kind"] != kind or not owned(old, env):
-                raise Error("exists-local")
-            old_value = read_json(path, widgets.MAX_FILE)
+            old = matching_record(read_json(marker), entry, env)
         except (OSError, ValueError, KeyError, TypeError):
             raise Error("exists-local") from None
-    source = clone / "tree" / entry["path"] / ("pentad-theme.json" if kind == "theme" else "catalogs/" + entry["id"] + ".json")
-    value = read_json(source, widgets.MAX_FILE if kind == "translation" else widgets.MAX_MANIFEST)
+        if old is None:
+            raise Error("exists-local")
+    source = tree / ("pentad-theme.json" if kind == "theme" else "catalogs/" + entry["id"] + ".json")
+    reject_links(source)
+    raw = read_bytes(source, widgets.MAX_FILE if kind == "translation" else widgets.MAX_MANIFEST)
+    if tree_hash(tree, content=(source, raw)) != digest:
+        raise Error("consent-changed")
+    value = json.loads(raw)
     (validate_theme if kind == "theme" else validate_translation)(value)
-    new_hash = hashlib.sha256((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()).hexdigest()
-    try:
-        atomic_json(path, value)
-        atomic_json(marker, {"entry": entry, "fileHash": new_hash})
-    except Exception:
-        # A canceled write must not leave a formerly managed file looking hand-written.
-        if path.is_file() and not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest() == new_hash:
-            if old_value is None:
-                path.unlink()
-                marker.unlink(missing_ok=True)
-            else:
-                atomic_json(path, old_value)
-                atomic_json(marker, old)
-        raise
+    data = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+    if len(data) > widgets.MAX_FILE:
+        raise Error("too-large")
+    new = {"entry": entry, "fileHash": hashlib.sha256(data).hexdigest()}
+    # Publishing the payload is the commit. During an update the marker can identify
+    # either complete version, including after a crash between the two writes.
+    atomic_json(marker, dict(new, previous=old) if old is not None else new)
+    if old is not None and not owned(old, env):
+        raise Error("exists-local")
+    atomic_json(path, value, replace=old is not None)
+    if old is not None:
+        atomic_json(marker, new)
     shutil.rmtree(clone, ignore_errors=True)
     return {"ok": True, "id": entry["id"], "kind": kind}
 
 
 def installed(request, env=os.environ):
-    result = [dict(item, kind="widget") for item in widgets.installed(env)]
-    result += [dict(item, kind="adapter") for item in adapters.installed(env)]
+    env = canonical_homes(env)
+    result = [dict(item, kind="widget", local=not package_is_owned(widgets.plugins_root(env) / item["id"], "widget"))
+              for item in widgets.installed(env)]
+    result += [dict(item, kind="adapter", local=not package_is_owned(adapters.adapters_root(env) / item["id"], "adapter"))
+               for item in adapters.installed(env)]
     for marker in sorted(managed_root(env).glob("*.json")):
         try:
+            reject_links(marker)
             record = read_json(marker)
             entry = record["entry"]
             if valid_entry(entry) and entry["kind"] in ("theme", "translation"):
-                item = dict(entry, local=not owned(record, env))
-                if entry["kind"] == "theme" and not item["local"]:
-                    item["document"] = validate_theme(read_json(data_file(entry, env)))
+                path = data_file(entry, env)
+                reject_links(path)
+                if not path.is_file():
+                    continue
+                current = matching_record(record, entry, env)
+                item = dict(current["entry"] if current else entry, local=current is None)
+                if entry["kind"] == "theme" and current is not None:
+                    item["document"] = validate_theme(read_json(path))
                 result.append(item)
         except (OSError, ValueError, Error, KeyError, TypeError):
             pass
@@ -367,15 +483,24 @@ def remove(request, env=os.environ):
     entry = request.get("entry")
     if not valid_entry(entry):
         raise Error("invalid-entry")
+    env = canonical_homes(env)
+    with install_lock(env):
+        return remove_package(entry, env)
+
+
+def remove_package(entry, env):
     if entry["kind"] == "widget":
-        reject_links(widgets.plugins_root(env) / entry["id"])
+        if not package_is_owned(widgets.plugins_root(env) / entry["id"], "widget"):
+            raise Error("exists-local")
         return widgets.remove({"id": entry["id"]}, env)
     if entry["kind"] == "adapter":
-        reject_links(adapters.adapters_root(env) / entry["id"])
+        if not package_is_owned(adapters.adapters_root(env) / entry["id"], "adapter"):
+            raise Error("exists-local")
         return adapters.remove({"id": entry["id"]}, env)
     marker = record_file(entry, env)
+    reject_links(marker)
     record = read_json(marker)
-    if record["entry"]["id"] != entry["id"] or record["entry"]["kind"] != entry["kind"] or not owned(record, env):
+    if matching_record(record, entry, env) is None:
         raise Error("exists-local")
     path = data_file(entry, env)
     path.unlink()

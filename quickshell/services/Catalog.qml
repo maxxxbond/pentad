@@ -251,9 +251,7 @@ QtObject {
         printErrors: false
         blockLoading: true
         onLoaded: {
-            const parsed = Rules.parseIndex(text(), {
-                allowPlaceholder: true
-            });
+            const parsed = Rules.parseIndex(text());
             if (parsed.ok && !root.entries.length)
                 root.entries = parsed.entries;
         }

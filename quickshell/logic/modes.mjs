@@ -14,7 +14,8 @@ const copy = value => JSON.parse(JSON.stringify(value));
 const idOk = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(value);
 const textOk = (value, limit) => typeof value === 'string' && value.length <= limit && !/[\x00-\x1f\x7f]/.test(value);
 const appOk = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,176}\.desktop$/.test(value);
-const parts = ['wallpaper', 'layout', 'dnd'];
+const desktopParts = ['wallpaper', 'layout'];
+const parts = [...desktopParts, 'dnd'];
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 // Object key order is irrelevant when a document has been read again from disk.
@@ -97,6 +98,10 @@ export function parseState(input) {
   return copy(input);
 }
 
+export function releasedPart(state, part, current) {
+  return own(state.set, part) && equal(current, state.set[part]) ? state.snapshot[part] : current;
+}
+
 // resources: { wallpaper: resolved document or null, layout: resolved widgets or null,
 // apps: installed app index, windows: native class rows or null if not yet known }.
 export function planOn(state, mode, current, resources = {}) {
@@ -107,11 +112,9 @@ export function planOn(state, mode, current, resources = {}) {
   const after = copy(current), set = {}, skipped = [], apps = [];
   // Release the previous mode before applying the next; unset parts return to their original
   // values only when still owned. A hand edit stays unless the next mode explicitly changes it.
-  for (const part of parts) {
-    if (own(state.set, part) && equal(current[part], state.set[part])) after[part] = copy(snapshot[part]);
-  }
+  for (const part of desktopParts) after[part] = copy(releasedPart(state, part, current[part]));
   after.dnd.policy = 'leave';
-  for (const part of ['wallpaper', 'layout']) {
+  for (const part of desktopParts) {
     if (!target[part]) continue;
     if (!resources[part]) { skipped.push({ part, value: target[part] }); continue; }
     after[part] = copy(resources[part]);
@@ -138,9 +141,7 @@ function journal(state, next, current, after) {
 export function planOff(state, current) {
   if (state.pending) throw new Error('Recover the pending mode first');
   const after = copy(current);
-  for (const part of parts) {
-    if (own(state.set, part) && equal(current[part], state.set[part])) after[part] = copy(state.snapshot[part]);
-  }
+  for (const part of desktopParts) after[part] = copy(releasedPart(state, part, current[part]));
   after.dnd.policy = 'leave';
   return journal(state, idleState(), current, after);
 }

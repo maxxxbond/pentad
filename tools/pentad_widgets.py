@@ -269,7 +269,7 @@ def read_marker(directory: Path) -> dict | None:
     return data if isinstance(data, dict) and valid_url(data.get("url", "")) else None
 
 
-def install(request: dict, env=os.environ) -> dict:
+def install(request: dict, env=os.environ, *, verify_catalog=None) -> dict:
     token = str(request.get("token", ""))
     relative = str(request.get("path", "") or "")
     if not TOKEN_PATTERN.match(token) or relative.startswith("/") or ".." in relative.split("/"):
@@ -283,6 +283,8 @@ def install(request: dict, env=os.environ) -> dict:
         manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         raise WidgetError("expired") from None
+    if origin.get("catalog") and verify_catalog is None:
+        raise WidgetError("catalog-update")
     widget_id = manifest.get("id") if isinstance(manifest, dict) else None
     if request.get("expectedId") is not None and widget_id != request["expectedId"]:
         raise WidgetError("wrong-id")
@@ -298,30 +300,37 @@ def install(request: dict, env=os.environ) -> dict:
             raise WidgetError("exists" if marker else "exists-local")
         if marker is None:
             raise WidgetError("exists-local")  # never replace a widget the user put there by hand
+        if marker.get("catalog") and verify_catalog is None:
+            raise WidgetError("catalog-update")
     staging = Path(tempfile.mkdtemp(prefix="." + widget_id + ".", dir=root))
     old = None
+    publishing = False
     try:
         shutil.rmtree(staging)
         shutil.copytree(source, staging, ignore=shutil.ignore_patterns(".git"), symlinks=True)
         marker = {"url": origin.get("url"), "ref": origin.get("ref", ""), "path": relative,
                   "commit": origin.get("commit", ""), "installedAt": int(time.time())}
-        if request.get("catalog"):
+        if verify_catalog is not None:
             marker["catalog"] = True
+            marker["catalogHash"] = verify_catalog(staging, origin)
         (staging / MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
         if final.exists():
             old = root / ("." + widget_id + ".old")
             shutil.rmtree(old, ignore_errors=True)
             final.rename(old)
+        publishing = True
         staging.rename(final)
-        if old is not None:
-            shutil.rmtree(old, ignore_errors=True)
     except Exception as error:
+        if verify_catalog is not None and publishing and not staging.exists():
+            shutil.rmtree(final, ignore_errors=True)
         shutil.rmtree(staging, ignore_errors=True)
         if old is not None and old.exists() and not final.exists():
             old.rename(final)
         if isinstance(error, OSError):
             raise WidgetError("io", str(error)) from None
         raise
+    if old is not None:
+        shutil.rmtree(old, ignore_errors=True)
     shutil.rmtree(clone, ignore_errors=True)
     return {"ok": True, "id": widget_id, "commit": marker["commit"]}
 

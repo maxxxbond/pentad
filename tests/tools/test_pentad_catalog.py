@@ -28,7 +28,8 @@ class ValidationTests(unittest.TestCase):
     def test_partial_index_and_limits(self):
         good = entry()
         bad = [dict(good, kind="future"), dict(good, name="<script>"), dict(good, path="../escape"),
-               dict(good, url="https://user@example.org/repo"), dict(good, commit="main"), dict(good, icon=123)]
+               dict(good, url="https://user@example.org/repo"), dict(good, commit="main"),
+               dict(good, commit="0" * 40), dict(good, icon=123)]
         self.assertEqual(catalog.parse_index(encoded(bad + [good, good]))["entries"], [good])
         for raw in [b" " * (catalog.MAX_INDEX + 1), encoded([good] * 1001), b'{"schemaVersion":2,"entries":[]}']:
             with self.assertRaises(catalog.Error):
@@ -56,6 +57,20 @@ class ValidationTests(unittest.TestCase):
 
 
 class RefreshTests(unittest.TestCase):
+    def test_symlinked_cache_home_can_use_the_bundled_copy(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            (base / "dotfiles").mkdir()
+            (base / ".cache").symlink_to(base / "dotfiles", target_is_directory=True)
+            bundle = base / "bundle.json"
+            bundle.write_bytes(encoded([entry()]))
+            def unavailable():
+                raise OSError("offline")
+            reply = catalog.refresh({}, {"HOME": str(base)}, fetcher=unavailable, now=lambda: 4000, bundle=bundle)
+            self.assertTrue(reply["offline"])
+            self.assertEqual(reply["entries"], [entry()])
+            self.assertTrue((base / "dotfiles/pentad/catalog/refresh.json").is_file())
+
     def test_offline_without_cache_uses_the_bundled_copy(self):
         with tempfile.TemporaryDirectory() as temporary:
             env = {"XDG_CACHE_HOME": temporary}
@@ -83,6 +98,20 @@ class RefreshTests(unittest.TestCase):
             catalog.refresh({}, env, fetcher=first, now=lambda: 4000, bundle=bundle)
             self.assertEqual(calls, ["first"])
 
+    def test_large_valid_index_can_be_read_back_from_the_cache(self):
+        entries = [entry(id=f"example.package-{i}", summary="s" * 180, author="a" * 80,
+                         name="n" * 64, url="https://example.org/" + "p" * 200) for i in range(700)]
+        raw = json.dumps({"schemaVersion": 1, "entries": entries}, separators=(",", ":")).encode()
+        self.assertLessEqual(len(raw), catalog.MAX_INDEX)
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            bundle = base / "bundle.json"
+            bundle.write_bytes(encoded([entry()]))
+            env = {"XDG_CACHE_HOME": str(base)}
+            catalog.refresh({}, env, fetcher=lambda: raw, now=lambda: 4000, bundle=bundle)
+            reply = catalog.refresh({}, env, fetcher=lambda: self.fail("Throttled"), now=lambda: 4100, bundle=bundle)
+            self.assertEqual(len(reply["entries"]), len(entries))
+
     def test_cache_offline_throttle_and_recovery(self):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
@@ -108,7 +137,10 @@ class RefreshTests(unittest.TestCase):
             self.assertEqual(len(calls), 2)
             bad = catalog.refresh({}, env, fetcher=lambda: b'{"schemaVersion":9}', now=lambda: 12000, bundle=bundle)
             self.assertEqual(bad["entries"], saved["entries"])
-            recovered = catalog.refresh({}, env, fetcher=fetch, now=lambda: 16000, bundle=bundle)
+            invalid = catalog.refresh({}, env, fetcher=lambda: encoded([entry(path="../outside")]), now=lambda: 16000, bundle=bundle)
+            self.assertEqual(invalid["entries"], saved["entries"])
+            self.assertTrue(invalid["offline"])
+            recovered = catalog.refresh({}, env, fetcher=fetch, now=lambda: 20000, bundle=bundle)
             self.assertFalse(recovered["offline"])
 
 
@@ -199,6 +231,61 @@ class InstallTests(unittest.TestCase):
         with self.assertRaisesRegex(catalog.Error, "consent-changed"):
             self.install(found)
 
+    def test_changed_content_during_copy_is_refused(self):
+        found = self.inspect()
+        copytree = widgets.shutil.copytree
+        def changed(source, staging, **kwargs):
+            (source / "View.qml").write_text("different content")
+            return copytree(source, staging, **kwargs)
+        with patch.object(widgets.shutil, "copytree", changed):
+            with self.assertRaisesRegex(catalog.Error, "consent-changed"):
+                self.install(found)
+        self.assertFalse((widgets.plugins_root(self.env) / "example.clock").exists())
+
+    def test_selected_folder_cannot_be_replaced_by_a_link(self):
+        self.write("clock/manifest.json", {"id": "example.clock", "entry": "View.qml"})
+        self.commit = self.save()
+        found = self.inspect(path="clock")
+        tree = widgets.clones_root(self.env) / found["token"] / "tree"
+        (tree / "clock").rename(tree / "other")
+        (tree / "clock").symlink_to("other", target_is_directory=True)
+        with self.assertRaisesRegex(catalog.Error, "symlink"):
+            self.install(found)
+
+    def test_from_a_link_cannot_replace_a_catalog_widget(self):
+        self.install(self.inspect())
+        (self.repo / "View.qml").write_text("different content")
+        self.save()
+        found = widgets.inspect({"url": entry()["url"]}, self.env)
+        with self.assertRaisesRegex(catalog.Error, "catalog-update"):
+            widgets.install({"token": found["token"], "path": "", "replace": True}, self.env)
+        self.assertEqual((widgets.plugins_root(self.env) / "example.clock" / "View.qml").read_text(),
+                         "import QtQuick\nItem {}\n")
+
+    def test_catalog_update_preserves_files_added_to_a_widget(self):
+        self.install(self.inspect())
+        for filename in ("notes.txt", ".git"):
+            with self.subTest(filename=filename):
+                notes = widgets.plugins_root(self.env) / "example.clock" / filename
+                notes.write_text("Mine")
+                with self.assertRaisesRegex(catalog.Error, "exists-local"):
+                    self.install(self.inspect())
+                self.assertEqual(notes.read_text(), "Mine")
+                notes.unlink()
+
+    def test_widget_from_an_earlier_release_or_with_bytecode_stays_managed(self):
+        self.assertTrue(self.install(self.inspect())["ok"])
+        folder = widgets.plugins_root(self.env) / "example.clock"
+        cache = folder / "__pycache__"
+        cache.mkdir()
+        (cache / "clock.pyc").write_bytes(b"bytecode")
+        self.assertFalse([item for item in catalog.installed({}, self.env)["installed"] if item["local"]])
+        marker = json.loads((folder / widgets.MARKER).read_text())
+        del marker["catalogHash"]
+        (folder / widgets.MARKER).write_text(json.dumps(marker))
+        self.assertTrue(self.install(self.inspect())["ok"])
+        self.assertTrue(catalog.remove({"entry": entry(commit=self.commit)}, self.env)["ok"])
+
     def test_interrupted_widget_update_restores_the_installed_folder(self):
         self.install(self.inspect())
         target = widgets.plugins_root(self.env) / "example.clock"
@@ -217,6 +304,23 @@ class InstallTests(unittest.TestCase):
             with self.assertRaisesRegex(catalog.Error, "canceled"):
                 self.install(found)
         self.assertEqual((target / "View.qml").read_text(), before)
+
+    def test_interrupted_widget_publish_undoes_the_rename(self):
+        self.install(self.inspect())
+        target = widgets.plugins_root(self.env) / "example.clock"
+        before = (target / "View.qml").read_bytes()
+        (self.repo / "View.qml").write_text("replacement")
+        self.commit = self.save()
+        found = self.inspect()
+        original = Path.rename
+        def rename(source, destination):
+            moved = original(source, destination)
+            if Path(destination) == target and source.name != ".example.clock.old":
+                raise catalog.Error("canceled")
+            return moved
+        with patch.object(Path, "rename", rename), self.assertRaisesRegex(catalog.Error, "canceled"):
+            self.install(found)
+        self.assertEqual((target / "View.qml").read_bytes(), before)
 
     def test_git_timeout_ends_its_remote_helper_too(self):
         folder = self.base / "bin"
@@ -294,6 +398,61 @@ class InstallTests(unittest.TestCase):
         self.assertFalse(catalog.data_file(found["entry"], self.env).exists())
         self.assertTrue(self.install(found)["ok"])
 
+    def test_interrupted_ownership_write_cannot_strand_a_translation(self):
+        self.write("catalogs/xx.json", {"name": "Test", "locale": "xx_XX", "plural": "one-other", "messages": {}})
+        self.commit = self.save()
+        found = self.inspect(id="xx", kind="translation")
+        original = catalog.atomic_json
+        class Crash(BaseException):
+            pass
+        def interrupted(path, value, **options):
+            if path == catalog.record_file(found["entry"], self.env):
+                raise Crash()
+            original(path, value, **options)
+        with patch.object(catalog, "atomic_json", interrupted), self.assertRaises(Crash):
+            self.install(found)
+        self.assertFalse(catalog.data_file(found["entry"], self.env).exists())
+        self.assertTrue(self.install(found)["ok"])
+
+    def test_interrupted_translation_update_keeps_previous_ownership(self):
+        filename = "catalogs/xx.json"
+        value = {"name": "First", "locale": "xx_XX", "plural": "one-other", "messages": {}}
+        self.write(filename, value)
+        self.commit = self.save()
+        first = self.inspect(id="xx", kind="translation")
+        self.install(first)
+        self.write(filename, dict(value, name="Second"))
+        self.commit = self.save()
+        found = self.inspect(id="xx", kind="translation")
+        target = catalog.data_file(found["entry"], self.env)
+        original = catalog.atomic_json
+        def interrupted(path, content, **options):
+            if path == target:
+                raise catalog.Error("canceled")
+            original(path, content, **options)
+        with patch.object(catalog, "atomic_json", interrupted), self.assertRaisesRegex(catalog.Error, "canceled"):
+            self.install(found)
+        listed = catalog.installed({}, self.env)["installed"]
+        self.assertEqual(listed[0]["commit"], first["entry"]["commit"])
+        self.assertFalse(listed[0]["local"])
+        self.assertEqual(json.loads(target.read_text())["name"], "First")
+        self.assertTrue(self.install(found)["ok"])
+
+    def test_translation_install_leaves_a_file_added_during_publication(self):
+        self.write("catalogs/xx.json", {"name": "Test", "locale": "xx_XX", "plural": "one-other", "messages": {}})
+        self.commit = self.save()
+        found = self.inspect(id="xx", kind="translation")
+        target = catalog.data_file(found["entry"], self.env)
+        original = catalog.atomic_json
+        def write(path, value, **options):
+            if path == target:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("Mine")
+            original(path, value, **options)
+        with patch.object(catalog, "atomic_json", write), self.assertRaisesRegex(catalog.Error, "exists-local"):
+            self.install(found)
+        self.assertEqual(target.read_text(), "Mine")
+
     def test_theme_installs_data_only_can_reapply_and_remove(self):
         self.write("looks/theme/pentad-theme.json", {"schemaVersion": 1, "id": "example.look", "name": "Look", "theme": {"accent": "#ABCDEF"}})
         self.commit = self.save()
@@ -317,6 +476,19 @@ class InstallTests(unittest.TestCase):
             self.install(self.inspect(id="example.look", kind="theme"))
         self.assertEqual(list(elsewhere.iterdir()), [])
 
+    def test_symlinked_config_and_cache_homes_can_install_a_theme(self):
+        config, cache = self.base / "settings", self.base / "cache-target"
+        for key, target in [("XDG_CONFIG_HOME", config), ("XDG_CACHE_HOME", cache)]:
+            target.mkdir()
+            Path(self.env[key]).symlink_to(target, target_is_directory=True)
+        self.write("pentad-theme.json", {"schemaVersion": 1, "id": "example.look", "name": "Look", "theme": {"appearance": "light"}})
+        self.commit = self.save()
+        found = self.inspect(id="example.look", kind="theme")
+        self.assertTrue(self.install(found)["ok"])
+        self.assertTrue((config / "pentad/themes/example.look/pentad-theme.json").is_file())
+        self.assertFalse(catalog.installed({}, self.env)["installed"][0]["local"])
+        self.assertTrue(catalog.remove({"entry": found["entry"]}, self.env)["ok"])
+
     def test_adapter_uses_existing_permission_hash_and_subfolder(self):
         self.write("adapter/manifest.json", {"adapterApi": 1, "id": "example.game", "name": "Example game", "version": "1.0.0",
               "games": ["window/example-game"], "docs": "https://example.org/docs", "sources": [{"id": "log", "type": "log", "path": "${home}/example-game/log.txt"}],
@@ -332,8 +504,32 @@ class InstallTests(unittest.TestCase):
             self.assertTrue(self.install(found)["ok"])
         marker = adapters.read_marker(adapters.adapters_root(self.env) / "example.game")
         self.assertEqual(marker["commit"], self.commit)
+        found_from_link = adapters.inspect({"url": entry()["url"], "path": "adapter"}, self.env)
+        with self.assertRaisesRegex(adapters.AdapterError, "catalog-update"):
+            adapters.install({"token": found_from_link["token"], "hash": found_from_link["hash"], "replace": True}, self.env)
         with self.assertRaisesRegex(adapters.AdapterError, "catalog-update"):
             adapters.update({"id": "example.game"}, self.env)
+        notes = adapters.adapters_root(self.env) / "example.game" / "notes.txt"
+        notes.write_text("Mine")
+        with self.assertRaisesRegex(catalog.Error, "exists-local"):
+            self.install(self.inspect(id="example.game", kind="adapter", path="adapter"))
+        self.assertEqual(notes.read_text(), "Mine")
+
+    def test_unmanaged_adapter_link_install_and_update_keep_the_existing_flow(self):
+        value = {"adapterApi": 1, "id": "example.game", "name": "Example game", "version": "1.0.0",
+                 "games": ["window/example-game"], "docs": "https://example.org/docs",
+                 "sources": [{"id": "log", "type": "log", "path": "${home}/example-game/log.txt"}],
+                 "rules": [{"id": "win", "match": "Winner", "emit": {"kind": "win", "label": "Win", "weight": 1}}]}
+        self.write("manifest.json", value)
+        self.save()
+        found = adapters.inspect({"url": entry()["url"]}, self.env)
+        self.assertTrue(adapters.install({"token": found["token"], "hash": found["hash"]}, self.env)["ok"])
+        self.write("manifest.json", dict(value, version="1.1.0"))
+        updated = self.save()
+        self.assertTrue(adapters.update({"id": value["id"]}, self.env)["changed"])
+        marker = adapters.read_marker(adapters.adapters_root(self.env) / value["id"])
+        self.assertEqual(marker["commit"], updated)
+        self.assertFalse(marker["catalog"])
 
 
 if __name__ == "__main__":

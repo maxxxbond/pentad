@@ -89,13 +89,15 @@ Changed by you. A missing `gtk-launch` is reported as skipped apps.
 session, and does not change the saved switch. `off` adds no reason and temporarily pauses
 the saved switch through the notification controller. Other automatic reasons (focus
 session, fullscreen, sharing, schedule, game) remain independent. Ending the mode releases
-its overlay, revealing the saved switch again.
+its overlay, revealing the current saved switch again, including edits made during an
+earlier mode.
 
 A manual notification switch change releases the overlay through a journal and relinquishes
 ownership of DND. Modes waits for that saved-switch edit to reach the notification archive
 before committing, so restart cannot lose it. An in-flight notification history save finishes
-first; the mode then uses that same writer. Switch requests arriving during a mode change
-are queued. The notification archive always carries the saved switch, never the temporary
+first; the mode then uses that same writer. The overlay stays in effect until the archive
+write succeeds. Switch requests under an active overlay are queued while Modes is busy
+or reloading settings. The notification archive always carries the saved switch, never the temporary
 pause or automatic reason.
 
 ## Apps and backups

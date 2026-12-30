@@ -143,6 +143,15 @@ test('manual notification switch edits release the overlay durably and survive o
   assert.deepEqual(run(Modes.planOff(edited.state, edited.current), edited.current).current.dnd, edited.current.dnd);
 });
 
+test('switching to another mode and turning it off preserves a manual DND edit', () => {
+  const original = desktop();
+  const first = run(Modes.planOn(Modes.idleState(), mode({ dnd: 'on' }), original).state, original);
+  const edited = run(Modes.planDndEdit(first.state, first.current, false), first.current);
+  const second = run(Modes.planOn(edited.state, mode({ id: 'two', name: 'Two', dnd: 'off' }), edited.current).state, edited.current);
+  assert.deepEqual(run(Modes.planOff(second.state, second.current), second.current).current.dnd,
+    { saved: false, policy: 'leave' });
+});
+
 test('broken state never falls back to destructive restoration', () => {
   for (const state of [null, {}, Object.assign(Modes.idleState(), { activeId: 'one' }),
     Object.assign(Modes.idleState(), { set: { unknown: true } }),

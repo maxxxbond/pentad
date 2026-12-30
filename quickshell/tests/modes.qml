@@ -66,7 +66,7 @@ ShellRoot {
         property bool saving: false
         signal manualDndRequested(bool enabled)
         function applyModeDnd(value) { savedDnd = value.saved; modeDnd = value.policy; }
-        function persistModeDnd() { return store.save('notifications', { dnd: savedDnd }); }
+        function persistModeDnd(enabled) { return store.save('notifications', { dnd: enabled }); }
         function reportModeProblem(message) {}
     }
     property QtObject fakeWallpaper: QtObject {
@@ -167,9 +167,14 @@ ShellRoot {
                 break;
             case 5:
                 root.check('retry-recovers', root.runtime.activeId === 'study' && !root.runtime.recovering);
+                store.failNext = 'notifications';
                 notices.manualDndRequested(false);
                 break;
             case 6:
+                root.check('failed-dnd-save-keeps-overlay', notices.savedDnd && notices.modeDnd === 'on' && !!store.documents['mode-state'].pending);
+                root.runtime.retry();
+                break;
+            case 7:
                 root.check('manual-dnd-durable-before-commit', !notices.savedDnd && notices.modeDnd === 'leave'
                     && store.documents.notifications.dnd === false && !root.runtime.state.set.dnd);
                 // Simulate a crash after the off journal reached disk, before any effects.
@@ -177,12 +182,12 @@ ShellRoot {
                 root.runtime.startupChecked = false;
                 root.runtime.startup();
                 break;
-            case 7:
+            case 8:
                 root.check('restart-resumes-off', !root.runtime.activeId && !root.runtime.recovering);
                 root.check('manual-dnd-kept-on-off', !notices.savedDnd && notices.modeDnd === 'leave');
                 settings.edited = Object.assign({}, root.runtime.items[0]);
                 break;
-            case 8:
+            case 9:
                 const nameField = root.findNamed(viewport, 'settings-mode-name');
                 const layoutField = root.findNamed(viewport, 'settings-mode-layout');
                 root.check('editor-instantiated-with-saved-name', !!nameField && nameField.text === root.runtime.items[0].name);

@@ -28,6 +28,7 @@ test('index bounds bytes and entries and handles newer versions without throwing
   assert.equal(parseIndex('{').ok, false);
   assert.equal(parseIndex('\ud800').ok, false);
   assert.equal(parseIndex(index([])).ok, true);
+  assert.equal(parseIndex(index([{ ...entry, path: '../escape' }])).ok, false);
   assert.equal(parseIndex(index([{ ...entry, summary: 'x'.repeat(maxBytes) }])).ok, false);
 });
 

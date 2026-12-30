@@ -324,7 +324,7 @@ def inspect(request: dict, env=os.environ) -> dict:
     return reply
 
 
-def install(request: dict, env=os.environ) -> dict:
+def install(request: dict, env=os.environ, *, verify_catalog=None) -> dict:
     token = str(request.get("token", ""))
     if not git.TOKEN_PATTERN.match(token):
         raise AdapterError("invalid")
@@ -333,9 +333,13 @@ def install(request: dict, env=os.environ) -> dict:
         origin = json.loads((clone / "source.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise AdapterError("expired") from None
-    tree = clone / "tree" / origin.get("path", "")
+    if origin.get("catalog") and verify_catalog is None:
+        raise AdapterError("catalog-update")
+    tree = clone / "tree" / (request["path"] if verify_catalog is not None else origin.get("path", ""))
     check_tree(tree)
     _, checked = read_manifest(tree)
+    if verify_catalog is not None and checked["id"] != request["expectedId"]:
+        raise AdapterError("wrong-id")
     # The person agreed to the permissions shown; anything else is not installed.
     if request.get("hash") != rules.permissions_hash(checked):
         raise AdapterError("consent-changed")
@@ -343,31 +347,49 @@ def install(request: dict, env=os.environ) -> dict:
     root.mkdir(parents=True, exist_ok=True)
     final = root / checked["id"]
     if final.exists() or final.is_symlink():
-        if read_marker(final) is None:
+        marker = read_marker(final)
+        if marker is None:
             raise AdapterError("exists-local")  # never replace an author's own folder
         if not request.get("replace"):
             raise AdapterError("exists")
+        if marker.get("catalog") and verify_catalog is None:
+            raise AdapterError("catalog-update")
     staging = Path(tempfile.mkdtemp(prefix="." + checked["id"] + ".new.", dir=root))
     previous = root / ("." + checked["id"] + ".previous")
+    saved_previous = staging.with_name(staging.name + ".previous")
+    moving_old, publishing = False, False
     try:
         shutil.rmtree(staging)
-        shutil.copytree(tree, staging, ignore=shutil.ignore_patterns(".git"))
+        shutil.copytree(tree, staging, ignore=shutil.ignore_patterns(".git"), symlinks=verify_catalog is not None)
+        if verify_catalog is not None:
+            verify_catalog(staging, origin)
         old = read_marker(final) if final.exists() else None
         write_marker(staging, {"url": origin.get("url", ""), "ref": origin.get("ref", ""), "commit": origin.get("commit", ""),
                                "installedAt": int(time.time()), "hash": rules.permissions_hash(checked),
                                "files": file_hashes(staging), "enabled": old.get("enabled") is not False if old else True,
                                "catalog": origin.get("catalog", False), "path": origin.get("path", "")})
         if final.exists():
-            shutil.rmtree(previous, ignore_errors=True)
+            if verify_catalog is not None and previous.exists():
+                previous.rename(saved_previous)
+            else:
+                shutil.rmtree(previous, ignore_errors=True)
+            moving_old = True
             final.rename(previous)
+        publishing = True
         staging.rename(final)
     except Exception as error:
+        if verify_catalog is not None and publishing and not staging.exists():
+            shutil.rmtree(final, ignore_errors=True)
         shutil.rmtree(staging, ignore_errors=True)
-        if previous.exists() and not final.exists():
+        if (moving_old or verify_catalog is None) and previous.exists() and not final.exists():
             previous.rename(final)
+        if saved_previous.exists():
+            saved_previous.rename(previous)
         if isinstance(error, OSError):
             raise AdapterError("io", str(error)[:200]) from None
         raise
+    if saved_previous.exists():
+        shutil.rmtree(saved_previous, ignore_errors=True)
     shutil.rmtree(clone, ignore_errors=True)
     log("install", {"id": checked["id"], "version": checked["version"], "url": origin.get("url", ""),
                     "commit": origin.get("commit", ""), "permissions": rules.permissions(checked)}, env)

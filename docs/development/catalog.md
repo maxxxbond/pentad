@@ -20,6 +20,8 @@ at most once an hour, including failed attempts. There is no timer, account, rat
 counter, telemetry or startup request. The last valid downloaded copy lives under
 `$XDG_CACHE_HOME/pentad/catalog/`; offline the page quietly says it is using a saved
 catalog. An invalid refresh never replaces the previous valid copy.
+The configured XDG roots may be symlinks. Catalog follows those roots and checks for
+links inside its own cache and install directories.
 
 Listing means somebody looked at that commit, not that the package is safe forever.
 Install fetches that exact commit with the existing clone helper. It never falls back
@@ -30,8 +32,9 @@ permission list and consent hash. An update is another inspect and consent step,
 including the new manifest's permissions. Code is never loaded for inspection.
 
 Widgets still install into `plugins/` through `pentad_widgets.py`; adapters still use
-`pentad_game_adapters.py`. From a link keeps its existing behavior. Catalog-managed
-installs cannot be advanced accidentally to a branch head by that flow.
+`pentad_game_adapters.py`. Catalog checks the staged files again before publishing
+them. Catalog updates and removes packages it installed and whose files still match
+its ownership records. From a link continues to manage its own installs.
 
 ## Data packages
 
@@ -63,8 +66,10 @@ Node tests cover the index and theme contract. Python fixture repositories exerc
 pinned commits, moved branches, id mismatches, links, consent and file ownership;
 refresh tests inject a fetcher and clock. Refreshes also share a nonblocking file
 lock so two open pages cannot fetch twice. Downloads own and reap their Git process
-groups; closing the page cancels its requests. Interrupted updates restore the
-previous folder or data file. The `catalog` QML fixture uses fake services and the
+groups; closing the page cancels its requests. Canceling a folder update during
+publication restores the previous folder. A data update records ownership before
+publishing, so either complete version remains managed after an interruption.
+The `catalog` QML fixture uses fake services and the
 real theme controller with a fake Config. Reviewer checks: search/filter,
 Get → permissions → Install, failure/retry,
 update consent, removal, apply/Undo, optional language switch, add to bar, Escape and

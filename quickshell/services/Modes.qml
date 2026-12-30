@@ -24,10 +24,13 @@ QtObject {
     readonly property string activeId: state.activeId
     readonly property var activeMode: items.find(item => item.id === activeId) || null
     readonly property string activeName: activeMode ? nameOf(activeMode) : activeId
+    readonly property var requiredDocuments: ['modes', 'mode-state', 'wallpaper', 'layout']
+    readonly property bool loadingDocuments: requiredDocuments.some(name => config.documentStates[name]?.kind === 'loading')
     readonly property bool ready: config.settled && notifications.restoreComplete
-        && ['modes', 'mode-state', 'wallpaper', 'layout'].every(name => config.documentStates[name]?.kind === 'ready')
-    readonly property bool writable: !preview && !safeMode && !config.preview && ready
-    readonly property bool busy: pendingId !== '' || preparing || nativeBusy || waitingDnd
+        && requiredDocuments.every(name => config.documentStates[name]?.kind === 'ready')
+    readonly property bool allowed: !preview && !safeMode && !config.preview
+    readonly property bool writable: allowed && ready
+    readonly property bool busy: pendingId !== '' || preparing || nativeBusy || waitingDnd || waitingForDocuments
     readonly property bool recovering: !!state.pending
     readonly property var layouts: Presets.allPresets(config.documents.layout.presets)
     // Read installed entries only when the editor or an explicit switch needs them.
@@ -38,6 +41,7 @@ QtObject {
     property bool preparing: false
     property bool nativeBusy: false
     property bool waitingDnd: false
+    property bool waitingForDocuments: false
     property bool startupChecked: false
     property string lastError: ''
     property var skipped: []
@@ -73,7 +77,7 @@ QtObject {
     }
     function request(payload, done) {
         const component = Qt.createComponent('SystemRequest.qml');
-        const worker = writable && component.status === Component.Ready ? component.createObject(root, {
+        const worker = allowed && component.status === Component.Ready ? component.createObject(root, {
             helperPath: config.helperPath.replace(/[^/]*$/, 'pentad_modes.py'), payload, timeout: 28000 }) : null;
         if (!worker) { Qt.callLater(() => done({ ok: false })); return; }
         workers = workers.concat([worker]);
@@ -93,6 +97,7 @@ QtObject {
     function fail() {
         preparing = false;
         waitingDnd = false;
+        waitingForDocuments = false;
         pendingId = '';
         pendingKind = '';
         runState = null;
@@ -102,7 +107,9 @@ QtObject {
     }
     function turnOn(id) {
         if (!writable || busy || recovering) return false;
-        const mode = items.find(item => item.id === id || item.name.toLowerCase() === String(id).toLowerCase() || nameOf(item).toLowerCase() === String(id).toLowerCase());
+        const name = String(id).toLowerCase();
+        const mode = items.find(item => item.id === id)
+            || items.find(item => item.name.toLowerCase() === name || nameOf(item).toLowerCase() === name);
         if (!mode) return false;
         if (mode.id === activeId) return true;
         preparing = true;
@@ -111,12 +118,13 @@ QtObject {
         const plan = available => {
             if (!root.writable) { root.fail(); return; }
             const layout = root.config.documents.layout;
-            const resources = { wallpaper: available ? Object.assign({}, root.config.documents.wallpaper,
+            const current = root.current();
+            const resources = { wallpaper: available ? Object.assign({}, Model.releasedPart(root.state, 'wallpaper', current.wallpaper),
                 { path: mode.wallpaper, outputs: {}, rotate: 'off' }) : null,
                 layout: root.layouts.some(item => item.id === mode.layout)
-                    ? Presets.applyPreset(layout.widgets, root.plugins.catalog, mode.layout, layout.presets) : null,
+                    ? Presets.applyPreset(Model.releasedPart(root.state, 'layout', current.layout), root.plugins.catalog, mode.layout, layout.presets) : null,
                 apps: root.installed(mode.apps), windows: root.windows() };
-            const result = Model.planOn(root.state, mode, root.current(), resources);
+            const result = Model.planOn(root.state, mode, current, resources);
             root.skipped = result.skipped;
             root.launchPending = result.apps;
             root.preparing = false;
@@ -156,16 +164,35 @@ QtObject {
         syncPolicy();
         if (state.pending) retry();
     }
-    onWritableChanged: {
-        if (!writable) {
+    onAllowedChanged: {
+        if (!allowed) {
             for (const worker of workers) if (worker.running) worker.signal(15);
             launchPending = [];
-        } else Qt.callLater(root.startup);
+        }
     }
+    onWritableChanged: {
+        if (writable) {
+            Qt.callLater(root.startup);
+            Qt.callLater(root.drainDnd);
+        }
+    }
+    onLoadingDocumentsChanged: if (!loadingDocuments && waitingForDocuments) Qt.callLater(root.advance)
     Component.onCompleted: Qt.callLater(root.startup)
 
     function advance() {
+        // Config re-reads watched documents after its own atomic renames, too.
+        // Wait for that read before comparing the journal and the desktop values.
+        if (allowed && loadingDocuments && runState?.pending) {
+            waitingForDocuments = true;
+            return;
+        }
+        waitingForDocuments = false;
         if (!writable || !runState?.pending) { fail(); return; }
+        if (!Model.equal(state, runState)) {
+            if (!state.pending) syncPolicy();
+            fail();
+            return;
+        }
         const now = current();
         for (const step of runState.pending.steps) {
             const status = Model.stepStatus(step, now[step.part]);
@@ -175,16 +202,16 @@ QtObject {
                 continue;
             }
             if (step.part === 'dnd') {
-                if (status !== 'done') notifications.applyModeDnd(step.after);
-                if (config.documents.notifications.dnd !== notifications.savedDnd) {
+                if (step.before.saved !== step.after.saved && config.documents.notifications.dnd !== step.after.saved) {
                     // A normal history save may still carry the previous switch. Let that
                     // writer finish before asking it to persist this edit; do not race it.
                     if (notifications.saving) { waitingDnd = true; return; }
-                    pendingKind = 'effect';
-                    pendingId = notifications.persistModeDnd();
+                    pendingKind = 'dnd';
+                    pendingId = notifications.persistModeDnd(step.after.saved);
                     if (!pendingId) fail();
                     return;
                 }
+                if (status !== 'done') notifications.applyModeDnd(step.after);
                 continue;
             }
             if (status === 'done') continue;
@@ -212,6 +239,7 @@ QtObject {
                 root.config.reload('mode-state');
                 root.config.reload('layout');
                 root.config.reload('wallpaper');
+                if (kind === 'dnd') root.config.reload('notifications');
                 root.fail();
                 return;
             }
@@ -242,9 +270,9 @@ QtObject {
     property Connections manualDnd: Connections {
         target: root.notifications
         function onManualDndRequested(enabled) {
-            if (!root.writable) return;
+            if (!root.allowed) return;
             root.queuedDnd = enabled;
-            if (root.recovering && !root.busy) root.retry();
+            if (root.writable && root.recovering && !root.busy) root.retry();
             else root.drainDnd();
         }
     }
