@@ -6,10 +6,15 @@ const read = (change = {}, device = {}) => Rules.parsePaths({ ok: true, paths: [
   filtered: false, volume: false, ...change, device: { name: 'dac', label: 'DAC', format: [96000, 32, 2], codec: '', bluetooth: false, virtual: false, ...device } }] })[0];
 const warned = path => Rules.pathSteps(path, 0, false).filter(step => step.warn).map(step => step.note);
 
-test('a sound that keeps its rate reaches the device as it was sent', () => {
+test('matching rate with an unknown output bit depth does not imply unchanged audio', () => {
   const path = read();
   assert.deepEqual(Rules.pathSteps(path, 0, true).map(step => [step.title, step.detail]), [['Player', '96 kHz · 24 bit'], ['DAC', '96 kHz']]);
-  assert.deepEqual(Rules.pathVerdict(path, 0), { text: 'The device gets the sound as the player sends it.', warn: false });
+  assert.deepEqual(Rules.pathVerdict(path, 0), { text: 'What reaches the device is unknown.', warn: false });
+});
+
+test('matching rate and bit depth describe the reported formats only', () => {
+  const path = read({}, { format: [96000, 24, 2] });
+  assert.deepEqual(Rules.pathVerdict(path, 0), { text: 'The sample rate and bit depth match.', warn: false });
 });
 
 test('the step that lowers quality is the one with the warning', () => {
@@ -25,7 +30,7 @@ test('what the person chose is named without a warning', () => {
   const path = read({ filtered: true, volume: true });
   assert.deepEqual(warned(path), []);
   assert.deepEqual(Rules.pathSteps(path, 2, true).map(step => step.title), ['Player', 'Sound filters', 'Volume', 'Mixed', 'DAC']);
-  assert.match(Rules.pathVerdict(path, 0).text, /^Only your filters/);
+  assert.equal(Rules.pathVerdict(path, 0).text, 'Filters, volume and mixing can change what you hear.');
 });
 
 test('an unknown end claims nothing', () => {
@@ -39,7 +44,11 @@ test('an unknown end claims nothing', () => {
 test('the island names a format only for the player it is sure of', () => {
   const spotify = read({ app: 'spotify', binary: 'spotify' }), browser = read({ app: 'Firefox', binary: 'firefox' });
   assert.equal(Rules.pathOfPlayer([spotify, browser], 'Spotify'), spotify);
-  assert.equal(Rules.pathOfPlayer([browser, browser], 'Mozilla firefox'), null);
+  assert.equal(Rules.pathOfPlayer([browser, browser], 'Firefox'), null);
+  const wallpaper = read({ app: 'mpvpaper', binary: 'mpvpaper' });
+  assert.equal(Rules.pathOfPlayer([wallpaper], 'mpv'), null);
+  const music = read({ app: 'Music Player', binary: 'music-player' });
+  assert.equal(Rules.pathOfPlayer([music], 'music-player'), music);
   assert.equal(Rules.pathOfPlayer([browser], 'mpd'), null);
   assert.equal(Rules.pathOfPlayer([browser], ''), null);
 });

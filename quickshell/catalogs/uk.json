@@ -5016,7 +5016,10 @@
     "Opens a running VM console. It does not install or launch the selected app inside the VM.": "Відкриває консоль запущеної ВМ. Не встановлює та не запускає обрану програму всередині ВМ.",
     "A failed VPN launch never falls back to the ordinary network.": "Якщо запуск через VPN не вдасться, програма не перейде на звичайну мережу.",
     "A failed VPN launch never falls back to the ordinary network. Supported browsers open a fresh profile without existing cookies.": "Якщо запуск через VPN не вдасться, програма не перейде на звичайну мережу. Підтримувані браузери відкривають новий профіль без наявних cookies.",
-    "Manage default application routes": "Керувати типовими маршрутами програм"
+    "Manage default application routes": "Керувати типовими маршрутами програм",
+    "What reaches the device is unknown.": "Невідомо, який звук отримує пристрій.",
+    "Filters, volume and mixing can change what you hear.": "Фільтри, гучність і змішування можуть змінювати звук.",
+    "The sample rate and bit depth match.": "Частота й розрядність збігаються."
   },
   "keywords": {
     "item:inputVoice": "диктування, розпізнавання мовлення, мікрофон, голосове введення, чат",

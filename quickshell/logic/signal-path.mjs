@@ -75,15 +75,16 @@ export function pathVerdict(path, others, text = english) {
   const device = path.device;
   if (device.virtual || !path.rate || (!device.rate && !device.bluetooth)) return { text: text('What reaches the device is unknown.'), warn: false };
   if (pathSteps(path, others, false).some(step => step.warn)) return { text: text('Quality drops on the way.'), warn: true };
-  if (path.filtered || path.volume || others > 0) return { text: text('Only your filters, the volume or other sounds change it.'), warn: false };
-  return { text: text('The device gets the sound as the player sends it.'), warn: false };
+  if (path.filtered || path.volume || others > 0) return { text: text('Filters, volume and mixing can change what you hear.'), warn: false };
+  if (path.bits === device.bits && [16, 24].includes(path.bits)) return { text: text('The sample rate and bit depth match.'), warn: false };
+  return { text: text('What reaches the device is unknown.'), warn: false };
 }
 
-const plain = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-// The path of a media player by its name; null when none or several fit.
+const plain = value => String(value || '').trim().toLowerCase();
+// Match the full app or program name. A partial match can describe another player's stream.
 export function pathOfPlayer(paths, player) {
   const name = plain(player);
-  const named = name ? paths.filter(path => [plain(path.app), plain(path.binary)].some(own => own && (own.includes(name) || name.includes(own)))) : [];
+  const named = name ? paths.filter(path => plain(path.app) === name || plain(path.binary) === name) : [];
   return named.length === 1 ? named[0] : null;
 }
 

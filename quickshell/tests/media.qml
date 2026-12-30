@@ -53,6 +53,15 @@ ShellRoot {
         function acquire(id) { if (id && !consumers.includes(id)) consumers = consumers.concat([id]) }
         function release(id) { consumers = consumers.filter(function(item) { return item !== id }) }
     }
+    property QtObject fakeSoundPath: QtObject {
+        id: formatPath
+        property bool following: false
+        property bool known: false
+        property var paths: [{ app: 'Spotify', binary: 'spotify', device: { rate: 96000, bits: 24 } }]
+        property var consumers: []
+        function acquire(id) { if (id && !consumers.includes(id)) consumers = consumers.concat([id]) }
+        function release(id) { consumers = consumers.filter(function(item) { return item !== id }) }
+    }
     property QtObject fakeArtwork: QtObject {
         property var states: ({})
         property var consumers: []
@@ -78,6 +87,7 @@ ShellRoot {
         readonly property var artwork: root.fakeArtwork
         readonly property var lyrics: root.fakeLyrics
         readonly property var visualizer: root.fakeVisualizer
+        readonly property var soundPath: root.fakeSoundPath
         readonly property var activity: root.nativeServices.activity
         readonly property var popups: root.nativeServices.popups
     }
@@ -171,6 +181,24 @@ ShellRoot {
             && Math.abs(seek.childrenRect.width - seek.width) < 0.01 });
         var fallback = findNamedItem(card, 'music-cover-fallback');
         root.checks.push({ name: 'missing-cover-uses-local-svg', passed: fallback.imageStatus === Image.Ready });
+    }
+    function checkSoundFormat() {
+        const playerCard = menu.musicCard;
+        const format = findNamedItem(playerCard, 'music-player-format');
+        const consumerId = playerCard.mediaConsumerId + '-format';
+        formatPath.following = true;
+        root.checks.push({ name: 'unknown-device-format-hides-label', passed: !!format && !format.visible
+            && formatPath.consumers.includes(consumerId) });
+        formatPath.known = true;
+        root.checks.push({ name: 'device-format-shown-for-current-player', passed: !!format && format.visible
+            && format.text.includes('96 kHz') });
+        capture.visible = false;
+        root.checks.push({ name: 'hidden-player-releases-device-format', passed: formatPath.consumers.length === 0 });
+        capture.visible = true;
+        root.checks.push({ name: 'reopened-player-acquires-device-format', passed: formatPath.consumers.includes(consumerId) });
+        formatPath.following = false;
+        root.checks.push({ name: 'turning-off-rate-following-releases-device-format', passed: !!format && !format.visible
+            && formatPath.consumers.length === 0 });
     }
     Component.onCompleted: {
         var appearance = Quickshell.env('PENTAD_GALLERY_APPEARANCE') === 'light' ? 'light' : 'dark';
@@ -513,6 +541,7 @@ ShellRoot {
                 const focus = root.findNamedItem(island, 'island-focus-card');
                 root.checks.push({ name: 'removed-artwork-restores-neutral-colors', passed:
                     Qt.colorEqual(menu.musicCard.artAccent, Theme.readable('#adad9e')) && String(focus.accent) === '#adad9e' });
+                if (root.fixtureMode === 'playing') root.checkSoundFormat();
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(function(check) { return check.passed }) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();

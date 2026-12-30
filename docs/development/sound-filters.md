@@ -77,20 +77,23 @@ a part left at "Do not change" stays as it is. `logic/sound-profiles.mjs` decide
 `services/SoundPath.qml` with `logic/signal-path.mjs`; the facts come from one `pw-dump` in
 `tools/pentad_sound.py path`, read every 3 seconds while a view holds the service.
 
-- **Signal path.** The control center's sound page lists the steps from each player to its device, with a
-  warning where quality drops: a converted sample rate, fewer bits, Bluetooth. It only reads. Filters, the
-  volume and other sounds are named without a warning, as they are the person's own choice. When an end is
-  unknown, or another program's virtual device is in between, it says that it does not know. It cannot
-  see what a player did before, such as decoding a lossy stream.
+- **Signal path.** The control center's sound page shows playing streams linked to an output, directly
+  or through Pentad's filters. It reads the format at each end and warns about a converted sample rate,
+  fewer bits or Bluetooth compression. Filters, volume and mixing are named as steps. When a format is
+  missing or PipeWire marks the output as virtual, the device's format may be unknown. Matching
+  formats describe what PipeWire reports and cannot establish how the player decoded the track or
+  whether the samples stayed identical.
 - **Follow the sample rate.** Sets PipeWire's `clock.allowed-rates` through its settings metadata, and again
   after PipeWire restarts. The rates from before are kept in `sound.json` and put back when it is switched
   off. PipeWire changes the rate when a sound starts, and only while nothing else plays: a track that already
-  plays keeps the old one until it is paused or restarted. The island's player shows the device's
-  format beside the time while this is on.
+  plays keeps the old one until it is paused or restarted. While this is on, the island's player shows
+  the device's reported format beside the time when there is a single stream with the same app or
+  program name.
 - **A device for music.** Music apps (`logic/sound-mix.mjs`) are sent to the chosen device and everything
   else away from it. The default output moves to another device once, when the mode starts or the device
-  connects; a stream or default the person moves later stays. "None" makes the device the default again if
-  it was before. A player in a browser does not count as a music app.
+  connects. The mode moves each stream at most once while that device stays connected. "None" makes the
+  device the default again if it was before and sends the streams Pentad moved to the default output.
+  A player in a browser does not count as a music app unless its stream is marked as music.
 
 Preview edits a sample and runs nothing; safe mode runs no filters.
 

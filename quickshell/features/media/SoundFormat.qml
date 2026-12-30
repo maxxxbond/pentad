@@ -11,9 +11,9 @@ PentadText {
     property string player: ""
     property string consumerId: "sound-format"
     readonly property var source: services.soundPath || null
-    readonly property string format: source && source.following && source.known ? Rules.deviceText(Rules.pathOfPlayer(source.paths, player)) : ""
+    readonly property string format: wanted && source.known ? Rules.deviceText(Rules.pathOfPlayer(source.paths, player)) : ""
     property var held: null
-    readonly property bool wanted: !!source && source.following
+    readonly property bool wanted: !!source && source.following && !!root.parent && root.parent.visible
     onWantedChanged: hold()
     Component.onCompleted: hold()
     Component.onDestruction: if (held)
