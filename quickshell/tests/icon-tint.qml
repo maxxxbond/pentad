@@ -12,6 +12,7 @@ ShellRoot {
     function check(name, passed, detail) {
         checks.push({ name: name, passed: passed === true, detail: detail || '' });
     }
+    function describe(pixel) { return [0, 1, 2, 3].map(channel => pixel[channel]).join(','); }
     function finish() {
         if (finished) return;
         finished = true;
@@ -37,13 +38,13 @@ ShellRoot {
                     width: 128
                     height: 64
                     PentadIcon {
-                        source: Qt.resolvedUrl('../assets/icons/material/media/pause-symbolic.svg')
+                        source: Qt.resolvedUrl('assets/icons/material/media/pause-symbolic.svg')
                         pixelSize: 64
                         color: Qt.alpha(row.modelData, 1)
                     }
                     PentadIcon {
                         x: 64
-                        source: Qt.resolvedUrl('../assets/icons/material/media/pause-symbolic.svg')
+                        source: Qt.resolvedUrl('assets/icons/material/media/pause-symbolic.svg')
                         pixelSize: 64
                         color: Qt.alpha(row.modelData, 0.4)
                     }
@@ -65,13 +66,13 @@ ShellRoot {
                 for (let row = 0; row < colors.length; row++) {
                     const opaque = context.getImageData(20, row * 64 + 32, 1, 1).data;
                     const translucent = context.getImageData(84, row * 64 + 32, 1, 1).data;
-                    const expected = colors[row];
+                    const expected = Qt.color(colors[row]);
                     root.check('opaque-tint-' + row, Math.abs(opaque[0] - expected.r * 255) < 4
                         && Math.abs(opaque[1] - expected.g * 255) < 4
-                        && Math.abs(opaque[2] - expected.b * 255) < 4 && opaque[3] > 250, String(opaque));
-                    root.check('translucent-alpha-' + row, Math.abs(translucent[3] - 102) < 4, String(translucent));
+                        && Math.abs(opaque[2] - expected.b * 255) < 4 && opaque[3] > 250, describe(opaque));
+                    root.check('translucent-alpha-' + row, Math.abs(translucent[3] - 102) < 4, describe(translucent));
                     root.check('translucent-tint-' + row, [0, 1, 2].every(channel =>
-                        Math.abs(translucent[channel] - opaque[channel]) < 5), String(translucent));
+                        Math.abs(translucent[channel] - opaque[channel]) < 5), describe(translucent));
                 }
                 root.finish();
             }
@@ -94,5 +95,5 @@ ShellRoot {
         running: true
         onTriggered: { root.check('pixel-read-completed', false); root.finish(); }
     }
-    Component.onCompleted: Theme.resolve({ appearance: Quickshell.env('PENTAD_GALLERY_APPEARANCE') || 'dark' })
+    Component.onCompleted: Theme.resolve({ appearance: Quickshell.env('PENTAD_GALLERY_APPEARANCE') || 'dark', accent: '#869677', fontFamily: 'Geist', reducedMotion: true })
 }
