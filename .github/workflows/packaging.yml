@@ -85,6 +85,28 @@ jobs:
           qs --private-check-compat
           /usr/lib/pentad/quickshell-qt-check
 
+      - name: Install and remove the pinned Rust Capture preview from the signed test repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r mode version rel architecture digest commit < packaging/pacman/capture-iced.pin
+          if [ "$mode" = disabled ]; then exit 0; fi
+          test "$mode" = enabled
+          archive="/tmp/site/x86_64/pentad-capture-iced-$version-$rel-$architecture.pkg.tar.zst"
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum -c
+          test -s "$archive.sig"
+          # The prior fixture installer configured and trusted the throwaway
+          # repository key. Use normal pacman policy, never SigLevel overrides.
+          pacman -S --noconfirm --needed pentad/pentad-capture-iced
+          pacman -Qk pentad-capture-iced
+          expected=$(tar --zstd -xOf "$archive" usr/bin/pentad-capture-iced | sha256sum | cut -d ' ' -f1)
+          actual=$(sha256sum /usr/bin/pentad-capture-iced | cut -d ' ' -f1)
+          test "$expected" = "$actual"
+          pentad-capture-iced --help
+          pacman -R --noconfirm pentad-capture-iced
+          test ! -e /usr/bin/pentad-capture-iced
+          pacman -Q pentad pentad-quickshell
+
   aur:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

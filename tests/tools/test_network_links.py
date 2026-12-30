@@ -144,18 +144,120 @@ class TailscaleLaunch(unittest.TestCase):
 
 
 class Links(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(links, 'trusted_program', side_effect=lambda name: '/usr/bin/' + name))
+        self.enterContext(patch.object(links.shutil, 'which', side_effect=lambda name: '/usr/bin/' + name))
+        self.enterContext(patch.object(links.os, 'getuid', return_value=1000))
+
+    def result(self, state="Running", code=0, **extra):
+        return subprocess.CompletedProcess([], code, json.dumps(dict(BackendState=state, **extra)), "")
+
+    def running(self):
+        return self.result(Peer={'k': dict(TailscaleIPs=['fd7a::2', '100.64.0.2'], HostName='peer',
+                                        ExitNodeOption=True, Online=True)})
+
     @patch.object(links, 'config', side_effect=ValueError)
     @patch.object(links.subprocess, 'run')
     def test_missing_service_then_peer_and_exit(self, run, _):
         run.side_effect = FileNotFoundError
         self.assertFalse(links.handle({})['tail']['ok'])
-        run.side_effect = None
-        run.return_value.stdout = json.dumps(dict(BackendState='Running', Peer={'k': dict(
-            TailscaleIPs=['100.64.0.2'], HostName='peer', ExitNodeOption=True, Online=True)}))
+        run.side_effect = [self.running(), subprocess.CompletedProcess([], 0, "", ""), self.running()]
         reply = links.handle(dict(action='exit', target='100.64.0.2'))
         self.assertTrue(reply['tail']['peers'][0]['exit'])
+        self.assertEqual(reply['tail']['peers'][0]['ip'], '100.64.0.2')
         self.assertFalse(reply['sync']['ok'])
         self.assertEqual(run.call_args_list[-2].args[0], ['tailscale', 'set', '--exit-node=100.64.0.2'])
+
+    @patch.object(links, 'call')
+    def test_nonzero_valid_json_is_still_available(self, call):
+        for state in ('Stopped', 'NeedsLogin', 'NeedsMachineAuth', 'Starting'):
+            with self.subTest(state=state):
+                call.return_value = self.result(state, 1)
+                result = links.tailscale('', '')
+                self.assertTrue(result['ok'])
+                self.assertEqual(result['state'], state)
+        self.assertTrue(all(c.args[0] == ['tailscale', 'status', '--json'] for c in call.call_args_list))
+
+    @patch.object(links, 'call')
+    def test_failed_write_preserves_running_state_and_peer_list(self, call):
+        call.side_effect = [subprocess.CompletedProcess([], 1, "", "Access denied; set operator for private-user"),
+                            self.running()]
+        result = links.tailscale('down', '')
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['state'], 'Running')
+        self.assertTrue(result['peers'][0]['exit'])
+        self.assertEqual(result['actionError'], 'needs-operator')
+        self.assertTrue(result['canGrant'])
+        self.assertNotIn('private-user', json.dumps(result))
+        self.assertEqual([c.args[0] for c in call.call_args_list],
+                         [['tailscale', 'down'], ['tailscale', 'status', '--json']])
+
+    @patch.object(links, 'call')
+    def test_inactive_host_daemon_is_diagnosed_without_privilege(self, call):
+        call.side_effect = [subprocess.CompletedProcess([], 1, "", "failed to connect to local tailscaled"),
+                            subprocess.CompletedProcess([], 0, "LoadState=loaded\nActiveState=inactive\n", "")]
+        result = links.tailscale('', '')
+        self.assertEqual(result['reason'], 'daemon-stopped')
+        self.assertTrue(result['canStart'])
+        self.assertEqual([c.args[0] for c in call.call_args_list],
+             [['tailscale', 'status', '--json'], ['/usr/bin/systemctl', 'show', 'tailscaled.service', '--property=LoadState,ActiveState']])
+
+    @patch.object(links, 'service_state', return_value='inactive')
+    @patch.object(links, 'call')
+    def test_service_start_is_explicit_and_never_touches_isolated_service(self, call, _):
+        call.side_effect = [subprocess.CompletedProcess([], 0, "", ""), self.result("Stopped", 1)]
+        result = links.tailscale('start-service', 'pentad-tailscale.service;reboot')
+        self.assertEqual(result['state'], 'Stopped')
+        self.assertEqual(call.call_args_list[0].args[0],
+                         ['/usr/bin/pkexec', '/usr/bin/systemctl', 'start', 'tailscaled.service'])
+
+    @patch.object(links.pwd, 'getpwuid', return_value=Mock(pw_name='max'))
+    @patch.object(links, 'call')
+    def test_grant_operator_is_explicit_current_uid_and_cancellation_visible(self, call, _):
+        call.side_effect = [subprocess.CompletedProcess([], 126, "", "Cancelled"), self.running()]
+        result = links.tailscale('grant-operator', 'root')
+        self.assertEqual(call.call_args_list[0].args[0], ['/usr/bin/pkexec','/usr/bin/tailscale','set','--operator=max'])
+        self.assertTrue(result['ok'])
+        self.assertTrue(result['canGrant'])
+        self.assertEqual(result['actionError'], 'authorization-denied')
+
+    @patch.object(links, 'call')
+    def test_signin_uses_only_validated_official_link(self, call):
+        call.side_effect = [subprocess.CompletedProcess([], 1, "To authenticate, visit: https://login.tailscale.com/a/Abc_123", ""),
+                            self.result('NeedsLogin', 1)]
+        result = links.tailscale('up', '')
+        self.assertEqual(result['authUrl'], 'https://login.tailscale.com/a/Abc_123')
+        self.assertEqual(result['actionError'], 'login-required')
+        self.assertEqual(call.call_args_list[0].args[0], ['tailscale', 'up', '--timeout=10s'])
+        for url in ('https://login.tailscale.com.evil/a/x','https://login.tailscale.com@evil/a/x',
+                    'https://login.tailscale.com/a/x?next=evil','file:///a/x'):
+            self.assertEqual(links.auth_url(url), '')
+
+    @patch.object(links, 'call')
+    def test_nonofficial_login_url_prompts_manual_guide_not_external_open(self, call):
+        call.side_effect = [subprocess.CompletedProcess([], 1, "To authenticate, visit: https://login.tailscale.com.evil/a/x", ""),
+                            self.result('NeedsLogin', 1, AuthURL='https://evil/a/x')]
+        result = links.tailscale('up', '')
+        self.assertEqual(result['actionError'], 'login-link-unavailable')
+        self.assertEqual(result['authUrl'], '')
+        self.assertNotIn('evil', json.dumps(result))
+
+    @patch.object(links, 'call')
+    def test_unknown_exit_node_never_mutates_host(self, call):
+        call.return_value = self.running()
+        result = links.tailscale('exit', '100.64.0.99')
+        self.assertEqual(result['actionError'], 'unknown-node')
+        self.assertTrue(result['ok'])
+        self.assertTrue(all(c.args[0] == ['tailscale', 'status', '--json'] for c in call.call_args_list))
+
+    @patch.object(links, 'trusted_program', return_value='')
+    @patch.object(links, 'call')
+    def test_no_privileged_helper_no_escalation(self, call, _):
+        call.return_value = self.running()
+        result = links.tailscale('grant-operator', '')
+        self.assertEqual(result['actionError'], 'no-polkit')
+        self.assertFalse(result['canGrant'])
+        self.assertEqual(call.call_count, 1)
 
     @patch.object(links, 'config', return_value=('127.0.0.1', 8384, 'dummy-key'))
     @patch.object(links.http.client, 'HTTPConnection')

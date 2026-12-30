@@ -295,8 +295,12 @@ Item {
             visible: root.known
             width: parent.width
             implicitHeight: addRow.height + 2 * Metrics.space3
-            Row {
+            Flow {
                 id: addRow
+                // Keep the action pair together. A long protocol label gets its own line.
+                readonly property real portWidth: 160
+                readonly property bool splitInputs: portWidth + spacing + protocols.implicitWidth > width
+                width: Math.max(0, parent.width - 2 * x)
                 x: Metrics.space4
                 y: Metrics.space3
                 spacing: Metrics.space2
@@ -319,7 +323,7 @@ Item {
                     objectName: "firewall-port-field"
                     visible: root.adding
                     capsule: Metrics.settingsFieldCapsule
-                    width: 160
+                    width: addRow.splitInputs ? addRow.width : addRow.portWidth
                     implicitHeight: Metrics.controlSmall
                     fill: Theme.tokens.surfaceOverlay
                     placeholderText: root.t("Port or range")
@@ -329,7 +333,9 @@ Item {
                     Keys.onEscapePressed: root.adding = false
                 }
                 PentadSegmented {
+                    id: protocols
                     objectName: "firewall-port-protocol"
+                    width: addRow.splitInputs ? addRow.width : implicitWidth
                     visible: root.adding
                     implicitHeight: Metrics.controlSmall
                     segmentMinimumWidth: Metrics.space6 * 2
@@ -351,30 +357,36 @@ Item {
                     value: root.protocol
                     onActivated: value => root.protocol = value
                 }
-                PentadButton {
-                    id: addButton
-                    objectName: "firewall-port-confirm"
+                Flow {
                     visible: root.adding
-                    variant: "primary"
-                    controlHeight: Metrics.controlSmall
-                    text: root.t("Let in")
-                    pending: root.pendingKey === "port-add"
-                    requestedEnabled: root.canWrite && Rules.parsePort(portField.text, root.protocol) !== null
-                    onClicked: {
-                        const ports = Rules.parsePort(portField.text, root.protocol);
-                        if (ports)
-                            root.run("port-add", root.firewall.setPorts(ports, true));
-                        else
-                            root.failure = root.t(Rules.errorText("invalid-port"));
+                    width: Math.min(addRow.width, addButton.implicitWidth + spacing + cancelButton.implicitWidth)
+                    spacing: Metrics.space2
+                    PentadButton {
+                        id: addButton
+                        objectName: "firewall-port-confirm"
+                        variant: "primary"
+                        width: Math.min(implicitWidth, addRow.width)
+                        controlHeight: Metrics.controlSmall
+                        text: root.t("Let in")
+                        pending: root.pendingKey === "port-add"
+                        requestedEnabled: root.canWrite && Rules.parsePort(portField.text, root.protocol) !== null
+                        onClicked: {
+                            const ports = Rules.parsePort(portField.text, root.protocol);
+                            if (ports)
+                                root.run("port-add", root.firewall.setPorts(ports, true));
+                            else
+                                root.failure = root.t(Rules.errorText("invalid-port"));
+                        }
                     }
-                }
-                PentadButton {
-                    objectName: "firewall-port-cancel"
-                    visible: root.adding
-                    variant: "quiet"
-                    controlHeight: Metrics.controlSmall
-                    text: root.t("Cancel")
-                    onClicked: root.adding = false
+                    PentadButton {
+                        id: cancelButton
+                        objectName: "firewall-port-cancel"
+                        variant: "quiet"
+                        width: Math.min(implicitWidth, addRow.width)
+                        controlHeight: Metrics.controlSmall
+                        text: root.t("Cancel")
+                        onClicked: root.adding = false
+                    }
                 }
             }
         }

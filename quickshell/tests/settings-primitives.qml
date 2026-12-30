@@ -150,6 +150,27 @@ ShellRoot {
             }
         }
 
+        Loader {
+            id: portFixture
+            active: false
+            width: 376
+            sourceComponent: SettingsFirewallPanel {
+                adding: true
+                services: QtObject {
+                    readonly property bool safeMode: true
+                    readonly property QtObject firewall: QtObject {
+                        readonly property var state: ({ kind: "running", rules: true, zone: "home",
+                            interface: "", available: [], ports: [], services: [] })
+                        signal commandFinished(string requestId, var result)
+                        function acquire(owner) {}
+                        function release(owner) {}
+                    }
+                    function text(source) { return "[" + source + "]"; }
+                    function plural(count, one, many) { return many; }
+                }
+            }
+        }
+
         TestCase {
             id: testCase
             name: "SettingsPrimitives"
@@ -247,6 +268,23 @@ ShellRoot {
                 root.check("shortcut-recording-captures-super-combo", root.shortcutCommits.length === 1
                     && root.shortcutCommits[0].indexOf("K") >= 0 && !shortcutField.recording, JSON.stringify(root.shortcutCommits));
                 root.check("shortcut-recorded-restores-compositor-binds", inhibitor.enabled === false);
+                portFixture.active = true;
+                wait(100);
+                const panel = portFixture.item;
+                const port = root.findNamed(panel, "firewall-port-field");
+                const protocol = root.findNamed(panel, "firewall-port-protocol");
+                const confirm = root.findNamed(panel, "firewall-port-confirm");
+                const cancel = root.findNamed(panel, "firewall-port-cancel");
+                root.check("port-editor-wraps-within-card", panel && port && protocol && confirm && cancel
+                    && port.mapToItem(panel, 0, port.height).y <= protocol.mapToItem(panel, 0, 0).y
+                    && protocol.mapToItem(panel, 0, protocol.height).y <= confirm.mapToItem(panel, 0, 0).y
+                    && cancel.mapToItem(panel, cancel.width, 0).x <= panel.width - Metrics.space4
+                    && cancel.mapToItem(panel, 0, cancel.height).y <= panel.height);
+                portFixture.width = 960;
+                wait(100);
+                root.check("wide-port-editor-on-one-line", port && cancel
+                    && port.mapToItem(panel, 0, 0).y === cancel.mapToItem(panel, 0, 0).y);
+                portFixture.active = false;
                 root.finish();
             }
         }

@@ -33,25 +33,53 @@ export function groupedItems(items) {
   return out;
 }
 
-// Editors with their own grids (galleries, catalogs, the display arrangement) span the whole row.
-export function wideSection(section) {
-  return !!section && Array.isArray(section.items) && section.items.some(item => ['wallpapers', 'catalog', 'modelsHero',
-    'modelProviders', 'installedModels', 'modelRoles'].includes(item.control) || (item.control === 'panel'
-      && ['layout-studio', 'catalog', 'displays', 'studio-cards', 'widget-sources', 'setup-check'].includes(item.panel)));
+// Keep keyboard order identical to reading order. Editors with their own grids span the row.
+export function sectionRows(sections, columns) {
+  const rows = [];
+  let row = [];
+  for (const section of sections) {
+    const wide = section.items.some(item => ['wallpapers', 'catalog', 'modelsHero', 'modelProviders',
+      'installedModels', 'modelRoles'].includes(item.control) || (item.control === 'panel'
+        && ['layout-studio', 'catalog', 'displays', 'studio-cards', 'widget-sources', 'setup-check'].includes(item.panel)));
+    if (wide || row.length >= columns) {
+      if (row.length) rows.push(row);
+      row = [];
+    }
+    if (wide) rows.push([section]);
+    else row.push(section);
+  }
+  if (row.length) rows.push(row);
+  return rows;
 }
 
-// The most cards a page shows side by side, over all its tabs, so the page asks for no wider a frame
-// than it fills; Infinity when an editor spans the row. Tool options and corner settings take no card.
-export function pageColumns(page) {
-  if (!page || !Array.isArray(page.sections)) return 1;
-  const cards = page.sections.filter(section => section.tool === undefined
-    && Array.isArray(section.items) && section.items.some(item => item.corner !== true));
-  if (cards.some(wideSection)) return Infinity;
-  const tabs = Array.isArray(page.tabs) && page.tabs.length ? page.tabs.map(tab => tab.id) : [undefined];
-  let most = 1;
-  for (const tab of tabs) {
-    const count = cards.filter(section => tab === undefined || section.tab === undefined || section.tab === tab).length;
-    most = Math.max(most, count);
+// Keep one delegate per section when the compositor resizes a newly mapped window.
+// A row of two and a row of three, for example, use three and two tracks per card.
+export function sectionGrid(sections, columns) {
+  const rows = sectionRows(sections, columns);
+  let tracks = 1;
+  for (const row of rows) {
+    if (tracks % row.length !== 0) tracks *= row.length;
   }
-  return most;
+  const spans = [];
+  for (const row of rows)
+    for (let i = 0; i < row.length; i++) spans.push(tracks / row.length);
+  return { tracks, spans };
+}
+
+// The viewport excludes the sidebar. A standard page is one regular or wide card,
+// two regular cards, a wide and a regular card, or three regular cards.
+// A remainder belongs to the margins, never to individual fields or grid tracks.
+export function settingsFrame(viewport, metrics) {
+  const available = Math.max(0, viewport);
+  const inset = metrics.space5;
+  const room = Math.max(0, Math.floor(available - 2 * inset));
+  const card = metrics.settingsColumnMin;
+  const wide = metrics.settingsPageMinWithNavigation - 2 * inset;
+  const step = card + metrics.settingsCardGap;
+  const sizes = [card, wide, card + step, wide + step, card + 2 * step];
+  let width = Math.min(room, card);
+  for (const size of sizes) {
+    if (size <= room) width = size;
+  }
+  return { width, x: Math.floor((available - width) / 2) };
 }

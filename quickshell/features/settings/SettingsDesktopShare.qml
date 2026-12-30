@@ -8,16 +8,12 @@ SettingsSection {
     id: root
     required property var services
     readonly property var setup: services.desktopSetup
-    // `tiled`: the tiles above the card (SettingsDesktopActions.qml) share and import, so the card
-    // only shows what follows: where the file went, the review of an imported setup and Undo.
-    property bool tiled: false
-    title: tiled ? "" : services.text("Share desktop")
+    title: services.text("Share desktop")
     objectName: "settings-desktop-share"
     prominent: true
 
     Item {
         width: parent.width
-        visible: !root.tiled
         implicitHeight: copy.implicitHeight + 2 * Metrics.space2
         height: implicitHeight
         PentadText {
@@ -33,7 +29,6 @@ SettingsSection {
     }
     SettingsRow {
         width: parent.width
-        visible: !root.tiled
         label: root.services.text("Share a setup")
         helpText: root.services.text("Save a public setup file, then choose where to share it.")
         PentadButton {
@@ -58,7 +53,6 @@ SettingsSection {
     }
     SettingsRow {
         width: parent.width
-        visible: !root.tiled
         label: root.services.text("Try another setup")
         helpText: root.services.text("Review a downloaded setup before applying it.")
         PentadButton {
@@ -73,7 +67,6 @@ SettingsSection {
     }
     SettingsRow {
         width: parent.width
-        visible: !root.tiled
         label: root.services.text("Desktop gallery")
         helpText: root.services.text("Browse setup files and create a remix.")
         PentadButton {

@@ -62,6 +62,9 @@ arch=$(sed -n 's/^CARCH="\(.*\)"$/\1/p' /etc/makepkg.conf)
 # shellcheck source=packaging/pacman/capture-pin.sh
 source "$here/capture-pin.sh"
 capture_read_pin "$here/capture.pin" "$arch"
+capture_qt_file=$capture_file
+capture_read_pin "$here/capture-iced.pin" "$arch" iced
+capture_iced_file=$capture_file
 packages=$work/packages
 mkdir "$packages"
 
@@ -146,6 +149,22 @@ if [ -n "$refresh" ]; then
      ! tar -xzOf "$work/published.db" --wildcards '*/desc' | grep -qx "$pentad_file"; then
     built=1
   fi
+  # A package-only or Qt refresh must not silently remove a published debug
+  # split for the same shell build. Never carry symbols from an older release.
+  debug_file=$repo-debug-$version-1-$arch.pkg.tar.zst
+  if [ -f "$work/published.db" ] &&
+      debug_desc=$(tar -xzOf "$work/published.db" "$repo-debug-$version-1/desc" 2>/dev/null); then
+    debug_sha=$(printf '%s\n' "$debug_desc" | awk -v file="$debug_file" '
+      $0 == "%FILENAME%" { names++; if ((getline line) > 0 && line == file) name_ok=1 }
+      $0 == "%SHA256SUM%" { sums++; if ((getline line) > 0) sum=line }
+      END { if (names != 1 || sums != 1 || !name_ok || length(sum) != 64 || sum !~ /^[a-f0-9]+$/) exit 1; print sum }
+    ') || fail 'published debug split has invalid metadata'
+    published_key_matches && fetch "$published/$arch" "$debug_file" verify ||
+      fail 'could not retain the existing signed same-version debug package; refusing to remove it'
+    [ "$(sha256sum -- "$packages/$debug_file" | cut -d ' ' -f1)" = "$debug_sha" ] ||
+      fail 'published debug split SHA256 does not match the repository'
+    echo "Reusing the published $debug_file."
+  fi
 else
   pacman -S --noconfirm --needed nodejs rust >/dev/null
   build_package "$pkgbuild" pentad -e "s/^pkgver=.*/pkgver=$version/" -e 's/^pkgrel=.*/pkgrel=1/'
@@ -172,6 +191,10 @@ else
   built=1
 fi
 
+# Independently stage each pinned variant, keeping legacy and preview disjoint.
+capture_read_pin "$here/capture.pin" "$arch"
+capture_stage
+capture_read_pin "$here/capture-iced.pin" "$arch" iced
 capture_stage
 
 if [ -n "$refresh" ] && [ -z "$built" ]; then
@@ -209,10 +232,13 @@ cd - >/dev/null
 [ "${PACMAN_UNSIGNED:-}" = 1 ] || cp "$here/pentad.asc" "$site/pentad.asc"
 install -m 644 "$here/install.sh" "$site/install.sh"
 capture_install_html=
-if [ -n "$capture_file" ]; then
+if [ -n "$capture_qt_file" ]; then
   capture_install_html='<h2>Pentad Capture</h2><p>Capture is available as a separate signed package. After configuring the repository and key above, install it with <code>sudo pacman -Syu pentad-capture</code>. No Pentad shell installation is required.</p>'
+fi
+if [ -n "$capture_iced_file" ]; then
+  capture_install_html+='<h2>Pentad Capture (Rust preview)</h2><p>The experimental CPU-rendered alpha is a separate signed package. After configuring the repository and key above, install it with <code>sudo pacman -Syu pentad/pentad-capture-iced</code>. No Pentad shell installation is required; the Qt fallback is not replaced.</p>'
 fi
 sed -e "s/@VERSION@/$version/g" -e "s/@QT@/$qt/g" -e "s/@FINGERPRINT@/${fingerprint:-unsigned}/g" \
   -e "s|@CAPTURE@|$capture_install_html|" "$here/index.html" > "$site/index.html"
-echo "Built [$repo] $version for $arch with pentad-quickshell for Qt $qt${capture_file:+ and pinned Capture}:"
+echo "Built [$repo] $version for $arch with pentad-quickshell for Qt $qt${capture_qt_file:+ and pinned Capture}${capture_iced_file:+ and pinned Capture Rust preview}:"
 ls -l "$site" "$site/$arch"

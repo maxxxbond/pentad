@@ -275,13 +275,17 @@ ShellRoot {
             SettingsPage {
                 id: page
                 x: sidebar.width + 1
-                width: parent.width - x
+                property bool compactTest: false
+                width: compactTest ? 600 + 2 * Metrics.space5 : parent.width - x
                 height: parent.height
                 services: fakeServices
             }
             Loader {
                 id: sheetLoader
-                anchors.fill: parent
+                property bool compactTest: false
+                anchors.centerIn: parent
+                width: compactTest ? 480 : parent.width
+                height: compactTest ? 400 : parent.height
                 z: 10
                 active: controller.flow === "model-provider"
                 sourceComponent: SettingsProviderSheet { services: fakeServices }
@@ -468,7 +472,23 @@ ShellRoot {
                 root.check("openrouter-preset", sheetPopup.draft.kind === "openai-compatible" && sheetPopup.draft.baseUrl === "https://openrouter.ai/api/v1"
                     && sheetPopup.draft.keySource === "keyring");
                 const key = root.findNamed(sheetPopup, "settings-provider-key");
+                // Resize the same open sheet. The footer stays put while the last field scrolls into view.
+                sheetLoader.compactTest = true;
+                sheetPopup.failure = "A provider error. ".repeat(20);
+                wait(100);
+                const scroller = root.findNamed(sheetPopup, "settings-provider-scroll");
+                const submit = root.findNamed(sheetPopup, "settings-provider-save");
+                const close = root.findNamed(sheetPopup, "settings-provider-close");
+                root.check("short-provider-sheet-keeps-actions", scroller && scroller.contentHeight > scroller.height
+                    && close.mapToItem(sheetPopup, 0, 0).y >= 0
+                    && submit.mapToItem(sheetPopup, 0, submit.height).y <= sheetPopup.height);
+                sheetPopup.failure = "";
                 key.forceActiveFocus(Qt.TabFocusReason);
+                wait(100);
+                root.check("short-provider-sheet-reveals-key", scroller && key.activeFocus
+                    && key.mapToItem(scroller, 0, 0).y >= 0 && key.mapToItem(scroller, 0, key.height).y <= scroller.height + 1);
+                sheetLoader.compactTest = false;
+                wait(100);
                 key.text = root.secretValue;
                 root.check("key-field-hides-the-value", key.echoMode === TextInput.Password && key.displayText.indexOf("SECRET") < 0);
                 root.grab("sheet-key");
@@ -499,6 +519,18 @@ ShellRoot {
                 wait(100);
                 root.check("key-status-stored", root.named("settings-provider-key-openrouter").text === "key in the keyring",
                     root.named("settings-provider-key-openrouter").text);
+
+                page.compactTest = true;
+                wait(100);
+                const providerGrid = root.named("settings-model-providers");
+                const cloudCard = root.named("settings-provider-card-openrouter");
+                const editCloud = root.named("settings-provider-edit-openrouter");
+                const removeCloud = root.named("settings-provider-remove-openrouter");
+                root.check("cloud-actions-do-not-overlap", providerGrid.columns === 2
+                    && editCloud.mapToItem(cloudCard, editCloud.width, 0).x + Metrics.space1
+                        <= removeCloud.mapToItem(cloudCard, 0, 0).x);
+                page.compactTest = false;
+                wait(100);
 
                 // Mixed hero: translation goes to OpenRouter.
                 wait(150);

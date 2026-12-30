@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupedItems, pageColumns, wideSection } from '../../quickshell/logic/settings-groups.mjs';
+import { groupedItems, sectionGrid, sectionRows, settingsFrame } from '../../quickshell/logic/settings-groups.mjs';
 import { pages } from '../../quickshell/logic/settings-catalog.mjs';
 
 const sw = (key, chipGroup) => ({ key, control: 'toggle', chipGroup });
@@ -43,25 +43,61 @@ test('the catalog bands the light hours and the quiet hours', () => {
   assert.deepEqual(bands.map(band => band.items.map(item => item.key)), [['lightFrom', 'darkFrom'], ['focusFrom', 'focusTo']]);
 });
 
-
-
-test('only editors with their own grids are wide', () => {
-  assert.equal(wideSection({ items: [{ control: 'wallpapers' }] }), true);
-  assert.equal(wideSection({ items: [{ control: 'panel', panel: 'displays' }] }), true);
-  assert.equal(wideSection({ items: [{ control: 'panel', panel: 'wifi' }, sw('toggle')] }), false);
-  assert.equal(wideSection(null), false);
+test('settings cards use all available columns without reordering or splitting galleries', () => {
+  const ordinary = Array.from({ length: 5 }, (_, id) => ({ id, items: [sw('toggle')] }));
+  const gallery = { id: 'gallery', items: [{ control: 'wallpapers' }] };
+  const sections = ordinary.concat([gallery, ...ordinary]);
+  assert.deepEqual(sectionRows([], 2), []);
+  for (const columns of [1, 2, 3, 5]) {
+    const rows = sectionRows(sections, columns);
+    assert.deepEqual(rows.flat(), sections);
+    assert.equal(rows[0].length, columns);
+    assert.deepEqual(rows.find(row => row.includes(gallery)), [gallery]);
+    assert.ok(rows.every(row => row.length > 0 && row.length <= columns));
+  }
+  for (const page of pages) assert.deepEqual(sectionRows(page.sections, 3).flat(), page.sections);
 });
 
-test('a page asks for no more columns than it shows cards side by side', () => {
-  const card = tab => ({ tab, items: [sw('toggle')] });
-  assert.equal(pageColumns({ sections: [card()] }), 1);
-  assert.equal(pageColumns({ sections: [card(), card()] }), 2);
-  assert.equal(pageColumns({ sections: [card(), card(), card(), card()] }), 4);
-  // Per tab, with untabbed cards on every tab.
-  assert.equal(pageColumns({ tabs: [{ id: 'a' }, { id: 'b' }], sections: [card('a'), card('b'), card('b'), card()] }), 3);
-  // A tool's options and a corner setting take no card; a gallery spans the row.
-  assert.equal(pageColumns({ sections: [card(), { tool: 'x', items: [sw('toggle')] }, { items: [{ control: 'segmented', corner: true }] }] }), 1);
-  assert.equal(pageColumns({ sections: [card(), { items: [{ control: 'wallpapers' }] }] }), Infinity);
-  assert.equal(pageColumns(null), 1);
-  for (const page of pages) assert.ok(pageColumns(page) >= 1, page.id);
+test('resizing changes spans in place and keeps each row full', () => {
+  const cards = Array.from({ length: 5 }, () => ({ items: [sw('toggle')] }));
+  assert.deepEqual(sectionGrid([], 2), { tracks: 1, spans: [] });
+  assert.deepEqual(sectionGrid(cards, 3), { tracks: 6, spans: [2, 2, 2, 3, 3] });
+  for (const page of pages) {
+    for (const columns of [1, 2, 3, 4, 6]) {
+      const { tracks, spans } = sectionGrid(page.sections, columns);
+      assert.equal(spans.length, page.sections.length);
+      for (const row of sectionRows(page.sections, columns)) {
+        const widths = spans.splice(0, row.length);
+        assert.ok(widths.every(width => Number.isInteger(width) && width > 0));
+        assert.equal(widths.reduce((sum, width) => sum + width, 0), tracks);
+      }
+    }
+  }
+});
+
+const metrics = { space5: 24, settingsColumnMin: 400, settingsPageMinWithNavigation: 640, settingsCardGap: 16 };
+
+test('the settings frame changes size only at a complete step, including both page insets', () => {
+  const sizes = [400, 592, 816, 1008, 1232];
+  for (const [i, size] of sizes.entries()) {
+    const threshold = size + 48;
+    assert.equal(settingsFrame(threshold - 1, metrics).width, i ? sizes[i - 1] : 399);
+    assert.deepEqual(settingsFrame(threshold, metrics), { x: 24, width: size });
+    assert.deepEqual(settingsFrame(threshold + 71, metrics), { x: 59, width: size });
+  }
+  assert.deepEqual(settingsFrame(424, metrics), { x: 24, width: 376 });
+  assert.deepEqual(settingsFrame(960, metrics), { x: 72, width: 816 });
+  assert.deepEqual(settingsFrame(1680, metrics), { x: 224, width: 1232 });
+  assert.equal(settingsFrame(879 - 56, metrics).width, settingsFrame(880 - 240, metrics).width);
+});
+
+test('settings margins are balanced and the preview leaves another standard page width', () => {
+  for (let viewport = 0; viewport <= 4096; viewport += 0.5) {
+    const { x, width } = settingsFrame(viewport, metrics);
+    const right = viewport - x - width;
+    assert.ok(x >= 0 && width >= 0 && right >= 0 && right - x < 2);
+    if (viewport >= 48) assert.ok(x >= 24 && right >= 24);
+    if (width >= 400) assert.ok([400, 592, 816, 1008, 1232].includes(width));
+    if (width >= 816) assert.ok([400, 592, 816].includes(width - 400 - 16));
+  }
 });

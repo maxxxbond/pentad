@@ -16,7 +16,9 @@ AbstractButton {
     readonly property bool tinted: ink !== Theme.tokens.textMuted
     readonly property real stateLayer: interactive && down ? Metrics.statePressed : interactive && hovered ? Metrics.stateHover : 0
     implicitHeight: interactive ? Metrics.controlSmall - Metrics.space1 : Metrics.space5 - Metrics.space1
-    implicitWidth: row.implicitWidth + 2 * Metrics.space2
+    readonly property real reserved: 2 * Metrics.space2 + (dot ? dotMark.width + row.spacing : 0)
+        + (iconSource.toString() !== "" ? Metrics.textCaption + row.spacing : 0)
+    implicitWidth: label.implicitWidth + reserved
     padding: 0
     focusPolicy: interactive ? Qt.StrongFocus : Qt.NoFocus
     hoverEnabled: interactive
@@ -45,6 +47,7 @@ AbstractButton {
             anchors.centerIn: parent
             spacing: Metrics.space1
             Rectangle {
+                id: dotMark
                 visible: root.dot
                 anchors.verticalCenter: parent.verticalCenter
                 width: Metrics.space2 - 2
@@ -61,6 +64,9 @@ AbstractButton {
                 Accessible.ignored: true
             }
             PentadText {
+                id: label
+                width: Math.max(0, Math.min(implicitWidth, root.width - root.reserved))
+                elide: Text.ElideRight
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.text
                 textFormat: Text.PlainText

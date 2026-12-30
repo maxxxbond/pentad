@@ -53,7 +53,7 @@ class CapturePinTest(unittest.TestCase):
         self.packages.mkdir()
         self.log = self.root / "log"
 
-    def helper(self, *, code="capture_stage", cached=False, refresh=True, expect=0, unsigned=False, expected_url=URL):
+    def helper(self, *, code="capture_stage", cached=False, refresh=True, expect=0, unsigned=False, expected_url=URL, variant="qt"):
         script = r'''
 set -euo pipefail
 fail() { echo "$*" >&2; exit 1; }
@@ -84,14 +84,14 @@ curl() {
   [ "$url" = "$TEST_URL" ] && [ -n "$out" ] || exit 92
   cp "$work/asset.pkg.tar.zst" "$out"
 }
-capture_read_pin "$work/capture.pin" "$arch"
+capture_read_pin "$work/capture.pin" "$arch" "$4"
 ''' + code + '\nprintf "built=%s\\nfile=%s\\n" "$built" "$capture_file"\n'
         env = os.environ.copy()
         env.pop("PACMAN_GPG_PRIVATE_KEY", None)
         env["PACMAN_UNSIGNED"] = "1" if unsigned else "0"
         env["TEST_CACHE"] = "yes" if cached else "no"
         env["TEST_URL"] = expected_url
-        result = subprocess.run(["bash", "-c", script, "fixture", str(PACMAN / "capture-pin.sh"), str(self.root), "1" if refresh else ""],
+        result = subprocess.run(["bash", "-c", script, "fixture", str(PACMAN / "capture-pin.sh"), str(self.root), "1" if refresh else "", variant],
                                 capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, expect, result.stdout + result.stderr)
         return result
@@ -177,13 +177,54 @@ capture_read_pin "$work/capture.pin" "$arch"
         self.helper(cached=True, unsigned=True, refresh=False)
         self.assertEqual(self.log.read_text(), f"download {URL}\n")
 
+    def test_iced_shipped_pin_is_exact_and_disabled_fixture_does_not_fetch(self):
+        self.assertEqual((PACMAN / "capture-iced.pin").read_text(),
+                         "enabled 0.1.0alpha1 1 x86_64 58cd8626f137bc787450e48e1867befd6e0d24a8cab5cd59cf67df3e11737832 cd81654f2913078cfd8ca7fa932484b1de0887f3\n")
+        self.pin.write_text("disabled\n")
+        result = self.helper(variant="iced")
+        self.assertIn("built=\nfile=\n", result.stdout)
+        self.assertEqual(self.log.read_text(), "db lookup\n")
+
+    def test_iced_exact_prerelease_url_and_nonconflicting_package(self):
+        version = "0.1.0alpha1"
+        name = f"pentad-capture-iced-{version}-1-x86_64.pkg.tar.zst"
+        digest = archive(self.fixture, f"pkgname = pentad-capture-iced\npkgver = {version}-1\narch = x86_64\n")
+        self.pin.write_text(f"enabled {version} 1 x86_64 {digest} {COMMIT}\n")
+        url = f"https://github.com/maxxxbond/pentad-capture/releases/download/iced-v0.1.0-alpha.1/{name}"
+        self.helper(variant="iced", expected_url=url)
+        self.assertEqual((self.packages / name).read_bytes(), self.fixture.read_bytes())
+        self.assertEqual(self.log.read_text(), f"download {url}\n")
+
+    def test_iced_rejects_wrong_version_arch_and_conflicting_metadata(self):
+        version = "0.1.0alpha1"
+        url = f"https://github.com/maxxxbond/pentad-capture/releases/download/iced-v0.1.0-alpha.1/pentad-capture-iced-{version}-1-x86_64.pkg.tar.zst"
+        for bad_version, arch in (("0.1.0rc1", "any"), ("0.1.0-alpha.1", "x86_64"), ("latest", "x86_64")):
+            self.pin.write_text(f"enabled {bad_version} 1 {arch} {self.digest} {COMMIT}\n")
+            self.helper(variant="iced", expect=1)
+        for extra in ("conflict = pentad-capture", "replaces = pentad-capture", "provides = pentad-capture"):
+            digest = archive(self.fixture, f"pkgname = pentad-capture-iced\npkgver = {version}-1\narch = x86_64\n{extra}\n")
+            self.pin.write_text(f"enabled {version} 1 x86_64 {digest} {COMMIT}\n")
+            result = self.helper(variant="iced", expected_url=url, expect=1)
+            self.assertIn("metadata does not match", result.stderr)
+
+    def test_disabled_variants_cannot_remove_each_other_or_mistake_names(self):
+        self.pin.write_text("disabled\n")
+        make_db(self.root / "published.db", [("pentad-capture-iced-0.1.0alpha1-1", "iced.pkg", self.digest)])
+        self.helper(variant="qt")
+        self.helper(variant="iced", expect=1)
+        make_db(self.root / "published.db", [(f"pentad-capture-{VERSION}-{REL}", FILE, self.digest)])
+        self.helper(variant="iced")
+        self.helper(variant="qt", expect=1)
+
     def test_build_and_workflows_stage_before_signing_or_noop(self):
         build = (PACMAN / "build-repo.sh").read_text()
         self.assertLess(build.index("unset PACMAN_GPG_PRIVATE_KEY"), build.index('source "$here/capture-pin.sh"'))
         self.assertLess(build.index("capture_stage\n"), build.index('if [ -n "$refresh" ] && [ -z "$built" ]; then'))
         self.assertLess(build.index("capture_stage\n"), build.index('rm -rf "$site"'))
         self.assertLess(build.index("capture_stage\n"), build.index('export GNUPGHOME=$work/gnupg'))
-        self.assertIn('if [ -n "$capture_file" ]; then', build)
+        self.assertIn('if [ -n "$capture_qt_file" ]; then', build)
+        self.assertIn('if [ -n "$capture_iced_file" ]; then', build)
+        self.assertIn("sudo pacman -Syu pentad/pentad-capture-iced", build)
         self.assertIn("sudo pacman -Syu pentad-capture", build)
         self.assertNotIn("pentad-capture", (PACMAN / "install.sh").read_text())
         release = (ROOT / ".github/workflows/release.yml").read_text()
@@ -224,6 +265,7 @@ class CaptureBuildEntryTest(unittest.TestCase):
         self.capture_file = f"pentad-capture-{VERSION}-{REL}-x86_64.pkg.tar.zst"
         self.capture_digest = archive(self.capture / self.capture_file, f"pkgname = pentad-capture\npkgver = {VERSION}-{REL}\narch = x86_64\n")
         (self.pacman / "capture.pin").write_text(f"enabled {VERSION} {REL} x86_64 {self.capture_digest} {COMMIT}\n")
+        (self.pacman / "capture-iced.pin").write_text("disabled\n")
         for directory, name in ((self.shell, self.pentad_file), (self.published, self.qs_file)):
             (directory / name).write_bytes(b"mock package bytes")
             (directory / (name + ".sig")).write_bytes(b"fixture signature")
@@ -235,10 +277,16 @@ class CaptureBuildEntryTest(unittest.TestCase):
         self.commands.mkdir()
         self.write_commands()
 
-    def make_published_db(self, with_capture=False):
+    def make_published_db(self, with_capture=False, with_debug=False, wrong_debug_hash=False):
         records = [(f"pentad-{self.release_version}-1", self.pentad_file, "1" * 64)]
         if with_capture:
             records.append((f"pentad-capture-{VERSION}-{REL}", self.capture_file, self.capture_digest))
+        if with_debug:
+            debug_file = f"pentad-debug-{self.release_version}-1-x86_64.pkg.tar.zst"
+            (self.published / debug_file).write_bytes(b"mock matching debug split")
+            (self.published / (debug_file + ".sig")).write_bytes(b"fixture signature")
+            digest = "0" * 64 if wrong_debug_hash else hashlib.sha256((self.published / debug_file).read_bytes()).hexdigest()
+            records.append((f"pentad-debug-{self.release_version}-1", debug_file, digest))
         make_db(self.published / "pentad.db", records)
 
     def write_commands(self):
@@ -279,7 +327,7 @@ if cmd=='curl':
         src=root/'fixture/published'/url.rsplit('/',1)[1]
     elif url.startswith('https://shell.invalid/releases/download/v0.5.0/'):
         src=root/'fixture/shell'/url.rsplit('/',1)[1]
-    elif url.startswith('https://github.com/maxxxbond/pentad-capture/releases/download/v0.1.0rc1/'):
+    elif url.startswith(('https://github.com/maxxxbond/pentad-capture/releases/download/v0.1.0rc1/', 'https://github.com/maxxxbond/pentad-capture/releases/download/iced-v0.1.0-alpha.1/')):
         src=root/'fixture/capture'/url.rsplit('/',1)[1]
     else: raise AssertionError('unexpected URL '+url)
     if not src.is_file(): sys.exit(22)
@@ -341,6 +389,20 @@ raise AssertionError(cmd)
         self.assertTrue((self.site/"x86_64"/self.qs_file).is_file())
         self.assertFalse((self.site/"sentinel").exists())
 
+    def test_both_pins_stage_independent_packages_and_only_enabled_preview_is_advertised(self):
+        version = "0.1.0alpha1"
+        name = f"pentad-capture-iced-{version}-1-x86_64.pkg.tar.zst"
+        digest = archive(self.capture / name, f"pkgname = pentad-capture-iced\npkgver = {version}-1\narch = x86_64\n")
+        (self.pacman / "capture-iced.pin").write_text(f"enabled {version} 1 x86_64 {digest} {COMMIT}\n")
+        self.run_build(refresh=True)
+        for package in (self.capture_file, name):
+            target = self.site / "x86_64" / package
+            self.assertEqual(target.read_bytes(), (self.capture / package).read_bytes())
+            self.assertTrue(Path(str(target)+".sig").is_file())
+        html = (self.site / "index.html").read_text()
+        self.assertIn("sudo pacman -Syu pentad-capture", html)
+        self.assertIn("sudo pacman -Syu pentad/pentad-capture-iced", html)
+
     def test_signed_release_entry_preserves_previously_published_pinned_capture(self):
         shutil.copyfile(self.capture/self.capture_file, self.published/self.capture_file)
         (self.published/(self.capture_file+".sig")).write_bytes(b"fixture signature")
@@ -374,6 +436,21 @@ raise AssertionError(cmd)
         self.assertIn("Reusing pinned", result.stdout)
         self.assertEqual((self.site/"sentinel").read_text(), "previous repository")
         self.assertNotIn("github.com/maxxxbond/pentad-capture/releases", self.log.read_text())
+
+    def test_refresh_preserves_signed_same_version_debug_package(self):
+        self.make_published_db(with_debug=True)
+        self.run_build(refresh=True)
+        debug_file = f"pentad-debug-{self.release_version}-1-x86_64.pkg.tar.zst"
+        target = self.site / "x86_64" / debug_file
+        self.assertEqual(target.read_bytes(), (self.published / debug_file).read_bytes())
+        self.assertEqual(Path(str(target)+".sig").read_bytes(), b"fixture signature")
+
+    def test_refresh_aborts_rather_than_removes_or_replaces_corrupted_debug_package(self):
+        self.make_published_db(with_debug=True, wrong_debug_hash=True)
+        result = self.run_build(refresh=True, expected=1)
+        self.assertIn("debug split SHA256", result.stderr)
+        self.assertEqual((self.site/"sentinel").read_text(), "previous repository")
+        self.assertNotIn("--detach-sign", self.log.read_text())
 
     def test_refresh_entry_corrupted_pin_keeps_previous_site(self):
         (self.pacman/"capture.pin").write_text(f"enabled {VERSION} {REL} x86_64 {'0'*64} {COMMIT}\n")

@@ -108,7 +108,5 @@ SettingsGreeterSync 1.0 SettingsGreeterSync.qml
 SettingsDesktopShare 1.0 SettingsDesktopShare.qml
 SettingsStudioCards 1.0 SettingsStudioCards.qml
 SettingsCloudSync 1.0 SettingsCloudSync.qml
-SettingsDesktopActions 1.0 SettingsDesktopActions.qml
-SettingsActionTile 1.0 SettingsActionTile.qml
 
 SettingsLaunchProfiles 1.0 SettingsLaunchProfiles.qml

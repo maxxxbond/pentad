@@ -635,6 +635,23 @@ ShellRoot {
                 root.check("appearance-live-preview-and-slider", !!look && look.visible && !!transparencyField);
                 // Exercise the same relayout as the compositor's initial tile-to-float resize.
                 const narrowColumns = page.columns;
+                // The same two-column frame should only move, never stretch, between steps.
+                const twoCards = 2 * Metrics.settingsColumnMin + Metrics.settingsCardGap;
+                page.width = twoCards + 2 * Metrics.space5;
+                wait(80);
+                const frameTitle = root.findNamed(page, "settings-page-title");
+                const firstPreviewX = look ? look.mapToItem(page, 0, 0).x : -1;
+                root.check("appearance-uses-standard-frame", frameTitle && look && page.beside
+                    && frameTitle.mapToItem(page, 0, 0).x === Metrics.space5
+                    && look.width === Metrics.settingsColumnMin
+                    && firstPreviewX + look.width === page.width - Metrics.space5);
+                page.width += 2 * Metrics.space6;
+                wait(80);
+                root.check("appearance-extra-width-becomes-margins", frameTitle && look
+                    && frameTitle.mapToItem(page, 0, 0).x === Metrics.space5 + Metrics.space6
+                    && look.mapToItem(page, 0, 0).x === firstPreviewX + Metrics.space6
+                    && look.width === Metrics.settingsColumnMin
+                    && root.findNamed(page, "settings-field-windowTransparency") === transparencyField);
                 page.width = 4 * Metrics.settingsColumnMin;
                 wait(80);
                 root.check("resize-keeps-settings-fields", page.columns > narrowColumns && !!transparencyField

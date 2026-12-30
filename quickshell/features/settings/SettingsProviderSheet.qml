@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import qs.components
 import qs.theme
 import "../../logic/models-settings.mjs" as Rules
@@ -26,6 +27,7 @@ FocusScope {
     property var draft: editing ? Rules.draftFor(provider) : Rules.draftFor(null, presetId)
     // Shown under the fields after a failed save.
     property string failure: ""
+    onFailureChanged: if (failure !== "") Qt.callLater(scroll.showFailure)
     property string addedProviderId: ""
     readonly property var addedList: addedProviderId && ms ? ms.lists[addedProviderId] : null
     readonly property var addedChoices: addedProviderId && ms ? Rules.roleChoices(ms.document, "chat", ms.lists, addedProviderId) : []
@@ -35,7 +37,7 @@ FocusScope {
     readonly property var checked: Rules.draftErrors(draft)
     readonly property bool busy: ms ? ms.busy === "add-provider" || ms.busy === "edit-provider" : false
     readonly property bool keyringBlocked: ms ? ms.blocked !== "" : true
-    readonly property real labelWidth: 112
+    readonly property real labelWidth: Math.min(112, Math.floor(content.width / 3))
     readonly property real padding: Metrics.space5
     readonly property alias keyField: keyInput
     objectName: "settings-provider-sheet"
@@ -123,7 +125,8 @@ FocusScope {
         id: sheet
         anchors.centerIn: parent
         width: Math.max(1, Math.min(520, root.width - 2 * Metrics.space6))
-        height: content.implicitHeight + 2 * root.padding
+        readonly property real chromeHeight: 2 * root.padding + header.height + footer.height + 2 * Metrics.space3
+        height: Math.max(1, Math.min(root.height - 2 * Metrics.space4, chromeHeight + content.implicitHeight))
         fill: Theme.tokens.surfaceRaised
         extent: Metrics.radiusPopover
         clipContent: false
@@ -132,12 +135,12 @@ FocusScope {
         Accessible.name: title.text
 
         Column {
-            id: content
             x: root.padding
             y: root.padding
-            width: sheet.width - 2 * root.padding
+            width: Math.max(0, sheet.width - 2 * root.padding)
             spacing: Metrics.space3
             Item {
+                id: header
                 width: parent.width
                 height: Metrics.controlSmall
                 PentadText {
@@ -171,166 +174,211 @@ FocusScope {
                     onClicked: root.dismiss()
                 }
             }
-            Flow {
-                visible: !root.choosingModel
-                width: parent.width
-                spacing: Metrics.space2
-                Repeater {
-                    model: Rules.providerPresets
-                    delegate: PentadChip {
-                        required property var modelData
-                        objectName: "settings-provider-kind-" + modelData.id
-                        text: modelData.id === "openai-compatible" ? root.t("OpenAI-compatible") : modelData.name
-                        checked: root.presetId !== "" ? modelData.id === root.presetId
-                            : modelData.kind === root.draft.kind && modelData.id !== "openrouter"
-                        onToggled: root.choosePreset(modelData.id)
-                    }
+            PentadScrollView {
+                id: scroll
+                objectName: "settings-provider-scroll"
+                // Keep the thumb and focus rings in the gutters, outside the fields.
+                x: -Metrics.space3
+                width: parent.width + 2 * Metrics.space3
+                height: Math.max(0, sheet.height - sheet.chromeHeight)
+                clip: true
+                contentWidth: availableWidth
+                contentHeight: content.implicitHeight
+
+                function showFailure() {
+                    if (root.failure && contentItem) contentItem.contentY = Math.max(0, contentHeight - height);
                 }
-            }
-            Column {
-                visible: !root.choosingModel
-                width: parent.width
-                spacing: Metrics.space1
-                SettingsSheetRow {
-                    width: parent.width
-                    labelWidth: root.labelWidth
-                    label: root.t("Name")
-                    PentadTextField {
-                        id: nameField
-                        objectName: "settings-provider-name"
-                        width: parent.width
-                        implicitHeight: Metrics.controlMedium
-                        fill: Theme.tokens.surfaceOverlay
-                        accessibleName: root.t("Name")
-                        text: root.draft.name
-                        error: root.touched && !!root.checked.errors.name
-                        onTextEdited: root.patch({ name: text })
-                    }
+                function revealFocus() {
+                    const window = root.Window.window;
+                    const item = window ? window.activeFocusItem : null;
+                    if (!item || !scroll.activeFocus || !scroll.contentItem) return;
+                    let field = item;
+                    while (field && field.parent !== content) field = field.parent;
+                    if (!field) return;
+                    const flick = scroll.contentItem;
+                    const top = item.mapToItem(content, 0, 0).y;
+                    const bottom = top + item.height;
+                    const limit = Math.max(0, contentHeight - height);
+                    if (top < flick.contentY) flick.contentY = Math.max(0, top);
+                    else if (bottom > flick.contentY + height) flick.contentY = Math.min(limit, bottom - height);
                 }
-                SettingsSheetRow {
-                    width: parent.width
-                    labelWidth: root.labelWidth
-                    label: root.t("Base URL")
-                    errorText: root.urlError()
-                    PentadTextField {
-                        objectName: "settings-provider-url"
+                Connections {
+                    target: root.Window.window
+                    function onActiveFocusItemChanged() { Qt.callLater(scroll.revealFocus); }
+                }
+                onHeightChanged: Qt.callLater(scroll.revealFocus)
+                onContentHeightChanged: Qt.callLater(scroll.revealFocus)
+
+                Column {
+                    id: content
+                    x: Metrics.space3
+                    width: Math.max(0, scroll.availableWidth - 2 * Metrics.space3)
+                    spacing: Metrics.space3
+                    Flow {
+                        visible: !root.choosingModel
                         width: parent.width
-                        implicitHeight: Metrics.controlMedium
-                        fill: Theme.tokens.surfaceOverlay
-                        accessibleName: root.t("Base URL")
-                        text: root.draft.baseUrl
-                        error: root.urlError() !== ""
-                        inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
-                        onTextEdited: {
-                            root.touched = true;
-                            root.patch({ baseUrl: text });
+                        spacing: Metrics.space2
+                        Repeater {
+                            model: Rules.providerPresets
+                            delegate: PentadChip {
+                                required property var modelData
+                                width: Math.min(implicitWidth, content.width)
+                                objectName: "settings-provider-kind-" + modelData.id
+                                text: modelData.id === "openai-compatible" ? root.t("OpenAI-compatible") : modelData.name
+                                checked: root.presetId !== "" ? modelData.id === root.presetId
+                                    : modelData.kind === root.draft.kind && modelData.id !== "openrouter"
+                                onToggled: root.choosePreset(modelData.id)
+                            }
                         }
                     }
-                }
-                SettingsSheetRow {
-                    width: parent.width
-                    labelWidth: root.labelWidth
-                    label: root.t("Key")
-                    PentadSegmented {
-                        objectName: "settings-provider-key-source"
+                    Column {
+                        visible: !root.choosingModel
                         width: parent.width
-                        fill: Theme.tokens.surfaceOverlay
-                        accessibleName: root.t("Where the key comes from")
-                        options: [
-                            { value: "none", label: root.t("None", { context: "api key" }) },
-                            { value: "keyring", label: root.t("Keyring") },
-                            { value: "env", label: root.t("Variable") }
-                        ]
-                        value: root.draft.keySource
-                        onActivated: function(value) { root.patch({ keySource: value }); }
+                        spacing: Metrics.space1
+                        SettingsSheetRow {
+                            width: parent.width
+                            labelWidth: root.labelWidth
+                            label: root.t("Name")
+                            PentadTextField {
+                                id: nameField
+                                objectName: "settings-provider-name"
+                                width: parent.width
+                                implicitHeight: Metrics.controlMedium
+                                fill: Theme.tokens.surfaceOverlay
+                                accessibleName: root.t("Name")
+                                text: root.draft.name
+                                error: root.touched && !!root.checked.errors.name
+                                onTextEdited: root.patch({ name: text })
+                            }
+                        }
+                        SettingsSheetRow {
+                            width: parent.width
+                            labelWidth: root.labelWidth
+                            label: root.t("Base URL")
+                            errorText: root.urlError()
+                            PentadTextField {
+                                objectName: "settings-provider-url"
+                                width: parent.width
+                                implicitHeight: Metrics.controlMedium
+                                fill: Theme.tokens.surfaceOverlay
+                                accessibleName: root.t("Base URL")
+                                text: root.draft.baseUrl
+                                error: root.urlError() !== ""
+                                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
+                                onTextEdited: {
+                                    root.touched = true;
+                                    root.patch({ baseUrl: text });
+                                }
+                            }
+                        }
+                        SettingsSheetRow {
+                            width: parent.width
+                            labelWidth: root.labelWidth
+                            label: root.t("Key")
+                            PentadSegmented {
+                                segmentMinimumWidth: Metrics.controlSmall + Metrics.space2
+                                objectName: "settings-provider-key-source"
+                                width: parent.width
+                                fill: Theme.tokens.surfaceOverlay
+                                accessibleName: root.t("Where the key comes from")
+                                options: [
+                                    { value: "none", label: root.t("None", { context: "api key" }) },
+                                    { value: "keyring", label: root.t("Keyring") },
+                                    { value: "env", label: root.t("Variable") }
+                                ]
+                                value: root.draft.keySource
+                                onActivated: function(value) { root.patch({ keySource: value }); }
+                            }
+                        }
+                        SettingsSheetRow {
+                            width: parent.width
+                            visible: root.draft.keySource === "keyring"
+                            labelWidth: root.labelWidth
+                            label: root.t("API key")
+                            errorText: root.keyringBlocked ? root.t("The keyring is off in safe mode.") : ""
+                            PentadTextField {
+                                id: keyInput
+                                objectName: "settings-provider-key"
+                                width: parent.width
+                                implicitHeight: Metrics.controlMedium
+                                fill: Theme.tokens.surfaceOverlay
+                                enabled: !root.keyringBlocked
+                                echoMode: TextInput.Password
+                                passwordCharacter: "•"
+                                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                                placeholderText: root.editing ? root.t("Empty keeps the stored key")
+                                    : root.t("Paste the key")
+                                accessibleName: root.t("API key")
+                                Keys.onReturnPressed: root.save()
+                                Keys.onEnterPressed: root.save()
+                            }
+                        }
+                        SettingsSheetRow {
+                            width: parent.width
+                            visible: root.draft.keySource === "env"
+                            labelWidth: root.labelWidth
+                            label: root.t("Variable")
+                            errorText: root.touched && root.checked.errors.credentialEnv
+                                ? root.t("An upper-case name, like OPENROUTER_API_KEY.") : ""
+                            PentadTextField {
+                                objectName: "settings-provider-env"
+                                width: parent.width
+                                implicitHeight: Metrics.controlMedium
+                                fill: Theme.tokens.surfaceOverlay
+                                font.family: "monospace"
+                                placeholderText: "OPENROUTER_API_KEY"
+                                accessibleName: root.t("Environment variable")
+                                text: root.draft.credentialEnv
+                                error: root.touched && !!root.checked.errors.credentialEnv
+                                inputMethodHints: Qt.ImhPreferUppercase | Qt.ImhNoPredictiveText
+                                onTextEdited: root.patch({ credentialEnv: text.toUpperCase() })
+                            }
+                        }
+                    }
+                    Column {
+                        id: modelStep
+                        objectName: "settings-provider-model-step"
+                        visible: root.choosingModel
+                        width: parent.width
+                        spacing: Metrics.space2
+                        PentadText {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            role: "caption"
+                            color: Theme.tokens.textMuted
+                            text: !root.addedList || root.addedList.state === "loading" ? root.t("Asking the provider for models…")
+                                : root.addedList.state === "error" ? (root.addedList.reason === "denied"
+                                    ? root.t("The provider or your privacy settings blocked the model list.")
+                                    : root.t("Could not load models. Retry or type a model name."))
+                                : !root.addedChoices.length ? root.t("No chat models were listed. You can type a model name.")
+                                : root.t("Choose which model Pentad will use to answer.")
+                        }
+                        SettingsModelPicker {
+                            width: parent.width
+                            services: root.services
+                            role: "chat"
+                            providerFilter: root.addedProviderId
+                        }
+                        PentadButton {
+                            visible: !!root.addedList && root.addedList.state === "error"
+                            text: root.t("Retry")
+                            requestedEnabled: root.ms.busy === ""
+                            onClicked: root.ms.refreshProvider(root.addedProviderId)
+                        }
+                    }
+                    PentadText {
+                        objectName: "settings-provider-failure"
+                        visible: root.failure !== ""
+                        width: parent.width
+                        text: root.failure
+                        textFormat: Text.PlainText
+                        role: "caption"
+                        color: Theme.tokens.error
                     }
                 }
-                SettingsSheetRow {
-                    width: parent.width
-                    visible: root.draft.keySource === "keyring"
-                    labelWidth: root.labelWidth
-                    label: root.t("API key")
-                    errorText: root.keyringBlocked ? root.t("The keyring is off in safe mode.") : ""
-                    PentadTextField {
-                        id: keyInput
-                        objectName: "settings-provider-key"
-                        width: parent.width
-                        implicitHeight: Metrics.controlMedium
-                        fill: Theme.tokens.surfaceOverlay
-                        enabled: !root.keyringBlocked
-                        echoMode: TextInput.Password
-                        passwordCharacter: "•"
-                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                        placeholderText: root.editing ? root.t("Empty keeps the stored key")
-                            : root.t("Paste the key")
-                        accessibleName: root.t("API key")
-                        Keys.onReturnPressed: root.save()
-                        Keys.onEnterPressed: root.save()
-                    }
-                }
-                SettingsSheetRow {
-                    width: parent.width
-                    visible: root.draft.keySource === "env"
-                    labelWidth: root.labelWidth
-                    label: root.t("Variable")
-                    errorText: root.touched && root.checked.errors.credentialEnv
-                        ? root.t("An upper-case name, like OPENROUTER_API_KEY.") : ""
-                    PentadTextField {
-                        objectName: "settings-provider-env"
-                        width: parent.width
-                        implicitHeight: Metrics.controlMedium
-                        fill: Theme.tokens.surfaceOverlay
-                        font.family: "monospace"
-                        placeholderText: "OPENROUTER_API_KEY"
-                        accessibleName: root.t("Environment variable")
-                        text: root.draft.credentialEnv
-                        error: root.touched && !!root.checked.errors.credentialEnv
-                        inputMethodHints: Qt.ImhPreferUppercase | Qt.ImhNoPredictiveText
-                        onTextEdited: root.patch({ credentialEnv: text.toUpperCase() })
-                    }
-                }
-            }
-            Column {
-                id: modelStep
-                objectName: "settings-provider-model-step"
-                visible: root.choosingModel
-                width: parent.width
-                spacing: Metrics.space2
-                PentadText {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    role: "caption"
-                    color: Theme.tokens.textMuted
-                    text: !root.addedList || root.addedList.state === "loading" ? root.t("Asking the provider for models…")
-                        : root.addedList.state === "error" ? (root.addedList.reason === "denied"
-                            ? root.t("The provider or your privacy settings blocked the model list.")
-                            : root.t("Could not load models. Retry or type a model name."))
-                        : !root.addedChoices.length ? root.t("No chat models were listed. You can type a model name.")
-                        : root.t("Choose which model Pentad will use to answer.")
-                }
-                SettingsModelPicker {
-                    width: parent.width
-                    services: root.services
-                    role: "chat"
-                    providerFilter: root.addedProviderId
-                }
-                PentadButton {
-                    visible: !!root.addedList && root.addedList.state === "error"
-                    text: root.t("Retry")
-                    requestedEnabled: root.ms.busy === ""
-                    onClicked: root.ms.refreshProvider(root.addedProviderId)
-                }
-            }
-            PentadText {
-                objectName: "settings-provider-failure"
-                visible: root.failure !== ""
-                width: parent.width
-                text: root.failure
-                textFormat: Text.PlainText
-                role: "caption"
-                color: Theme.tokens.error
             }
             Item {
+                id: footer
                 width: parent.width
                 height: Metrics.controlMedium
                 Row {

@@ -9,6 +9,8 @@ Item {
     property url iconSource: ""
     property string text: ""
     property string actionText: ""
+    property bool actionEnabled: true
+    property bool actionPending: false
     signal actionRequested()
     // For tests and focus chains; the button is hidden while actionText is empty.
     readonly property alias actionButton: button
@@ -58,6 +60,9 @@ Item {
             visible: root.actionText !== ""
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.actionText
+            requestedEnabled: root.actionEnabled
+            pending: root.actionPending
+            keepPendingLabel: true
             // An empty state usually fills a raised panel; one elevation step keeps the capsule visible there.
             restFill: Theme.tokens.surfaceOverlay
             onClicked: root.actionRequested()

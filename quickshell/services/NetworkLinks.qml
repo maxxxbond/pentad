@@ -12,6 +12,8 @@ QtObject {
     property var status: null
     property bool busy: false
     property string failedService: ""
+    property var failures: ({tail: "", sync: ""})
+    property string pendingAction: ""
     property int viewers: 0
     property string requestedOutput: ""
     property var backendOverride: null
@@ -24,7 +26,7 @@ QtObject {
         const component = Qt.createComponent("SystemRequest.qml");
         const worker = component.status === Component.Ready ? component.createObject(root, {
             helperPath: config.helperPath.replace(/pentad-files\.py$/, helper),
-            payload: payload, timeout: 20000
+            payload: payload, timeout: helper === "pentad_links.py" ? (["start-service", "grant-operator"].includes(payload.action) ? 110000 : 30000) : 20000
         }) : null;
         if (!worker) { done({ok: false}); return; }
         worker.finished.connect(function(reply) {
@@ -86,11 +88,31 @@ QtObject {
     function refresh(action, target) {
         if (busy || (!writable && !backendOverride)) return;
         busy = true;
+        pendingAction = action || "";
         request("pentad_links.py", {action: action || "", target: target || ""}, function(result) {
             root.status = result;
+            const next = Object.assign({tail: "", sync: ""}, root.failures);
             const service = action === "pause" || action === "resume" ? "sync" : "tail";
-            if (action && !result[service]?.ok) root.failedService = service;
-            else if (root.failedService && result[root.failedService]?.ok) root.failedService = "";
+            if (action) {
+                const state = result[service];
+                next[service] = state?.actionError || (!state?.ok ? state?.reason || result.reason || "failed" : "");
+                if (next[service] === "login-required" && state?.state === "NeedsLogin")
+                    next[service] = "";
+                if (next[service] === "needs-operator" && state?.canGrant !== true && !state?.ok)
+                    next[service] = state?.reason || next[service];
+                root.failedService = next[service] ? service : (next[service === "tail" ? "sync" : "tail"] ? (service === "tail" ? "sync" : "tail") : "");
+            } else {
+                // A read succeeding does not prove a permission-denied write recovered.
+                // Keep that diagnostic until a successful explicit action. Recovery of
+                // an absent/stopped daemon, however, clears the obsolete service error.
+                if ((result.tail?.ok && ["daemon-stopped", "daemon-unavailable", "not-installed", "unavailable"].includes(next.tail))
+                        || (result.tail?.state === "Running" && ["login-required", "login-link-unavailable"].includes(next.tail)))
+                    next.tail = "";
+                if (result.sync?.ok) next.sync = "";
+                root.failedService = next.tail ? "tail" : next.sync ? "sync" : "";
+            }
+            root.failures = next;
+            root.pendingAction = "";
             root.busy = false;
         });
     }

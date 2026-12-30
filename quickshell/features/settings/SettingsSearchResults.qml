@@ -6,13 +6,14 @@ import qs.theme
 import "../../logic/hub-settings.mjs" as HubSettings
 import "../../logic/settings-catalog.mjs" as Catalog
 import "../../logic/settings-search.mjs" as Search
+import "../../logic/settings-groups.mjs" as Groups
 
 Item {
     id: root
     required property var services
     signal searchCleared()
     readonly property string query: services.settings.query
-    readonly property real gutter: Metrics.space5
+    readonly property var pageFrame: Groups.settingsFrame(width, Metrics)
     readonly property var results: Search.search(Catalog.pages, query, services.i18n)
     readonly property var groupsModel: {
         const byPage = {};
@@ -69,7 +70,7 @@ Item {
         objectName: "settings-search-empty"
         visible: root.query !== "" && root.results.length === 0
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(root.width - 2 * root.gutter, Metrics.settingsHalfMin))
+        width: Math.min(root.pageFrame.width, Metrics.settingsHalfMin)
         spacing: Metrics.space2
 
         PentadText {
@@ -108,10 +109,10 @@ Item {
         clip: true
         Column {
             id: list
-            x: root.gutter
-            width: Math.max(0, root.width - 2 * root.gutter)
-            topPadding: root.gutter
-            bottomPadding: root.gutter
+            x: root.pageFrame.x
+            width: root.pageFrame.width
+            topPadding: Metrics.space5
+            bottomPadding: Metrics.space5
             spacing: Metrics.space5
             Repeater {
                 model: root.groupsModel

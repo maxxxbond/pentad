@@ -7,10 +7,7 @@ SettingsSection {
     id: root
     required property var services
     readonly property var cloud: services.cloudSync
-    // `tiled`: the tiles above the card (SettingsDesktopActions.qml) start the sync, so the card only
-    // shows what follows: the pairing's tools and what happened.
-    property bool tiled: false
-    title: tiled ? "" : services.text("Private desktop sync")
+    title: services.text("Private desktop sync")
     objectName: "settings-cloud-sync"
     prominent: true
     property string confirmAction: ""
@@ -38,7 +35,6 @@ SettingsSection {
     }
     Item {
         width: parent.width
-        visible: !root.tiled
         implicitHeight: copy.implicitHeight + 2 * Metrics.space2
         height: implicitHeight
         PentadText {
@@ -54,7 +50,7 @@ SettingsSection {
     PentadText {
         x: Metrics.settingsRowInset
         width: Math.max(0, parent.width - 2 * x)
-        visible: root.cloud?.loaded === true && (!root.tiled || root.cloud.paired)
+        visible: root.cloud?.loaded === true
         role: "caption"
         color: Theme.tokens.textMuted
         text: !root.cloud.paired ? root.t("Not paired") : root.cloud.requiresPull ? root.t("Paired locally · Download required") : root.cloud.revision === 0 ? root.t("Paired locally · Not uploaded") : root.t("Last verified cloud revision: {name}", {
@@ -63,7 +59,7 @@ SettingsSection {
     }
     SettingsRow {
         width: parent.width
-        visible: !root.tiled && !root.cloud?.paired
+        visible: !root.cloud?.paired
         label: root.t("Create a private sync")
         helpText: root.t("Creates local recovery credentials. Uploading is a separate step.")
         PentadButton {
@@ -76,7 +72,7 @@ SettingsSection {
     }
     SettingsRow {
         width: parent.width
-        visible: !root.tiled && !root.cloud?.paired
+        visible: !root.cloud?.paired
         label: root.t("Use a recovery file")
         PentadButton {
             objectName: "cloud-pair"
@@ -88,7 +84,7 @@ SettingsSection {
     }
     SettingsRow {
         width: parent.width
-        visible: !root.tiled && root.cloud?.paired === true
+        visible: root.cloud?.paired === true
         label: root.t("Encrypted cloud copy")
         helpText: root.cloud?.revision === 0 ? root.t("No copy uploaded yet") : root.cloud?.requiresPull ? root.t("Download before replacing the cloud copy") : root.t("Last verified revision: {name}", {
             name: root.cloud?.revision
@@ -103,7 +99,7 @@ SettingsSection {
     }
     SettingsRow {
         width: parent.width
-        visible: !root.tiled && root.cloud?.paired === true
+        visible: root.cloud?.paired === true
         label: root.t("Download and review")
         helpText: root.t("Never applies changes until you confirm the desktop review.")
         PentadButton {
@@ -231,7 +227,7 @@ SettingsSection {
         }) : root.t(({
                 created: "Local pairing created. Upload when ready.",
                 uploaded: "Encrypted copy uploaded.",
-                review: "Downloaded. Review the setup above before applying.",
+                review: "Downloaded. Review the Share desktop card below before applying.",
                 paired: "Paired locally. Download the cloud copy before replacing it.",
                 deleted: "Encrypted cloud copy deleted.",
                 forgotten: "Local pairing forgotten. The cloud copy was not deleted."

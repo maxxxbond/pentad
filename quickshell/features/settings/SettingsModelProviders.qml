@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
 import qs.components
 import qs.theme
 import "../../logic/models-settings.mjs" as Rules
@@ -18,9 +19,11 @@ Item {
     readonly property var providers: document && Array.isArray(document.providers) ? document.providers : []
     readonly property var tr: services.i18n
     readonly property bool writable: !!ms && ms.writableState.ok
-    readonly property int columns: width >= 600 ? 3 : width >= 380 ? 2 : 1
+    // Reserve room for the primary action and two icon buttons inside each card.
+    readonly property real minimumCardWidth: Metrics.settingsFieldWidth + 2 * pad
+    readonly property int columns: Math.max(1, Math.min(3, Math.floor((width + gap) / (minimumCardWidth + gap))))
     readonly property real gap: Metrics.settingsCardGap
-    readonly property real cardWidth: Math.floor((width - gap * (columns - 1)) / columns)
+    readonly property real cardWidth: Math.max(0, Math.floor((width - gap * (columns - 1)) / columns))
     readonly property real cardHeight: 172
     readonly property real pad: Metrics.space4
     property string confirming: ""
@@ -63,8 +66,9 @@ Item {
     Component.onCompleted: hold()
     Component.onDestruction: if (held) held.release()
 
-    Grid {
+    GridLayout {
         id: grid
+        uniformCellHeights: true
         width: root.width
         columns: root.columns
         columnSpacing: root.gap
@@ -90,8 +94,12 @@ Item {
                 readonly property bool confirming: root.confirming === modelData.id
                 readonly property bool localOnlyBlocks: !local && !!root.document && root.document.privacy && root.document.privacy.localOnly === true
                 objectName: "settings-provider-card-" + modelData.id
-                width: root.cardWidth
-                height: root.cardHeight
+                Layout.minimumWidth: root.cardWidth
+                Layout.maximumWidth: root.cardWidth
+                Layout.fillHeight: true
+                Layout.preferredHeight: Math.max(root.cardHeight, 2 * root.pad + head.height + Metrics.space3
+                    + (confirming ? confirmation.implicitHeight : middle.implicitHeight) + Metrics.space2
+                    + (confirming ? confirmActions.implicitHeight : actions.implicitHeight))
                 hue: hueInk
                 tint: 0.12
 
@@ -174,7 +182,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             PentadText {
                                 objectName: "settings-provider-name-" + card.modelData.id
-                                width: parent.width - status.width - Metrics.space2
+                                width: Math.max(0, parent.width - status.width - Metrics.space2)
                                 text: card.modelData.name || card.modelData.id
                                 textFormat: Text.PlainText
                                 font.weight: Font.DemiBold
@@ -196,6 +204,7 @@ Item {
                         }
                         SettingsModelTag {
                             id: status
+                            width: Math.min(implicitWidth, head.width / 2)
                             objectName: "settings-provider-status-" + card.modelData.id
                             anchors.right: parent.right
                             y: Math.round(head.height / 2) - height
@@ -222,6 +231,7 @@ Item {
                             barHeight: Metrics.space2 - 2
                         }
                         SettingsModelTag {
+                            width: Math.min(implicitWidth, middle.width)
                             objectName: "settings-provider-key-" + card.modelData.id
                             visible: !(card.local && card.ollama)
                             text: card.keyText()
@@ -247,6 +257,7 @@ Item {
                         anchors.bottom: parent.bottom
                         spacing: Metrics.space1
                         PentadButton {
+                            width: Math.min(implicitWidth, Math.max(0, middle.width - editButton.width - removeButton.width - 2 * actions.spacing))
                             objectName: "settings-provider-primary-" + card.modelData.id
                             controlHeight: Metrics.controlSmall
                             restFill: Theme.tokens.surfaceOverlay
@@ -259,6 +270,8 @@ Item {
                             }
                         }
                         PentadButton {
+                            id: editButton
+                            width: Metrics.controlSmall
                             objectName: "settings-provider-edit-" + card.modelData.id
                             controlHeight: Metrics.controlSmall
                             restFill: "transparent"
@@ -272,6 +285,7 @@ Item {
                     }
                     PentadButton {
                         id: removeButton
+                        width: Metrics.controlSmall
                         objectName: "settings-provider-remove-" + card.modelData.id
                         visible: !card.confirming
                         anchors.bottom: parent.bottom
@@ -291,11 +305,11 @@ Item {
 
                     // The confirmation replaces the middle and the actions.
                     Column {
+                        id: confirmation
                         objectName: "settings-provider-confirm-" + card.modelData.id
                         visible: card.confirming
                         y: head.height + Metrics.space3
                         width: parent.width
-                        height: parent.height - y
                         spacing: Metrics.space2
                         PentadText {
                             width: parent.width
@@ -305,10 +319,10 @@ Item {
                                 : root.t("Remove this provider?")
                             textFormat: Text.PlainText
                             role: "caption"
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
+                            wrapMode: Text.Wrap
                         }
                         PentadChip {
+                            width: Math.min(implicitWidth, confirmation.width)
                             objectName: "settings-provider-clear-key-" + card.modelData.id
                             visible: !!card.modelData.credential
                             text: root.t("Clear its keyring key")
@@ -316,12 +330,16 @@ Item {
                             onToggled: root.clearKey = !root.clearKey
                         }
                     }
-                    Row {
+                    Flow {
+                        id: confirmActions
+                        width: Math.min(confirmation.width, cancelRemoval.implicitWidth + spacing + confirmRemoval.implicitWidth)
                         visible: card.confirming
                         anchors.bottom: parent.bottom
                         anchors.right: parent.right
                         spacing: Metrics.space1
                         PentadButton {
+                            id: cancelRemoval
+                            width: Math.min(implicitWidth, confirmation.width)
                             objectName: "settings-provider-confirm-cancel-" + card.modelData.id
                             controlHeight: Metrics.controlSmall
                             variant: "quiet"
@@ -329,6 +347,8 @@ Item {
                             onClicked: root.confirming = ""
                         }
                         PentadButton {
+                            id: confirmRemoval
+                            width: Math.min(implicitWidth, confirmation.width)
                             objectName: "settings-provider-confirm-remove-" + card.modelData.id
                             controlHeight: Metrics.controlSmall
                             variant: "danger"
@@ -347,15 +367,19 @@ Item {
         SettingsTintCard {
             id: addCard
             objectName: "settings-provider-add"
-            width: root.cardWidth
-            height: root.cardHeight
+            Layout.minimumWidth: root.cardWidth
+            Layout.maximumWidth: root.cardWidth
+            Layout.fillHeight: true
+            Layout.preferredHeight: Math.max(root.cardHeight, addContent.implicitHeight + 2 * root.pad)
             raised: false
             base: Qt.darker(Theme.tokens.surfaceRaised, Theme.config.appearance === "light" ? 1.02 : 1.12)
             Column {
+                id: addContent
                 anchors.centerIn: parent
                 width: parent.width - 2 * root.pad
                 spacing: Metrics.space2
                 PentadButton {
+                    width: Math.min(implicitWidth, addContent.width)
                     objectName: "settings-provider-add-button"
                     anchors.horizontalCenter: parent.horizontalCenter
                     controlHeight: Metrics.controlSmall
@@ -374,6 +398,7 @@ Item {
                         model: Rules.providerPresets
                         delegate: SettingsModelTag {
                             required property var modelData
+                            width: Math.min(implicitWidth, addContent.width)
                             objectName: "settings-provider-add-" + modelData.id
                             interactive: true
                             enabled: root.writable

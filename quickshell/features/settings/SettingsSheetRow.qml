@@ -10,32 +10,32 @@ Item {
     property string errorText: ""
     property real labelWidth: 112
     default property alias content: host.data
-    implicitHeight: Math.max(Metrics.settingsRowMinHeight, host.childrenRect.height + (error.visible ? Metrics.space1 + error.implicitHeight : 0))
+    readonly property real lineHeight: Math.max(Metrics.settingsRowMinHeight, name.implicitHeight, host.height)
+    implicitHeight: lineHeight + (error.visible ? error.implicitHeight + Metrics.space1 : 0)
     Accessible.role: Accessible.Grouping
     Accessible.name: label
 
     PentadText {
         id: name
         x: 0
-        y: Math.max(0, Math.round((Math.min(root.height, Metrics.settingsRowMinHeight) - height) / 2))
-        width: root.labelWidth - Metrics.space3
+        y: Math.round((root.lineHeight - height) / 2)
+        width: Math.max(0, root.labelWidth - Metrics.space3)
         text: root.label
         textFormat: Text.PlainText
         font.weight: Font.Medium
-        elide: Text.ElideRight
-        wrapMode: Text.NoWrap
+        wrapMode: Text.Wrap
     }
     Item {
         id: host
         x: root.labelWidth
-        y: Math.max(0, Math.round((Metrics.settingsRowMinHeight - childrenRect.height) / 2))
-        width: root.width - root.labelWidth
+        y: Math.round((root.lineHeight - height) / 2)
+        width: Math.max(0, root.width - root.labelWidth)
         height: childrenRect.height
     }
     PentadText {
         id: error
         x: root.labelWidth
-        y: host.y + host.height + Metrics.space1
+        y: root.lineHeight
         width: host.width
         visible: root.errorText !== ""
         text: root.errorText
