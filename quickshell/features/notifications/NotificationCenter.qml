@@ -43,6 +43,8 @@ Item {
     property bool scrollAnchorAtTop: true
     property real now: Date.now()
     readonly property string replyRequest: services.notifications.replyRequest || ""
+    // Settings > Notifications: a folded stack is a deck of sheets, or one card that lists the next ones.
+    readonly property bool stackList: services.notifications.stackStyle === "list"
     implicitHeight: 280
     // Header, optional service line and the list's own content; the panel uses it to avoid empty space.
     readonly property real preferredHeight: 28 + 8 + (statusLine.visible ? statusLine.height + 8 : 0)
@@ -288,7 +290,8 @@ Item {
                 readonly property var modelData: groupRows.item(key) || ({ key: key, app: "", records: [], unread: 0 })
                 readonly property bool expanded: root.expandedGroups[modelData.key] === true
                 readonly property bool stacked: modelData.records.length > 1
-                readonly property int peeks: stacked && !expanded ? Math.min(2, modelData.records.length - 1) : 0
+                readonly property bool folded: stacked && !expanded
+                readonly property int peeks: folded && !root.stackList ? Math.min(2, modelData.records.length - 1) : 0
                 // How much of each sheet shows under the card above it.
                 readonly property int step: 5
                 readonly property Item leadCard: cards.count > 0 ? cards.itemAt(0) : null
@@ -422,6 +425,7 @@ Item {
                             groupCount: group.stacked && !group.expanded ? group.modelData.records.length : 1
                             groupUnread: group.modelData.unread
                             groupKey: group.stacked && !group.expanded ? group.modelData.key : ""
+                            stackPreview: group.folded && root.stackList ? group.modelData.records.slice(1, 3) : []
                             onGroupExpandRequested: root.setGroupExpanded(group.modelData.key, true)
                             objectName: "notification-card-" + modelData.key
                             onExpandedChangedByUser: function(value) { root.setCardExpanded(modelData.key, value); }

@@ -2,7 +2,7 @@ import { widgetSlots } from './plugin-manifest.mjs';
 import { repairPlacementSettings } from './pentads.mjs';
 import { isHexColor, paletteSource, resolveTheme, savedAccentLimit } from './theme.mjs';
 import { DEFAULT_ORGANIZER, parseOrganizer } from './organizer.mjs';
-import { notificationStyles, parseNotificationArchive } from './notifications.mjs';
+import { notificationStyles, parseNotificationArchive, stackStyles } from './notifications.mjs';
 import { screenshotDefaults, parseScreenshotSettings } from './screenshot-settings.mjs';
 import { parseEmojiPreferences, parseSpotlightOptions, spotlightOptionDefaults } from './spotlight-providers.mjs';
 import { barToolsDefaults, parseBarTools } from './bar-tools.mjs';
@@ -83,7 +83,7 @@ export const defaults = {
     controlCenter: defaultQuickMenu, audioPresentation: 'range-horizontal', barTools: barToolsDefaults, barTiles: [], trayHidden: [],
     clockFormat: '24h', clockDate: 'day-month', showBatteryPercent: false, showDeviceBattery: true, workspaceCount: 5, presets: [], barAutoHide: false, barTransparent: false, barEdge: 'top' },
   interface: { voiceTypingProvider: 'auto', language: 'auto', firstDayOfWeek: 'auto', levelOverlay: true, notificationTimeout: 7, notificationPopups: 3,
-    stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', superKeyLogo: 'pentad', polkitAgent: true,
+    stashWindow: 'overlay', barMenus: 'speed', notificationStyle: 'toast', notificationStack: 'deck', superKeyLogo: 'pentad', polkitAgent: true,
     notificationRules: {}, focusFullscreen: focusDefaults.focusFullscreen, focusScreenShare: focusDefaults.focusScreenShare,
     focusSchedule: focusDefaults.focusSchedule, focusFrom: focusDefaults.focusFrom, focusTo: focusDefaults.focusTo,
     focusSummary: focusDefaults.focusSummary, dndMode: focusDefaults.dndMode,
@@ -280,6 +280,7 @@ export function parseDocument(name, text) {
       if (!Number.isInteger(value.notificationPopups) || value.notificationPopups < 1 || value.notificationPopups > 5)
         throw new Error('Invalid notification popup count');
       if (!notificationStyles.includes(value.notificationStyle)) throw new Error('Invalid notification style');
+      if (!stackStyles.includes(value.notificationStack)) throw new Error('Invalid notification stack');
       if (!['overlay', 'window'].includes(value.stashWindow)) throw new Error('Invalid stash window mode');
       if (!barMenuModes.includes(value.barMenus)) throw new Error('Invalid bar menu mode');
       // How the cheatsheet and the submap hint draw the Super key: a logo, or the word "Super".
