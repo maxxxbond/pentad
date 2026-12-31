@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.6.0](https://github.com/maxxxbond/pentad/compare/v0.5.1...v0.6.0) (2026-12-31)
+
+
+### Features
+
+* **controls:** keep the accent for what is on; level fills are neutral ([#201](https://github.com/maxxxbond/pentad/issues/201)) ([6039217](https://github.com/maxxxbond/pentad/commit/6039217dd366cadc1abd0bf6fcee1d097a8bff34))
+* **notifications:** choose how a folded stack looks in the center ([#204](https://github.com/maxxxbond/pentad/issues/204)) ([ec2e144](https://github.com/maxxxbond/pentad/commit/ec2e1449e58a4a52be5249d3c654d445b9acb57a))
+* **packaging:** distribute the independent signed Capture Rust alpha ([4e80b06](https://github.com/maxxxbond/pentad/commit/4e80b061b1581abf0875fb8874b24056e61cd1d4))
+* **settings:** group controls by task and improve search navigation ([fe2e776](https://github.com/maxxxbond/pentad/commit/fe2e776a6330abb4aec6f7ce5150ce0d0f111734))
+
+
+### Fixes
+
+* **assistant:** rank specific settings ahead of inherited page context ([cd15008](https://github.com/maxxxbond/pentad/commit/cd15008ec52ec58d0e1e8dfabb99ace8bf6fe921))
+* **assistant:** rank specific settings ahead of inherited page context ([95b183e](https://github.com/maxxxbond/pentad/commit/95b183e5cec11c9d9ddc3d7d3a442b1996c209e7))
+* **controls:** make the chip foreground animatable ([a5830f1](https://github.com/maxxxbond/pentad/commit/a5830f11be9a5a65d1fed85b9dfa3e3601f1f6bb))
+* **controls:** restore shell loading for the animated chip ([5cc2b51](https://github.com/maxxxbond/pentad/commit/5cc2b517e57912e7d2f7b38633a949c80830e2e3))
+* **find:** honor search deadline inside dense candidate scan ([01b97c3](https://github.com/maxxxbond/pentad/commit/01b97c3bafef6c768a847aedef501f3d2cdc6087))
+* **games:** keep clips when the Videos folder is not there ([#184](https://github.com/maxxxbond/pentad/issues/184)) ([72556b2](https://github.com/maxxxbond/pentad/commit/72556b29ad653be5deb5e0e9caaddc479b9c5056))
+* **native:** apply rustfmt to index sync ([67f1dd1](https://github.com/maxxxbond/pentad/commit/67f1dd1a319444baad2b97c7429950b71626e107))
+* **network:** preserve Tailscale status and expose explicit recovery ([#181](https://github.com/maxxxbond/pentad/issues/181)) ([8242502](https://github.com/maxxxbond/pentad/commit/8242502b56a680b832c7c8cf0ea0dfd64f6b7644))
+* **pentad-find:** format sync closure ([41c459d](https://github.com/maxxxbond/pentad/commit/41c459d6c3043055c263dbe129aed44807620e3a))
+* **settings:** center standard page widths and fit compact editors ([7833a2c](https://github.com/maxxxbond/pentad/commit/7833a2ce9505d8f5b15ed827c0c9774f1a26703c))
+* **tray:** keep native menus loaded so right-click opens at once ([#200](https://github.com/maxxxbond/pentad/issues/200)) ([7c830ba](https://github.com/maxxxbond/pentad/commit/7c830baece8e33bc9253a69de1bf4216dcbd72d7))
+
+
+### Performance
+
+* aggregate measured desktop and helper optimizations ([fa3d873](https://github.com/maxxxbond/pentad/commit/fa3d873885ef71124a883201875a3866e1d26ea3))
+* **config:** defer imports on read-only helper path ([bde9844](https://github.com/maxxxbond/pentad/commit/bde9844efe121abce46e102110f48f91881b88d5))
+* **find:** stream snapshot serialization ([82dd8c7](https://github.com/maxxxbond/pentad/commit/82dd8c74d3020baf30613f1ad6cb947315772a3b))
+* **find:** streamline small-folder reconciliation ([2b65fc6](https://github.com/maxxxbond/pentad/commit/2b65fc63aa6d637047d96290403ea372e2f9f95b))
+* **resource:** memoize cgroup parsing within one scan ([d51fa31](https://github.com/maxxxbond/pentad/commit/d51fa31f8e49c1c4012f267c9982c0057cb5a22b))
+* **settings:** reuse translated index during active query ([da1522a](https://github.com/maxxxbond/pentad/commit/da1522a8b36c8d44f7974ab48c6f9b285e3fcdc6))
+* **spotlight:** skip MIME classification for suffix-only filters ([2f3fde1](https://github.com/maxxxbond/pentad/commit/2f3fde130a30b1c24d6299b251c2afdbb8f56171))
+* **stash:** stream metadata as each query completes ([40d684b](https://github.com/maxxxbond/pentad/commit/40d684b21e36122847206e2517a72c9cef64c9c3))
+* **steam:** resolve only requested artwork variants ([54d033d](https://github.com/maxxxbond/pentad/commit/54d033d08f4222c9126bec7bb9dcf2c21b764ba1))
+
 ## [0.5.1](https://github.com/maxxxbond/pentad/compare/v0.5.0...v0.5.1) (2026-12-29)
 
 
