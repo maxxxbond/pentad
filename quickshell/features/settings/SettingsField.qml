@@ -837,6 +837,8 @@ SettingsRow {
             id: gallery
             readonly property var wallpaper: field.services ? field.services.wallpaper : null
             readonly property string home: wallpaper ? wallpaper.home : ""
+            // Kept here because `field` is already gone when the gallery is destroyed with its page.
+            readonly property var hoverController: field.controller || null
             // Stays enabled while a save is pending (disabling would drop keyboard focus);
             // choices made meanwhile are ignored instead.
             enabled: wallpaper !== null
@@ -875,7 +877,7 @@ SettingsRow {
             }
             Component.onDestruction: {
                 if (wallpaper && typeof wallpaper.setStillPreviews === "function") wallpaper.setStillPreviews("gallery", []);
-                if (field.controller && typeof field.controller.wallpaperHover === "string") field.controller.wallpaperHover = "";
+                if (hoverController && typeof hoverController.wallpaperHover === "string") hoverController.wallpaperHover = "";
             }
             onChosen: function(path) { apply(path); }
             onRandomRequested: {

@@ -995,6 +995,8 @@ ShellRoot {
                 });
                 root.check("bluetooth-failure-is-explained", bluetoothRowError !== null);
                 controller.openPage("sound");
+                // The old page is destroyed only after the new one is built, which can outlast a fixed wait.
+                for (let tick = 0; fakeBluetooth.discovering && tick < 20; tick++) wait(100);
                 wait(300);
                 root.check("bluetooth-scan-stops-with-the-page", fakeBluetooth.discovering === false, JSON.stringify(fakeBluetooth.calls));
                 fakeServices.quickSettings = deviceServices.quickSettings;
