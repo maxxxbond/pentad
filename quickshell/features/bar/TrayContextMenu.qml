@@ -19,6 +19,7 @@ Item {
     property string placement: "below"
     property color fill: Theme.windowFill
     readonly property bool opened: menuLevel.opened
+    readonly property bool opening: menuLevel.openPending
     readonly property alias surface: menuLevel.surface
     readonly property alias rowRepeater: menuLevel.rowRepeater
     readonly property var entries: menuLevel.entries
@@ -30,7 +31,7 @@ Item {
         if (!anchorItem || (entriesOverride === null && !menuHandle && !extraEntries.length)) return
         if (manager && typeof manager.registerChild === "function") manager.registerChild(root)
         menuLevel.open(viaKeyboard === true)
-        if (!menuLevel.opened && manager && typeof manager.unregisterChild === "function")
+        if (!menuLevel.opened && !menuLevel.openPending && manager && typeof manager.unregisterChild === "function")
             manager.unregisterChild(root)
     }
 
@@ -62,7 +63,7 @@ Item {
                 root.manager.unregisterChild(root)
         }
     }
-    onMenuHandleChanged: if (opened) close("menu-handle-changed")
+    onMenuHandleChanged: if (opened || opening) close("menu-handle-changed")
     onAnchorItemChanged: if (!anchorItem) close("anchor-removed")
     Component.onDestruction: if (manager && typeof manager.unregisterChild === "function")
         manager.unregisterChild(root)
