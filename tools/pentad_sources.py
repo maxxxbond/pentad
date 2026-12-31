@@ -274,7 +274,7 @@ STEAM_ROOTS = ('.local/share/Steam', '.steam/steam', '.var/app/com.valvesoftware
 STEAM_TOOLS = re.compile(r'^(?:Proton\b|Steam Linux Runtime|Steamworks Common Redistributables|Steam Runtime)', re.I)
 
 
-def steam_art(cache, appid):
+def steam_art(cache, appid, *, cover_or_wide_only=False):
     """Wide art for the preview and the small square icon, from Steam's library cache."""
     folders = [cache / appid]
     try:
@@ -284,9 +284,16 @@ def steam_art(cache, appid):
     def find(*names):
         return first_file(*[folder / name for name in names for folder in folders],
                           *[cache / f'{appid}_{name}' for name in names])
-    wide = find('header.jpg', 'library_header.jpg', 'library_hero.jpg', 'library_600x900.jpg')
+    wide_names = ('header.jpg', 'library_header.jpg', 'library_hero.jpg', 'library_600x900.jpg')
+    cover_names = ('library_600x900.jpg', 'library_600x900_2x.jpg', 'library_capsule.jpg')
+    if cover_or_wide_only:
+        # The download island needs only the cover or its existing wide fallback.
+        cover = find(*cover_names)
+        wide = None if cover else find(*wide_names)
+        return wide, None, cover, None, None
+    wide = find(*wide_names)
     # The game hub's library: the tall cover and the wide banner behind the title.
-    cover = find('library_600x900.jpg', 'library_600x900_2x.jpg', 'library_capsule.jpg')
+    cover = find(*cover_names)
     hero = find('library_hero_2x.jpg', 'library_hero.jpg')
     # The game's logo (transparent), which the game hub shows in place of the title.
     logo = find('logo.png', 'logo_2x.png')

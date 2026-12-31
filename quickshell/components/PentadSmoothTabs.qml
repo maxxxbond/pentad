@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import qs.theme
+import "../logic/action-layout.mjs" as ActionLayout
 
 // Tabs whose pill and panels follow one spring, after Kokonut UI's "Smooth tab" (MIT,
 // kokonutui.com/docs/navigation/smooth-tab; only its motion numbers are used, no code).
@@ -61,17 +62,22 @@ Control {
     }
     readonly property real widestLabel: {
         let widest = 0;
-        for (let i = 0; i < count; ++i)
-            widest = Math.max(widest, Math.ceil(labelMetrics.advanceWidth(String(options[i].label))));
+        for (let i = 0; i < count; ++i) {
+            const option = options[i];
+            const textWidth = labelMetrics.advanceWidth(String(option.label));
+            widest = Math.max(widest, ActionLayout.segmentContentWidth(option, textWidth,
+                Metrics.statusIcon, Metrics.space2, Metrics.space1, Metrics.space1));
+        }
         return widest;
     }
-    implicitWidth: Math.max(160, 2 * inset + count * Math.max(96, widestLabel + 24))
+    implicitWidth: Math.max(160, 2 * inset + count * Math.max(96, widestLabel + Metrics.space5))
     implicitHeight: panelHeight > 0 ? tabHeight + Metrics.space3 + panelHeight : tabHeight
     activeFocusOnTab: true
     Accessible.name: accessibleName
     Accessible.role: Accessible.PageTabList
 
     function select(index) {
+        if (count === 0) return;
         const next = Math.max(0, Math.min(count - 1, index));
         if (next === currentIndex) return;
         currentIndex = next;
@@ -87,6 +93,7 @@ Control {
             items[i].opacity = 1 - (1 - neighbourOpacity) * Math.min(1, Math.abs(i - position));
         }
     }
+    onVisibleChanged: if (!visible) spring.snap()
     onPositionChanged: placePanels()
     onDirectionChanged: placePanels()
     Component.onCompleted: {
@@ -110,9 +117,10 @@ Control {
         stiffness: root.springStiffness
         damping: root.springDamping
         target: root.currentIndex
+        onTargetChanged: if (!root.visible) snap()
     }
     PentadFrameClock {
-        running: !spring.settled && !drag.active
+        running: root.visible && !spring.settled && !drag.active
         onTriggered: spring.advance(frameTime)
     }
 
@@ -127,7 +135,8 @@ Control {
         opacity: root.enabled ? 1 : Metrics.stateDisabled
         ContinuousSurface {
             id: pill
-            x: root.inset + (root.rtl ? root.count - 1 - root.position : root.position) * root.segmentWidth
+            visible: root.count > 0
+            x: root.inset + ActionLayout.segmentOffset(root.position, root.count, root.segmentWidth, root.rtl)
             y: root.inset
             width: root.segmentWidth
             height: root.tabHeight - 2 * root.inset
@@ -136,7 +145,7 @@ Control {
             rasterScale: root.rasterScale
         }
         Rectangle {
-            visible: root.visualFocus
+            visible: root.visualFocus && pill.visible
             x: pill.x
             y: pill.y
             width: pill.width
@@ -153,37 +162,21 @@ Control {
             layoutDirection: root.rtl ? Qt.RightToLeft : Qt.LeftToRight
             Repeater {
                 model: root.options
-                delegate: Item {
+                delegate: PentadSegment {
                     id: tab
-                    required property int index
-                    required property var modelData
-                    readonly property bool selected: Math.abs(index - root.position) < 0.5
                     objectName: root.segmentObjectName !== "" ? root.segmentObjectName + index : ""
                     width: root.segmentWidth
-                    height: parent.height
-                    Accessible.name: modelData.label
-                    Accessible.role: Accessible.PageTab
-                    Accessible.selected: index === root.currentIndex
-                    PentadText {
-                        anchors.centerIn: parent
-                        width: Math.min(implicitWidth, Math.max(0, tab.width - 16))
-                        text: tab.modelData.label
-                        textFormat: Text.PlainText
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
-                        horizontalAlignment: Text.AlignHCenter
-                        color: tab.selected ? root.selectedInk : hover.hovered ? Theme.tokens.text : Theme.tokens.textMuted
-                        Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
-                    }
-                    HoverHandler { id: hover; enabled: root.enabled; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        enabled: root.enabled
-                        function activate() {
-                            root.forceActiveFocus();
-                            root.select(tab.index);
-                        }
-                        onPressedChanged: if (pressed && root.activateOnPress) activate()
-                        onTapped: if (!root.activateOnPress) activate()
+                    height: root.tabHeight - 2 * root.inset
+                    rtl: root.rtl
+                    tabList: true
+                    selected: index === root.currentIndex
+                    highlighted: Math.abs(index - root.position) < 0.5
+                    selectedInk: root.selectedInk
+                    rasterScale: root.rasterScale
+                    activateOnPress: root.activateOnPress
+                    onActivated: {
+                        root.forceActiveFocus();
+                        root.select(tab.index);
                     }
                 }
             }

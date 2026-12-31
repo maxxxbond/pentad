@@ -141,6 +141,23 @@ ShellRoot {
                     PentadText { text: "Files you dropped here, ready to send on."; wrapMode: Text.Wrap; padding: 12 }
                     PentadText { text: "Links saved from the clipboard."; wrapMode: Text.Wrap; padding: 12 }
                 }
+                Column {
+                    spacing: Metrics.space2
+                    PentadButton {
+                        id: wideAction
+                        width: 244
+                        text: "Add file"
+                        leadingIcon: Qt.resolvedUrl("assets/icons/material/controls/add-symbolic.svg")
+                        actionFeedback: true
+                    }
+                    PentadButton {
+                        id: narrowAction
+                        width: 132
+                        text: "Add a file from another device"
+                        leadingIcon: wideAction.leadingIcon
+                        LayoutMirroring.enabled: true
+                    }
+                }
             }
             PentadRow {
                 PentadInfoButton {
@@ -454,7 +471,40 @@ ShellRoot {
             const lightSurface = Theme.tokens.surface
             root.applyTheme()
             Theme.finishRecolor()
+            const face = wideAction.contentItem;
+            const glyph = face.children.find(item => item.visible && item.source === wideAction.leadingIcon.toString());
+            const label = face.children.find(item => item.text === wideAction.text);
+            const receipt = face.children.find(item => item.objectName === "pentad-button-progress");
+            const centred = !!glyph && !!label && Math.abs(glyph.x + label.x + label.width - face.width) < 0.5
+                && Math.abs(label.x - glyph.x - glyph.width - Metrics.space1) < 0.5;
+            const beforeWidth = wideAction.implicitWidth;
+            const beforeLabel = label ? label.x : -1;
+            const beforeSlot = glyph ? glyph.x : -1;
+            wideAction.pending = true;
+            const pendingStable = !!receipt && !!label && receipt.visible && receipt.x === beforeSlot
+                && label.visible && label.x === beforeLabel && wideAction.implicitWidth === beforeWidth;
+            wideAction.pending = false;
+            wideAction.error = true;
+            const errorStable = !!receipt && receipt.phase === "error" && receipt.x === beforeSlot;
+            wideAction.error = false;
+            const recovered = !!glyph && glyph.visible && !!receipt && !receipt.visible && wideAction.enabled;
+            const narrow = narrowAction.contentItem;
+            const clippedLabel = narrow.children.find(item => item.text === narrowAction.text);
+            const trailingGlyph = narrow.children.find(item => item.visible && item.source === narrowAction.leadingIcon.toString());
+            const mirrored = !!clippedLabel && !!trailingGlyph && clippedLabel.width < clippedLabel.implicitWidth
+                && clippedLabel.x >= 0 && clippedLabel.x + clippedLabel.width <= trailingGlyph.x - Metrics.space1
+                && trailingGlyph.x + trailingGlyph.width <= narrow.width;
+            root.pointer.mouseClick(demoSmoothTabs, demoSmoothTabs.width / 2, demoSmoothTabs.tabHeight / 2,
+                Qt.LeftButton, Qt.NoModifier, 0);
+            const tabChanged = demoSmoothTabs.currentIndex === 1 && (!root.reduced || demoSmoothTabs.position === 1);
+            root.pointer.keyClick(Qt.Key_Home, Qt.NoModifier, 0);
+            const tabReturned = demoSmoothTabs.currentIndex === 0;
+            demoSurface.forceActiveFocus();
             const checks = [
+                { name: "button-centres-leading-icon-with-label", passed: centred },
+                { name: "button-receipt-reuses-slot-and-recovers", passed: pendingStable && errorStable && recovered },
+                { name: "button-elides-before-mirrored-icon", passed: mirrored },
+                { name: "smooth-tabs-pointer-and-home", passed: tabChanged && tabReturned },
                 { name: "help-focus-shows-passive-bubble", passed: helpFocusWorks },
                 { name: "help-hover-shows-bubble-not-qt-tooltip", passed: helpHoverWorks },
                 { name: "help-pointer-shows-explanation", passed: helpPointerWorks },

@@ -51,8 +51,7 @@ Item {
             width: parent ? parent.width : 160
             text: valueRow.value !== "" ? valueRow.value : root.t("Unknown")
             color: valueRow.value !== "" ? Theme.tokens.text : Theme.tokens.textMuted
-            elide: Text.ElideRight
-            wrapMode: Text.NoWrap
+            wrapMode: Text.Wrap
         }
     }
 
@@ -199,7 +198,13 @@ Item {
             id: aboutCard
             objectName: "settings-panel-about"
             readonly property var info: root.system ? root.system.about : null
+            property bool previewOpen: false
             Component.onCompleted: if (root.system) root.system.refreshAbout()
+            ValueRow {
+                objectName: "settings-about-version"
+                label: root.t("Pentad")
+                value: aboutCard.info?.pentadVersion || ""
+            }
             ValueRow {
                 objectName: "settings-about-hostname"
                 label: root.t("Device name")
@@ -228,6 +233,47 @@ Item {
             ValueRow {
                 label: root.t("Uptime")
                 value: aboutCard.info && aboutCard.info.uptime !== null ? SystemText.formatUptime(aboutCard.info.uptime, root.t) : ""
+            }
+            SettingsRow {
+                width: aboutCard.width
+                label: root.t("Share system details")
+                PentadButton {
+                    controlHeight: Metrics.controlSmall
+                    text: aboutCard.previewOpen ? root.t("Hide details") : root.t("Preview")
+                    requestedEnabled: !!aboutCard.info
+                    onClicked: aboutCard.previewOpen = !aboutCard.previewOpen
+                }
+            }
+            SettingsRow {
+                width: aboutCard.width
+                visible: aboutCard.previewOpen && !!aboutCard.info
+                wideControl: true
+                Column {
+                    width: parent ? parent.width : 0
+                    spacing: Metrics.space2
+                    TextEdit {
+                        id: report
+                        objectName: "settings-about-preview"
+                        width: parent.width
+                        color: Theme.tokens.text
+                        font.family: Theme.tokens.fontFamily
+                        font.pixelSize: Metrics.textBody
+                        readOnly: true
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        text: visible ? SystemText.aboutSummary(aboutCard.info, root.t) : ""
+                    }
+                    PentadButton {
+                        text: root.t("Copy")
+                        controlHeight: Metrics.controlSmall
+                        requestedEnabled: !root.services.preview && !root.services.safeMode && report.length > 0
+                        onClicked: {
+                            report.selectAll();
+                            report.copy();
+                            report.deselect();
+                        }
+                    }
+                }
             }
         }
     }

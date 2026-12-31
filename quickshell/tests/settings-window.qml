@@ -693,6 +693,7 @@ ShellRoot {
                 const fontField = fontCurrent ? fontCurrent.parent : null;
                 root.check("font-field-is-a-picker", fontField !== null && typeof fontField.toggle === "function" && fontField.open === false);
                 root.check("font-list-deferred-until-open", !!fontField && fontField.families.length === 0);
+                root.scrollTo(fontField);
                 if (fontField) fontField.toggle();
                 // Let the popup's enter fade finish before touching its content.
                 wait(400);
@@ -847,10 +848,10 @@ ShellRoot {
                     && root.findNamed(page, "settings-wifi-toggle") !== null && wifiList !== null && wifiList.selectorMode === true,
                     wifiPanel ? String(wifiPanel.height) : "missing");
 
-                // The whole network page: every NetworkManager panel, and each one holds the live service.
-                const netPanels = ["overview", "known-wifi", "wired", "tethering", "hotspot", "vpn"];
+                // Only panels for the active tab should hold the live service.
+                const netPanels = ["overview", "known-wifi", "wired", "tethering"];
                 const missingPanels = netPanels.filter(function(name) { return root.findNamed(page, "settings-panel-network-" + name) === null; });
-                root.check("network-page-has-all-panels", missingPanels.length === 0, missingPanels.join(","));
+                root.check("network-has-connection-panels", missingPanels.length === 0, missingPanels.join(","));
                 // The hidden widget page of this fixture builds the same page again, so count at least one hold per panel.
                 root.check("network-panels-hold-the-service", fakeNetwork.consumers >= netPanels.length, String(fakeNetwork.consumers));
                 const heldWhileOpen = fakeNetwork.consumers;
@@ -873,11 +874,22 @@ ShellRoot {
                 root.click(root.findNamed(page, "network-overview-details"));
                 fakeNetwork.status = multiLink;
                 wait(100);
-                root.check("network-lists-usb-bluetooth-and-vpns", root.findNamed(page, "network-entry-device:usb0") !== null
+                root.check("network-lists-usb-and-bluetooth", root.findNamed(page, "network-entry-device:usb0") !== null
                     && root.findNamed(page, "network-bluetooth-tether-AA:BB:CC:DD:EE:FF") !== null
-                    && root.findNamed(page, "network-vpn-toggle-" + fakeNetwork.uuids.office) !== null
-                    && root.findNamed(page, "network-entry-external:tailscale0") !== null
-                    && root.findNamed(page, "network-entry-" + fakeNetwork.uuids.cafe) !== null);
+                    && root.findNamed(page, "network-entry-" + fakeNetwork.uuids.cafe) !== null
+                    && root.findNamed(page, "settings-panel-network-vpn") === null);
+                controller.openPage("network", "sharing");
+                wait(150);
+                root.check("sharing-groups-hotspot-with-file-transfer", page.tabId === "sharing"
+                    && !!root.findNamed(page, "settings-panel-network-hotspot")
+                    && !!root.findNamed(page, "settings-field-sendFiles"));
+                controller.openField("network", "appRoutes");
+                wait(150);
+                root.check("app-route-link-opens-network-security", page.tabId === "security"
+                    && !!root.findNamed(page, "settings-field-appRoutes")
+                    && !!root.findNamed(page, "network-vpn-toggle-" + fakeNetwork.uuids.office)
+                    && !!root.findNamed(page, "network-entry-external:tailscale0")
+                    && !!root.findNamed(page, "settings-field-firewallPanel"));
                 // Safe mode leaves every switch inert; outside it they ask the service.
                 const homeVpn = root.findNamed(page, "network-vpn-toggle-" + fakeNetwork.uuids.homevpn);
                 root.check("network-safe-mode-is-inert", !!homeVpn && homeVpn.requestedEnabled === false);
@@ -889,6 +901,8 @@ ShellRoot {
                 wait(100);
                 root.check("network-vpn-toggle-activates", fakeNetwork.calls.indexOf("activate:" + fakeNetwork.uuids.homevpn) >= 0,
                     fakeNetwork.calls.join(" "));
+                controller.openPage("network");
+                wait(150);
                 const tether = root.findNamed(page, "network-bluetooth-tether-AA:BB:CC:DD:EE:FF");
                 root.scrollTo(tether);
                 wait(450);
@@ -1095,6 +1109,20 @@ ShellRoot {
                 root.check("about-lists-device-facts", root.findNamed(page, "settings-about-hostname") !== null
                     && root.findBy(page, function(candidate) { return candidate.text === "32 GB (31.3 GB available)"; }) !== null
                     && root.findBy(page, function(candidate) { return candidate.text === "1 h 2 min"; }) !== null);
+
+                controller.openField("system", "checkpoint");
+                wait(100);
+                root.check("old-checkpoint-link-reaches-backup", page.pageId === "backup"
+                    && !!root.findNamed(page, "settings-field-checkpoint")
+                    && !!root.findNamed(page, "settings-field-movePanel"));
+                controller.openPage("spotlight");
+                controller.runAction("settings.snippets");
+                wait(100);
+                root.check("snippets-retain-caller", page.pageId === "snippets" && controller.parentPage === "spotlight"
+                    && root.findNamed(sidebar, "settings-nav-snippets") === null);
+                root.click(root.findNamed(page, "settings-page-back"));
+                wait(100);
+                root.check("snippets-back-to-spotlight", controller.pageId === "spotlight");
 
                 // Bar menus: speed (built ahead of time) by default, memory on request; saved in interface.
                 controller.openPage("system");

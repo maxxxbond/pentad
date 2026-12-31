@@ -28,15 +28,11 @@ TextField {
     verticalAlignment: TextInput.AlignVCenter
     selectionColor: Theme.tokens.accent
     selectedTextColor: Theme.tokens.surface
-    // Borderless: tonal fill with hover and focus state layers. The edge is drawn only for
-    // keyboard focus (visualFocus) and for an error, in the palette's softened status red.
-    background: ContinuousSurface {
-        fill: control.activeFocus ? Qt.tint(control.fill, Theme.tokens.layerHover)
-            : control.hovered ? Qt.tint(control.fill, Theme.tokens.layerHover) : control.fill
-        edge: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : control.visualFocus ? Theme.tokens.accent : "transparent"
-        edgeWidth: control.visualFocus ? Metrics.focusRing : 1
-        extent: Metrics.radiusSmall
+    background: PentadFieldSurface {
+        restFill: control.fill
+        engaged: control.activeFocus || control.hovered
+        keyboardFocus: control.visualFocus
+        error: control.error
         capsule: control.capsule
-        Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
     }
 }

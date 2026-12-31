@@ -35,15 +35,12 @@ Switch {
     property bool springReady: false
     property real hoverLayer: hovered && enabled ? Metrics.stateHover : 0
     Behavior on hoverLayer {
-        enabled: !Theme.tokens.reducedMotion
-        NumberAnimation {
-            duration: Motion.short
-            easing.type: Motion.easeStandard
-        }
+        enabled: control.visible && !Theme.tokens.reducedMotion
+        PentadEffectsAnimation { speed: "fast" }
     }
     property real pressGrow: down && !Theme.tokens.reducedMotion ? 3 : 0
     Behavior on pressGrow {
-        enabled: !Theme.tokens.reducedMotion
+        enabled: control.visible && !Theme.tokens.reducedMotion
         NumberAnimation {
             duration: Motion.press
             easing.type: Motion.easeStandard
@@ -58,7 +55,12 @@ Switch {
         if (!springReady) return;
         positionSpring.target = checked ? 1 : 0;
         stretchSpring.target = 0;
-        stretchSpring.push(SpringLogic.toggleStretchKick);
+        if (visible) stretchSpring.push(SpringLogic.toggleStretchKick);
+        else positionSpring.snap();
+    }
+    onVisibleChanged: if (!visible && springReady) {
+        positionSpring.snap();
+        stretchSpring.snap();
     }
     onVisualPositionChanged: if (down && springReady) positionSpring.jump(mirrored ? 1 - visualPosition : visualPosition)
     PentadSpring {

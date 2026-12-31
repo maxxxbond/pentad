@@ -36,12 +36,11 @@ ScrollView {
         font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
         Accessible.name: root.accessibleName
         Accessible.role: Accessible.EditableText
-        background: ContinuousSurface {
-            fill: area.activeFocus || area.hovered ? Qt.tint(root.fill, Theme.tokens.layerHover) : root.fill
-            edge: root.error ? Qt.alpha(Theme.tokens.error, 0.7) : area.visualFocus ? Theme.tokens.accent : 'transparent'
-            edgeWidth: area.visualFocus ? Metrics.focusRing : 1
-            extent: Metrics.radiusSmall
-            Behavior on fill { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+        background: PentadFieldSurface {
+            restFill: root.fill
+            engaged: area.activeFocus || area.hovered
+            keyboardFocus: area.visualFocus
+            error: root.error
         }
     }
 }

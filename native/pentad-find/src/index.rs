@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs;
 use std::hash::Hasher;
-use std::io::{self, BufWriter, Read, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
@@ -373,20 +373,54 @@ impl Index {
             ids.extend(found.iter().map(|(name, dir)| self.push(folder, name, *dir)));
             return;
         }
+        // Typical directories have few children. Avoid allocating and hashing
+        // a temporary name table for a bounded small listing. Large listings
+        // keep the existing hash lookup.
+        const SMALL: usize = 16;
+        if found.len() <= SMALL {
+            let mut known = [NONE; SMALL];
+            let mut count = 0;
+            let small = {
+                let mut children = self.children(folder);
+                for id in children.by_ref().take(SMALL) {
+                    known[count] = id;
+                    count += 1;
+                }
+                children.next().is_none()
+            };
+            if small {
+                let known = &known[..count];
+                let mut kept = [false; SMALL];
+                self.sync_known(folder, found, ids, known, &mut kept[..count], |index, bytes| {
+                    known.iter().position(|&id| index.name(id) == bytes)
+                });
+                return;
+            }
+        }
         let known: Vec<u32> = self.children(folder).collect();
         let mut kept = vec![false; known.len()];
         let mut by_name: HashMap<u64, usize> = HashMap::with_capacity(known.len());
         for (at, &id) in known.iter().enumerate() {
             by_name.entry(key(self.name(id))).or_insert(at);
         }
+        self.sync_known(folder, found, ids, &known, &mut kept, |index, bytes| match by_name.get(&key(bytes)) {
+            Some(&at) if index.name(known[at]) == bytes => Some(at),
+            Some(_) => known.iter().position(|&id| index.name(id) == bytes),
+            None => None,
+        });
+    }
+
+    fn sync_known(
+        &mut self,
+        folder: u32,
+        found: &[(String, bool)],
+        ids: &mut Vec<u32>,
+        known: &[u32],
+        kept: &mut [bool],
+        lookup: impl Fn(&Index, &[u8]) -> Option<usize>,
+    ) {
         for (name, dir) in found {
-            let bytes = name.as_bytes();
-            let at = match by_name.get(&key(bytes)) {
-                Some(&at) if self.name(known[at]) == bytes => Some(at),
-                Some(_) => known.iter().position(|&id| self.name(id) == bytes),
-                None => None,
-            };
-            match at {
+            match lookup(self, name.as_bytes()) {
                 Some(at) if self.is_dir(known[at]) == *dir && !kept[at] => {
                     kept[at] = true;
                     ids.push(known[at]);
@@ -512,34 +546,61 @@ impl Index {
     /// Reads a snapshot written by `save` for the same roots and exclusions; anything else,
     /// including a damaged file, is None.
     pub fn load(path: &Path, signature: &str) -> Option<Index> {
-        let mut data = Vec::new();
-        fs::File::open(path).ok()?.read_to_end(&mut data).ok()?;
-        let rest = data.strip_prefix(SNAPSHOT_MAGIC)?;
-        let line = memchr::memchr(b'\n', rest)?;
-        if &rest[..line] != signature.as_bytes() {
+        let mut input = BufReader::with_capacity(256 * 1024, fs::File::open(path).ok()?);
+        let mut header = vec![0; SNAPSHOT_MAGIC.len()];
+        input.read_exact(&mut header).ok()?;
+        if header != SNAPSHOT_MAGIC || signature.as_bytes().contains(&b'\n') {
             return None;
         }
-        let mut body = &rest[line + 1..];
+        header.resize(signature.len(), 0);
+        input.read_exact(&mut header).ok()?;
+        let mut newline = [0];
+        input.read_exact(&mut newline).ok()?;
+        if header != signature.as_bytes() || newline != [b'\n'] {
+            return None;
+        }
         let mut index = Index::default();
-        while !body.is_empty() {
-            if body.len() < 6 || index.full() {
+        let mut fields = [0; 5];
+        let mut name = Vec::new();
+        loop {
+            let buf = input.fill_buf().ok()?;
+            if buf.is_empty() {
+                break;
+            }
+            if index.full() {
                 return None;
             }
-            let parent = u32::from_le_bytes(body[..4].try_into().ok()?);
-            let dir = body[4] != 0;
-            let end = memchr::memchr(0, &body[5..])? + 5;
-            let name = std::str::from_utf8(&body[5..end]).ok()?;
-            body = &body[end + 1..];
-            if parent == NONE {
-                index.add_root(name);
-            } else if (parent as usize) < index.nodes.len() && index.is_dir(parent) && !name.is_empty() {
-                index.push(parent, name, dir);
+            // Most records fit in the read buffer; borrow them instead of copying each name.
+            if let Some(end) = buf.get(5..).and_then(|b| memchr::memchr(0, b)) {
+                if end >= 65_536 {
+                    return None;
+                }
+                index.load_entry(&buf[..5], &buf[5..5 + end])?;
+                input.consume(6 + end);
             } else {
-                return None;
+                // A record crossing a buffer boundary needs a reusable scratch space.
+                input.read_exact(&mut fields).ok()?;
+                name.clear();
+                (&mut input).take(65_536).read_until(0, &mut name).ok()?;
+                index.load_entry(&fields, name.strip_suffix(&[0])?)?;
             }
         }
         index.revision = 0;
         Some(index)
+    }
+
+    fn load_entry(&mut self, fields: &[u8], name: &[u8]) -> Option<()> {
+        let parent = u32::from_le_bytes(fields[..4].try_into().ok()?);
+        let dir = fields[4] != 0;
+        let name = std::str::from_utf8(name).ok()?;
+        if parent == NONE {
+            self.add_root(name);
+        } else if (parent as usize) < self.nodes.len() && self.is_dir(parent) && !name.is_empty() {
+            self.push(parent, name, dir);
+        } else {
+            return None;
+        }
+        Some(())
     }
 
     /// The paths of every live entry below the roots, sorted. For tests.
@@ -684,6 +745,52 @@ mod tests {
     }
 
     #[test]
+    fn sync_reordered_children_keep_ids_across_small_boundary() {
+        for size in [1, 8, 16, 17, 32, 64] {
+            let mut index = Index::default();
+            let root = index.add_root("/fixture");
+            let found: Vec<_> = (0..size).map(|n| (format!("Звіт {n}.txt"), n % 5 == 0)).collect();
+            let mut ids = Vec::new();
+            index.sync(root, &found, &mut ids);
+            let revision = index.revision();
+            let original = ids.clone();
+            let reversed: Vec<_> = found.iter().rev().cloned().collect();
+            index.sync(root, &reversed, &mut ids);
+            assert_eq!(ids, original.iter().rev().copied().collect::<Vec<_>>());
+            assert_eq!(index.revision(), revision);
+            check(&index);
+        }
+    }
+
+    #[test]
+    fn sync_small_listing_can_grow_shrink_and_change_type() {
+        let mut index = Index::default();
+        let root = index.add_root("/fixture");
+        let mut found: Vec<_> = (0..16).map(|n| (format!("item-{n}"), false)).collect();
+        let mut ids = Vec::new();
+        index.sync(root, &found, &mut ids);
+        let original = ids.clone();
+        found[0].1 = true;
+        found.extend((16..33).map(|n| (format!("item-{n}"), false)));
+        index.sync(root, &found, &mut ids);
+        assert_ne!(ids[0], original[0]);
+        assert!(!index.is_alive(original[0]));
+        assert!(index.is_dir(ids[0]));
+        assert_eq!(&ids[1..16], &original[1..]);
+        let grown = ids.clone();
+        found.truncate(16);
+        index.sync(root, &found, &mut ids);
+        assert_eq!(&ids, &grown[..16]);
+        assert!(grown[16..].iter().all(|&id| !index.is_alive(id)));
+        // A duplicate supplied name follows the existing reconciliation behavior.
+        found.push(found[1].clone());
+        index.sync(root, &found, &mut ids);
+        assert_eq!(ids[1], grown[1]);
+        assert_ne!(ids[16], ids[1]);
+        check(&index);
+    }
+
+    #[test]
     fn large_folders_stay_consistent() {
         let mut index = Index::default();
         let home = index.add_root("/home/u");
@@ -715,6 +822,35 @@ mod tests {
         assert_eq!(remap[old as usize], NONE);
         assert_eq!(compact.path(remap[docs as usize]), index.path(docs));
         check(&compact);
+    }
+
+    #[test]
+    fn snapshot_stream_crosses_buffers_and_rejects_bad_records() {
+        let path = std::env::temp_dir().join(format!("pentad-find-stream-test-{}", std::process::id()));
+        let mut ix = Index::default();
+        let root = ix.add_root("/synthetic");
+        for i in 0..4000 {
+            ix.add(root, &format!("{:05}-{}", i, "Ω-file-".repeat(25)), false);
+        }
+        ix.save(&path, "sig").unwrap();
+        let bytes = fs::read(&path).unwrap();
+        assert!(bytes.len() > 2 * 256 * 1024);
+        let loaded = Index::load(&path, "sig").unwrap();
+        assert_eq!(loaded.paths(), ix.paths());
+        assert_eq!(loaded.revision(), 0);
+        check(&loaded);
+        for cut in [1, SNAPSHOT_MAGIC.len(), SNAPSHOT_MAGIC.len() + 2, bytes.len() - 3] {
+            fs::write(&path, &bytes[..cut]).unwrap();
+            assert!(Index::load(&path, "sig").is_none());
+        }
+        let mut corrupt = bytes.clone();
+        corrupt.extend_from_slice(&0u32.to_le_bytes());
+        corrupt.push(0);
+        corrupt.extend(std::iter::repeat(b'x').take(70_000));
+        corrupt.push(0);
+        fs::write(&path, corrupt).unwrap();
+        assert!(Index::load(&path, "sig").is_none());
+        fs::remove_file(path).unwrap();
     }
 
     #[test]

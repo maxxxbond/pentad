@@ -89,14 +89,18 @@ export function notificationPopupFrame(outputWidth, outputHeight, belowBar, natu
 
 // Card looks: a compact toast, a large title, a single line that opens on hover, and a source header.
 export const notificationStyles = ['toast', 'bold', 'line', 'source'];
+// Folded stacks in the center: a deck that counts itself on the icon, or a list of the next notifications.
+export const stackStyles = ['deck', 'list'];
 
-// Popup duration (seconds), how many popups fit on screen and the card look, from the interface document.
+// Popup duration (seconds), how many popups fit on screen, the card look and the folded stack look,
+// from the interface document.
 export function popupPolicy(preferences) {
   const value = isObject(preferences) ? preferences : {};
   const seconds = Number.isInteger(value.notificationTimeout) ? Math.max(2, Math.min(30, value.notificationTimeout)) : DEFAULT_TIMEOUT / 1000;
   const limit = Number.isInteger(value.notificationPopups) ? Math.max(1, Math.min(5, value.notificationPopups)) : DEFAULT_POPUP_LIMIT;
   const style = notificationStyles.includes(value.notificationStyle) ? value.notificationStyle : notificationStyles[0];
-  return { timeout: seconds * 1000, limit, style };
+  const stack = stackStyles.includes(value.notificationStack) ? value.notificationStack : stackStyles[0];
+  return { timeout: seconds * 1000, limit, style, stack };
 }
 
 // The unread notifications automatic Do not disturb kept off the screen: how many, the apps that

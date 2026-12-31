@@ -73,54 +73,28 @@ Button {
     enabled: requestedEnabled && !pending
     PentadButtonCursor {}
     implicitHeight: controlHeight
-    implicitWidth: Math.max(controlHeight, contentItem.implicitWidth + (quiet ? 2 * Metrics.space2 : 24))
+    implicitWidth: Math.max(controlHeight, contentItem.implicitWidth + (quiet ? 2 * Metrics.space2 : Metrics.space5))
     Accessible.name: accessibleName
     Accessible.role: Accessible.Button
     Accessible.description: feedbackDescription || (pending ? "In progress" : error ? "Error" : actionPhase === "success" ? "Done" : "")
-    contentItem: Item {
-        // Centre icon + label as one unit even when the owner stretches this button into a row.
-        readonly property real slotX: control.stableSlot ? Math.max(0, (control.availableWidth - label.implicitWidth - control.iconGap) / 2) : 0
-        implicitWidth: control.glyph ? control.iconSize : label.implicitWidth + (control.stableSlot || control.pendingWithLabel ? control.iconGap : control.hasLeading ? leading.width + Metrics.space1 : 0)
-        implicitHeight: control.glyph ? control.iconSize : label.implicitHeight
-        PentadIcon {
-            id: leading
-            visible: control.hasLeading && control.actionPhase === "idle"
-            x: parent.slotX
-            anchors.verticalCenter: parent.verticalCenter
-            source: control.leadingIcon
-            pixelSize: control.stableSlot ? control.iconSize : Metrics.statusIcon
-            rasterScale: control.iconRasterScale
-            color: label.color
-            Accessible.ignored: true
-        }
-        Text {
-            id: label
-            anchors.fill: parent
-            anchors.leftMargin: control.stableSlot || control.pendingWithLabel ? control.iconGap : leading.visible ? leading.width + Metrics.space1 : 0
-            visible: !control.glyph && (!control.pending || control.pendingWithLabel)
-            text: control.text
-            textFormat: Text.PlainText
-            color: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: Metrics.textBody
-            font.weight: control.primary || control.quiet ? Font.Medium : Font.Normal
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-        PentadIcon {
-            anchors.centerIn: parent
-            visible: control.actionPhase === "idle" && control.iconSource.toString() !== ""
-            source: control.iconSource
-            pixelSize: control.iconSize
-            rasterScale: control.iconRasterScale
-            color: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink) : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
-            Accessible.ignored: true
-        }
+    contentItem: PentadButtonFace {
+        id: face
+        mirrored: control.mirrored
+        labelText: control.glyph ? "" : control.text
+        showLabel: !control.glyph && (!control.pending || control.pendingWithLabel)
+        showLeading: control.actionPhase === "idle"
+        leadingIcon: control.glyph ? control.iconSource : control.leadingIcon
+        slotSize: control.glyph || control.stableSlot || control.pendingWithLabel ? control.iconSize
+            : control.hasLeading ? Metrics.statusIcon : 0
+        rasterScale: control.iconRasterScale
+        ink: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink)
+            : control.pending ? (control.primary ? Theme.tokens.onAccent : Theme.tokens.textMuted) : Theme.tokens.textFaint
+        Behavior on ink { enabled: control.visible && !Theme.tokens.reducedMotion; PentadColorAnimation { speed: "fast" } }
+        weight: control.primary || control.quiet ? Font.Medium : Font.Normal
         PentadActionFeedback {
             id: receipt
             objectName: "pentad-button-progress"
-            x: control.stableSlot ? parent.slotX : control.pendingWithLabel ? 0 : (parent.width - width) / 2
+            x: control.stableSlot || control.pendingWithLabel ? face.slotX : (face.width - width) / 2
             anchors.verticalCenter: parent.verticalCenter
             width: control.iconSize
             height: width
@@ -136,28 +110,27 @@ Button {
             opticallyCentred: true
             engaged: control.hovered || control.activeFocus || control.down
             pixelSize: control.iconSize
-            color: control.enabled ? control.ink : control.pending ? Theme.tokens.textMuted : Theme.tokens.textFaint
+            color: face.ink
         }
     }
     // A true capsule at every height (a square icon button becomes a circle): continuous corners
     // at half the height read as a rounded rectangle. Checked is one elevation step; hover and
     // press are state layers of the ink over that fill. An error keeps the fill and adds a
     // softened outline with a faint tint; otherwise the only edge is the keyboard focus ring.
-    background: Rectangle {
+    background: PentadButtonSurface {
+        owner: control
+        pressed: control.down
+        error: control.error
         readonly property color baseFill: control.accentFilled ? Theme.tokens.accent
             : control.checked
             ? (control.customFill ? Qt.tint(control.restFill, Theme.tokens.layerWell) : Theme.tokens.surfaceOverlay)
             : control.variantFill
         readonly property color statusFill: control.actionFeedback && control.actionPhase !== "idle" ? Qt.tint(baseFill, Qt.alpha(Theme.tokens[Feedback.inkRole(control.actionPhase)], 0.12))
             : control.error ? Qt.tint(baseFill, Qt.alpha(Theme.tokens.error, 0.12)) : baseFill
-        readonly property real stateLayer: control.down ? Metrics.statePressed : control.hovered ? Metrics.stateHover : 0
-        radius: Metrics.radiusPill
         // A quiet button has no fill at rest, so its state layer is drawn on nothing.
         readonly property color stateInk: control.accentFilled ? Theme.tokens.onAccent : control.ink
         color: stateLayer > 0 ? (control.quiet && control.actionPhase === "idle" ? Qt.alpha(stateInk, stateLayer) : Qt.tint(statusFill, Qt.alpha(stateInk, stateLayer))) : statusFill
-        border.width: control.visualFocus ? Metrics.focusRing : control.error ? 1 : 0
-        border.color: control.error && !control.visualFocus ? Qt.alpha(Theme.tokens.error, 0.7) : Theme.tokens.accent
         opacity: control.enabled || control.pending ? 1 : Metrics.stateDisabled
-        Behavior on opacity { enabled: !Theme.tokens.reducedMotion; NumberAnimation { duration: Motion.state } }
+        Behavior on opacity { enabled: control.visible && !Theme.tokens.reducedMotion; PentadEffectsAnimation { speed: "fast" } }
     }
 }

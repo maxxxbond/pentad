@@ -23,6 +23,7 @@ QtObject {
     // A bar tool whose panel the page should open (a search hit inside that panel asks for it).
     property string toolRequest: ""
     property string fieldRequest: ""
+    property string parentPage: ""
     // One exact hotkey row requested by an in-process conflict notice.
     property string shortcutRequest: ""
     property string tabId: Nav.initialNav(Catalog.pages).tabId
@@ -208,8 +209,9 @@ QtObject {
     }
 
     function openField(page, key) {
-        openPage(page);
-        fieldRequest = key;
+        const target = Nav.fieldTarget(Catalog.pages, page, key);
+        openPage(target ? target.pageId : page, target ? target.tabId : '');
+        if (target) fieldRequest = key;
     }
 
     function openPage(requestedId, requestedTab) {
@@ -225,6 +227,8 @@ QtObject {
             if (known && alias && alias.tabId) nav = Nav.selectTab(nav, Catalog.pages, alias.tabId);
             if (known && requestedTab) nav = Nav.selectTab(nav, Catalog.pages, requestedTab);
         }
+        const destination = Catalog.pages.find(entry => entry.id === nav.pageId);
+        parentPage = destination?.sidebarParent || '';
         pageId = nav.pageId;
         tabId = nav.tabId;
         query = nav.query;
@@ -334,6 +338,13 @@ QtObject {
     }
 
     function runAction(name) {
+        const target = Nav.linkTarget(Catalog.pages, name);
+        if (target) {
+            const origin = pageId;
+            openPage(target.pageId, target.tabId);
+            if (parentPage && origin !== pageId) parentPage = origin;
+            return true;
+        }
         if (name === 'screenshots.open') return services.screenshot.openSettings();
         if (name === 'videomarks.open') return openVideoMarks();
         if (name === 'gamehub.open') {

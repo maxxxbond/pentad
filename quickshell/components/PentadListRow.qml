@@ -129,11 +129,8 @@ AbstractButton {
         edgeWidth: Metrics.focusRing
         extent: Metrics.radiusMedium
         Behavior on fill {
-            enabled: !Theme.tokens.reducedMotion
-            ColorAnimation {
-                duration: Motion.short
-                easing.type: Motion.easeStandard
-            }
+            enabled: root.visible && !Theme.tokens.reducedMotion
+            PentadColorAnimation { speed: root.down ? "press" : "fast" }
         }
     }
 }

@@ -135,6 +135,38 @@ class SamplerTests(unittest.TestCase):
             self.assertEqual({r['pid'] for r in app_group['processes']}, {15, 17})
             self.assertNotIn(binaries, json.dumps(sample))
 
+    def test_scope_parse_once_per_distinct_text_per_scan(self):
+        scope = 'app.slice/app-fixture-1234.scope'
+        self.f.process(15, 1, scope=scope)
+        self.f.process(17, 1, scope=scope)
+        with patch.object(monitor, '_scope_from_text', wraps=monitor._scope_from_text) as parse, \
+                patch.object(monitor, '_read', wraps=monitor._read) as read:
+            first, complete = monitor.read_processes(self.f.root, 4096)
+            self.assertTrue(complete)
+            self.assertEqual(parse.call_count, 1)
+            self.assertEqual(sum(call.args[0].name == 'cgroup' for call in read.call_args_list), 2)
+            self.f.process(15, 2, scope='app.slice/app-other-1234.scope')
+            second, complete = monitor.read_processes(self.f.root, 4096)
+            self.assertTrue(complete)
+            self.assertEqual(parse.call_count, 3)
+            self.assertNotEqual(first['15:23'].group, second['15:23'].group)
+            self.assertEqual(first['17:23'].group, second['17:23'].group)
+
+    def test_scope_cache_bounded_without_suppressing_reads(self):
+        cache = {}
+        for pid in range(10, 15):
+            self.f.process(pid, 1, scope=f'app.slice/app-fixture-{pid}.scope')
+        with patch.object(monitor, 'MAX_SCOPE_CACHE_ENTRIES', 2):
+            for pid in range(10, 15):
+                value = monitor._scope(self.f.root / str(pid), cache)
+                self.assertIsNotNone(value)
+            self.assertEqual(len(cache), 2)
+        with patch.object(monitor, 'MAX_SCOPE_CACHE_CHARS', 1):
+            uncached = {}
+            value = monitor._scope(self.f.root / '10', uncached)
+            self.assertIsNotNone(value)
+            self.assertEqual(uncached, {})
+
     def test_moved_scope_cannot_claim_old_work(self):
         self.f.process(15, 1, scope='app.slice/app-foo-9876.scope')
         self.f.sample()

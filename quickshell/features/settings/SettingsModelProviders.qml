@@ -142,7 +142,7 @@ Item {
                         if (first > 0 && first !== Infinity) parts.push(root.t("for ") + first + root.t(" min"));
                         return parts.join(" · ");
                     }
-                    if (card.localOnlyBlocks) return root.t("Off: “Local only” is on.");
+                    if (card.localOnlyBlocks) return root.t("Cloud models are off. Only local models are allowed.");
                     if (card.listState === "error" && card.list.reason === "denied") return root.t("The server refused the key.");
                     return card.roles.length ? root.t("Roles: ") + card.roles.map(root.roleName).join(", ")
                         : root.t("Not used by any role");

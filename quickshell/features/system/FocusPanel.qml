@@ -35,7 +35,7 @@ Item {
                 anchors.left: parent.left
                 anchors.leftMargin: Metrics.space1
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - action.width - Metrics.space3
+                width: Math.max(0, parent.width - action.width - settingsButton.width - Metrics.space4)
                 PentadText {
                     objectName: "focus-time"
                     width: parent.width
@@ -43,6 +43,7 @@ Item {
                     solid: true
                     font.features: { "tnum": 1 }
                     wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
                     text: root.phase === "idle" ? root.t("Focus session")
                         : FocusLogic.clock(root.focusService ? root.focusService.remaining : 0)
                 }
@@ -57,6 +58,19 @@ Item {
                         : root.phase === "break" ? root.t("Break")
                         : root.t("Silences notifications while you work")
                 }
+            }
+            PentadButton {
+                id: settingsButton
+                objectName: "focus-settings"
+                anchors.right: action.left
+                anchors.rightMargin: Metrics.space2
+                anchors.verticalCenter: parent.verticalCenter
+                controlHeight: Metrics.controlMedium
+                variant: "quiet"
+                iconSource: Qt.resolvedUrl("../../assets/icons/material/activity/target-symbolic.svg")
+                accessibleName: root.t("Focus settings")
+                visible: !!root.services.settings
+                onClicked: root.services.settings.openPage("focus")
             }
             PentadButton {
                 id: action

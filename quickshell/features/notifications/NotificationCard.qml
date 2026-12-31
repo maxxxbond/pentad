@@ -27,8 +27,11 @@ FocusScope {
         && (headlineLabel.truncated || detailLabel.truncated)
     signal fullTextRequested(Item origin)
     // The lead card of a folded stack stands for its whole group: a badge on its icon counts the group,
-    // its chevron unfolds it, and its close button clears it.
+    // its chevron unfolds it, and its close button clears it. In the list look (Settings >
+    // Notifications) it also lists the next notifications, one line each, and a quiet link unfolds it.
     property int groupCount: 1
+    property var stackPreview: []
+    readonly property bool stackList: groupCount > 1 && stackPreview.length > 0
     property int groupUnread: 0
     property string groupKey: ""
     readonly property bool hidden: !!services.notifications && services.notifications.privacy === true && !!record.body
@@ -113,7 +116,7 @@ FocusScope {
     readonly property bool hasActions: summaryRoute || buttons.length > 0 || (canReply && !replyOpen) || offersOpen
     // A folded stack with nothing to press keeps its unfold chevron at the end of the last text line
     // instead of on a row of its own, so the stack is no taller than one card.
-    readonly property bool inlineUnfold: groupCount > 1 && !compact && !hasActions && !hasImage
+    readonly property bool inlineUnfold: groupCount > 1 && !stackList && !compact && !hasActions && !hasImage
     readonly property int inlineUnfoldRoom: Metrics.controlSmall + Metrics.space2
     readonly property var timeLabels: ({
         now: services.text("now"), minutes: services.text("min"),
@@ -362,18 +365,21 @@ FocusScope {
                         radius: Math.min(width, height) / 2
                         color: root.critical ? Qt.alpha(Theme.tokens.error, 0.14) : Theme.tokens.layerWell
                     }
-                    // A folded stack counts itself on the icon, where an app's count is looked for.
+                    // A folded stack counts itself on the icon, where an app's count is looked for. In the
+                    // list look the count is a quieter tonal badge on the icon's lower edge, so the unread
+                    // dot stays the card's only accent.
                     Rectangle {
                         objectName: "notification-group-badge"
                         z: 1
                         visible: root.groupCount > 1
                         x: parent.width - width + 5
-                        y: -5
+                        y: root.stackList ? parent.height - height + 5 : -5
                         width: Math.max(height, groupBadgeLabel.implicitWidth + 10)
-                        height: 20
+                        height: root.stackList ? 18 : 20
                         radius: Math.min(width, height) / 2
                         // Read: an opaque chip a clear step above the icon well, not a wash that muddies it.
-                        color: root.groupUnread > 0 ? Theme.tokens.accent : Qt.tint(card.fill, Theme.tokens.layerTrack)
+                        color: root.stackList ? Qt.tint(card.fill, Qt.alpha(Theme.tokens.accent, 0.3))
+                            : root.groupUnread > 0 ? Theme.tokens.accent : Qt.tint(card.fill, Theme.tokens.layerTrack)
                         // A ring of the card's own colour cuts the badge out of the icon well.
                         border.width: 2
                         border.color: card.fill
@@ -386,7 +392,7 @@ FocusScope {
                             text: root.groupCount
                             textFormat: Text.PlainText
                             role: "caption"
-                            color: root.groupUnread > 0 ? Theme.tokens.onAccent : Theme.tokens.text
+                            color: root.groupUnread > 0 && !root.stackList ? Theme.tokens.onAccent : Theme.tokens.text
                             font.weight: Font.DemiBold
                             wrapMode: Text.NoWrap
                             Accessible.ignored: true
@@ -633,11 +639,96 @@ FocusScope {
                 }
             }
 
+            // The list look of a folded stack: the next notifications as one line each, under a
+            // separator, then a quiet link that unfolds the stack. A line drops a title the card above
+            // already shows, so it starts with what differs; hidden content stays hidden.
+            Column {
+                id: stackLines
+                objectName: "notification-stack-preview"
+                x: root.indent
+                width: content.width - root.indent
+                visible: root.stackList && !root.compact
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: Theme.tokens.layerWell
+                }
+                Item {
+                    width: 1
+                    height: Metrics.space1
+                }
+                Repeater {
+                    model: root.stackList ? root.stackPreview : []
+                    delegate: Item {
+                        id: stackLine
+                        required property var modelData
+                        readonly property bool lineHidden: root.hidden || (!!root.services.notifications
+                            && root.services.notifications.privacy === true && !!modelData.body)
+                        readonly property var message: lineHidden
+                            ? ({ headline: modelData.title || root.appName, detail: "" })
+                            : Policy.notificationText(modelData)
+                        readonly property bool repeatsTitle: message.detail !== "" && message.headline === root.message.headline
+                        width: stackLines.width
+                        height: 24
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: message.headline + (message.detail ? ". " + message.detail : "")
+                        PentadText {
+                            id: stackTitle
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, stackLine.width - stackTime.width - Metrics.space2)
+                            visible: !stackLine.repeatsTitle
+                            text: stackLine.message.headline
+                            textFormat: Text.PlainText
+                            role: "caption"
+                            font.weight: Font.DemiBold
+                            maximumLineCount: 1
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                            Accessible.ignored: true
+                        }
+                        PentadText {
+                            x: stackTitle.visible ? stackTitle.width + Metrics.space2 : 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, stackLine.width - stackTime.width - Metrics.space2 - x)
+                            visible: stackLine.message.detail !== "" && width > 0
+                            text: stackLine.message.detail
+                            textFormat: Text.PlainText
+                            role: "caption"
+                            color: Theme.tokens.textMuted
+                            maximumLineCount: 1
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                            Accessible.ignored: true
+                        }
+                        PentadText {
+                            id: stackTime
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Policy.formatNotificationTime(stackLine.modelData.receivedAt, root.now, root.timeLabels)
+                            textFormat: Text.PlainText
+                            role: "caption"
+                            color: Theme.tokens.textMuted
+                            wrapMode: Text.NoWrap
+                            Accessible.ignored: true
+                        }
+                    }
+                }
+                // The link's label, not its hover capsule, starts on the text column.
+                PentadButton {
+                    objectName: "notification-show-all"
+                    x: -Metrics.space2
+                    variant: "quiet"
+                    controlHeight: Metrics.controlSmall
+                    text: root.services.text("Show all {count}", { count: root.groupCount })
+                    onClicked: root.groupExpandRequested()
+                }
+            }
+
             // Actions start on the text column; a text cut short gets a quiet chevron at the row's far end.
             // On a folded stack the chevron unfolds the stack instead.
             Item {
                 id: actionRow
-                readonly property bool unfolds: root.groupCount > 1
+                readonly property bool unfolds: root.groupCount > 1 && !root.stackList
                 readonly property bool canExpand: !root.summary && !root.compact
                     && (unfolds || root.expanded || headlineLabel.truncated || detailLabel.truncated)
                 x: root.indent - (root.bold ? 10 : 0)

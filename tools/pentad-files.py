@@ -11,7 +11,6 @@ from pentad_files import (
     artwork_commit, artwork_copy_local, artwork_decode_data, artwork_prepare, artwork_remove, artwork_touch,
     checkpoint_document, read_document, restore_document, write_document,
 )
-from pentad_lyrics_cache import read_lyrics_cache, write_lyrics_cache
 
 def _failure(exc: Exception, *, writing: bool = False) -> dict:
     if isinstance(exc, Conflict):
@@ -66,6 +65,8 @@ def main() -> int:
             raise InvalidDocument("request must be an object")
         operation = request.get("operation")
         if operation in {"lyrics-cache-read", "lyrics-cache-write"}:
+            from pentad_lyrics_cache import read_lyrics_cache, write_lyrics_cache
+
             if not args.cache_root:
                 raise InvalidDocument("lyrics cache root is required")
             if operation == "lyrics-cache-read":

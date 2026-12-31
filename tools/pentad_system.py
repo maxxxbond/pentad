@@ -57,6 +57,16 @@ def os_release(text):
     return values.get('PRETTY_NAME') or ' '.join(filter(None, (values.get('NAME'), values.get('VERSION')))) or ''
 
 
+def pentad_version(bundle):
+    """Use the package metadata that ships beside this helper."""
+    try:
+        info = json.loads((bundle / 'packages/catalog/v1/pentad-version.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return ''
+    version = info.get('version') if isinstance(info, dict) else None
+    return version if isinstance(version, str) and re.fullmatch(r'[0-9][0-9a-zA-Z.+-]{0,63}', version) else ''
+
+
 def about(root):
     cpu = ''
     for line in read(root, '/proc/cpuinfo').splitlines():
@@ -69,6 +79,7 @@ def about(root):
         memory = int(match.group(1)) * 1024
     uptime = read(root, '/proc/uptime').split()
     return dict(ok=True, hostname=socket.gethostname(), os=os_release(read(root, '/etc/os-release')),
+                pentadVersion=pentad_version(Path(__file__).resolve().parents[1]),
                 kernel=platform.release(), cpu=cpu, memory=memory,
                 desktop=os.environ.get('XDG_CURRENT_DESKTOP', ''),
                 uptime=int(float(uptime[0])) if uptime else None)

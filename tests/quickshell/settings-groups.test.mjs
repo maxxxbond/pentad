@@ -101,3 +101,15 @@ test('settings margins are balanced and the preview leaves another standard page
     if (width >= 816) assert.ok([400, 592, 816].includes(width - 400 - 16));
   }
 });
+
+test('network status has its own row above each tab’s controls', () => {
+  const page = pages.find(entry => entry.id === 'network');
+  for (const tab of page.tabs) {
+    const sections = page.sections.filter(section => !section.tab || section.tab === tab.id);
+    for (const columns of [1, 2, 3]) {
+      const rows = sectionRows(sections, columns);
+      assert.deepEqual(rows[0].map(section => section.id), ['status']);
+      assert.deepEqual(rows.flat(), sections);
+    }
+  }
+});

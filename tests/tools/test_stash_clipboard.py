@@ -344,6 +344,17 @@ if sys.argv[2] == 'metadata':
 elif sys.argv[2] == 'thumbnail':  # the path taken without GnomeDesktop
     for uri in json.loads(sys.stdin.read())['uris']:
         print(json.dumps({'uri': uri, 'thumbnail': module.thumbnail(module.metadata(uri), None)}))
+elif sys.argv[2] == 'stream-order':
+    metadata = module.metadata
+    def traced_metadata(uri):
+        print(json.dumps({'query': uri}), flush=True)
+        return metadata(uri)
+    def traced_thumbnail(item, factory):
+        print(json.dumps({'render': item['uri']}), flush=True)
+        return 'file:///synthetic.png' if item['available'] else ''
+    module.metadata = traced_metadata
+    module.thumbnail = traced_thumbnail
+    module.main()
 else:
     module.main()
 '''
@@ -371,6 +382,25 @@ class PreviewTests(ClipboardCase):
         self.assertNotIn('size', items[folder.as_uri()])
         self.assertFalse(items[missing.as_uri()]['available'])
         self.assertNotIn('size', items[missing.as_uri()])
+
+    def test_metadata_streams_before_querying_next_file(self):
+        target = Path(self.tmp.name) / 'data.bin'
+        target.write_bytes(b'abc')
+        first = target.as_uri()
+        missing = (target.parent / 'missing.bin').as_uri()
+        result, lines = self.preview('stream-order', [first, missing, first])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(lines), 7)
+        self.assertEqual(lines[0], {'query': first})
+        self.assertIn('uri', lines[1], 'First metadata must be emitted before the next query')
+        self.assertEqual((lines[1]['uri'], lines[1]['size'], lines[1]['thumbnail']), (first, 3, ''))
+        self.assertEqual(lines[2], {'query': missing})
+        self.assertEqual((lines[3]['uri'], lines[3]['available']), (missing, False))
+        self.assertEqual(lines[4], {'render': first})
+        self.assertEqual(lines[5], dict(lines[1], thumbnail='file:///synthetic.png'))
+        self.assertEqual(lines[6], {'render': missing})
+        empty, lines = self.preview('stream-order', [])
+        self.assertEqual((empty.returncode, lines), (0, []))
 
     def test_preview_accepts_350_uris_but_not_351(self):
         uris = [(Path(self.tmp.name) / f'missing-{i}').as_uri() for i in range(350)]

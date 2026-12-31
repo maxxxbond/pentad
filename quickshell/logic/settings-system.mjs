@@ -104,3 +104,12 @@ export function appOptions(entry) {
     options.unshift({ value: entry.current, label: entry.current.replace(/\.desktop$/, '') });
   return options;
 }
+
+// Copy the same short, plain-text report that About previews. Exclude the hostname,
+// uptime and any additional fields a future system helper might supply.
+export function aboutSummary(info, t) {
+  if (!info) return '';
+  const rows = [['Pentad', info.pentadVersion], ['System', info.os], ['Kernel', info.kernel],
+    ['Processor', info.cpu], ['Memory', info.memory ? formatMemory(info.memory, t) : ''], ['Session', info.desktop]];
+  return rows.filter(row => row[1]).map(row => t(row[0]) + ' · ' + String(row[1]).replace(/[\r\n]+/g, ' ')).join('\n');
+}

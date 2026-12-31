@@ -328,6 +328,7 @@ def advanced_find_files(filters, home, *, seconds=ADVANCED_SECONDS, entry_limit=
         return dict(ok=True, files=[], partial=False, total=0)
     compare = {'<': operator.lt, '<=': operator.le, '>': operator.gt, '>=': operator.ge, '=': operator.eq}
     matches = []
+    needs_extension = any(key == 'ext' or (key == 'kind' and value not in ('file', 'folder')) for key, value, _ in spec)
     words = [value for key, value, negate in spec if key in ('name', 'term') and not negate]
     # Keep only the best candidate window while traversing; the total is independent of
     # the result cap, and every encountered candidate still receives all predicates.
@@ -377,7 +378,7 @@ def advanced_find_files(filters, home, *, seconds=ADVANCED_SECONDS, entry_limit=
                     if not directory and not stat.S_ISREG(info.st_mode):
                         continue
                     parent = relative.casefold()
-                    extension = Path(name).suffix[1:].casefold()
+                    extension = Path(name).suffix[1:].casefold() if needs_extension and not directory else ''
                     kind = 'folder' if directory else ADVANCED_SUFFIXES.get(extension, 'other')
                     matches_all = True
                     for key, value, negate in spec:

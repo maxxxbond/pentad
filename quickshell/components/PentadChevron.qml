@@ -25,12 +25,12 @@ Item {
     visible: opacity > 0
     Accessible.ignored: true
     Behavior on rotation {
-        enabled: !Theme.tokens.reducedMotion
-        NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard }
+        enabled: root.visible && !Theme.tokens.reducedMotion
+        RotationAnimation { direction: RotationAnimation.Shortest; duration: Motion.reveal; easing.type: Motion.easeStandard }
     }
     Behavior on opacity {
         enabled: !Theme.tokens.reducedMotion
-        NumberAnimation { duration: Motion.reveal; easing.type: Motion.easeStandard }
+        PentadEffectsAnimation { speed: "fast" }
     }
     PentadIcon {
         anchors.fill: parent

@@ -10,6 +10,8 @@
 // conversation is tainted and every change needs a click. Pure rules; services/Assistant.qml runs them.
 import { pages as catalogPages } from './settings-catalog.mjs';
 import { readValue, commitCheck } from './settings-bindings.mjs';
+import { resultLabel } from './settings-search.mjs';
+import { english } from './i18n.mjs';
 
 export const tiers = Object.freeze({ read: 'read', change: 'change', confirm: 'confirm' });
 
@@ -130,28 +132,38 @@ export function describeSetting(setting, documents) {
   return description;
 }
 
-// Natural phrases rarely match every word, so this ranks by how many words hit and where.
+// Natural phrases rarely match every word. Item-specific evidence outranks inherited section
+// and page context, which otherwise gives unrelated rows on a broad page the same score.
 export function searchSettings(settings, query, documents, limit) {
   const words = queryWords(query);
   if (!words.length) return [];
   const scored = [];
   for (const setting of settings) {
-    const label = (setting.label + ' ' + setting.sectionLabel).toLocaleLowerCase();
+    const label = setting.label.toLocaleLowerCase();
+    const displayLabel = resultLabel({ pageId: setting.page, key: setting.key, label: setting.label }, english.text);
+    const section = setting.sectionLabel.toLocaleLowerCase();
     const choices = (setting.optionLabels || []).concat(setting.options || []).map(value => String(value).toLocaleLowerCase());
+    const itemKeywords = (setting.item.keywords || []).join(' ').toLocaleLowerCase();
     const keywords = setting.keywords.join(' ').toLocaleLowerCase();
     const rest = (setting.help + ' ' + setting.pageLabel + ' ' + setting.key + ' '
       + choices.join(' ')).toLocaleLowerCase();
     let score = 0;
     for (const word of words) {
       if (choices.includes(word)) score += 4;
-      else if (label.includes(word)) score += 3;
-      else if (keywords.includes(word)) score += 2;
-      else if (rest.includes(word)) score += 1;
+      else if (label.includes(word)) score += 4;
+      else if (itemKeywords.includes(word)) score += 3;
+      else if (section.includes(word)) score += 2;
+      else if (keywords.includes(word) || rest.includes(word)) score += 1;
     }
-    if (score > 0) scored.push({ setting, score });
+    // A complete displayed label is stronger than coincidental matches in broad UI context.
+    // In particular, Settings displays a Bar visibility row as 'Show {name} on bar'.
+    const displayWords = queryWords(displayLabel);
+    const exact = displayWords.join(' ') === words.join(' ');
+    const fullLabel = displayLabel !== setting.label && words.every(word => displayWords.includes(word)) && words.some(word => label.includes(word));
+    if (score > 0) scored.push({ setting, score, exact, fullLabel });
   }
   // Plain code-point order on ties: localeCompare differs between engines.
-  scored.sort((a, b) => b.score - a.score || (a.setting.key < b.setting.key ? -1 : a.setting.key > b.setting.key ? 1 : 0));
+  scored.sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.fullLabel) - Number(a.fullLabel) || b.score - a.score || (a.setting.key < b.setting.key ? -1 : a.setting.key > b.setting.key ? 1 : 0));
   return scored.slice(0, Number.isInteger(limit) && limit > 0 ? limit : 8).map(entry => describeSetting(entry.setting, documents));
 }
 

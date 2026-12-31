@@ -81,7 +81,7 @@ PentadButton {
             pixelSize: control.iconSize
             color: control.engaged ? Theme.tokens.text : Theme.tokens.textMuted
             Accessible.ignored: true
-            Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+            Behavior on color { enabled: control.visible && !Theme.tokens.reducedMotion; PentadColorAnimation { speed: "fast" } }
         }
         // While the explanation is open the mark turns into a solid accent dot, so the tail has something to point at.
         Rectangle {
@@ -100,13 +100,11 @@ PentadButton {
             }
         }
     }
-    background: Rectangle {
-        radius: width / 2
+    background: PentadButtonSurface {
+        owner: control
+        pressed: control.down
         color: control.down && !explanation.visible ? Theme.tokens.surfaceOverlay
             : control.hovered && !explanation.visible ? Theme.tokens.layerHover : "transparent"
-        border.width: control.visualFocus ? Metrics.focusRing : 0
-        border.color: Theme.tokens.accent
-        Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
     }
 
     PentadHint {

@@ -52,7 +52,9 @@ Item {
     // Settings that match the search, the way the Settings window finds them.
     // The search can become a question: the last row offers it whenever the assistant runs.
     readonly property bool askOffered: canAsk && !!state.searchQuery.trim() && !state.pendingInput
-    readonly property var settingHits: state.searchQuery.trim() ? SettingsSearch.bestHits(SettingsCatalog.pages, state.searchQuery, sidebar.services.i18n, 4) : []
+    readonly property bool settingsSearchActive: state.searchQuery.trim() !== ""
+    readonly property var settingsSearchIndex: settingsSearchActive ? SettingsSearch.compileSearch(SettingsCatalog.pages, sidebar.services.i18n) : []
+    readonly property var settingHits: settingsSearchActive ? SettingsSearch.bestHitsCompiled(settingsSearchIndex, state.searchQuery, 4) : []
     onCanAskChanged: if (!canAsk && threadShown) leaveThread()
     onShowFeedModelChanged: if (!showFeedModel) feedResponsePanel.close()
     onFeedShownChanged: if (feedShown && jobsService) jobsService.markSeen()

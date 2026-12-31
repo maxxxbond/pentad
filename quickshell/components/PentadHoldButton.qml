@@ -115,15 +115,14 @@ Button {
         }
     }
 
-    background: Rectangle {
-        radius: height / 2
+    background: PentadButtonSurface {
+        owner: root
+        pressed: root.down
         color: root.destructive && (root.hovered || root.pressed) ? Qt.alpha(Theme.tokens.error, 0.18)
             : root.hovered || root.pressed ? Theme.tokens.surfaceOverlay : "transparent"
-        border.width: root.visualFocus ? Metrics.focusRing : 0
-        border.color: Theme.tokens.accent
-        Behavior on color { ColorAnimation { duration: Motion.state } }
         Rectangle {
             objectName: "hold-button-fill"
+            x: root.mirrored ? parent.width - width : 0
             height: parent.height
             width: height + (parent.width - height) * root.progress
             radius: height / 2
@@ -132,30 +131,18 @@ Button {
         }
     }
 
-    contentItem: Item {
+    // Session actions form a menu. Keep the icon column still when the hint changes.
+    horizontalPadding: Metrics.space3
+    contentItem: PentadButtonFace {
+        mirrored: root.mirrored
+        startAligned: true
         opacity: root.enabled ? 1 : Metrics.stateDisabled
-        PentadIcon {
-            id: glyph
-            x: 6
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.iconSource.toString() !== ""
-            source: root.iconSource
-            pixelSize: root.iconSize
-            color: root.destructive && root.hovered ? Theme.tokens.error : Theme.tokens.text
-            Behavior on color { ColorAnimation { duration: Motion.state } }
-        }
-        Text {
-            textFormat: Text.PlainText
-            anchors.left: glyph.visible ? glyph.right : parent.left
-            anchors.leftMargin: Metrics.space3
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.holdHint ? root.hintText : root.text
-            color: root.holdHint ? Theme.tokens.textMuted
-                : root.destructive && root.hovered ? Theme.tokens.error : Theme.tokens.text
-            font.family: Theme.tokens.fontFamily
-            font.pixelSize: Metrics.textBody
-            elide: Text.ElideRight
-        }
+        leadingIcon: root.iconSource
+        slotSize: root.iconSource.toString() !== "" ? root.iconSize : 0
+        gap: Metrics.space3
+        labelText: root.holdHint ? root.hintText : root.text
+        iconInk: root.destructive && root.hovered ? Theme.tokens.error : Theme.tokens.text
+        ink: root.holdHint ? Theme.tokens.textMuted : iconInk
+        Behavior on iconInk { enabled: root.visible && !Theme.tokens.reducedMotion; PentadColorAnimation { speed: "fast" } }
     }
 }

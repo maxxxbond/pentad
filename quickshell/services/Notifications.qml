@@ -639,6 +639,8 @@ QtObject {
     onPopupPolicyChanged: if (controller) controller.setPopupPolicy(popupPolicy)
     // The card look; cards read it live, so a change in Settings restyles open popups and the center.
     readonly property string cardStyle: popupPolicy.style
+    // How a folded stack shows in the center: "deck" (a count on the icon) or "list" (the next ones).
+    readonly property string stackStyle: popupPolicy.stack
     Component.onCompleted: {
         controller = Policy.createNotificationController(Quickshell.processId.toString(), scheduler, effects);
         controller.setPopupPolicy(popupPolicy);

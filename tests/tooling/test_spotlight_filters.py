@@ -84,6 +84,32 @@ class SpotlightFiltersTest(unittest.TestCase):
         result = self.find(f('in','Downloads',True),f('ext',['PDF'.lower(),'png']),f('ext',['png'],True))
         self.assertEqual([x['name'] for x in result['files']], ['work.pdf'])
 
+    def test_suffix_only_for_filters_which_need_it(self):
+        self.put('Folder.pdf/first.PDF', b'a'*120)
+        self.put('plainfile', b'a'*120)
+        self.put('report.txt', b'a'*120)
+        with patch.object(spotlight, 'advanced_mounts', return_value=[]), \
+                patch.object(spotlight, 'Path', wraps=Path) as suffix_probe:
+            self.assertEqual(self.find(f('kind','file'))['total'],3)
+            self.assertEqual(self.find(f('size',{'op':'>=', 'bytes':100}))['total'],3)
+            self.assertEqual(self.find(f('kind','folder'))['total'],1)
+            self.assertEqual(self.find(f('name','report'))['total'],1)
+            self.assertEqual(suffix_probe.call_count,0)
+            self.assertEqual([x['name'] for x in self.find(f('kind','pdf'))['files']], ['first.PDF'])
+            self.assertEqual(suffix_probe.call_count,3)
+            self.assertEqual([x['name'] for x in self.find(f('kind','other'))['files']], ['plainfile'])
+            result=self.find(f('ext',['pdf'],True))
+            self.assertCountEqual([x['name'] for x in result['files']], ['Folder.pdf','plainfile','report.txt'])
+
+    def test_tied_casefolded_names_and_fixed_entry_limit(self):
+        for name in ['STRASSE.pdf','Straße.pdf','strasse.pdf','z.pdf']:
+            self.put(name, modified=100)
+        result=self.find(f('kind','file'))
+        self.assertEqual([row['name'] for row in result['files']],['STRASSE.pdf','Straße.pdf','strasse.pdf','z.pdf'])
+        limited=self.find(f('kind','file'),entry_limit=2)
+        self.assertTrue(limited['partial'])
+        self.assertEqual(limited['total'],2)
+
     def test_helper_handle_uses_structured_filters(self):
         self.put('Documents/test.pdf')
         with patch.object(spotlight.Path,'home',return_value=self.root):

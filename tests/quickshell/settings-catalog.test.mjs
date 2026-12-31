@@ -5,6 +5,7 @@ import { defaults } from '../../quickshell/logic/config.mjs';
 import { readValue, commitCheck } from '../../quickshell/logic/settings-bindings.mjs';
 import { validateCatalog, manifestFor, groups } from '../../quickshell/logic/settings-schema.mjs';
 import { pages, groupCaptions } from '../../quickshell/logic/settings-catalog.mjs';
+import { flatPages, fieldTarget, linkTarget, moveSelection } from '../../quickshell/logic/settings-nav.mjs';
 import { search } from '../../quickshell/logic/settings-search.mjs';
 import { catalogTranslator } from './i18n-helpers.mjs';
 
@@ -14,16 +15,20 @@ const documents = () => structuredClone({ theme: defaults.theme, layout: default
 const items = pages.flatMap(page => page.sections.flatMap(section => section.items.map(item => [page, item])));
 const dataBearing = items.filter(([, item]) => !['button', 'link', 'value', 'panel', 'lookDemo'].includes(item.control));
 
-test('catalog has the twenty-six pages and validates', () => {
-  assert.deepEqual(pages.map(page => page.id), ['appearance', 'language', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power', 'bar',
-    'widgets', 'catalog', 'spotlight', 'windows', 'notifications', 'games', 'screenshots', 'models', 'datetime', 'default-apps', 'ring', 'modes', 'snippets', 'shortcuts', 'system', 'setup', 'about']);
+test('the sidebar has 26 entries and detail views keep direct routes', () => {
+  assert.deepEqual(flatPages(pages).map(page => page.id), [
+    'appearance', 'language', 'modes', 'network', 'bluetooth', 'displays', 'input', 'sound', 'power',
+    'bar', 'widgets', 'catalog', 'spotlight', 'ring', 'models', 'windows', 'notifications', 'games',
+    'screenshots', 'datetime', 'default-apps', 'shortcuts', 'system', 'backup', 'setup', 'about']);
+  assert.deepEqual(pages.filter(page => page.sidebarParent).map(page => [page.id, page.sidebarParent]),
+    [['focus', 'notifications'], ['snippets', 'input']]);
   // The notification apps list and the important notification rules edit their document through the settings controller, so it sits on
   // the Notifications page, the list of games and the game profiles do the same on the Games page
   // (with the state of the game launchers next to them), the connected gamepads sit under the
   // switch that reads them, and the widget, game adapter, game store and cut-out model installers sit with what they install,
   // and the layout studio edits the layout through the layout editor's session on the Widgets page;
   // every other panel shows a live device or system service.
-  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources', 'catalog', 'extensions', 'layout-studio', 'studio-cards'].includes(item.panel)))
+  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources', 'catalog', 'extensions', 'layout-studio', 'studio-cards', 'network-tray', 'ring-keys', 'ring-pieces', 'drag-motion', 'modes'].includes(item.panel)))
     assert.ok(['devices', 'system'].includes(page.group), `${page.id}.${item.key} panels live on device or system pages`);
   const result = validateCatalog(pages);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
@@ -63,7 +68,7 @@ test('labels are English and short, and help is English text', () => {
   }
 });
 
-test('group captions exist for all four groups', () => {
+test('group captions exist for all five groups', () => {
   for (const group of groups) {
     assert.ok(typeof groupCaptions[group] === 'string' && groupCaptions[group], group);
     assert.ok(pages.some(page => page.group === group), group);
@@ -82,8 +87,9 @@ test('icons exist and the emoji languages key is listed once', () => {
   }
   assert.equal(items.filter(([, item]) => item.document === 'spotlight' && item.path === 'emoji.languages').length, 1);
   assert.deepEqual(pages.find(page => page.id === 'spotlight').sections.flatMap(s => s.items).map(item => item.key),
-    ['calculator', 'webSearch', 'webEngine', 'windows', 'fileIndex', 'layoutFallback', 'sourceSsh', 'sourceVscode', 'sourceTmux',
-    'sourceObsidian', 'sourceCaptures', 'sourceGames', 'sourceSnippets', 'clipboardEnter', 'pasteShortcut', 'emojiLanguages']);
+    ['sourceSsh', 'sourceVscode', 'sourceTmux', 'sourceObsidian', 'sourceCaptures', 'sourceGames', 'sourceSnippets',
+      'calculator', 'webSearch', 'windows', 'fileIndex', 'spotlightSnippets', 'webEngine', 'layoutFallback',
+      'clipboardEnter', 'pasteShortcut', 'emojiLanguages']);
 });
 
 test('catalog defaults match the config defaults they describe', () => {
@@ -121,10 +127,10 @@ test('manifestFor works for every page', () => {
 
 test('the Models page edits only the models document and its editors stay out of the manifest projection', () => {
   const page = pages.find(entry => entry.id === 'models');
-  assert.equal(page.group, 'behavior');
+  assert.equal(page.group, 'shell');
   assert.ok(existsSync(new URL(page.icon, iconRoot)));
   const controls = page.sections.flatMap(section => section.items.map(item => item.control));
-  assert.deepEqual(controls, ['modelsHero', 'modelProviders', 'modelRoles', 'installedModels', 'toggle', 'modelGrants', 'modelWorker']);
+  assert.deepEqual(controls, ['modelsHero', 'toggle', 'modelGrants', 'modelProviders', 'modelRoles', 'installedModels', 'modelWorker']);
   for (const section of page.sections) for (const item of section.items) assert.equal(item.document, 'models', item.key);
   assert.deepEqual(manifestFor(page).settingsFields.map(field => field.key), ['localOnly']);
   const localOnly = page.sections.flatMap(section => section.items).find(item => item.key === 'localOnly');
@@ -147,12 +153,33 @@ test('model editors are refused outside the models document', () => {
   assert.ok(result.errors.some(error => /untitled must be a boolean/.test(error)));
 });
 
-test('appearance starts with one transparency slider, solid at 0 %', () => {
-  const section = pages.find(page => page.id === 'appearance').sections[0];
+test('appearance starts with wallpaper and transparency is controlled by one slider', () => {
+  const sections = pages.find(page => page.id === 'appearance').sections;
+  assert.equal(sections[0].id, 'gallery');
+  const section = sections.find(entry => entry.id === 'transparency');
   const [slider] = section.items;
   assert.equal(section.items.length, 1);
   assert.equal(slider.key, 'windowTransparency');
   assert.equal(slider.control, 'slider');
   assert.equal(slider.visibleWhen, undefined);
   assert.equal(readValue(documents(), slider), 0);
+});
+
+test('every internal action has a destination and old field links follow moved controls', () => {
+  const links = items.map(([, item]) => item).filter(item => item.action?.startsWith('settings.'));
+  for (const link of links) assert.ok(linkTarget(pages, link.action), link.key);
+  assert.deepEqual(links.filter(link => link.action === 'settings.snippets').map(link => link.key),
+    ['typingSnippets', 'spotlightSnippets']);
+  assert.equal(linkTarget(pages, 'settings.sound/invalid'), null);
+  assert.equal(linkTarget(pages, 'settings.missing'), null);
+  assert.equal(linkTarget(pages, 'config.restore'), null);
+  assert.equal(moveSelection({ pageId: 'snippets' }, pages, 1).pageId, 'sound');
+  assert.deepEqual(fieldTarget(pages, 'system', 'checkpoint'), { pageId: 'backup', tabId: '' });
+  assert.deepEqual(fieldTarget(pages, 'notifications', 'screenTime'), { pageId: 'focus', tabId: '' });
+  assert.deepEqual(fieldTarget(pages, 'network', 'appRoutes'), { pageId: 'network', tabId: 'security' });
+  assert.deepEqual(fieldTarget(pages, 'network', 'hotspotPanel'), { pageId: 'network', tabId: 'sharing' });
+  assert.deepEqual(fieldTarget(pages, 'network', 'wifiPanel'), { pageId: 'network', tabId: 'connections' });
+  assert.equal(fieldTarget(pages, 'network', 'missing'), null);
+  assert.deepEqual(items.filter(([page]) => page.id === 'backup').map(([, item]) => item.key),
+    ['checkpoint', 'restore', 'movePanel']);
 });

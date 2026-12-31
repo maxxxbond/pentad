@@ -440,9 +440,11 @@ def main():
         factory = GnomeDesktop.DesktopThumbnailFactory.new(GnomeDesktop.DesktopThumbnailSize.LARGE)
     except (ImportError, ValueError):
         factory = None
-    items = [metadata(uri) for uri in dict.fromkeys(uris)]
-    for item in items:
+    items = []
+    for uri in dict.fromkeys(uris):
+        item = metadata(uri)
         emit(item)
+        items.append(item)
     deadline = time.monotonic() + 12
     for item in items:
         if time.monotonic() >= deadline:

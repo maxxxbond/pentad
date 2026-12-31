@@ -495,7 +495,7 @@ ComboBox {
             xScale: pressSpring.value
             yScale: pressSpring.value
         }
-        Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
+        Behavior on color { enabled: control.visible && !control.reducedMotion; PentadColorAnimation { speed: control.down ? "press" : "fast" } }
         // Points down at rest and turns over on the chevron spring; the wrapper turns it, so
         // PentadChevron's own eased turn never runs.
         Item {
@@ -513,13 +513,14 @@ ComboBox {
             }
         }
     }
-    background: Rectangle {
+    background: PentadButtonSurface {
         id: capsule
+        owner: control
+        pressed: control.down
+        error: control.error
         readonly property color statusFill: control.error ? Qt.tint(control.fill, Qt.alpha(Theme.tokens.error, 0.12)) : control.fill
-        radius: Metrics.radiusPill
-        color: control.listOpen || control.down || control.hovered ? Qt.tint(statusFill, Theme.tokens.layerHover) : statusFill
-        border.width: control.visualFocus ? Metrics.focusRing : control.error ? 1 : 0
-        border.color: control.error ? Qt.alpha(Theme.tokens.error, 0.7) : Theme.tokens.accent
+        color: control.down ? Qt.tint(statusFill, Theme.tokens.layerPressed)
+            : control.listOpen || control.hovered ? Qt.tint(statusFill, Theme.tokens.layerHover) : statusFill
         opacity: control.enabled ? 1 : Metrics.stateDisabled
         transform: Scale {
             origin.x: control.width / 2
@@ -527,7 +528,6 @@ ComboBox {
             xScale: pressSpring.value
             yScale: pressSpring.value
         }
-        Behavior on color { enabled: !Theme.tokens.reducedMotion; ColorAnimation { duration: Motion.short } }
     }
 
     popup: Popup {

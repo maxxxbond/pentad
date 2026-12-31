@@ -15,8 +15,9 @@ AbstractButton {
 
     readonly property bool hasCount: count >= 0
     readonly property bool selectedLook: checked || removable
-    readonly property real stateLayer: down ? Metrics.statePressed : hovered ? Metrics.stateHover : 0
+    readonly property real stateLayer: chipSurface.stateLayer
     readonly property color foreground: selectedLook || hovered ? Theme.tokens.text : Theme.tokens.textMuted
+    Behavior on foreground { enabled: root.visible && !Theme.tokens.reducedMotion; PentadColorAnimation { speed: "fast" } }
     readonly property real markSpace: selectedLook ? Metrics.panelIcon + Metrics.space1 : 0
     readonly property real countSpace: hasCount ? Metrics.space1 + Math.ceil(countLabel.implicitWidth) : 0
 
@@ -74,13 +75,6 @@ AbstractButton {
                 elide: Text.ElideRight
                 maximumLineCount: 1
                 Accessible.ignored: true
-                Behavior on color {
-                    enabled: !Theme.tokens.reducedMotion
-                    ColorAnimation {
-                        duration: Motion.short
-                        easing.type: Motion.easeStandard
-                    }
-                }
             }
             PentadText {
                 id: countLabel
@@ -105,21 +99,11 @@ AbstractButton {
         }
     }
 
-    // A capsule; the state layer lies over the resting fill, and the focus edge appears only
-    // when focus came from the keyboard.
-    // A plain Rectangle: the continuous-corner surface reads as a rounded rectangle at pill radius.
-    background: Rectangle {
-        color: root.selectedLook ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, root.stateLayer))
-            : Qt.alpha(Theme.tokens.text, Metrics.stateHover + root.stateLayer)
-        border.width: root.visualFocus ? Metrics.focusRing : 0
-        border.color: Theme.tokens.accent
-        radius: Metrics.radiusPill
-        Behavior on color {
-            enabled: !Theme.tokens.reducedMotion
-            ColorAnimation {
-                duration: Motion.short
-                easing.type: Motion.easeStandard
-            }
-        }
+    background: PentadButtonSurface {
+        id: chipSurface
+        owner: root
+        pressed: root.down
+        color: root.selectedLook ? Qt.tint(Theme.tokens.surfaceOverlay, Qt.alpha(Theme.tokens.text, stateLayer))
+            : Qt.alpha(Theme.tokens.text, Metrics.stateHover + stateLayer)
     }
 }

@@ -1,17 +1,12 @@
 """Bounded, revision-checked storage for Pentad JSON documents."""
 from __future__ import annotations
 
-import base64
-import binascii
 import fcntl
 import hashlib
 import os
 import re
-import secrets
 import stat
-import tempfile
 import time
-from urllib.parse import unquote, urlsplit
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -141,6 +136,8 @@ def _sync_directory(path: Path) -> None:
         os.close(fd)
 
 def _write_locked(root: Path, name: str, text: str, expected_revision: str | None) -> dict:
+    import tempfile
+
     if not isinstance(text, str):
         raise InvalidDocument("text must be a string")
     data = text.encode("utf-8")
@@ -181,6 +178,8 @@ def write_document(root: os.PathLike[str] | str, name: str, text: str, expected_
         return _write_locked(root_path, name, text, expected_revision)
 
 def checkpoint_document(root: os.PathLike[str] | str, name: str) -> dict:
+    import secrets
+
     root_path = _root(root, create=True)
     name = _name(name)
     with _locked(root_path):
@@ -312,6 +311,8 @@ def artwork_prepare(root: os.PathLike[str] | str, request_id: object) -> dict:
         return {"ok": True, "path": str(stage), "url": stage.as_uri()}
 
 def artwork_copy_local(root: os.PathLike[str] | str, request_id: object, uri: object) -> dict:
+    from urllib.parse import unquote, urlsplit
+
     request_id = _artwork_id(request_id)
     if not isinstance(uri, str):
         raise InvalidDocument("invalid local artwork URI")
@@ -349,6 +350,9 @@ def artwork_copy_local(root: os.PathLike[str] | str, request_id: object, uri: ob
 
 def artwork_decode_data(root: os.PathLike[str] | str, request_id: object, uri: object) -> dict:
     """Stage the image of a base64 data: URL, so it is cached and bounded like a downloaded cover."""
+    import base64
+    import binascii
+
     request_id = _artwork_id(request_id)
     if not isinstance(uri, str) or len(uri) > ARTWORK_DATA_MAX_LENGTH:
         raise InvalidDocument("invalid artwork data URL")

@@ -113,6 +113,14 @@ In the short labels, `r≠`, `insets≠` and `curve≠` correspond to these viol
 
 `leadingIcon` puts an icon before the label; `iconSource` alone still makes a round icon button. A setting that is only an action is never a lone button on an empty row: a catalog item with `control: 'button'` or `'link'` renders as an action row (`PentadListRow` with `iconWell`), led by a round badge with its `icon` (required), its `label` over its `help` as the subtitle, and a chevron for `link` (it opens another place). `tone: 'danger'` makes the badge red for actions that reset what the user set.
 
+### Button alignment and motion
+
+`PentadButtonFace` measures the leading icon and one line of text together. Stretch the button to fill a row and let the face centre the group. When space runs out, the label elides first. A progress ring, success mark or error mark replaces the icon in its slot. `PentadHoldButton` uses the same face with a fixed leading column so a changing hint stays aligned with its menu neighbours. Both layouts mirror for right-to-left text.
+
+`PentadButtonSurface` draws the capsule and keyboard focus ring for ordinary, help and hold buttons, chips and combo boxes. Pressing uses `Motion.press`, while hover and release use the fast effects curve. Reduced motion skips those transitions. The hold confirmation still takes the full hold interval.
+
+`PentadTextField` and `PentadTextArea` share `PentadFieldSurface` for their hover fill, keyboard focus and error edge. The editor keeps its own text metrics and cursor. Rows, sliders and switches use the same fast effects timing for hover, independently of dragging or spring motion.
+
 ## Tool template
 
 Every sidebar tool is built from the same parts, top to bottom: the input (files or text), a result zone, the options, and the action bar. Which parts a tool shows depends on its type:
@@ -166,6 +174,8 @@ PentadActionBar {
 ## Segmented control
 
 `PentadSegmented` is the one segmented control and tab switcher: a capsule track with a lighter thumb that slides to the selected segment. Segments have equal width; `implicitWidth` fits the widest label (at least `segmentMinimumWidth` per option, 96 px by default, and 160 overall) and `height` defaults to `Metrics.controlMedium`. A host that wants short labels to stay compact, such as a settings row, lowers `segmentMinimumWidth`. The track and the thumb are true capsules (`ContinuousSurface { capsule: true }`).
+
+`PentadSegment` renders each choice in both `PentadSegmented` and `PentadSmoothTabs`. It keeps the icon, label and optional mark together. The parent owns selection and keyboard focus. The segmented control animates the logical index with fast spatial motion, so resizing the row keeps the indicator aligned. Swipeable tabs keep their panel spring. Both indicators stay inside the track at either end.
 
 ```qml
 PentadSegmented {

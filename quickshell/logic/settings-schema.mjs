@@ -19,7 +19,7 @@ export const elsewhere = Object.freeze(['game-hub', 'screenshots']);
 // Live device panels a `panel` item can embed; they talk to services, not to a config document.
 export const panels = Object.freeze(['wifi', 'sound', 'sound-input', 'sound-outputs', 'mixer', 'power', 'brightness',
   'bluetooth', 'bluetooth-devices', 'bluetooth-nearby', 'datetime', 'default-apps', 'recommended-apps', 'about', 'idle',
-  'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn', 'network-apps', 'voice-typing', 'firewall',
+  'network-overview', 'network-known-wifi', 'network-wired', 'network-tethering', 'network-hotspot', 'network-vpn', 'network-apps', 'network-tray', 'voice-typing', 'firewall',
   'notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'displays', 'input-keyboard', 'input-typing', 'input-mouse', 'input-touchpad', 'calendars', 'widget-sources', 'catalog', 'extensions', 'layout-studio', 'studio-cards', 'drag-motion', 'launch-profiles', 'gamepad', 'zram', 'sound-filters-mic', 'sound-filters-output', 'sound-profiles', 'sound-quality', 'sound-voice', 'sound-voice-tuning', 'music-sources',
   'hotkeys-shell', 'hotkeys-capture', 'hotkeys-text', 'hotkeys-system', 'hotkeys-tools', 'ring-keys', 'ring-pieces', 'snippets', 'modes', 'move', 'setup-check']);
 // Editors that manage a whole document fragment and never appear as plain manifest fields.
