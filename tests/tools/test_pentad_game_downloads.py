@@ -89,6 +89,35 @@ class GameDownloadsTest(unittest.TestCase):
         ])
         self.assertEqual({game['appid'] for game in state['downloading']}, {'730', '570'})
 
+    def test_download_art_preserves_cover_priority_and_wide_fallback(self):
+        cache = self.home / '.local/share/Steam/appcache/librarycache'
+        cache.mkdir(parents=True)
+        folder = cache / '730' / 'nested'
+        folder.mkdir(parents=True)
+        cover = folder / 'library_600x900.jpg'
+        hero = folder / 'library_hero.jpg'
+        logo = folder / 'logo.png'
+        for path in (cover, hero, logo): path.write_bytes(b'fixture')
+        full = downloads.steam_art(cache, '730')
+        self.assertEqual(full[2], cover)
+        self.assertEqual(full[3], hero)
+        self.assertEqual(full[4], logo)
+        original = Path.is_file
+        probes = []
+        def counted(path):
+            probes.append(path.name)
+            return original(path)
+        with patch.object(Path, 'is_file', counted):
+            self.assertEqual(downloads.art('730'), str(cover))
+        self.assertNotIn('logo.png', probes)
+        self.assertNotIn('library_hero.jpg', probes)
+        cover.unlink()
+        self.assertEqual(downloads.art('730'), str(hero))
+        old_cover = cache / '730_library_capsule.jpg'
+        old_cover.write_bytes(b'fixture')
+        self.assertEqual(downloads.art('730'), str(old_cover))
+        self.assertEqual(downloads.art('9999'), '')
+
     def test_partial_manifest_cannot_hide_valid_downloads(self):
         apps = self.home / '.local/share/Steam/steamapps'
         (apps / 'appmanifest_999.acf').write_text('"AppState" "incomplete"')

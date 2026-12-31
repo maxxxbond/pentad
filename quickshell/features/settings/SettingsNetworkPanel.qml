@@ -59,7 +59,7 @@ Item {
     // tears down, so the release goes to the object that was acquired, not to `net`.
     property var held: null
     Component.onCompleted: {
-        held = panel === "network-apps" ? null : net;
+        held = panel === "network-apps" || panel === "network-tray" ? null : net;
         if (held) held.acquire();
     }
     Component.onDestruction: if (held) held.release()
@@ -86,7 +86,29 @@ Item {
             : root.panel === "network-tethering" ? tetheringPanel
             : root.panel === "network-hotspot" ? hotspotPanel
             : root.panel === "network-apps" ? appsPanel
+            : root.panel === "network-tray" ? trayPanel
             : root.panel === "network-vpn" ? vpnPanel : null
+    }
+    Component {
+        id: trayPanel
+        SettingsRow {
+            id: tray
+            readonly property var links: root.net?.links || null
+            readonly property var routes: links?.routes || ({})
+            Component.onCompleted: if (links) links.load()
+            label: root.t("Tailscale and Syncthing in tray")
+            error: !!links?.saveFailed
+            errorText: error ? root.t("Could not save tray visibility.") : ""
+            PentadToggle {
+                accessibleName: tray.label
+                requestedEnabled: !!tray.links && tray.links.writable && !tray.links.saving && tray.routes.ok === true
+                checked: !!tray.routes.tray
+                onClicked: {
+                    tray.links.save({tray: checked});
+                    checked = Qt.binding(function() { return !!tray.routes.tray; });
+                }
+            }
+        }
     }
     Component {
         id: appsPanel

@@ -45,19 +45,6 @@ Column {
     onAppChanged: Qt.callLater(selectRule)
     onRulesChanged: if (!links?.saveFailed) Qt.callLater(selectRule)
 
-    SettingsRow {
-        width: root.width
-        label: root.t("Show Tailscale and Syncthing in the tray")
-        PentadToggle {
-            accessibleName: root.t("Show Tailscale and Syncthing in the tray")
-            requestedEnabled: root.writable
-            checked: !!root.routes.tray
-            onClicked: {
-                root.links.save({tray: checked});
-                checked = Qt.binding(function() { return !!root.routes.tray; });
-            }
-        }
-    }
     PentadText {
         width: root.width
         role: "caption"

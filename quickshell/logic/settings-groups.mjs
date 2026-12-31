@@ -40,7 +40,7 @@ export function sectionRows(sections, columns) {
   for (const section of sections) {
     const wide = section.items.some(item => ['wallpapers', 'catalog', 'modelsHero', 'modelProviders',
       'installedModels', 'modelRoles'].includes(item.control) || (item.control === 'panel'
-        && ['layout-studio', 'catalog', 'displays', 'studio-cards', 'widget-sources', 'setup-check'].includes(item.panel)));
+        && ['network-overview', 'layout-studio', 'catalog', 'displays', 'studio-cards', 'widget-sources', 'setup-check'].includes(item.panel)));
     if (wide || row.length >= columns) {
       if (row.length) rows.push(row);
       row = [];

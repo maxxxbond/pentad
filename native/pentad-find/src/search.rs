@@ -268,6 +268,34 @@ struct Pass<'a> {
     deadline: Instant,
 }
 
+/// Reuse SIMD matching, but bound the bytes searched between checks even
+/// when no name matches. Preserve find_iter's non-overlapping hit order
+/// when a needle crosses the end of a chunk.
+const SCAN_CHUNK: usize = 256 * 1024;
+
+fn scan_hits(haystack: &[u8], finder: &Finder, deadline: Instant, mut visit: impl FnMut(usize)) -> bool {
+    let length = finder.needle().len();
+    debug_assert!(length > 0);
+    let mut offset = 0;
+    while offset < haystack.len() {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        let end = offset.saturating_add(SCAN_CHUNK.max(length)).min(haystack.len());
+        let mut last_end = offset;
+        for at in finder.find_iter(&haystack[offset..end]) {
+            let at = offset + at;
+            visit(at);
+            last_end = at + length;
+        }
+        if end == haystack.len() {
+            return true;
+        }
+        offset = last_end.max(end.saturating_sub(length - 1));
+    }
+    true
+}
+
 const KNOWN: u16 = 1 << 15;
 
 impl Pass<'_> {
@@ -304,7 +332,7 @@ impl Pass<'_> {
         let finder = self.finders[0].clone();
         let mut cursor = 0;
         let mut open: Option<(u32, f32)> = None;
-        for hit in finder.find_iter(index.haystack()) {
+        let complete = scan_hits(index.haystack(), &finder, self.deadline, |hit| {
             let id = index.owner(hit, &mut cursor);
             match open {
                 Some((current, worth)) if current == id => {
@@ -312,20 +340,18 @@ impl Pass<'_> {
                         let better = worth_at(index.folded(id), || index.name(id), length, hit - index.start(id));
                         open = Some((id, worth.max(better)));
                     }
-                    continue;
+                    return;
                 }
                 Some((current, worth)) => self.offer(current, worth, length),
                 None => {}
             }
             open = None;
             if !self.usable(id) {
-                continue;
-            }
-            if self.late() {
                 return;
             }
             open = Some((id, worth_at(index.folded(id), || index.name(id), length, hit - index.start(id))));
-        }
+        });
+        self.partial |= !complete;
         if let Some((current, worth)) = open {
             self.offer(current, worth, length);
         }
@@ -345,10 +371,10 @@ impl Pass<'_> {
                 continue;
             }
             let mut cursor = 0;
-            for hit in finder.find_iter(index.haystack()) {
+            let complete = scan_hits(index.haystack(), finder, self.deadline, |hit| {
                 have[index.owner(hit, &mut cursor) as usize] |= 1 << at;
-            }
-            if Instant::now() >= self.deadline {
+            });
+            if !complete || Instant::now() >= self.deadline {
                 self.partial = true;
                 return;
             }
@@ -429,6 +455,10 @@ impl Pass<'_> {
         }
         let wanted = terms.iter().fold(0, |mask, term| mask | mask_of(term));
         for id in 0..index.len() as u32 {
+            if id & 2047 == 0 && Instant::now() >= self.deadline {
+                self.partial = true;
+                return;
+            }
             if index.mask(id) & wanted != wanted || !self.usable(id) || exact.contains(&id) {
                 continue;
             }
@@ -472,7 +502,9 @@ pub fn search(index: &Index, query: &Query, limit: usize, deadline: Instant) -> 
         looked: 0,
         deadline,
     };
-    if index.len() > 0 {
+    if index.len() > 0 && Instant::now() >= deadline {
+        pass.partial = true;
+    } else if index.len() > 0 {
         let mut have = Vec::new();
         if query.terms.len() == 1 {
             pass.one_word();
@@ -520,6 +552,36 @@ mod tests {
         let Some(query) = Query::parse(text) else { return vec!["<refused>".into()] };
         let deadline = Instant::now() + Duration::from_secs(5);
         search(index, &query, 10, deadline).found.iter().map(|item| index.path(item.id).display().to_string()).collect()
+    }
+
+    #[test]
+    fn chunk_boundaries_preserve_nonoverlapping_hits() {
+        let size = SCAN_CHUNK * 3 + 17;
+        let mut haystack = vec![b'x'; size];
+        for &at in &[0, SCAN_CHUNK - 2, SCAN_CHUNK + 1, SCAN_CHUNK * 2 - 1, size - 5] {
+            haystack[at..at + 4].copy_from_slice(b"aaaa");
+        }
+        for needle in [b"aa".as_slice(), b"aaa", b"aaaa", b"xxa", b"zz"] {
+            let finder = Finder::new(needle);
+            let expected: Vec<_> = finder.find_iter(&haystack).collect();
+            let mut actual = Vec::new();
+            assert!(scan_hits(&haystack, &finder, Instant::now() + Duration::from_secs(5), |hit| actual.push(hit)));
+            assert_eq!(actual, expected);
+        }
+    }
+
+    #[test]
+    fn expired_budget_reports_partial_even_when_no_name_matches() {
+        let index = sample();
+        for text in ["zzzzz", "zzzzz missing", "report"] {
+            let query = Query::parse(text).unwrap();
+            let expired = Instant::now() - Duration::from_millis(1);
+            let result = search(&index, &query, 10, expired);
+            assert!(result.partial, "{text}");
+            assert!(result.found.is_empty(), "{text}");
+        }
+        let empty = Index::default();
+        assert!(!search(&empty, &Query::parse("test").unwrap(), 10, Instant::now()).partial);
     }
 
     #[test]

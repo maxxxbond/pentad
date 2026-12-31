@@ -6,13 +6,14 @@ import "../../logic/settings-bindings.mjs" as Bindings
 import "../../logic/game-library.mjs" as Library
 
 // The accent card at the top of a Settings page (`hero` in the catalog): the page's main thing,
-// large. Sound shows the output and its level, Power the battery, Bar a live preview of the bar
+// large. Sound shows the active output or microphone, Power the battery, Bar a live preview of the bar
 // Spotlight what a search looks like, and Wallpaper & appearance the screens with their wallpapers. Ink on the card is onAccent; secondary text and the
 // translucent wells are shares of it, so the card follows any accent.
 ContinuousSurface {
     id: root
     required property var services
     required property string kind
+    property string tabId: ""
     property var documents: ({})
     readonly property real pad: Metrics.space5
     readonly property color ink: Theme.tokens.onAccent
@@ -140,13 +141,20 @@ ContinuousSurface {
             id: sound
             readonly property var audio: root.services.audio || null
             readonly property var audioState: audio ? audio.state : ({ kind: "unavailable" })
-            readonly property var device: audioState.kind === "ready" ? audioState.value.output : null
+            readonly property bool microphone: root.tabId === "microphone"
+            readonly property string side: microphone ? "input" : "output"
+            readonly property var device: audioState.kind === "ready" ? audioState.value[side] : null
+            readonly property bool muted: !!device && device.muted
+            readonly property string microphoneIcon: muted ? "material/media/mic-off-symbolic.svg"
+                : "material/media/mic-symbolic.svg"
             readonly property real level: device ? (device.requestedVolume !== undefined ? device.requestedVolume : device.volume) : 0
             spacing: Metrics.space4
             Headline {
-                glyph: sound.device ? sound.device.icon : "material/volume-up-symbolic.svg"
-                caption: root.t("Output")
-                title: sound.device ? sound.device.shortLabel : root.t("No output devices")
+                glyph: sound.microphone ? sound.microphoneIcon
+                    : sound.device ? sound.device.icon : "material/volume-up-symbolic.svg"
+                caption: root.t(sound.microphone ? "Microphone" : "Output")
+                title: sound.device ? sound.device.shortLabel
+                    : root.t(sound.microphone ? "No input devices" : "No output devices")
                 number: sound.device ? String(Math.round(sound.level * 100)) : ""
                 unit: "%"
             }
@@ -161,11 +169,12 @@ ContinuousSurface {
                     controlHeight: Metrics.controlLarge
                     restFill: root.well
                     ink: root.ink
-                    iconSource: Qt.resolvedUrl("../../assets/icons/" + (sound.device && sound.device.muted
-                        ? "material/volume-off-symbolic.svg" : "material/volume-up-symbolic.svg"))
-                    accessibleName: sound.device && sound.device.muted ? root.t("Unmute") : root.t("Mute")
-                    enabled: !!sound.device
-                    onClicked: sound.audio.setMuted("output", !sound.device.muted)
+                    iconSource: Qt.resolvedUrl("../../assets/icons/" + (sound.microphone ? sound.microphoneIcon
+                        : sound.muted ? "material/volume-off-symbolic.svg" : "material/volume-up-symbolic.svg"))
+                    accessibleName: sound.microphone ? root.t(sound.muted ? "Unmute microphone" : "Mute microphone")
+                        : root.t(sound.muted ? "Unmute" : "Mute")
+                    requestedEnabled: !!sound.device
+                    onClicked: sound.audio.setMuted(sound.side, !sound.muted)
                 }
                 PentadSlider {
                     objectName: "settings-hero-volume"
@@ -179,10 +188,10 @@ ContinuousSurface {
                     value: sound.level
                     valueKnown: !!sound.device
                     unknownDescription: root.t("Unknown")
-                    muted: !!sound.device && sound.device.muted
+                    muted: sound.muted
                     enabled: !!sound.device
-                    accessibleName: root.t("Volume")
-                    onMoved: sound.audio.setVolume("output", value)
+                    accessibleName: root.t(sound.microphone ? "Microphone volume" : "Volume")
+                    onMoved: sound.audio.setVolume(sound.side, value)
                 }
             }
         }
@@ -223,12 +232,14 @@ ContinuousSurface {
         }
     }
 
-    // The Games settings live in the game hub, beside what they change: this hero says what is on
-    // and opens the hub (logic/hub-settings.mjs).
+    // The Games settings live in the game hub, beside what they change. This hero opens the hub
+    // or the settings sheet of one of its tabs.
     Component {
         id: gameHubHero
         Column {
             id: hub
+            readonly property var replayService: root.services.instantReplay || null
+            readonly property var tabLabels: ({ now: "Now", games: "Games", replays: "Replays", stats: "Stats" })
             readonly property var hubWeek: Library.weekStats(root.services.gameHub ? root.services.gameHub.playTime : ({ games: {} }),
                 Library.dayOf(new Date()))
             readonly property bool gameMode: Bindings.readValue(root.documents, { document: "interface", path: "gameMode", default: true }) === true
@@ -248,7 +259,27 @@ ContinuousSurface {
                 restFill: root.well
                 ink: root.ink
                 text: root.t("Open game hub")
+                requestedEnabled: !!hub.replayService
                 onClicked: root.services.settings.runAction("gamehub.open")
+            }
+            Flow {
+                width: hub.width
+                visible: !!hub.replayService
+                spacing: Metrics.space2
+                Repeater {
+                    model: hub.replayService ? Library.HUB_TABS : []
+                    delegate: PentadButton {
+                        id: shortcut
+                        required property string modelData
+                        objectName: "settings-hero-hub-" + modelData
+                        controlHeight: Metrics.controlSmall
+                        restFill: root.well
+                        ink: root.ink
+                        text: root.t(hub.tabLabels[modelData])
+                        accessibleName: root.t("Open {name} settings", { name: shortcut.text })
+                        onClicked: hub.replayService.openHubSettings(modelData)
+                    }
+                }
             }
         }
     }

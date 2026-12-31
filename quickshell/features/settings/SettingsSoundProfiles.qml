@@ -30,7 +30,7 @@ Item {
             objectName: "settings-profiles-auto"
             parent: root.headerSlot ? root.headerSlot : switchFallback
             implicitHeight: Metrics.controlSmall
-            accessibleName: root.t("Switch by itself")
+            accessibleName: root.t("Automatic switching")
             checked: root.profiles.auto
             requestedEnabled: root.editable
             onToggled: {
@@ -45,7 +45,7 @@ Item {
         SettingsRow {
             visible: !root.headerSlot
             width: cards.width
-            label: root.t("Switch by itself")
+            label: root.t("Automatic switching")
             Row {
                 id: switchFallback
             }

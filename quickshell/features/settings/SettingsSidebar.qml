@@ -17,6 +17,7 @@ FocusScope {
     readonly property real preferredWidth: collapsed ? Metrics.settingsRailWidth : Metrics.settingsNavWidth
     readonly property alias searchField: search
     readonly property string iconRoot: Qt.resolvedUrl("../../assets/icons/")
+    readonly property string selectedPage: services.settings.parentPage || services.settings.pageId
     readonly property var groupModels: {
         const flat = Nav.flatPages(Catalog.pages);
         return Object.keys(Catalog.groupCaptions).map(function(group) {
@@ -61,7 +62,7 @@ FocusScope {
         else if (bottom > navFlick.contentY + navFlick.height) navFlick.contentY = bottom - navFlick.height;
     }
     function move(delta) {
-        const current = { pageId: services.settings.pageId, tabId: services.settings.tabId, query: "" };
+        const current = { pageId: selectedPage, tabId: services.settings.tabId, query: "" };
         const next = Nav.moveSelection(current, Catalog.pages, delta);
         if (next.pageId === "" || next.pageId === services.settings.pageId) return;
         select(next.pageId);
@@ -237,9 +238,13 @@ FocusScope {
                                 iconSource: root.iconRoot + modelData.icon
                                 badge: root.badges[modelData.id] !== undefined ? String(root.badges[modelData.id]) : ""
                                 elsewhere: modelData.opens !== undefined
-                                active: root.services.settings.pageId === modelData.id
+                                active: root.selectedPage === modelData.id
                                     && root.services.settings.query === ""
-                                onClicked: root.select(modelData.id)
+                                onClicked: {
+                                    if (modelData.opens === "screenshots" && root.services.screenshot
+                                            && root.services.settings.runAction("screenshots.open")) return;
+                                    root.select(modelData.id);
+                                }
                             }
                         }
                     }

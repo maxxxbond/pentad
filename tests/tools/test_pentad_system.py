@@ -60,6 +60,15 @@ class SystemHelperTest(unittest.TestCase):
         self.assertEqual((result["os"], result["cpu"], result["memory"], result["uptime"]),
                          ("Arch Linux", "AMD Ryzen 7 7840U", 32768000 * 1024, 3725))
 
+    def test_pentad_version_uses_only_valid_bundled_metadata(self):
+        path = self.root / "packages/catalog/v1/pentad-version.json"
+        self.assertEqual(system.pentad_version(self.root), "")
+        for bad in ["{", "[]", '{"version": 1}', '{"version": "1.2\\nextra"}']:
+            write(path, bad)
+            self.assertEqual(system.pentad_version(self.root), "")
+        write(path, '{"version": "0.5.1-rc.2"}')
+        self.assertEqual(system.pentad_version(self.root), "0.5.1-rc.2")
+
     def test_about_survives_missing_files(self):
         result = system.about(str(self.root / "missing"))
         self.assertEqual((result["ok"], result["os"], result["cpu"], result["memory"], result["uptime"]), (True, "", "", None, None))

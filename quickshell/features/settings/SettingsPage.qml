@@ -21,7 +21,12 @@ Item {
     // A page built elsewhere (for example a widget's settings page); replaces the catalog lookup.
     property var pageOverride: null
     // Non-empty label shows a back button and breadcrumb before the title.
-    property string backLabel: ""
+    property string backLabel: {
+        if (pageOverride !== null || !page?.sidebarParent) return "";
+        const parentId = services.settings.parentPage || page.sidebarParent;
+        const entry = Catalog.pages.find(candidate => candidate.id === parentId);
+        return entry ? root.t(entry.label) : "";
+    }
     signal back()
     readonly property var page: pageOverride !== null ? pageOverride
         : Catalog.pages.find(function(entry) { return entry.id === root.pageId; }) || null
@@ -53,7 +58,11 @@ Item {
         const known = tabList.some(function(tab) { return tab.id === wanted; });
         tabId = known ? wanted : tabList[0].id;
     }
-    onPageChanged: resolveTab()
+    onPageChanged: {
+        openTool = "";
+        resolveTab();
+        if (ready) scroll.contentItem.contentY = 0;
+    }
     Component.onCompleted: {
         resolveTab();
         ready = true;
@@ -66,10 +75,14 @@ Item {
         if (ready && !Motion.reducedMotion) bodyReveal.restart();
     }
     onTabIdChanged: {
+        if (ready) scroll.contentItem.contentY = 0;
         openTool = "";
         revealBody();
     }
-    onVisibleChanged: if (visible) revealBody()
+    onVisibleChanged: if (visible) {
+        revealBody();
+        if (ready && services.settings.fieldRequest) Qt.callLater(revealRequestedField);
+    }
     NumberAnimation {
         id: bodyReveal
         target: body
@@ -101,22 +114,59 @@ Item {
     function revealRequestedField() {
         const settings = root.services.settings;
         const key = settings.fieldRequest;
-        if (!key || root.pageOverride !== null || !root.findItem(key)) return;
+        if (!key || root.pageOverride !== null || !root.visible) return;
+        const requested = root.findItem(key);
+        if (!requested) return;
+        // A disabled prerequisite is the useful destination. Never change its value on search.
+        let target = requested;
+        const visited = new Set();
+        while (target && !root.itemVisible(target) && !visited.has(target.key)) {
+            visited.add(target.key);
+            const conditions = Bindings.conditionKeys(target.visibleWhen);
+            const next = conditions.find(candidate => !visited.has(candidate));
+            target = next ? root.findItem(next) : null;
+        }
+        if (!target) { settings.fieldRequest = ""; return; }
+        const section = page.sections.find(part => part.items.some(entry => entry.key === target.key));
+        if (section?.tool && openTool !== section.tool) {
+            openTool = section.tool;
+            Qt.callLater(revealRequestedField);
+            return;
+        }
+        if (section && target.rare && !unfolded[section.id]) {
+            toggleFold(section.id);
+            Qt.callLater(revealRequestedField);
+            return;
+        }
         function find(node) {
-            if (node.objectName === "settings-field-" + key) return node;
+            if (!node.visible) return null;
+            if (node.objectName === "settings-field-" + target.key
+                    || node.objectName === "settings-tile-" + target.key
+                    || node.objectName === "settings-chip-" + target.key) return node;
             for (const child of node.children || []) {
                 const match = find(child);
                 if (match) return match;
             }
+            // A band or a chip row is rendered as one field for several catalog entries.
+            if (node.objectName.indexOf("settings-field-") === 0 && node.item?.items?.some(part => part.key === target.key))
+                return node;
             return null;
         }
-        const item = find(body);
-        const flick = scroll.contentItem;
-        if (item && flick && flick.contentY !== undefined) {
-            const point = item.mapToItem(body, 0, 0);
-            flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, point.y - Metrics.space4));
-            settings.fieldRequest = "";
+        function focusable(node) {
+            if (!node.visible || !node.enabled) return null;
+            if (node.activeFocusOnTab) return node;
+            for (const child of node.children || []) {
+                const match = focusable(child);
+                if (match) return match;
+            }
+            return null;
         }
+        const item = target.corner ? cornerChoice : find(body);
+        settings.fieldRequest = "";
+        if (!item) return;
+        const control = focusable(item) || item;
+        control.forceActiveFocus(Qt.TabFocusReason);
+        if (!target.corner) reveal(control);
     }
     function findItem(key) {
         if (!page) return null;
@@ -147,7 +197,7 @@ Item {
         return result;
     }
     // The page's one setting shown in the header's corner (`corner: true`, a segmented choice of icons),
-    // so it stays in reach while the page scrolls: Wallpaper & appearance puts the theme there.
+    // so it stays in reach while the page scrolls. Appearance puts the theme there.
     readonly property var cornerItem: {
         if (!page || pageOverride !== null) return null;
         for (const section of page.sections)
@@ -158,9 +208,10 @@ Item {
         / (Metrics.settingsColumnMin + Metrics.settingsCardGap)))
     readonly property var grid: Groups.sectionGrid(visibleSections, columns)
     readonly property string summary: page && page.summary !== undefined ? root.t(page.summary) : ""
-    // The page's hero card; on a page with tabs it belongs to the first tab.
+    // Sound also identifies the device being edited on each effects tab.
     readonly property string heroKind: page && page.hero !== undefined
-        && (!hasTabs || tabId === tabList[0].id) ? String(page.hero) : ""
+        && (!hasTabs || tabId === tabList[0].id || (page.hero === "sound" && (tabId === "output" || tabId === "microphone")))
+        ? String(page.hero) : ""
     // Live panels lie on the section card like rows; only editors with cards of their own
     // (widget catalog, wallpaper gallery, the Models page) leave the section without one.
     function framedSection(items) {
@@ -270,7 +321,11 @@ Item {
                 chevron: "left"
                 controlHeight: Metrics.controlSmall
                 accessibleName: root.backLabel
-                onClicked: root.back()
+                onClicked: {
+                    if (root.pageOverride === null && root.page?.sidebarParent)
+                        root.services.settings.openPage(root.services.settings.parentPage || root.page.sidebarParent);
+                    else root.back();
+                }
             }
             PentadText {
                 id: crumbLabel
@@ -458,7 +513,10 @@ Item {
             segmentObjectName: "settings-page-tab-"
             accessibleName: root.page ? root.t(root.page.label) : root.t("Tabs")
             options: root.tabList.map(function(tab) { return { value: tab.id, label: root.t(tab.label) }; })
-            onActivated: function(index) { root.tabId = String(root.tabList[index].id); }
+            onActivated: function(index) {
+                root.tabId = String(root.tabList[index].id);
+                if (root.pageOverride === null) root.services.settings.tabId = root.tabId;
+            }
         }
         // A Binding, not a plain binding: the tabs assign currentIndex themselves on a tap, which would drop a plain one.
         Binding {
@@ -545,6 +603,7 @@ Item {
                 visible: kind !== "" && implicitHeight > 0
                 height: visible ? implicitHeight : 0
                 kind: root.pinScreens ? "" : root.heroKind
+                tabId: root.tabId
                 services: root.services
                 documents: root.documents
             }

@@ -26,6 +26,29 @@ test('search finds settings from a person\'s phrase and says their current value
   assert.deepEqual(appearance.options[1], { value: 'dark', label: 'Dark' });
 });
 
+test('specific clock and bar controls outrank unrelated Show groups and inherited page keywords', () => {
+  const cases = [
+    ['show seconds', 'showSeconds'],
+    ['SHOW SECONDS ON THE CLOCK!', 'showSeconds'],
+    ['show date on clock', 'clockDate'],
+    ['24 hour clock', 'clockFormat'],
+    ['show battery percentage', 'showBatteryPercent'],
+    ['show workspace count', 'workspaceCount'],
+    ['show Bluetooth on the bar', 'show-bluetooth'],
+    ['show translate on bar', 'show-translate'],
+    ['show image search on bar', 'show-imageSearch'],
+    ['turn airplane mode on', 'show-airplane'],
+    ['screen off on battery', 'batteryScreenOff'],
+  ];
+  for (const [query, key] of cases) {
+    const [hit] = searchSettings(settings, query, documents(), 1);
+    assert.equal(hit.key, key, query);
+    assert.ok(assistantDocuments.includes(settings.find(setting => setting.key === hit.key).document));
+  }
+  assert.equal(searchSettings(settings, 'show seconds', documents(), 1)[0].value, false);
+  assert.equal(searchSettings(settings, 'show Bluetooth on the bar', documents(), 1)[0].value, false);
+});
+
 test('a change is checked against the catalog and the document rules', () => {
   const docs = documents();
   const ok = checkSettingChange(settings, docs, 'showSeconds', true);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appOptions, categoryLabel, formatBytes, formatMemory, formatUptime, idleTimeoutOptions, systemError, timezoneOptions } from '../../quickshell/logic/settings-system.mjs';
+import { aboutSummary, appOptions, categoryLabel, formatBytes, formatMemory, formatUptime, idleTimeoutOptions, systemError, timezoneOptions } from '../../quickshell/logic/settings-system.mjs';
 import { catalogTranslator, englishText, markedText } from './i18n-helpers.mjs';
 
 const en = source => source;
@@ -66,4 +66,10 @@ test('idle timers preserve custom seconds and offer independent Never values', (
   assert.deepEqual(values, [...values].sort((a, b) => a - b));
   assert.equal(systemError('idle-config-complex', en), 'Edit these hypridle rules by hand.');
   assert.equal(systemError('conflict', markedText), '[Configuration changed. Check the values and try again.]');
+});
+
+test('About previews only selected device details for copying', () => {
+  assert.equal(aboutSummary(null, en), '');
+  const info = { hostname: 'private', uptime: 306, pentadVersion: '1.2.3', kernel: '6.9', desktop: 'Test\nSession', extra: 'private' };
+  assert.equal(aboutSummary(info, en), 'Pentad · 1.2.3\nKernel · 6.9\nSession · Test Session');
 });

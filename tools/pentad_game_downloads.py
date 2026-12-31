@@ -133,7 +133,7 @@ def art(appid):
             continue
         if not cache.is_dir():
             continue
-        wide, _icon, cover, _hero, _logo = steam_art(cache, appid)
+        wide, _icon, cover, _hero, _logo = steam_art(cache, appid, cover_or_wide_only=True)
         if cover or wide:
             return str(cover or wide)
     return ''

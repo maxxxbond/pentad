@@ -7,15 +7,20 @@ A schema-driven settings window: a grouped sidebar, search, pages with sections 
 - One entry point for the settings the shell actually controls: appearance, language, bar, control center, widgets, Spotlight, notifications, screenshots, session, models, shortcuts, system.
 - Every page is described by data (the catalog); QML only displays it. Adding an item means changing the catalog, not QML.
 - Visible text is the name, the value and any significant error. Explanations go into `PentadInfoButton` (`helpText`).
-- The "Devices" group (Network, Bluetooth, Sound, Power) embeds the control center's live components and services through `panel` items, so both places share one behaviour. The "System" group adds Date & time, Default apps and About through `SettingsSystemPanel.qml` and `services.systemSettings` (`tools/pentad_system.py`: `timedatectl`, `xdg-mime`, `/proc` and `/etc/os-release`; reads run when a page opens, writes are refused in preview and safe mode). Input groups keyboard and pointer settings under Devices and dictation under Voice typing.
+- The "Devices" group (Network, Bluetooth, Sound, Power) embeds the control center's live components and services through `panel` items, so both places share one behaviour. The "System" group adds Date & time, Default apps and About through `SettingsSystemPanel.qml` and `services.systemSettings` (`tools/pentad_system.py`: `timedatectl`, `xdg-mime`, `/proc` and `/etc/os-release`; reads run when a page opens, writes are refused in preview and safe mode). Input groups keyboard and pointer settings under Devices and dictation under Dictation.
 - Image search reviews each selected area even when a default or a named engine is preselected. On confirmation, the selected PNG is copied to the clipboard and one page opens per chosen site. Rows marked **Auto-upload** submit that PNG automatically; **Open only** sites receive no image from Pentad (paste manually if desired). Closing the chooser does neither. Search refuses an annotated selection rather than sending original pixels underneath an edit.
-- Under Wallpaper & appearance, **Windows and menus** and **Font & motion** come first. The desktop sample stays beside the settings on wide windows and above them on narrow ones. Dragging the color picker or transparency slider previews the change before release. The sample follows the selected display and previews the hovered wallpaper. The slider stays visible even when transparency is off. **Translucent windows** changes the background of Pentad windows and menus. Background transparency ranges from 0% to 80% and starts at 40%. Turning it off restores the original backgrounds and keeps the selected percentage. The bar and other applications have separate settings.
-- The "Bar tools" tab of the "Bar" page has one show switch per tool, generated from `barTools` in `bar-tools.mjs`, plus the options of image search, OCR, the colour picker, the magnifier and translation. Overnight mode is one of the switches (off by default); its own options in `layout.barTools.overnight` (end time, OpenRGB profiles, start and end commands) have no controls yet and are edited in `layout.json`, see [session](session.md#overnight-mode).
+- Appearance starts with the wallpaper, fit and transition, palette and theme. App theming sits with the theme. The desktop sample stays beside the settings on wide windows and above them on narrow ones. Dragging the color picker or transparency slider previews the change before release. The sample follows the selected display and previews the hovered wallpaper. The slider stays visible even when transparency is off. **Translucent windows** changes the background of Pentad windows and menus. Background transparency ranges from 0% to 80% and starts at 40%. Turning it off restores the original backgrounds and keeps the selected percentage. The bar and other applications have separate settings.
+- The "Quick actions" tab of the "Bar" page has one show switch per tool, generated from `barTools` in `bar-tools.mjs`, plus the options of image search, OCR, the colour picker, the magnifier and translation. Overnight mode is one of the switches (off by default); its own options in `layout.barTools.overnight` (end time, OpenRGB profiles, start and end commands) have no controls yet and are edited in `layout.json`, see [session](session.md#overnight-mode).
 
-A search result that leaves Settings for the Game hub's Replays sheet has an outward
-arrow. Hover the row or focus it with the keyboard to see the destination; assistive
-technology gets the same description. In-page results and the fallback when the
-replay service is unavailable keep their ordinary appearance.
+## Finding a setting
+
+- Network keeps status visible on Connections, Sharing and VPN & firewall. The last tab owns app routing. The Tailscale and Syncthing tray switch belongs to Bar → Layout.
+- Sound keeps device selection and the app mixer together. Output effects and Voice show the active device. Profiles controls automatic switching.
+- Under Shell, Ring menu and AI models sit alongside the bar, widgets and Spotlight. Desktop modes belongs to Personalization.
+- Backup & restore separates the theme and layout checkpoint from a backup file. Session & performance retains its `system` id. About reads the installed build version from bundled metadata and previews the device information that Copy will put on the clipboard, excluding the hostname.
+- Text snippets opens from Input or Spotlight. Focus sessions opens from Notifications or the organizer's Focus panel. Both pages support direct links and use `sidebarParent` to stay out of arrow-key traversal. In-page links use `settings.<id>` or `settings.<id>/<tab>`.
+- Settings indexes English and translated labels, keywords, section and tab names. Exact labels and whole page names precede partial matches. A search hit selects the relevant tab, expands a folded row or tool, and reveals the field or the control that enables it. A match never changes a setting.
+- Game hub results show the destination on hover and keyboard focus. Screenshots opens the existing editor settings dialog with its own Save action. If the editor is busy, the page still offers the entry point.
 
 ## Standard page widths
 
@@ -33,7 +38,7 @@ Use `settingsFrame` in `logic/settings-groups.mjs` for the title, tabs, sections
 
 ## Compact layouts
 
-- In Network → Firewall, the port and protocol share a line when they fit. The action pair moves together to the next line before the inputs split. Resizing preserves the port and protocol.
+- In Network → VPN & firewall → Firewall, the port and protocol share a line when they fit. The action pair moves together to the next line before the inputs split. Resizing preserves the port and protocol.
 - The Models provider grid fits up to three cards. Each reserves a field width plus both card insets. Confirmation text wraps in full and the grid grows to keep the actions below it.
 - The provider sheet keeps its title and actions visible. Only the form scrolls. Keyboard focus brings the active field into view and a failed save reveals the error. A label or inline error can increase the height of its row.
 
@@ -43,7 +48,7 @@ Logic (pure `.mjs`, tested with `node --test`), `quickshell/logic/`:
 
 | File | Role |
 | --- | --- |
-| `settings-catalog.mjs` | Data: `groupCaptions` and `pages` (twenty pages; "Bar tools" is a tab of the "Bar" page, and the old id `bar-tools` opens it over IPC) |
+| `settings-catalog.mjs` | The five groups, 26 sidebar entries and two nested pages. The legacy `bar-tools` id opens Quick actions over IPC. |
 | `settings-schema.mjs` | `groups`, `controls`, `modelControls`, `fullBleedControls`, `framelessControls`, `validateCatalog`, `manifestFor` (a projection into `settingsFields` for `validateSettings`) |
 | `models-settings.mjs` | The Models page: provider drafts and edits, role pickers (`roleChoices`, `roleAccepts`), the hero summary, installed models, the VRAM meter, grant rows, number formatting |
 | `settings-bindings.mjs` | `readValue`, `writeValue`, `commitCheck`: read and write a path in a document without mutating the input |
@@ -87,7 +92,7 @@ IPC: the `settings` command in `quickshell/shell/IpcBridge.qml` with the payload
 ## Catalog contract
 
 ```
-Page   = { id, group: 'personalization'|'devices'|'shell'|'behavior'|'system', icon, label, keywords: string[], tabs?: Tab[], sections: Section[] }
+Page   = { id, group: 'personalization'|'devices'|'shell'|'behavior'|'system', icon, label, keywords: string[], sidebarParent?: string, tabs?: Tab[], sections: Section[] }
 Tab    = { id, label }
 Section= { id, tab?: string, collapsible?: boolean, untitled?: boolean, label, help?, items: Item[] }
 Item   = { key: string,            // unique within the page; also the manifest field key

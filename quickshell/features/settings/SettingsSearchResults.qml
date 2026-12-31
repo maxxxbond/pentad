@@ -14,7 +14,10 @@ Item {
     signal searchCleared()
     readonly property string query: services.settings.query
     readonly property var pageFrame: Groups.settingsFrame(width, Metrics)
-    readonly property var results: Search.search(Catalog.pages, query, services.i18n)
+    // Build the translated index only while searching, not once per keystroke or at shell startup.
+    readonly property bool searchActive: query.trim() !== ""
+    readonly property var searchIndex: searchActive ? Search.compileSearch(Catalog.pages, services.i18n) : []
+    readonly property var results: searchActive ? Search.searchCompiled(searchIndex, query) : []
     readonly property var groupsModel: {
         const byPage = {};
         const order = [];
@@ -39,20 +42,30 @@ Item {
         services.settings.openPage(pageId, tabId);
         services.settings.setQuery("");
     }
-    function hasReplayDestination(hit) {
-        const target = HubSettings.hitTarget(Catalog.pages, hit);
-        return target.kind === "hub" && target.tab === "replays" && !!services.instantReplay;
+    function destinationLabel(tab) {
+        const labels = {
+            now: "Now",
+            games: "Games",
+            replays: "Replays",
+            stats: "Stats",
+        };
+        return tab ? services.text("Game hub") + " › " + services.text(labels[tab]) : "";
     }
-    // A hit opens where its setting lives: the hub's sheet, a bar tool's panel or the page.
-    function openHit(hit) {
-        const target = HubSettings.hitTarget(Catalog.pages, hit);
+    // Open the surface that owns the setting.
+    function openHit(hit, target) {
         if (target.kind === "hub" && services.instantReplay) {
             services.settings.setQuery("");
             services.instantReplay.openHubSettings(target.tab);
             return;
         }
+        if (hit.key === "openScreenshotSettings" && services.screenshot
+                && services.settings.runAction("screenshots.open")) {
+            services.settings.setQuery("");
+            return;
+        }
         open(hit.pageId, hit.tabId);
         if (target.kind === "tool") services.settings.toolRequest = target.tool;
+        if (target.kind !== "hub") services.settings.fieldRequest = hit.key;
     }
 
     // One hint for the whole list; result labels and hit areas never change size.
@@ -62,7 +75,7 @@ Item {
         property var trigger: null
         parent: trigger || root
         text: trigger ? trigger.destinationLabel : ""
-        shown: !!trigger && trigger.visible && trigger.replayDestination && (trigger.hovered || trigger.visualFocus)
+        shown: !!trigger && trigger.visible && trigger.hubTab !== "" && (trigger.hovered || trigger.visualFocus)
     }
 
     Column {
@@ -152,11 +165,12 @@ Item {
                         delegate: Button {
                             id: hit
                             required property var modelData
-                            readonly property bool replayDestination: root.hasReplayDestination(modelData)
-                            readonly property string destinationLabel: replayDestination
-                                ? root.services.text("Game hub") + " › " + root.services.text("Replays") : ""
-                            onHoveredChanged: if (hovered && replayDestination) destinationHint.trigger = hit
-                            onVisualFocusChanged: if (visualFocus && replayDestination) destinationHint.trigger = hit
+                            readonly property var target: HubSettings.hitTarget(Catalog.pages, modelData)
+                            readonly property bool hubDestination: target.kind === "hub" && !!root.services.instantReplay
+                            readonly property string hubTab: hubDestination ? target.tab : ""
+                            readonly property string destinationLabel: root.destinationLabel(hubTab)
+                            onHoveredChanged: if (hovered && hubTab !== "") destinationHint.trigger = hit
+                            onVisualFocusChanged: if (visualFocus && hubTab !== "") destinationHint.trigger = hit
                             objectName: "settings-result-" + modelData.pageId + "-" + modelData.key
                             width: hitColumn.width
                             implicitHeight: Metrics.settingsRowMinHeight
@@ -164,11 +178,11 @@ Item {
                             rightPadding: Metrics.settingsRowInset - hitColumn.x
                             focusPolicy: Qt.StrongFocus
                             hoverEnabled: true
-                            text: root.services.text(modelData.label, modelData.labelArgs)
-                            Accessible.name: group.modelData.label + ": " + root.services.text(modelData.label, modelData.labelArgs)
+                            text: Search.resultLabel(modelData, root.services.text)
+                            Accessible.name: group.modelData.label + ": " + hit.text
                             Accessible.description: destinationLabel
                             Accessible.role: Accessible.Button
-                            onClicked: root.openHit(modelData)
+                            onClicked: root.openHit(modelData, target)
                             // The usual state layers, concentric with the card: its radius less the inset.
                             background: ContinuousSurface {
                                 fill: Qt.alpha(Theme.tokens.text, hit.down ? Metrics.statePressed
@@ -186,13 +200,15 @@ Item {
                             }
                             contentItem: PentadText {
                                 text: hit.text
-                                rightPadding: hit.replayDestination ? Metrics.panelIcon + Metrics.space2 : 0
+                                rightPadding: hit.hubTab !== "" ? Metrics.panelIcon + Metrics.space2 : 0
                                 Accessible.ignored: true
                                 PentadIcon {
-                                    objectName: "settings-replay-destination"
+                                    objectName: hit.target.tab === "replays"
+                                        ? "settings-replay-destination"
+                                        : "settings-" + (hit.target.tab || "local") + "-destination"
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: hit.replayDestination
+                                    visible: hit.hubTab !== ""
                                     source: visible ? Qt.resolvedUrl("../../assets/icons/material/stash/open-in-new-symbolic.svg") : ""
                                     pixelSize: Metrics.panelIcon
                                     color: Theme.tokens.textMuted

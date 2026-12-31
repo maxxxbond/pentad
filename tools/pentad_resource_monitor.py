@@ -23,6 +23,8 @@ from pathlib import Path
 
 MAX_PID_ENTRIES = 8192
 MAX_SCAN_SECONDS = .30
+MAX_SCOPE_CACHE_ENTRIES = 256
+MAX_SCOPE_CACHE_CHARS = 2048
 MAX_PIDS = 4096
 MAX_GROUPS = 16
 MAX_GROUP_ROWS = 24
@@ -81,13 +83,9 @@ def _process_stat(text):
 _APP_UNIT = re.compile(r'^app-[A-Za-z0-9_\\.\-]+\.(?:scope|service)$')
 
 
-def _scope(directory):
-    try:
-        lines = _read(directory / 'cgroup').splitlines()
-    except (OSError, ValueError):
-        return None
+def _scope_from_text(text):
     # Unified cgroup v2 and the legacy systemd cgroup hierarchy only.
-    for line in lines:
+    for line in text.splitlines():
         parts = line.split(':', 2)
         if len(parts) != 3 or not (parts[0] == '0' and not parts[1] or parts[1] == 'name=systemd'):
             continue
@@ -108,8 +106,25 @@ def _scope(directory):
     return None
 
 
-def _association(directory, process_id, name):
-    scope = _scope(directory)
+def _scope(directory, cache=None):
+    try:
+        text = _read(directory / 'cgroup')
+    except (OSError, ValueError):
+        return None
+    # Cache only identical text within this scan, never the PID-to-group association.
+    # Every process still supplies a fresh cgroup read and a second stat identity check.
+    if cache is None or len(text) > MAX_SCOPE_CACHE_CHARS:
+        return _scope_from_text(text)
+    if text in cache:
+        return cache[text]
+    result = _scope_from_text(text)
+    if len(cache) < MAX_SCOPE_CACHE_ENTRIES:
+        cache[text] = result
+    return result
+
+
+def _association(directory, process_id, name, scope_cache=None):
+    scope = _scope(directory, scope_cache)
     if scope:
         return scope
     try:
@@ -140,6 +155,7 @@ class Process:
 
 def read_processes(root, page_size, clock=time.monotonic):
     processes = {}
+    scope_cache = {}
     complete = True
     entries = 0
     deadline = clock() + MAX_SCAN_SECONDS
@@ -156,7 +172,7 @@ def read_processes(root, page_size, clock=time.monotonic):
                 try:
                     name, used, start, pages = _process_stat(_read(directory / 'stat'))
                     identity = f'{entry.name}:{start}'
-                    group, group_name, group_kind = _association(directory, identity, name)
+                    group, group_name, group_kind = _association(directory, identity, name, scope_cache)
                     # Confirm the PID wasn't reused between stat and association.
                     # Take the second counters to avoid mixing process lifetimes.
                     name2, used2, start2, pages2 = _process_stat(_read(directory / 'stat'))
