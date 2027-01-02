@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -100,15 +101,34 @@ def running_words(system_root: Path) -> set[str] | None:
     return words
 
 
+def freed_keys(lines: list[tuple[Path, int, str]]) -> set[tuple[str, ...]]:
+    """The keys that the file `pentad setup` writes, and the shipped bindings it loads, take off other bindings."""
+    keys = set()
+    for path, _, line in lines:
+        if path.name != "pentad.lua":
+            continue
+        keys.update(re.findall(r'^hl\.unbind\("([^"]+)"\)', line))
+        loaded = re.match(r'dofile\("([^"]+)"\)', line)
+        try:
+            # The shipped file keeps its keys in one list, so every string in it will do.
+            keys.update(re.findall(r'"([^"\n]+)"', Path(loaded.group(1)).read_text(encoding="utf-8")) if loaded else ())
+        except (OSError, UnicodeDecodeError):
+            continue
+    return {doctor.normal_key(key) for key in keys}
+
+
 def dead_shell(env, system_root: Path) -> dict | None:
     """Another shell that key bindings call although it does not run, and the first file with such a binding."""
     directory = doctor.hypr_directory(env)
     lines = doctor.config_lines(directory) if directory else []
     running = None
+    keys = doctor.lua_bind_keys(lines)
+    taken = freed_keys(lines)
     for name, words in OTHER_SHELLS.items():
         files = sorted({path for path, _, _ in lines})
         path = next((path for path in files
-                     if doctor.find_starts(words, [line for line in lines if line[0] == path])[2]), None)
+                     if any(doctor.normal_key(keys.get(place, "")) not in taken
+                            for place in doctor.find_starts(words, [line for line in lines if line[0] == path])[2])), None)
         if path is None:
             continue
         if running is None:

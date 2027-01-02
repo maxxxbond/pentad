@@ -164,7 +164,8 @@ class SetupTests(unittest.TestCase):
         self.ctl.mkdir()
         self.runtime_dir = self.temp / "run"
         write(self.root / "shell.qml")
-        write(self.root / "defaults/hyprland-quickshell.lua")
+        write(self.root / "defaults/hyprland-quickshell.lua",
+              (ROOT / "quickshell/defaults/hyprland-quickshell.lua").read_text(encoding="utf-8"))
         self.fake("hyprctl", HYPRCTL % {"ctl": str(self.ctl), "home": str(self.home), "python": sys.executable})
         self.fake("busctl", BUSCTL % {"ctl": self.ctl})
         self.fake("systemctl", SYSTEMCTL % {"ctl": self.ctl, "system": self.system})
@@ -886,6 +887,31 @@ class SetupTests(unittest.TestCase):
         self.assertIn(LUA_START, fragment)
         self.assertIn("dofile", fragment, "Pentad's keys replace the ones that called Noctalia")
 
+    def test_keys_that_called_the_replaced_shell_are_freed_and_the_hardware_ones_keep_working(self):
+        self.proc(300, "noctalia", ["noctalia"])
+        self.layers((1, 300, "noctalia-bar-DP-1"))
+        write(self.hypr / "hyprland.lua", 'require("config.binds")\n')
+        write(self.hypr / "config/binds.lua",
+              'local mainMod = "SUPER"\nlocal noctCall = "noctalia msg "\n'
+              'hl.bind(mainMod .. " + Q",           hl.dsp.window.close())\n'
+              'hl.bind(mainMod .. " + " .. digitCode(1), hl.dsp.exec_cmd(noctCall .. "computed"))\n'
+              'hl.bind(mainMod .. " + L",           hl.dsp.exec_cmd(noctCall .. "session lock"))\n'
+              'hl.bind("Print",                     hl.dsp.exec_cmd(noctCall .. "screenshot-region"))\n'
+              'hl.bind(mainMod .. " + X",           hl.dsp.exec_cmd(noctCall .. "panel-toggle control-center"))\n'
+              'hl.bind("super + x",                 hl.dsp.exec_cmd("my-own-script"))\n'
+              'hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"), { locked = true, repeating = true })\n')
+        output, status = self.run_setup()
+        self.assertEqual(status, 0, output)
+        volume = ('hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), '
+                  '{ locked = true, repeating = true })\n')
+        written = (f'{LUA_HEADER}{LUA_START}\nhl.unbind("SUPER + L")\nhl.unbind("Print")\nhl.unbind("XF86AudioRaiseVolume")\n'
+                   f'dofile("{self.root}/defaults/hyprland-quickshell.lua")\n{volume}')
+        self.assertEqual(self.read("pentad.lua"), written)
+        # Noctalia no longer runs the next time, and its keys stay free.
+        self.layers()
+        self.run_setup()
+        self.assertEqual(self.read("pentad.lua"), written)
+
     def test_lines_that_only_look_like_start_lines_are_never_touched(self):
         self.proc(2411, "qs", ["qs", "-c", "ii"])
         self.layers((1, 2411, "bar"))
@@ -900,7 +926,7 @@ class SetupTests(unittest.TestCase):
         output, status = self.run_setup()
         self.assertEqual(status, 0, output)
         self.assertTrue(self.read("hyprland.lua").startswith(content))  # only the include was appended, for the bindings fragment
-        self.assertEqual(self.read("pentad.lua"), f"{LUA_HEADER}dofile(\"{self.root}/defaults/hyprland-quickshell.lua\")\n")
+        self.assertEqual(self.read("pentad.lua"), f"{LUA_HEADER}hl.unbind(\"SUPER + R\")\ndofile(\"{self.root}/defaults/hyprland-quickshell.lua\")\n")
         self.assertIn("  ~/.config/hypr/hyprland.lua:8: not a single plain start command", output)
         self.assertIn("  ~/.config/hypr/hyprland.lua:10 calls qs -c ii but may do other work too", output)
         for number in (2, 4, 6, 9):

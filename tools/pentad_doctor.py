@@ -153,6 +153,9 @@ LAYOUT_FOLDERS = frozenset({"src", "dist", "lib", "lib64", "libexec", "bin", "sb
 LAUNCH_WINDOW_SECONDS = 10  # a holder started later than this after its launcher was relaunched by something else
 # A Lua string variable: `local name = "value"` or `name = 'value'`.
 LUA_STRING_VARIABLE = re.compile(r"""^\s*(?:local\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(["'])(.*?)\2""")
+# The key of `hl.bind(mainMod .. " + L", …)` when it is made of plain strings and string variables only.
+LUA_BIND_KEY = re.compile(r"""^\s*hl\.bind\(\s*((?:[A-Za-z_]\w*|"[^"\\]*"|'[^'\\]*')(?:\s*\.\.\s*(?:[A-Za-z_]\w*|"[^"\\]*"|'[^'\\]*'))*)\s*[,)]""")
+LUA_KEY_PART = re.compile(r"""([A-Za-z_]\w*)|"([^"\\]*)"|'([^'\\]*)'""")
 HYPRLAND_VARIABLE = re.compile(r"^\s*\$([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
 # Launchers that pass through to the real program; their names must not become words to search for.
 WRAPPERS = frozenset({"uwsm", "app2unit", "systemd-run", "dbus-launch", "dbus-run-session", "env", "nohup", "setsid", "timeout",
@@ -618,6 +621,7 @@ class Holder:
     config_names: frozenset[str] = frozenset()  # for a Quickshell process, the config its -c/-p selects
     environment: dict[str, str] = field(default_factory=dict)  # to expand $VAR in a qs line, the way the shell did
     launchers: tuple[Process, ...] = ()  # the processes between it and Hyprland's exec, nearest first
+    binding_places: tuple[Place, ...] = ()  # the lines that `bindings` counts
 
 @dataclass(frozen=True)
 class Survey:
@@ -633,6 +637,7 @@ class Survey:
     explicit_config: Path | None = None  # the file Hyprland was started with (-c) when it is not the entry file
     activation: Activation | None = None  # a D-Bus activation file for notifications that names another daemon
     variables: dict[str, str | None] = field(default_factory=dict)  # hyprlang `$name = value` definitions (None: they disagree)
+    freed_keys: tuple[str, ...] = ()  # Lua config: keys that only the holders' bindings use
 
 def desktop_entry(path: Path) -> dict[str, str] | None:
     """The keys of the [Desktop Entry] group (unlocalised), or None when the file cannot be read."""
@@ -771,14 +776,14 @@ def line_variables(path: Path, environment: dict[str, str], variables: dict[str,
     return {**environment, **{name: value for name, value in variables.items() if value is not None}}
 
 def find_starts(words: set[str], lines: list[tuple[Path, int, str]], config_names: frozenset[str] = frozenset(),
-                environment: dict[str, str] | None = None, variables: dict[str, str | None] | None = None) -> tuple[list[Place], list[Place], int]:
-    """Return the lines that start the program, the lines that only call the running one, and the key binding count.
+                environment: dict[str, str] | None = None, variables: dict[str, str | None] | None = None) -> tuple[list[Place], list[Place], list[Place]]:
+    """Return the lines that start the program, the lines that only call the running one, and its key bindings.
 
     A `qs`/`quickshell` word counts only when its -c/-p selects the holder's config: every Quickshell shell
     is started with the same program, and `qs -c clock` is not the shell that draws the bar.
     """
     if not words:
-        return [], [], 0
+        return [], [], []
     alternatives = "|".join(re.escape(word) for word in sorted(words))
     pattern = re.compile(rf"(?:^|[\s\"'(=/])({alternatives})(?=$|[\s\"')])")
 
@@ -808,22 +813,55 @@ def find_starts(words: set[str], lines: list[tuple[Path, int, str]], config_name
     holder_names = {path: re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(names))) + r")\b")
                     for path, names in found_names.items()}
 
-    starts, calls, bindings = [], [], 0
+    starts, calls, bindings = [], [], []
     for path, number, line in lines:
         named = path in holder_names and "exec" in line and bool(holder_names[path].search(line))
         if "bind" in line and named:
-            bindings += 1
+            bindings.append(Place(path, number))
             continue
         runs = "exec" in line and runs_holder(path, line)
         # A Quickshell config without its own appid registers its global shortcuts as quickshell:<name>.
         shortcut = bool(words & SHELL_FAMILY) and QUICKSHELL_SHORTCUT.search(line)
         if "bind" in line and (runs or shortcut):
-            bindings += 1
+            bindings.append(Place(path, number))
         elif runs:
             # `qs -c ii ipc call …` talks to the running shell, often inside a line that does other work.
             talks = all(re.match(r"[^;&|\"')]*\bipc\b", line[match.end():]) for match in pattern.finditer(line))
             (calls if talks else starts).append(Place(path, number))
     return starts, calls, bindings
+
+def lua_bind_keys(lines: list[tuple[Path, int, str]]) -> dict[Place, str]:
+    """The keys of the Lua lines that bind one, as Hyprland sees them; a computed key is left out."""
+    variables: dict[Path, dict[str, str]] = {}
+    keys = {}
+    for path, number, line in lines:
+        if path.suffix != ".lua":
+            continue
+        known = variables.setdefault(path, {})
+        assigned = LUA_STRING_VARIABLE.match(line)
+        if assigned:
+            known[assigned.group(1)] = assigned.group(3)
+            continue
+        bound = LUA_BIND_KEY.match(line)
+        if not bound:
+            continue
+        parts = [known.get(name) if name else double or single
+                 for name, double, single in LUA_KEY_PART.findall(bound.group(1))]
+        if all(part is not None for part in parts):
+            keys[Place(path, number)] = "".join(parts)
+    return keys
+
+def normal_key(key: str) -> tuple[str, ...]:
+    """One spelling for `SUPER + L` and `super+l`, whatever the order of the modifiers."""
+    return tuple(sorted(part.strip().lower() for part in key.split("+")))
+
+def freed_keys(bindings: list[Place], lines: list[tuple[Path, int, str]]) -> tuple[str, ...]:
+    """The keys only these bindings use. A key that the config also binds to something else is the user's."""
+    lines = [line for line in lines if line[0].name != "pentad.lua"]  # setup's own file, written from the rest
+    keys = lua_bind_keys(lines)
+    mine = set(bindings)
+    others = {normal_key(key) for place, key in keys.items() if place not in mine}
+    return tuple(dict.fromkeys(keys[place] for place in bindings if place in keys and normal_key(keys[place]) not in others))
 
 def describe_holder(pid: int, roles: set[str], lines: list[tuple[Path, int, str]], system_root: Path,
                     autostart: list[AutostartEntry] = (), variables: dict[str, str | None] | None = None) -> Holder:
@@ -842,8 +880,8 @@ def describe_holder(pid: int, roles: set[str], lines: list[tuple[Path, int, str]
     # A unit or an autostart entry runs the holder itself; a launcher's name would mask or hide the wrong thing.
     entries = tuple(entry for entry in autostart if entry.program and entry.program in own)
     return Holder(pid, " ".join(arguments)[:80] or comm, frozenset(roles), systemd_service(pid, own, system_root),
-                  tuple(starts), tuple(calls), bindings, frozenset(words), entries, start_time(pid, system_root), tuple(arguments),
-                  frozenset(own), config_names, environment, tuple(chain) if from_hyprland else ())
+                  tuple(starts), tuple(calls), len(bindings), frozenset(words), entries, start_time(pid, system_root), tuple(arguments),
+                  frozenset(own), config_names, environment, tuple(chain) if from_hyprland else (), tuple(bindings))
 
 def same_process(process, system_root: Path) -> bool:
     """True while the pid still belongs to the process the survey saw (a Holder or a Process)."""
@@ -896,7 +934,8 @@ def survey(root: Path, env, system_root: Path) -> Survey:
                                               for holder in described)):
         activation = None  # a bystander such as a desktop's name waiter; not worth a warning
     return Survey(directory, entry, described, starts, bindings_file if bindings_file.is_file() else None, loads,
-                  tuple(unchecked), pentad_roles, explicit, activation, variables)
+                  tuple(unchecked), pentad_roles, explicit, activation, variables,
+                  freed_keys([place for holder in described for place in holder.binding_places], lines))
 
 def holder_title(holder: Holder, text: Text) -> str:
     label = holder.label or text("process")
