@@ -54,7 +54,7 @@ Required at runtime:
 
 The default UI typeface, [Geist](https://github.com/vercel/geist-font), ships in `quickshell/assets/fonts/` (SIL Open Font License 1.1, `LICENSES/geist-OFL-1.1.txt`) and Pentad loads it itself, so no font package is needed; it is not in the official Arch repositories. Installing Geist system-wide only matters for the hyprlock fallback lock screen.
 
-Optional. A missing program only turns off the feature that uses it. The Arch packages also depend on `grim`, `wl-clipboard`, `cliphist` and `python-cairo`, so Print and Super+V work right after an install:
+Optional. A missing program only turns off the feature that uses it. The Arch packages also depend on `grim`, `wl-clipboard`, `cliphist` and `python-cairo`, so Print works right after an install and Super+V only has to be activated once:
 
 | Feature | Programs (Arch package) |
 | --- | --- |
