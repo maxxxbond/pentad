@@ -414,7 +414,8 @@ def make_plan(found: doctor.Survey, env, text: doctor.Text) -> Plan:
             current.lines[index] = commented(current.lines[index], is_lua)
             fresh = True
         # Bindings the fragment already loads stay loaded, so a later run does not drop them.
-        bound = any(holder.bindings and not holder.unit for holder in found.holders) \
+        # A systemd service counts once setup masks it: its keys do nothing from then on, like those of a start line.
+        bound = any(holder.bindings and (not holder.unit or holder.unit in units) for holder in found.holders) \
             or any(place.path == fragment for place in found.bindings_loads) \
             or (fresh and not found.bindings_loads)
         if not bound and found.bindings_file and not found.bindings_loads:

@@ -965,6 +965,20 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(link.exists())
         self.assertEqual(self.systemctl_log()[-1], "--user unmask dms.service")
 
+    def test_a_masked_service_gives_its_keys_to_pentad(self):
+        # DankMaterialShell 2 runs as a systemd service and is called by its `dms` command.
+        self.proc(2, "systemd", ["/usr/lib/systemd/systemd", "--user"], ppid=1)
+        self.proc(311, "qs", ["qs", "-p", "/usr/share/quickshell/dms"], ppid=2,
+                  cgroup="0::/user.slice/user-1000.slice/user@1000.service/app.slice/dms.service")
+        self.layers((1, 311, "dank-bar"))
+        write(self.hypr / "hyprland.lua", 'require("dms.binds")\n')
+        write(self.hypr / "dms/binds.lua", 'hl.bind("SUPER + L", hl.dsp.exec_cmd("dms ipc call lock lock"))\n')
+        output, status = self.run_setup()
+        self.assertEqual(status, 0, output)
+        self.assertEqual(self.systemctl_log(), ["--user mask dms.service"])
+        self.assertEqual(self.read("pentad.lua"), f'{LUA_HEADER}{LUA_START}\nhl.unbind("SUPER + L")\n'
+                                                  f'dofile("{self.root}/defaults/hyprland-quickshell.lua")\n')
+
     def test_a_unit_file_in_the_way_of_the_mask_is_refused(self):
         self.proc(350, "waybar", ["waybar"], cgroup="0::/user.slice/user-1000.slice/user@1000.service/app.slice/waybar.service")
         self.layers((1, 350, "waybar"))
