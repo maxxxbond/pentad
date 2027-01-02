@@ -39,6 +39,9 @@ Rectangle {
         id: registry
         property int revision: 1
         property bool granted: false
+        // The real extension registry publishes a new policy revision when grants change.
+        // A test double that changes only a private bool leaves the merged display cache stale.
+        onGrantedChanged: ++revision
         property int calls: 0
         property string lastContext: ''
         signal actionFinished(string ownerId, string actionId, bool ok, string reason)

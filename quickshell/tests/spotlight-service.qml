@@ -80,12 +80,29 @@ ShellRoot {
                 spotlight.query = 'sunset';
                 root.phase = 2;
             } else if (root.phase === 2) {
-                if (!root.settled(spotlight.results.some(item => item.category === 'file'))) return;
+                if (!root.settled(!spotlight.pending && spotlight.results.some(item => item.category === 'file'))) return;
                 const file = spotlight.results.find(item => item.category === 'file');
                 root.check('file-results-arrive', !!file && file.title === 'Sea Sunset.png' && file.subtitle === '~/Pictures', root.summary());
                 // Every keystroke above went to the same persistent helper process.
                 root.check('one-helper-process-serves-emoji-and-files', root.helperPid > 0
                     && spotlight.helper.worker.processId === root.helperPid, String(root.helperPid));
+                const at = spotlight.results.findIndex(item => item.category === 'file');
+                if (at >= 0) {
+                    spotlight.selectedIndex = at;
+                    spotlight.showActions();
+                    root.check('native-action-snapshot', spotlight.page === 'actions' && spotlight.actions.some(row=>row.id==='copy-path'));
+                    const oldReceipt = spotlight.armMenuAction(spotlight.actions.find(row=>row.id==='copy-path'));
+                    spotlight.setMenuFilter('path');
+                    root.check('native-action-query-only-filters-menu', spotlight.query === 'sunset'
+                        && spotlight.actions.length === 1 && spotlight.actions[0].id === 'copy-path');
+                    root.check('old-pointer-receipt-cannot-execute-after-query', !!oldReceipt && spotlight.invokeMenuAction(oldReceipt) === false);
+                    spotlight.setMenuFilter('does-not-match');
+                    spotlight.move(1);
+                    root.check('empty-action-menu-never-retargets', spotlight.selectedIndex === at && spotlight.actionIndex === -1
+                        && spotlight.chooseMenuAction(undefined) === false);
+                    spotlight.back();
+                    root.check('native-action-query-clears-on-back', spotlight.menuFilterText === '' && spotlight.page === 'results');
+                }
                 spotlight.query = 'kind:image name:"Sea Sunset"';
                 root.phase = 3;
             } else if (root.phase === 3) {

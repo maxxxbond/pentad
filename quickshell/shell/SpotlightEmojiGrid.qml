@@ -11,9 +11,10 @@ Item {
     required property var spotlight
     required property var services
     property bool pointerPicking: false
+    property bool suppressPreview: false
     readonly property bool emojiResults: spotlight.results.length > 0 && spotlight.results[0].category === 'emoji'
     readonly property bool wide: width >= 480
-    readonly property bool showPreview: spotlight.selectedResult?.category === 'emoji' && height >= (wide ? 280 : 250)
+    readonly property bool showPreview: !suppressPreview && spotlight.selectedResult?.category === 'emoji' && height >= (wide ? 280 : 250)
     readonly property real previewWidth: wide && showPreview ? Math.min(192, width * 0.32) : 0
     readonly property int columns: Math.max(1, Math.floor(grid.width / 64))
     implicitHeight: wide ? 340 : 396
@@ -54,6 +55,7 @@ Item {
             if (!root.pointerPicking && currentIndex >= 0 && currentIndex < count)
                 positionViewAtIndex(currentIndex, GridView.Contain);
         }
+        onHeightChanged: if (currentIndex >= 0 && currentIndex < count) positionViewAtIndex(currentIndex, GridView.Contain)
         onWidthChanged: if (currentIndex >= 0 && currentIndex < count) positionViewAtIndex(currentIndex, GridView.Contain)
         ScrollBar.vertical: ScrollBar { id: gridScrollBar; policy: ScrollBar.AsNeeded }
         delegate: ItemDelegate {

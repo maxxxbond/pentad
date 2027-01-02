@@ -21,7 +21,7 @@ PanelWindow {
     id: window
     required property var services
     readonly property var spotlight: services.spotlight
-    readonly property bool emojiMode: spotlight.page === 'results' && /^\s*:/.test(spotlight.query)
+    readonly property bool emojiMode: ['results', 'actions'].includes(spotlight.page) && /^\s*:/.test(spotlight.query)
     readonly property string clipboardRecovery: !spotlight.searchPending && spotlight.results.length === 0
         ? String(spotlight.clipboardRecovery || '') : ''
     readonly property string clipboardAction: clipboardRecovery ? String(spotlight.clipboardRecoveryAction || '') : ''
@@ -157,9 +157,23 @@ PanelWindow {
     readonly property real rowExtent: Math.min(Metrics.radiusRow, Math.max(0, innerExtent - Metrics.space1))
     readonly property var activeContent: content.item
     readonly property var search: activeContent?.searchField || null
-    readonly property var actionFilter: activeContent?.actionFilterField || null
-    property bool hadActionFilter: false
     readonly property var resultKeys: activeContent?.resultKeys || null
+    readonly property var actionSearch: activeContent?.actionSearch || null
+    property bool actionsOpen: spotlight.page === 'actions'
+    property bool actionOriginRow: false
+    property int actionsFocusGeneration: 0
+    onActionsOpenChanged: {
+        const generation = ++actionsFocusGeneration;
+        if (actionsOpen) actionOriginRow = resultKeys?.activeFocus === true;
+        Qt.callLater(() => {
+            if (!shown || generation !== actionsFocusGeneration) return;
+            if (actionsOpen) actionSearch?.forceActiveFocus(Qt.ShortcutFocusReason);
+            else if (spotlight.page === 'results') {
+                if (actionOriginRow) resultKeys?.forceActiveFocus(Qt.ShortcutFocusReason);
+                else search?.forceActiveFocus(Qt.ShortcutFocusReason);
+            } else if (spotlight.page === 'launch-profiles') search?.forceActiveFocus(Qt.ShortcutFocusReason);
+        });
+    }
     readonly property var quickLook: activeContent?.quickLook || null
     readonly property var emojiGrid: activeContent?.emojiPicker || null
     readonly property var fileSelection: activeContent?.fileSelection || null
@@ -179,7 +193,8 @@ PanelWindow {
             clearGuidedFilters(); guideStage = '';
             homeTileBookmark = { id: '', index: 0 };
             // A fast reopen reuses the loaded field, possibly with focus still on a row.
-            search?.forceActiveFocus();
+            if (actionsOpen) actionSearch?.forceActiveFocus(Qt.ShortcutFocusReason);
+            else search?.forceActiveFocus();
         } else {
             fileSelection?.reset();
             guideGeneration++;
@@ -215,7 +230,10 @@ PanelWindow {
         const generation = ++focusGeneration;
         if (visible) Qt.callLater(() => {
             if (window.visible && window.shown && generation === window.focusGeneration
-                && !window.search?.activeFocus && !window.resultKeys?.activeFocus) window.search?.forceActiveFocus();
+                && !window.search?.activeFocus && !window.resultKeys?.activeFocus && !window.actionSearch?.activeFocus) {
+                if (window.actionsOpen) window.actionSearch?.forceActiveFocus(Qt.ShortcutFocusReason);
+                else window.search?.forceActiveFocus();
+            }
         });
     }
     Component.onDestruction: services.popups.hostVisibility('spotlight', false)
@@ -233,51 +251,17 @@ PanelWindow {
             const result = window.spotlight.selectedResult;
             const wasPreviewing = !!window.previewFile;
             window.previewFile = window.spotlight.page === 'details' && Search.quickLookUri(result) ? result : null;
-            if (window.spotlight.menuFilterEnabled === true) {
-                window.hadActionFilter = true;
-                window.focusMenuSearch();
-            } else {
-                if (window.previewFile || (wasPreviewing && window.spotlight.page === 'results'))
-                    window.resultKeys?.forceActiveFocus(Qt.ShortcutFocusReason);
-                else if (window.hadActionFilter) window.search?.forceActiveFocus(Qt.ShortcutFocusReason);
-                window.hadActionFilter = false;
-            }
+            if (window.previewFile || (wasPreviewing && window.spotlight.page === 'results'))
+                window.resultKeys?.forceActiveFocus(Qt.ShortcutFocusReason);
         }
     }
-    function focusMenuSearch() {
-        if (spotlight.menuFilterEnabled === true && actionFilter) actionFilter.forceActiveFocus(Qt.ShortcutFocusReason);
-        else search?.forceActiveFocus();
-    }
-    function handleActionFilterKey(event) {
-        if (actionFilter?.inputMethodComposing || search?.inputMethodComposing) return;
-        const key = event.key, modifiers = event.modifiers;
-        if (key === Qt.Key_Escape || (key === Qt.Key_K && modifiers === Qt.ControlModifier)) {
-            if (!event.isAutoRepeat) spotlight.back();
-        } else if (key === Qt.Key_Return || key === Qt.Key_Enter) {
-            if (!event.isAutoRepeat && modifiers === Qt.NoModifier && !spotlight.pending)
-                spotlight.chooseMenuAction(spotlight.actions[spotlight.actionIndex]);
-        } else if ((modifiers === Qt.NoModifier && [Qt.Key_Up, Qt.Key_Down, Qt.Key_Tab, Qt.Key_Backtab].includes(key))
-                || (modifiers === Qt.ShiftModifier && [Qt.Key_Tab, Qt.Key_Backtab].includes(key))
-                || (modifiers === Qt.ControlModifier && [Qt.Key_N, Qt.Key_P].includes(key))) {
-            const previous = key === Qt.Key_Up || key === Qt.Key_Backtab || key === Qt.Key_P
-                || (key === Qt.Key_Tab && modifiers === Qt.ShiftModifier);
-            spotlight.move(previous ? -1 : 1);
-        } else return;
-        event.accepted = true;
-    }
-    // The actions menu opens at the pointer after a right-click or a ⋯ button; from the keyboard,
-    // beside the selected row. Coordinates are in the content item.
+    // Ordinary actions are an in-place pane. Coordinates still belong to the separate launch-profile picker.
     property point menuPoint: Qt.point(-1, -1)
     function openMenu(item, x, y) {
-        if (!item) {
-            menuPoint = Qt.point(-1, -1); spotlight.showActions();
-            if (spotlight.menuFilterEnabled === true) focusMenuSearch();
-            return;
-        }
+        if (!item) { menuPoint = Qt.point(-1, -1); spotlight.showActions(); return; }
         const point = item.mapToItem(content.item, x, y);
         menuPoint = point;
         if (spotlight.page !== 'actions') spotlight.showActions();
-        focusMenuSearch();
     }
     // Starts a typed mode from a chip: the field gets the prefix and keeps the focus.
     function typePrefix(prefix) {
@@ -324,12 +308,40 @@ PanelWindow {
         previewFile = spotlight.results[next.id];
         activeContent?.resultList.revealSelection();
     }
+    function handleActionKey(event) {
+        if (actionSearch?.inputMethodComposing || search?.inputMethodComposing) return;
+        const ctrl = !!(event.modifiers & Qt.ControlModifier);
+        const shift = !!(event.modifiers & Qt.ShiftModifier);
+        const alt = !!(event.modifiers & Qt.AltModifier);
+        const enter = [Qt.Key_Return, Qt.Key_Enter].includes(event.key);
+        const actionRoom = !activeContent?.actionList || activeContent.actionList.height >= 34;
+        if (event.key === Qt.Key_Escape || (ctrl && !shift && !alt && event.key === Qt.Key_K)) {
+            if (!event.isAutoRepeat) spotlight.back();
+        } else if (ctrl && !shift && !alt && event.key === Qt.Key_F) {
+            actionSearch?.forceActiveFocus(Qt.ShortcutFocusReason);
+        } else if (!alt && ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Tab, Qt.Key_Backtab].includes(event.key)
+                || (ctrl && !shift && [Qt.Key_N, Qt.Key_P].includes(event.key)))) {
+            spotlight.move(event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || event.key === Qt.Key_P
+                || (event.key === Qt.Key_Tab && shift) ? -1 : 1);
+        } else if (enter) {
+            if (actionRoom && !event.isAutoRepeat && event.modifiers === Qt.NoModifier)
+                spotlight.chooseMenuAction(spotlight.actions[spotlight.actionIndex]);
+            else if (actionRoom && !event.isAutoRepeat && !spotlight.menuFilterText && !actionSearch?.selectedText
+                    && [Qt.ShiftModifier, Qt.ControlModifier | Qt.ShiftModifier].includes(event.modifiers)) {
+                const chord = event.modifiers === Qt.ShiftModifier ? 'Shift+Enter' : 'Ctrl+Shift+Enter';
+                spotlight.chooseMenuAction(spotlight.actions.find(row => row.shortcut === chord));
+            }
+        } else if (!alt && !spotlight.menuFilterText && !actionSearch?.selectedText
+                && ((event.modifiers === Qt.ControlModifier && [Qt.Key_C, Qt.Key_Space, Qt.Key_Delete].includes(event.key))
+                    || (event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier) && event.key === Qt.Key_P))) {
+            const chord = ({ [Qt.Key_C]: 'Ctrl+C', [Qt.Key_Space]: 'Ctrl+Space',
+                [Qt.Key_Delete]: 'Ctrl+Delete', [Qt.Key_P]: 'Ctrl+Shift+P' })[event.key];
+            if (actionRoom && !event.isAutoRepeat) spotlight.chooseMenuAction(spotlight.actions.find(row => row.shortcut === chord));
+        } else return; // Real editing: caret, selection, Ctrl+C with selected text, and IME.
+        event.accepted = true;
+    }
     function handleKey(event) {
-        if (spotlight.menuFilterEnabled === true) {
-            focusMenuSearch();
-            handleActionFilterKey(event);
-            return;
-        }
+        if (spotlight.page === 'actions') { handleActionKey(event); return; }
         const ctrl = !!(event.modifiers & Qt.ControlModifier);
         const shift = !!(event.modifiers & Qt.ShiftModifier);
         const alt = !!(event.modifiers & Qt.AltModifier);
@@ -582,13 +594,14 @@ PanelWindow {
             Item {
                 id: root
                 readonly property alias searchField: search
-                readonly property alias actionFilterField: menuSearch
                 readonly property alias resultKeys: rowKeys
                 readonly property alias quickLook: look.item
                 readonly property alias fileSelection: selectionBar
                 readonly property alias emojiPicker: emojiGrid
                 readonly property alias resultList: list
                 readonly property alias filterGuide: filterGuide
+                readonly property alias actionSearch: actionPane.searchField
+                readonly property alias actionList: actionPane.actionList
                 function childAtScene(item, point) {
                     const local = item.mapFromItem(null, point);
                     return item.contains(local) ? item.childAt(local.x, local.y) : null;
@@ -597,7 +610,7 @@ PanelWindow {
                 function tileIndexAt(item, point) { return item?.tileAt?.(point); }
                 function pickAt(point) {
                     if (window.spotlight.page === 'actions') {
-                        const index = actionList.indexAtScenePoint(point);
+                        const index = actionPane.actionList.indexAtScenePoint(point);
                         if (index >= 0) window.spotlight.actionIndex = index;
                         return;
                     }
@@ -623,7 +636,7 @@ PanelWindow {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: window.previewFile ? window.spotlight.back() : window.spotlight.close()
+                    onClicked: window.actionsOpen || window.previewFile ? window.spotlight.back() : window.spotlight.close()
                 }
                 // The home tiles are a header; row indices start after those tiles in home mode.
                 Component {
@@ -1055,6 +1068,12 @@ PanelWindow {
                             readonly property bool previewing: !window.guideOpen && window.spotlight.page !== 'details' && !window.emojiMode && !window.home
                                 && !!window.spotlight.selectedResult && Layout.hasSidePreview(window.presentation, width)
                             readonly property int paneWidth: 288
+                            readonly property var actionLayout: Presentation.actionsLayout(width, height)
+                            readonly property bool actionsSplit: window.actionsOpen && actionLayout.split
+                            readonly property real resultWidth: window.actionsOpen ? actionLayout.resultsWidth
+                                : previewing ? Math.max(0, width - paneWidth - 13) : width
+                            readonly property real resultHeight: window.actionsOpen ? actionLayout.resultsHeight
+                                : Math.max(0, height - footerHeight)
                             x: card.pad; y: card.pad + filterBar.height; width: Math.max(0, parent.width - 2 * x)
                             height: Math.max(0, Math.min(window.height - dock.y - card.y - 2 * card.pad - 16 - filterBar.height,
                                 window.sheetHeight - filterBar.height))
@@ -1075,8 +1094,9 @@ PanelWindow {
                             }
                             SpotlightEmojiGrid {
                                 id: emojiGrid
-                                anchors.fill: parent
-                                visible: !window.guideOpen && window.emojiMode && window.spotlight.page !== 'details'
+                                width: body.resultWidth; height: window.actionsOpen ? body.resultHeight : parent.height
+                                visible: !window.guideOpen && window.emojiMode && window.spotlight.page !== 'details' && height > 0
+                                suppressPreview: window.actionsOpen
                                 spotlight: window.spotlight
                                 services: window.services
                                 pointerPicking: window.pointerPicking
@@ -1175,7 +1195,7 @@ PanelWindow {
                             // What can be typed: a click starts that mode. It rests at the foot of the sheet.
                             Flow {
                                     id: chips
-                                    visible: window.home
+                                    visible: window.home && !window.actionsOpen
                                     x: 6; width: parent.width - 12
                                     y: parent.height - height - Metrics.space2
                                     spacing: 6
@@ -1230,7 +1250,7 @@ PanelWindow {
                                 x: Metrics.space1
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: Metrics.space1
-                                visible: list.visible && !window.home && !selectionBar.count && !!window.spotlight.packageUrl
+                                visible: list.visible && !window.actionsOpen && !window.home && !selectionBar.count && !!window.spotlight.packageUrl
                                 focusPolicy: Qt.NoFocus
                                 variant: 'quiet'
                                 width: Math.min(implicitWidth, Math.max(0, list.width - 2 * Metrics.space1))
@@ -1248,8 +1268,8 @@ PanelWindow {
                             ListView {
                                 id: list
                                 objectName: 'spotlight-result-list'
-                                width: body.previewing ? parent.width - body.paneWidth - 13 : parent.width
-                                height: Math.max(0, parent.height - body.footerHeight)
+                                width: body.resultWidth
+                                height: body.resultHeight
                                 clip: true
                                 readonly property int tileOffset: window.home ? window.homeTileCount : 0
                                 function revealSelection() {
@@ -1266,7 +1286,7 @@ PanelWindow {
                                 onTileOffsetChanged: if (window.home && !window.spotlight.pending)
                                     Qt.callLater(list.revealLayoutSelection)
                                 // Keep the list under Quick Look so Escape restores its scroll.
-                                visible: !window.guideOpen && !window.emojiMode && window.spotlight.page !== 'details'
+                                visible: !window.guideOpen && !window.emojiMode && window.spotlight.page !== 'details' && height > 0
                                 header: window.home && window.homeTileCount > 0 ? tileHeader : null
                                 // The first keystroke must not inflate the old home results as rows.
                                 model: !window.emojiMode && (window.home
@@ -1294,8 +1314,8 @@ PanelWindow {
                             }
                             Rectangle {
                                 objectName: 'spotlight-pane-divider'
-                                x: list.width + 6; y: 6; width: 1; height: parent.height - 12
-                                visible: body.previewing
+                                x: body.resultWidth + 6; y: 6; width: 1; height: Math.max(0, parent.height - 12)
+                                visible: window.actionsOpen ? body.actionsSplit : body.previewing
                                 color: Theme.tokens.text
                                 opacity: 0.07
                             }
@@ -1316,7 +1336,7 @@ PanelWindow {
                                 readonly property bool clipText: category === 'clipboard' && preview.type !== 'image'
                                 readonly property bool clipColor: category === 'clipboard' && preview.kind === 'color'
                                 // An app's open windows, shown as pictures to pick one from.
-                                readonly property var appWindows: body.previewing && category === 'app' && typeof window.spotlight.appWindowsFor === 'function'
+                                readonly property var appWindows: body.previewing && !window.actionsOpen && category === 'app' && typeof window.spotlight.appWindowsFor === 'function'
                                     ? window.spotlight.appWindowsFor(result) : []
                                 readonly property int thumbRows: appWindows.length > 2 ? 2 : 1
                                 // One window fills the width as a wide picture; two to four share it two by two.
@@ -1324,7 +1344,7 @@ PanelWindow {
                                 // The height the pane needs: its facts at the top, the key hints at the foot.
                                 readonly property int need: facts.y + facts.height + Metrics.space4 + hints.height + Metrics.space2
                                 x: list.width + 13; width: body.paneWidth; height: parent.height
-                                visible: body.previewing
+                                visible: body.previewing && !window.actionsOpen
                                 // A new selection eases in instead of swapping in place.
                                 readonly property string resultId: result?.id || ''
                                 onResultIdChanged: if (window.settled && body.previewing) paneIn.restart()
@@ -1416,7 +1436,7 @@ PanelWindow {
                                             visible: pane.appWindows.length > 0
                                             columns: pane.appWindows.length === 1 ? 1 : 2; spacing: 8
                                             Repeater {
-                                                model: body.previewing ? pane.appWindows.slice(0, 4) : []
+                                                model: body.previewing && !window.actionsOpen ? pane.appWindows.slice(0, 4) : []
                                                 delegate: ItemDelegate {
                                                     id: shot
                                                     required property var modelData
@@ -1684,6 +1704,56 @@ PanelWindow {
                             }
                         }
                     }
+                    // The pane shares the card's silhouette. In the regular split layout it replaces
+                    // only the right preview. Narrow outputs use the space beneath the selected list.
+                    Item {
+                        id: menuLayer
+                        objectName: 'spotlight-actions-layer'
+                        anchors.fill: parent
+                        visible: window.actionsOpen
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.AllButtons
+                            onPressed: window.spotlight.back()
+                        }
+                        Rectangle {
+                            visible: !body.actionsSplit && body.actionLayout.resultsHeight > 0
+                            x: actionPane.x + Metrics.space2; y: actionPane.y - Metrics.space1
+                            width: Math.max(0, actionPane.width - 2 * Metrics.space2); height: 1
+                            color: Theme.tokens.layerTrack
+                        }
+                        SpotlightActionPane {
+                            id: actionPane
+                            services: window.services
+                            result: window.spotlight.selectedResult
+                            // A real dock child, not a separately mapped root overlay. Focus and
+                            // geometry then belong to the same launcher surface as the result list.
+                            x: card.x + body.x + body.actionLayout.x
+                            y: card.y + body.y + body.actionLayout.y
+                            width: body.actionLayout.width; height: body.actionLayout.height
+                            rows: menuLayer.visible ? window.spotlight.actions : []
+                            query: window.spotlight.menuFilterText || ''
+                            selection: window.spotlight.actionIndex
+                            busy: window.spotlight.pending
+                            keyLabel: window.keyLabel
+                            capture: row => window.spotlight.armMenuAction(row)
+                            targetImage: pane.fileImage ? pane.imageSource : ''
+                            targetIcon: {
+                                const result = window.spotlight.selectedResult;
+                                return result?.category === 'file' ? window.fileIcon(result.icon) || window.kindGlyph(result.preview?.kind)
+                                    : result?.category === 'clipboard' ? window.clipGlyph(result.preview?.kind)
+                                    : window.iconSource(result?.icon || '');
+                            }
+                            symbolicIcon: !['app', 'window'].includes(window.spotlight.selectedResult?.category)
+                                && !(window.spotlight.selectedResult?.category === 'file' && pane.themedIcon)
+                            onEdited: text => window.spotlight.setMenuFilter(text)
+                            onKeyPressed: event => window.handleActionKey(event)
+                            onChosen: choice => window.spotlight.invokeMenuAction(choice)
+                            onBackRequested: window.spotlight.back()
+                            // Clicking blank pane space must not click a result or dismiss the pane.
+                            MouseArea { anchors.fill: parent; z: -1; acceptedButtons: Qt.AllButtons }
+                        }
+                    }
                 }
                 // A distinct, bounded picker. It never doubles as the ordinary launcher.
                 Item {
@@ -1713,86 +1783,6 @@ PanelWindow {
                         y: Math.max(8, Math.min(root.height - height - 8, at.y))
                         onChosen: profileId => window.spotlight.chooseLaunchProfile(profileId)
                         onManage: window.spotlight.launchProfileSettings()
-                    }
-                }
-                // The actions menu: at the pointer after a right-click or ⋯, beside the selection from the keyboard.
-                // A press anywhere else closes it, like any menu on the desktop.
-                Item {
-                    id: menuLayer
-                    anchors.fill: parent
-                    visible: window.spotlight.page === 'actions'
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.AllButtons
-                        onPressed: { window.spotlight.back(); search.forceActiveFocus(); }
-                    }
-                    ContinuousSurface {
-                        id: menu
-                        objectName: 'spotlight-menu'
-                        // From the keyboard the menu sits at the preview's foot, or under the selected row without it.
-                        readonly property point keyboardPoint: body.previewing
-                            ? body.mapToItem(root, pane.x + 8, Math.max(0, pane.height - height))
-                            : body.mapToItem(root, Math.max(0, body.width - width - 8), Math.min(body.height, 48))
-                        readonly property point at: window.menuPoint.x >= 0 ? window.menuPoint : keyboardPoint
-                        width: Math.min(272, Math.max(0, root.width - 16))
-                        readonly property bool searching: window.spotlight.menuFilterEnabled === true
-                        readonly property int filterHeight: searching ? Metrics.controlLarge + Metrics.space2 : 0
-                        readonly property int listHeight: !menuLayer.visible ? 0 : window.spotlight.actions.length
-                            ? window.spotlight.actions.reduce((n, item) => n + (item.ownerId ? 47 : 34), 0)
-                            : searching ? Metrics.controlLarge : 0
-                        height: Math.min(Math.max(0, root.height - 16), 12 + filterHeight + listHeight)
-                        x: Math.max(8, Math.min(root.width - width - 8, at.x))
-                        y: Math.max(8, Math.min(root.height - height - 8, at.y))
-                        fill: window.surfaceFill
-                        extent: Metrics.radiusLarge; clipContent: false
-                        castsShadow: true; singlePassShadow: true
-                        // Grows out of the point it was opened at.
-                        property real pop: menuLayer.visible ? 1 : 0
-                        Behavior on pop { PentadSpatialAnimation { speed: 'fast' } }
-                        opacity: Math.min(1, pop * 2)
-                        transform: Scale {
-                            origin.x: Math.max(0, Math.min(menu.width, menu.at.x - menu.x))
-                            origin.y: Math.max(0, Math.min(menu.height, menu.at.y - menu.y))
-                            xScale: 0.92 + 0.08 * menu.pop; yScale: xScale
-                        }
-                        PentadTextField {
-                            id: menuSearch
-                            objectName: 'spotlight-action-filter'
-                            x: 6; y: 6; width: Math.max(0, parent.width - 12)
-                            height: menu.searching ? Math.min(Metrics.controlLarge, Math.max(0, parent.height - 12)) : 0
-                            visible: menu.searching
-                            onVisibleChanged: if (visible && window.shown) forceActiveFocus(Qt.ShortcutFocusReason)
-                            placeholderText: window.services.text('Filter actions')
-                            fill: Theme.tokens.surfaceOverlay
-                            text: window.spotlight.menuFilterText || ''
-                            maximumLength: window.spotlight.menuFilterLimit || 128
-                            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
-                            onTextEdited: window.spotlight.setMenuFilter(text)
-                            Keys.priority: Keys.BeforeItem
-                            Keys.onPressed: event => window.handleActionFilterKey(event)
-                        }
-                        PentadText {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 6 + menu.filterHeight
-                            width: Math.max(0, parent.width - 12)
-                            height: Math.max(0, parent.height - y - 6)
-                            visible: menu.searching && !window.spotlight.actions.length
-                            text: window.services.text('No results')
-                            color: Theme.tokens.textMuted
-                            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
-                        }
-                        SpotlightActionList {
-                            id: actionList
-                            x: 6; y: 6 + menu.filterHeight; width: Math.max(0, parent.width - 12); height: Math.max(0, parent.height - y - 6)
-                            services: window.services
-                            model: menuLayer.visible ? window.spotlight.actions : []
-                            keyLabel: window.keyLabel
-                            capture: row => window.spotlight.armMenuAction(row)
-                            currentIndex: window.spotlight.actionIndex
-                            busy: window.spotlight.pending
-                            onChosen: choice => { window.spotlight.invokeMenuAction(choice); window.focusMenuSearch(); }
-                        }
                     }
                 }
             }
