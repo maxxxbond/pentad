@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { appCommand, appSyncInitial, appSyncDesired, appSyncBegin, appSyncFinish, appSyncRetry, appSyncReply, appSyncMessage, effectiveAppearance, nextSwitch, resolvedAt } from '../../quickshell/logic/appearance.mjs';
 import { resolveTheme } from '../../quickshell/logic/theme.mjs';
 
@@ -186,7 +187,23 @@ test('PR startup CI gates actual app-appearance Process checks, not just registr
   assert.match(startup, /install -d -m 700 -o nobody "\$scratch\/app-appearance"/);
   assert.match(startup, /timeout -k 5 60 runuser -u nobody -- env "PATH=\$scratch\/bin:\$PATH"/);
   assert.match(startup, /\[ "\$fixture_status" -eq 0 \]/);
-  assert.ok(startup.includes('r.status !== "pass"') && startup.includes('r.checks.length === 0') && startup.includes('r.checks.every(c => c.status === "pass")'));
+  const gate = startup.match(/node -e '([\s\S]*?)' < "\$report"/);
+  assert.ok(gate, 'CI validates the report through a real fail-closed Node program');
+  const fixtureSource = readFileSync(new URL('../../quickshell/tests/app-appearance.qml', import.meta.url), 'utf8');
+  const names = [...fixtureSource.matchAll(/root\.check\('([^']+)'/g)].map(m => m[1]).filter(name => !name.startsWith('app-sync-fixture-finished-in-budget-'));
+  assert.equal(names.length, 12);
+  assert.equal(new Set(names).size, 12);
+  const full = names.map(name => ({ name, status: 'pass' }));
+  const accepts = (checks, status = 'pass', scenario = 'app-appearance') => spawnSync(process.execPath, ['-e', gate[1]], { input: JSON.stringify({ scenario, status, checks }), encoding: 'utf8', timeout: 5000 }).status === 0;
+  assert.equal(accepts(full), true);
+  assert.equal(accepts([...full].reverse()), true);
+  assert.equal(accepts(full.slice(0, 1)), false);
+  assert.equal(accepts([...full.slice(0, -1), full[0]]), false);
+  assert.equal(accepts([...full.slice(0, -1), { name: 'unknown', status: 'pass' }]), false);
+  assert.equal(accepts([{ ...full[0], status: 'fail' }, ...full.slice(1)]), false);
+  assert.equal(accepts(full, 'blocked'), false);
+  assert.equal(accepts(full, 'skip'), false);
+  assert.equal(accepts(full, 'pass', 'other'), false);
   const runner = readFileSync(new URL('../../scripts/test-quickshell.mjs', import.meta.url), 'utf8');
   assert.match(runner, /if \(scenario === 'app-appearance'\) \{/);
   assert.match(runner, /fake-app-appearance\.py/);
