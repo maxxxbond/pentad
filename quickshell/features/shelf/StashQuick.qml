@@ -38,6 +38,10 @@ Item {
     property bool tabTargeted: false
     readonly property bool dropHere: dropInvited || tabTargeted && !exportInProgress
     readonly property bool dropHeld: dropHere || dragAwake && !exportInProgress
+    // Presentation only: an unavailable/exporting target must never look ready to take a drop.
+    readonly property bool stripDropVisible: strip && writable && dropHeld
+    readonly property bool stripDropActive: stripDropVisible && dropHere
+    readonly property var stripDropStyle: StashLogic.stashStripDropStyle(Theme.tokens)
     readonly property var latest: StashLogic.newestFirst(entries)
     readonly property var photos: latest.filter(entry => root.isPhoto(entry)).slice(0, 6)
     readonly property var rows: latest.filter(entry => !root.isPhoto(entry)).slice(0, 3)
@@ -357,10 +361,9 @@ Item {
     Row {
         id: shelfRow
         objectName: 'stash-shelf'
-        visible: root.strip
+        visible: root.strip && !root.stripDropVisible
         height: root.stripSize
         spacing: Metrics.space2
-        opacity: root.dropHeld ? 0.35 : 1
         Row {
             id: shelfLabel
             objectName: 'stash-shelf-label'
@@ -438,7 +441,7 @@ Item {
     ContinuousSurface {
         id: moreButton
         objectName: 'stash-shelf-open-all'
-        visible: root.strip && root.entries.length > 0
+        visible: root.strip && !root.stripDropVisible && root.entries.length > 0
         anchors.right: parent.right
         anchors.verticalCenter: shelfRow.verticalCenter
         width: shelfRow.height
@@ -491,12 +494,53 @@ Item {
             visible: moreButton.activeFocus
         }
     }
-    PentadText {
-        anchors.centerIn: parent
-        visible: root.strip && root.dropHeld
-        text: root.dropHere ? root.services.text('Release here') : root.services.text('Keep in Stash')
-        font.weight: Font.Medium
-        renderType: Text.NativeRendering
+    // One coherent drop cue replaces (rather than overpaints) the previous shelf contents.
+    // It is noninteractive, with the original DropArea retaining the complete strip geometry.
+    Item {
+        id: dropCue
+        objectName: 'stash-strip-drop-cue'
+        anchors.fill: parent
+        visible: root.stripDropVisible
+        readonly property string title: root.stripDropActive ? root.services.text('Release to Stash') : root.services.text('Keep in Stash')
+        readonly property color ink: root.stripDropActive ? root.stripDropStyle.ink : Theme.tokens.text
+        readonly property bool mirrored: Qt.application.layoutDirection === Qt.RightToLeft
+        readonly property rect labelInk: inkMetrics.tightBoundingRect
+        readonly property var geometry: StashLogic.stashStripCueGeometry(width, height,
+            dropIcon.pixelSize, dropLabel.text ? labelInk.width : 0,
+            Metrics.space2, mirrored)
+        Accessible.role: Accessible.StaticText
+        Accessible.name: title
+        Accessible.ignored: !visible
+        TextMetrics {
+            id: cueMetrics
+            font: dropLabel.font
+            text: dropCue.title
+            elide: Text.ElideRight
+            elideWidth: Math.max(0, dropCue.width - 2 * Metrics.space2 - dropIcon.pixelSize - Metrics.space2)
+        }
+        TextMetrics { id: inkMetrics; font: dropLabel.font; text: dropLabel.text }
+        PentadIcon {
+            id: dropIcon
+            objectName: 'stash-strip-drop-icon'
+            x: dropCue.geometry.iconX
+            y: dropCue.geometry.iconY
+            source: Qt.resolvedUrl('../../assets/icons/pentad/stash-tray-symbolic.svg')
+            pixelSize: Metrics.exposedIcon
+            color: dropCue.ink
+        }
+        PentadText {
+            id: dropLabel
+            objectName: 'stash-strip-drop-label'
+            text: cueMetrics.elidedText
+            visible: text !== ''
+            x: dropCue.geometry.labelInkX - inkMetrics.tightBoundingRect.x
+            y: dropCue.geometry.centerY - inkMetrics.tightBoundingRect.height / 2 - inkMetrics.tightBoundingRect.y - baselineOffset
+            font.weight: Font.Medium
+            color: dropCue.ink
+            wrapMode: Text.NoWrap
+            renderType: Text.NativeRendering
+            Accessible.ignored: true
+        }
     }
     // The held item trails the pointer over the tab, above everything, and sinks in on the drop.
     DragFollower {
