@@ -9,20 +9,16 @@ pkgdesc='Quickshell desktop shell for Hyprland'
 arch=('x86_64' 'aarch64')
 url='https://github.com/maxxxbond/pentad'
 license=('GPL-3.0-only')
-depends=('hyprland' 'quickshell>=0.3.2' 'qt6-5compat' 'qt6-svg' 'python' 'kitty' 'fish' 'starship' 'ttf-jetbrains-mono-nerd' 'fastfetch')
+depends=('hyprland' 'quickshell>=0.3.2' 'qt6-5compat' 'qt6-svg' 'python' 'python-cairo' 'grim' 'wl-clipboard' 'cliphist' 'kitty' 'fish' 'starship' 'ttf-jetbrains-mono-nerd' 'fastfetch')
 makedepends=('git' 'nodejs' 'cargo')
 optdepends=(
   'nodejs: optional Pentad SDK developer tools'
   'python-cryptography: optional private encrypted desktop sync'
-  'grim: screenshots'
-  'wl-clipboard: copying screenshots, clipboard history, Stash paste and copy'
-  'python-cairo: screenshot editor'
   'python-numpy: faster screenshot region detection'
   'wf-recorder: screen recording'
   'gpu-screen-recorder: instant replay clips'
   'mangohud: FPS and 1% lows in the after-game summary'
   'pipewire: interface sounds (pw-play)'
-  'cliphist: clipboard history'
   'gtk3: launching apps from Spotlight'
   'xdg-utils: opening links'
   'noto-fonts-emoji: emoji'
