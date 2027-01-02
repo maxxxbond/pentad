@@ -638,6 +638,7 @@ class Survey:
     activation: Activation | None = None  # a D-Bus activation file for notifications that names another daemon
     variables: dict[str, str | None] = field(default_factory=dict)  # hyprlang `$name = value` definitions (None: they disagree)
     freed_keys: tuple[str, ...] = ()  # Lua config: keys that only the holders' bindings use
+    lock_keys: tuple[str, ...] = ()  # those of them that locked the screen
 
 def desktop_entry(path: Path) -> dict[str, str] | None:
     """The keys of the [Desktop Entry] group (unlocalised), or None when the file cannot be read."""
@@ -785,7 +786,7 @@ def find_starts(words: set[str], lines: list[tuple[Path, int, str]], config_name
     if not words:
         return [], [], []
     alternatives = "|".join(re.escape(word) for word in sorted(words))
-    pattern = re.compile(rf"(?:^|[\s\"'(=/])({alternatives})(?=$|[\s\"')])")
+    pattern = re.compile(rf"(?:^|[\s\"'(=/\[])({alternatives})(?=$|[\s\"')\]])")
 
     def runs_holder(path: Path, line: str) -> bool:
         for match in pattern.finditer(line):
@@ -863,6 +864,8 @@ def freed_keys(bindings: list[Place], lines: list[tuple[Path, int, str]]) -> tup
     others = {normal_key(key) for place, key in keys.items() if place not in mine}
     return tuple(dict.fromkeys(keys[place] for place in bindings if place in keys and normal_key(keys[place]) not in others))
 
+LOCK_CALL = re.compile(r"\bexec_cmd\b.*\block\b", re.IGNORECASE)
+
 def describe_holder(pid: int, roles: set[str], lines: list[tuple[Path, int, str]], system_root: Path,
                     autostart: list[AutostartEntry] = (), variables: dict[str, str | None] | None = None) -> Holder:
     arguments = command_line(pid, system_root)
@@ -933,9 +936,13 @@ def survey(root: Path, env, system_root: Path) -> Survey:
                                        or any(activation.program in holder.words or (activation.unit and activation.unit == holder.unit)
                                               for holder in described)):
         activation = None  # a bystander such as a desktop's name waiter; not worth a warning
+    called = [place for holder in described for place in holder.binding_places]
+    locking = {Place(path, number) for path, number, line in lines if LOCK_CALL.search(line)}
+    freed = freed_keys(called, lines)
+    lock_keys = set(freed_keys([place for place in called if place in locking], lines)) if freed else set()
     return Survey(directory, entry, described, starts, bindings_file if bindings_file.is_file() else None, loads,
                   tuple(unchecked), pentad_roles, explicit, activation, variables,
-                  freed_keys([place for holder in described for place in holder.binding_places], lines))
+                  freed, tuple(key for key in freed if key in lock_keys))
 
 def holder_title(holder: Holder, text: Text) -> str:
     label = holder.label or text("process")
