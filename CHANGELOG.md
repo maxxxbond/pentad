@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.6.1](https://github.com/maxxxbond/pentad/compare/v0.6.0...v0.6.1) (2027-01-02)
+
+
+### Features
+
+* **control-center:** enable bounded horizontal level controls ([19b4de2](https://github.com/maxxxbond/pentad/commit/19b4de2010ee8888862703ed9d4f42cebc10d119))
+* **release:** verify and sign current historical release manifest ([c6ef970](https://github.com/maxxxbond/pentad/commit/c6ef97001affa8834d773eed61bce3363cad1ba6))
+* **release:** verify and sign current historical release manifest ([91c4ced](https://github.com/maxxxbond/pentad/commit/91c4ced52f4491a7441fade470d77e3b00f528d6))
+* **sdk:** establish additive component foundation ([d700adc](https://github.com/maxxxbond/pentad/commit/d700adcaca62fdae34d7f8c8ea1ef88708a84ab5))
+* **sdk:** establish additive component foundation ([9434fe8](https://github.com/maxxxbond/pentad/commit/9434fe8179d40b3fa63789895d766ec3c0cfa726))
+* **setup:** let Pentad answer the media keys it takes over ([9f87378](https://github.com/maxxxbond/pentad/commit/9f8737817d978d98c4baa66a7be03ff0613ba658))
+* **spotlight:** personalize launcher and optimize catalog/search ([90c3cb0](https://github.com/maxxxbond/pentad/commit/90c3cb008ba72d9ed926af5acc4496057fbd609d))
+* **spotlight:** place searchable actions in the right pane ([4ba489b](https://github.com/maxxxbond/pentad/commit/4ba489b51ac793690ff606737d19a560c6804a89))
+* **spotlight:** reconcile the right Actions pane with current launcher capabilities ([18d22ed](https://github.com/maxxxbond/pentad/commit/18d22ed09db2ad003d134b725a8ff6c92cdf7575))
+* **tools:** use the canonical Pentad Tools owner ([b7b8ce9](https://github.com/maxxxbond/pentad/commit/b7b8ce99f2f1e9bdfe9c434dcf01e021ad25e6fc))
+* **ui:** add opt-in bounded level regulator ([2c9c64b](https://github.com/maxxxbond/pentad/commit/2c9c64b073eea18b31e9c8d7bb2de46a8705089d))
+* **wallpaper:** recover static dot-matrix tint ([9f33e1d](https://github.com/maxxxbond/pentad/commit/9f33e1d5968d26ab6bd1903114ac4d66a30678da))
+* **wallpaper:** recover static dot-matrix tint ([af6b692](https://github.com/maxxxbond/pentad/commit/af6b692acb20b729d29623637c73876a33814079))
+
+
+### Fixes
+
+* **appearance:** distinguish verified light from legacy default ([7faac51](https://github.com/maxxxbond/pentad/commit/7faac516fa35313863e11a0b52cec4855a0e811e))
+* **appearance:** serialize and verify desktop theme synchronization ([47a97b1](https://github.com/maxxxbond/pentad/commit/47a97b1e4fda1707e27a9f553fca81bed2458400))
+* **appearance:** synchronize and verify app themes ([fb64ee9](https://github.com/maxxxbond/pentad/commit/fb64ee99f6d418ce962efa5d91a8c6bad18afbea))
+* **calendar:** share the narrow-window planner editor with Calendar ([62d308b](https://github.com/maxxxbond/pentad/commit/62d308b8cc580ed6cfc7e35ba1e0686e4b8c99ff))
+* **capabilities:** revalidate queued dispatch and preserve worker ownership ([391c0d0](https://github.com/maxxxbond/pentad/commit/391c0d02f886928a6ef76a3bb86a490576490dfd))
+* **capabilities:** revalidate queued worker authorization ([6a1dd3c](https://github.com/maxxxbond/pentad/commit/6a1dd3c1d093d289141e718d28655d855a4691e5))
+* **drag:** remove obsolete bar highlight and clear ingress hover ([f8648ee](https://github.com/maxxxbond/pentad/commit/f8648eeff220c58c104214a23cb6b286fa81260c))
+* **drag:** remove obsolete bar highlight and clear ingress hover ([153eca8](https://github.com/maxxxbond/pentad/commit/153eca8b72fb864ac43c71325e4cd76547301ce7))
+* integrate ten reviewed Pentad improvements ([958d91a](https://github.com/maxxxbond/pentad/commit/958d91aaa1a8e27e672f49cb82dd40a38d62896a))
+* **packaging:** install what Print and clipboard history need ([aca90f8](https://github.com/maxxxbond/pentad/commit/aca90f8285e6a18d9f73a437e4572b8abc2565df))
+* **packaging:** open 7z archives with encrypted names again ([e222816](https://github.com/maxxxbond/pentad/commit/e222816cddb7e86e55551d403666fb0479c4d33f))
+* **packaging:** ship Pentad Tools with the shell ([af20013](https://github.com/maxxxbond/pentad/commit/af2001338748f7cf7b3715e666016a8f32bd0b49))
+* **setup:** free the keys that called the replaced shell ([2376852](https://github.com/maxxxbond/pentad/commit/2376852ca4fb0c042d1d94d3e61a781187a3353a))
+* **setup:** keep the lock key and see commands in double brackets ([47ca961](https://github.com/maxxxbond/pentad/commit/47ca961f2482f60c7677aac6b4b75104e61f0199))
+* **setup:** load Pentad's keys after replacing a shell that systemd ran ([8ab569b](https://github.com/maxxxbond/pentad/commit/8ab569bdbc721d10000acefe96b8f96d4f5372e1))
+* **stash:** center and style the inline drop target ([b42337c](https://github.com/maxxxbond/pentad/commit/b42337ca712e53a6016d99ca5dfd07e04e4ae1e4))
+* **stash:** center and style the inline drop target ([c93d9c3](https://github.com/maxxxbond/pentad/commit/c93d9c33dfc9c4697e7ad8228513b98f3cf979e3))
+* **ui:** register internal row primitives and preserve regulator tick token ([3793702](https://github.com/maxxxbond/pentad/commit/3793702dc67a553070bab2306360e883c1426bad))
+
+
+### Chores
+
+* release 0.6.1 ([985ec84](https://github.com/maxxxbond/pentad/commit/985ec84025e0db74489b686595aaa804d2eb69a9))
+
 ## [0.6.0](https://github.com/maxxxbond/pentad/compare/v0.5.1...v0.6.0) (2026-12-31)
 
 
