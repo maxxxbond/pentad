@@ -88,8 +88,8 @@ export const pages = [
           visibleWhen: { key: 'themePalette', equals: 'wallpaper' } },
         { key: 'wallpaperTint', kind: 'select', control: 'segmented', document: 'wallpaper', path: 'tint', default: 'none',
           label: 'Wallpaper tint', keywords: ['wallpaper colors'],
-          options: [opt('none', 'Original'), opt('theme', 'Tinted')],
-          help: 'Tinted follows your interface color, including moving wallpapers. In software rendering mode, videos and GIFs use a tinted still; ImageMagick or Python Pillow is needed.',
+          options: [opt('none', 'Original'), opt('theme', 'Tinted'), opt('dots', 'Dot matrix')],
+          help: 'Tinted follows your interface color, including moving wallpapers. In software mode it uses a tinted still (ImageMagick or Python Pillow). Dot matrix uses a still of the image, video or GIF, drawn as dots in theme colors; it needs ImageMagick.',
           visibleWhen: { key: 'themePalette', equals: 'own' } },
       ] },
       { id: 'theme', label: 'Theme', items: [

@@ -110,6 +110,11 @@ export function screenStops(theme) {
   return recolorStops(theme).map(([at, hex]) => [at ** 1.5, hex]);
 }
 
+// The gap between dots follows the exact same resolved surface as the Shell.
+export function dotBackground(theme) {
+  return resolveTheme(Object.assign({ appearance: 'dark', accent: '#869677', fontFamily: 'Geist', reducedMotion: false }, theme)).surface;
+}
+
 export function stopsArgument(stops) {
   return stops.map(([position, hex]) => position + ':' + hex).join(',');
 }

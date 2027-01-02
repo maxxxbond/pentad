@@ -406,6 +406,17 @@ ShellRoot {
                 wallpaper.tintError || root.frontPath());
             root.check("accent-samples-original", wallpaper.sampledPath.endsWith("/blue.png"));
             root.grab(background.paintedWallpaper, ".window.png");
+            root.saveWallpaper({ tint: "dots" });
+        } },
+        { name: "dot-matrix-poster", timeout: 20000, until: function() {
+            return wallpaper.tintError !== "" || (root.frontReady(".png") && root.frontPath().indexOf(wallpaper.cacheRoot + "/dots-v1/") === 0);
+        }, then: function() {
+            root.check("dot-mode-cached-not-double-tinted", wallpaper.tintError === "" && wallpaper.dotting && !background.nativeTint
+                && root.frontPath().indexOf("/dots-v1/") > 0 && wallpaper.sampledPath.endsWith("/blue.png"), wallpaper.tintError || root.frontPath());
+            root.saveWallpaper({ tint: "none" });
+        } },
+        { name: "dot-original-restored", until: function() { return root.frontReady("/blue.png") && root.frontPath() === wallpaper.sharedPath; }, then: function() {
+            root.check("dot-mode-leaves-original-and-disables-tint", !wallpaper.tinting && !background.nativeTint && !wallpaper.tintQueue.length);
             root.saveWallpaper({ rotate: "15m" });
         } },
         { name: "rotate-timer-runs", until: function() { return wallpaper.rotateTimer.running === true; }, then: function() {
