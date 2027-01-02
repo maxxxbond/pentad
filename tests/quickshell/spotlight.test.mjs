@@ -30,8 +30,9 @@ test('emoji grid navigation handles empty data, boundaries and a partial final r
 test('Spotlight keys route emoji navigation while preserving text editing and other pages', () => {
   const source = readFileSync(new URL('../../quickshell/shell/SpotlightHost.qml', import.meta.url), 'utf8');
   const handler = source.match(/    function handleKey\(event\) \{(.*?)\n    \}/s)[1];
+  const actionHandler = source.match(/    function handleActionKey\(event\) \{(.*?)\n    \}/s)[0];
   const Qt = { NoModifier: 0, ControlModifier: 1, ShiftModifier: 2, AltModifier: 4 };
-  for (const [, key] of handler.matchAll(/Qt\.(Key_\w+)/g)) if (!(key in Qt)) Qt[key] = 100 + Object.keys(Qt).length;
+  for (const [, key] of (handler + actionHandler).matchAll(/Qt\.(Key_\w+)/g)) if (!(key in Qt)) Qt[key] = 100 + Object.keys(Qt).length;
   const moves = [];
   const context = vm.createContext({ Qt, emojiMode: true, home: false, homeTileCount: 0, browseAll: false, guideOpen: false, guideTokens: [],
     Dispatch: { restoreHomeTile }, homeTileBookmark: { id: '', index: 0 },
@@ -47,6 +48,13 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
     },
     emojiGrid: { move(direction) { moves.push(direction); } },
   });
+  context.actionSearch = { inputMethodComposing: false, selectedText: '', forceActiveFocus() {} };
+  context.spotlight.menuFilterText = '';
+  context.spotlight.actions = [{id:'copy-path', shortcut:'Ctrl+C'}, {id:'details', shortcut:'Ctrl+Space'}];
+  context.spotlight.actionIndex = 0;
+  context.spotlight.chooseMenuAction = row => moves.push(row?.id || 'empty-action');
+  context.spotlight.back = () => { moves.push('back'); context.spotlight.page = 'results'; };
+  vm.runInContext(actionHandler, context);
   function key(name, modifiers = 0) {
     context.event = { key: Qt[name], modifiers, accepted: false };
     vm.runInContext(`(function(event) { ${handler} })(event)`, context, { timeout: 1000 });
@@ -66,6 +74,39 @@ test('Spotlight keys route emoji navigation while preserving text editing and ot
   context.spotlight.page = 'actions';
   key('Key_Down');
   assert.deepEqual(moves, ['down', 'right', 1], 'action-list navigation stays linear');
+  assert.equal(key('Key_Tab'), true);
+  assert.equal(moves.at(-1), 1);
+  assert.equal(key('Key_Tab', Qt.ShiftModifier), true);
+  assert.equal(moves.at(-1), -1);
+  context.actionSearch.inputMethodComposing = true;
+  const before = moves.length;
+  assert.equal(key('Key_Return'), false, 'IME owns Enter');
+  assert.equal(key('Key_Escape'), false, 'IME owns Escape');
+  assert.equal(moves.length, before);
+  context.actionSearch.inputMethodComposing = false;
+  context.actionSearch.selectedText = 'query';
+  assert.equal(key('Key_C', Qt.ControlModifier), false, 'action search owns text selection');
+  context.actionSearch.selectedText = '';
+  context.spotlight.menuFilterText = 'copy';
+  assert.equal(key('Key_C', Qt.ControlModifier), false, 'action query remains an editor');
+  assert.equal(key('Key_Return'), true);
+  assert.equal(moves.at(-1), 'copy-path');
+  context.spotlight.menuFilterText = '';
+  context.spotlight.actions = [{id:'delete',shortcut:'Ctrl+Delete'}, {id:'pin',shortcut:'Ctrl+Shift+P'},
+    {id:'launch-profiles',shortcut:'Ctrl+Shift+Enter'}];
+  assert.equal(key('Key_Delete',Qt.ControlModifier),true);
+  assert.equal(moves.at(-1),'delete');
+  assert.equal(key('Key_P',Qt.ControlModifier|Qt.ShiftModifier),true);
+  assert.equal(moves.at(-1),'pin');
+  assert.equal(key('Key_Return',Qt.ControlModifier|Qt.ShiftModifier),true);
+  assert.equal(moves.at(-1),'launch-profiles');
+  context.spotlight.menuFilterText = 'query';
+  const editMoves=moves.length;
+  assert.equal(key('Key_Delete',Qt.ControlModifier),false,'editing a query must not delete clipboard data');
+  assert.equal(moves.length,editMoves);
+  context.spotlight.menuFilterText = '';
+  assert.equal(key('Key_Escape'), true);
+  assert.equal(moves.at(-1), 'back');
   // Home stays in the same list, including when crossing the old nine-item cutoff.
   Object.assign(context, { home: true, homeTileCount: 6 });
   context.spotlight.page = 'results';

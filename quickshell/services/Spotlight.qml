@@ -3,6 +3,7 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 import '../logic/spotlight-apps.mjs' as Apps
+import '../logic/spotlight-presentation.mjs' as Presentation
 import '../logic/launch-profile-view.mjs' as LaunchProfiles
 import '../logic/window-activation.mjs' as Activation
 import '../logic/spotlight-providers.mjs' as Search
@@ -366,11 +367,12 @@ QtObject {
     property int menuEpoch: 0
     property string menuFilterText: ''
     readonly property int menuFilterLimit: ContributionLogic.actionFilterLimit
-    readonly property bool menuFilterEnabled: visible && page === 'actions' && openMenuRows.length >= 8
-    readonly property var menuFilterIndex: menuFilterEnabled ? ContributionLogic.compileActionFilter(openMenuRows) : null
+    // The in-place action pane always has its own search field, including short menus.
+    readonly property bool menuFilterEnabled: visible && page === 'actions' && openMenuRows.length > 0
+    readonly property var menuFilterIndex: menuFilterEnabled
+        ? ContributionLogic.compileActionFilter(Presentation.orderActions(openMenuRows, selectedResult?.category)) : null
     readonly property var actions: page === 'actions'
-        ? (menuFilterIndex && menuFilterText.trim() ? ContributionLogic.filterActionRows(menuFilterIndex, menuFilterText) : openMenuRows)
-        : resultActions
+        ? (menuFilterIndex ? ContributionLogic.filterActionRows(menuFilterIndex, menuFilterText) : []) : resultActions
     function clearMenu() {
         menuEpoch++;
         menuFilterText = '';
@@ -385,6 +387,7 @@ QtObject {
         // A button captured before a filter edit cannot dispatch after rows have moved.
         menuEpoch++;
         menuFilterText = next;
+        // Retain a selected action by identity if it still matches, otherwise choose the first.
         actionIndex = ContributionLogic.actionFilterSelection(actions, id);
         return true;
     }
@@ -1039,8 +1042,8 @@ QtObject {
             : services.settings.openField('system', 'launchProfiles'));
     }
     function showActions() {
-        if (page !== 'actions' && !actions.length) return;
         if (page === 'actions') { back(); return; }
+        if (!visible || pending || !selectedResult || !resultActions.length) return;
         clearMenu();
         openMenuTarget = selectedResult.id;
         openMenuRows = resultActions.slice();
@@ -1049,18 +1052,24 @@ QtObject {
     function armMenuAction(row) {
         if (!visible || pending || page !== 'actions' || !row || openMenuTarget !== selectedResult?.id
                 || !actions.some(item => item.id === row.id)) return null;
-        if (row.stamp) {
+        const offered = actions.find(item => item.id === row.id);
+        const choice = { id: offered.id, target: openMenuTarget, token: session.token(), menuEpoch };
+        if (offered.stamp) {
+            // Validate the originally captured contribution, not a replacement with the same ID.
             const receipt = contributions.arm(row, selectedIndex, false);
-            return receipt ? { contribution: receipt, menuEpoch } : null;
+            return receipt ? Object.assign(choice, { contribution: receipt }) : null;
         }
-        return { id: row.id, target: openMenuTarget, token: session.token(), menuEpoch };
+        return row.stamp ? null : choice;
     }
     function invokeMenuAction(choice) {
-        if (!choice || !visible || pending || page !== 'actions' || choice.menuEpoch !== menuEpoch) return false;
-        if (choice.contribution) return contributions.invoke(choice.contribution);
-        if (!session.current(choice.token) || choice.target !== selectedResult?.id
+        if (!choice || !visible || pending || page !== 'actions' || choice.menuEpoch !== menuEpoch
+                || !session.current(choice.token) || choice.target !== openMenuTarget || choice.target !== selectedResult?.id
+                || !actions.some(row => row.id === choice.id)
                 || !resultActions.some(row => row.id === choice.id)) return false;
-        return runAction(choice.id);
+        const offered = actions.find(row => row.id === choice.id);
+        if (offered.stamp)
+            return choice.contribution?.row?.id === choice.id && contributions.invoke(choice.contribution);
+        return choice.contribution ? false : runAction(choice.id);
     }
     function chooseMenuAction(row) { return invokeMenuAction(armMenuAction(row)); }
     // Avoid reordering the menu beneath a held pointer or a keyboard selection.

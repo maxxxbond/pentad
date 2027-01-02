@@ -7,6 +7,7 @@ import "../shell" as Shell
 import "../services" as Services
 import "../logic/i18n.mjs" as I18nLogic
 import "../logic/spotlight-contributions.mjs" as ContributionLogic
+import "../logic/spotlight-presentation.mjs" as Presentation
 
 ShellRoot {
     id: root
@@ -14,6 +15,7 @@ ShellRoot {
     property var checks: []
     property int previewWait: 0
     property int phase: 0
+    property real actionResultWidth: 0
     readonly property string artifact: Quickshell.env('PENTAD_ARTIFACT_PATH')
     readonly property var apps: [
         { id: 'app-firefox.desktop', category: 'app', title: 'Firefox', subtitle: 'Web browser', icon: 'firefox' },
@@ -44,17 +46,17 @@ ShellRoot {
         property bool clipboardPastes: true
         property bool manyActions: false
         property string actionChosen: ''
+        property string actionRun: ''
         property string menuFilterText: ''
         readonly property int menuFilterLimit: ContributionLogic.actionFilterLimit
-        readonly property bool menuFilterEnabled: page === 'actions' && manyActions
+        readonly property bool menuFilterEnabled: page === 'actions' && resultActions.length > 0
         onPageChanged: if (page !== 'actions') menuFilterText = ''
-        readonly property var menuIndex: menuFilterEnabled ? ContributionLogic.compileActionFilter(resultActions) : null
-        readonly property var actions: menuIndex && menuFilterText.trim()
-            ? ContributionLogic.filterActionRows(menuIndex, menuFilterText) : resultActions
+        readonly property var menuIndex: menuFilterEnabled
+            ? ContributionLogic.compileActionFilter(Presentation.orderActions(resultActions, selectedResult?.category)) : null
         function setMenuFilter(text) {
-            if (!menuFilterEnabled) return false;
+            if (!menuFilterEnabled || pending) return false;
             const id = actions[actionIndex]?.id;
-            menuFilterText = text;
+            menuFilterText = text.slice(0, menuFilterLimit);
             actionIndex = ContributionLogic.actionFilterSelection(actions, id);
             return true;
         }
@@ -64,11 +66,12 @@ ShellRoot {
             ...(selectedResult?.category === 'app' ? [{ id: 'pin', label: 'Unpin', shortcut: 'Ctrl+Shift+P' }] : []),
             ...(selectedResult?.category === 'clipboard' ? [{ id: 'copy', label: 'Copy', shortcut: 'Ctrl+C' },
                 { id: 'delete', label: 'Delete', shortcut: 'Ctrl+Delete' }] : []),
-            ...(selectedResult?.category === 'file' ? [{ id: 'reveal', label: 'Show in folder', shortcut: '' },
+            ...(selectedResult?.category === 'file' ? [{ id: 'reveal', label: 'Show in folder', shortcut: 'Shift+Enter' },
                 { id: 'copy-path', label: 'Copy path', shortcut: 'Ctrl+C' }] : []),
-            { id: 'details', label: 'Learn more', shortcut: 'Ctrl+Space' },
+            { id: 'details', label: 'Preview', shortcut: 'Ctrl+Space' },
             ...(manyActions ? Array.from({length: 10}, (_, i) => ({id:'fixture-' + i, label:i === 9 ? 'Zeta' : 'Action ' + i, shortcut:''})) : [])
         ]
+        readonly property var actions: menuIndex ? ContributionLogic.filterActionRows(menuIndex, menuFilterText) : resultActions
         readonly property var hints: !selectedResult ? [] : [
             { id: 'primary', label: primaryLabel(selectedResult), keys: '↵' },
             ...(selectedResult.category === 'clipboard' ? [{ id: 'copy', label: 'Copy', keys: '⇧↵' }] : []),
@@ -109,8 +112,8 @@ ShellRoot {
         function primaryLabel(result) { return result?.category === 'app' || result?.category === 'file' ? 'Open' : result?.category === 'web' ? 'Search'
             : result?.category === 'clipboard' ? 'Paste' : 'Copy'; }
         function back() { if (page === 'results') return false; page = 'results'; return true; }
-        function runAction(id) { if (manyActions) { actionChosen = id; page = 'results'; } }
-        function showActions() { page = page === 'actions' ? 'results' : 'actions'; }
+        function runAction(id) { actionRun = id; if (manyActions) actionChosen = id; page = 'results'; }
+        function showActions() { if (page === 'actions') back(); else { page = 'actions'; actionIndex = 0; } }
         function showDetails() { page = 'details'; }
         function activate(index) { return false; }
         function requestGuideFolders(done) { done(['Dokumente','My Projects','Pictures']); }
@@ -118,7 +121,8 @@ ShellRoot {
         function switchToWindow(result, address) { return false; }
         function move(delta) {
             if (page === 'launch-profiles') actionIndex = Math.max(0, Math.min(launchRows.length, actionIndex + delta));
-            else if (page === 'actions') actionIndex = Math.max(0, Math.min(actions.length - 1, actionIndex + delta));
+            else if (page === 'actions' && actions.length) actionIndex = Math.max(0, Math.min(actions.length - 1, actionIndex + delta));
+            else if (page === 'actions') return;
             else selectedIndex = Math.max(0, Math.min(results.length - 1, selectedIndex + delta));
         }
         function pin() {}
@@ -246,17 +250,81 @@ ShellRoot {
                 } else {
                     root.check('spotlight-fixture-has-result-rows', false);
                 }
-                root.spotlight.query = '';
-                root.spotlight.results = root.apps;
-                root.spotlight.page = 'actions';
-                root.spotlight.actionIndex = 1;
+                root.spotlight.selectedIndex = 0;
+                root.actionResultWidth = root.find(host.contentItem, 'spotlight-result-list').width;
+                host.resultKeys.forceActiveFocus(Qt.ShortcutFocusReason);
+                root.keys.keyClick(Qt.Key_Tab, Qt.NoModifier, 0);
                 root.phase = 3; step.restart();
             } else if (root.phase === 3) {
                 const menu = root.find(host.contentItem, 'spotlight-menu');
-                root.check('actions-open-as-a-menu-over-the-list', !!menu && menu.visible && menu.width < 300, String(menu?.width));
-                root.check('actions-menu-draws-one-borderless-silhouette', !!menu && menu.fill.a === 1 && menu.edge.a === 0
-                    && menu.castsShadow && menu.singlePassShadow);
-                root.spotlight.page = 'results';
+                const list = root.find(host.contentItem, 'spotlight-result-list');
+                const selected = root.find(host.contentItem, 'spotlight-row-0');
+                const preview = root.find(host.contentItem, 'spotlight-preview');
+                root.check('actions-replace-preview-only', !!menu?.visible && list?.visible && !preview?.visible
+                    && Math.abs(list.width - root.actionResultWidth) < 1 && menu.width === 288);
+                root.check('action-pane-does-not-overlap-selected-row', selected
+                    && menu.mapToItem(null, 0, 0).x >= selected.mapToItem(null, selected.width, 0).x);
+                root.check('action-field-owns-keyboard-focus', host.actionSearch?.activeFocus && root.spotlight.selectedIndex === 0);
+                root.check('same-capability-actions-in-approved-file-group-order', fixtureSpotlight.actions.map(row=>row.id).join(',') === 'primary,details,reveal,copy-path');
+                step.stop();
+                root.capture('.actions', () => { root.phase = 31; step.restart(); });
+            } else if (root.phase === 31) {
+                root.check('action-field-keeps-focus-through-capture', host.actionSearch?.activeFocus && fixtureSpotlight.page === 'actions',
+                    JSON.stringify({page:fixtureSpotlight.page, actionFocus:host.actionSearch?.activeFocus,
+                        resultFocus:host.resultKeys?.activeFocus, searchFocus:host.search?.activeFocus}));
+                for (const key of [Qt.Key_P, Qt.Key_A, Qt.Key_T, Qt.Key_H]) root.keys.keyClick(key, Qt.NoModifier, 0);
+                root.check('action-search-is-local-and-typed', fixtureSpotlight.menuFilterText.toLowerCase() === 'path'
+                    && fixtureSpotlight.query === 'sunset' && fixtureSpotlight.actions.length === 1
+                    && fixtureSpotlight.actions[0].id === 'copy-path' && fixtureSpotlight.selectedIndex === 0,
+                    JSON.stringify({query:fixtureSpotlight.query, actionQuery:fixtureSpotlight.menuFilterText,
+                        editor:host.actionSearch?.text, actionFocus:host.actionSearch?.activeFocus,
+                        rowFocus:host.resultKeys?.activeFocus, page:fixtureSpotlight.page, actions:fixtureSpotlight.actions.map(row=>row.id)}));
+                root.keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+                root.check('enter-selects-filtered-action-only', fixtureSpotlight.actionRun === 'copy-path'
+                    && fixtureSpotlight.page === 'results' && fixtureSpotlight.query === 'sunset',
+                    JSON.stringify({page:fixtureSpotlight.page, invoked:fixtureSpotlight.actionRun, query:fixtureSpotlight.query}));
+                root.phase = 32; step.restart();
+            } else if (root.phase === 32) {
+                root.check('action-invoke-restores-preview-and-row-focus', root.find(host.contentItem, 'spotlight-preview')?.visible
+                    && host.resultKeys.activeFocus && fixtureSpotlight.selectedIndex === 0,
+                    JSON.stringify({page:fixtureSpotlight.page, rowFocus:host.resultKeys?.activeFocus, origin:host.actionOriginRow, selected:fixtureSpotlight.selectedIndex}));
+                root.keys.keyClick(Qt.Key_K, Qt.ControlModifier, 0);
+                root.phase = 33; step.restart();
+            } else if (root.phase === 33) {
+                fixtureSpotlight.setMenuFilter('nomatch');
+                const before = fixtureSpotlight.actionRun;
+                root.keys.keyClick(Qt.Key_Down, Qt.NoModifier, 0);
+                root.keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+                root.check('empty-action-results-never-move-or-dispatch', fixtureSpotlight.page === 'actions'
+                    && fixtureSpotlight.selectedIndex === 0 && fixtureSpotlight.actionRun === before
+                    && root.find(host.contentItem, 'spotlight-action-empty')?.visible);
+                root.keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.phase = 34; step.restart();
+            } else if (root.phase === 34) {
+                root.check('action-escape-restores-preview-and-original-focus', fixtureSpotlight.page === 'results'
+                    && fixtureSpotlight.menuFilterText === '' && host.resultKeys.activeFocus
+                    && root.find(host.contentItem, 'spotlight-preview')?.visible,
+                    JSON.stringify({page:fixtureSpotlight.page, actionQuery:fixtureSpotlight.menuFilterText,
+                        origin:host.actionOriginRow, rowFocus:host.resultKeys?.activeFocus}));
+                // Test the actual selected-result context opener as well as keyboard entry.
+                if (fixtureSpotlight.page !== 'results') fixtureSpotlight.back();
+                const target = root.find(host.contentItem, 'spotlight-row-0');
+                root.check('selected-row-right-click-dispatched', !!target && root.keys.mouseClick(target,
+                    target.width / 2, target.height / 2, Qt.RightButton, Qt.NoModifier, 0));
+                root.phase = 35; step.restart();
+            } else if (root.phase === 35) {
+                root.check('right-click-opens-same-pane-with-local-focus', fixtureSpotlight.page === 'actions'
+                    && fixtureSpotlight.selectedIndex === 0 && fixtureSpotlight.query === 'sunset'
+                    && host.actionSearch?.activeFocus && root.find(host.contentItem, 'spotlight-menu')?.visible);
+                root.keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.phase = 36; step.restart();
+            } else if (root.phase === 36) {
+                root.check('right-click-pane-escape-keeps-launcher-result', fixtureSpotlight.page === 'results'
+                    && fixtureSpotlight.selectedIndex === 0 && fixtureSpotlight.query === 'sunset'
+                    && !root.find(host.contentItem, 'spotlight-menu')?.visible);
+                // The remaining clipboard/home/Quick Look fixture is independent of the action test.
+                // Keep all action failures above; start the next scenario in its explicit result state.
+                if (fixtureSpotlight.page !== 'results') fixtureSpotlight.back();
                 root.spotlight.query = 'cb ';
                 const clip = (id, title, kind, extra) => Object.assign({ id: 'clip-' + id, category: 'clipboard', title: title,
                     preview: { type: kind === 'image' ? 'image' : 'text', kind: kind, host: '', content: title, metadata: { ID: id } } }, extra || {});
@@ -439,6 +507,26 @@ ShellRoot {
                 root.keys.keyClick(Qt.Key_Space, Qt.ControlModifier, 0);
                 root.check('hidden-preview-allows-explicit-details', fixtureSpotlight.page === 'details');
                 fixtureSpotlight.back();
+                host.search.forceActiveFocus(Qt.ShortcutFocusReason);
+                root.keys.keyClick(Qt.Key_Tab, Qt.NoModifier, 0);
+                root.phase=190; step.restart();
+            } else if (root.phase === 190) {
+                const pane = root.find(host.contentItem, 'spotlight-preview');
+                const menu = root.find(host.contentItem, 'spotlight-menu');
+                const selected = root.find(host.contentItem, 'spotlight-row-0');
+                root.check('compact-profile-actions-stack-without-loading-hidden-preview',
+                    !!menu?.visible && !!selected?.visible && fixtureSpotlight.selectedIndex === 0
+                    && !pane?.visible && pane?.imageSource === '' && host.actionSearch?.activeFocus
+                    && menu.width <= host.launcherWidth - 2*host.resultPad
+                    && menu.mapToItem(null,0,0).y >= selected.mapToItem(null,0,selected.height).y);
+                root.keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.phase=191; step.restart();
+            } else if (root.phase === 191) {
+                root.check('compact-profile-action-escape-restores-hidden-preview-preference',
+                    fixtureSpotlight.page === 'results' && host.search.activeFocus
+                    && !root.find(host.contentItem,'spotlight-preview')?.visible
+                    && host.presentation.rowHeight === 52);
+                if (fixtureSpotlight.page !== 'results') fixtureSpotlight.back();
                 root.services.config = {documents:Object.assign({},root.services.config.documents,
                     {spotlight:{presentation:{profile:'default'}}})};
                 root.phase=20; step.restart();
@@ -453,10 +541,11 @@ ShellRoot {
                 fixtureSpotlight.results = root.apps;
                 fixtureSpotlight.selectedIndex = 0;
                 fixtureSpotlight.actionIndex = 0;
+                host.search.forceActiveFocus(Qt.ShortcutFocusReason);
                 fixtureSpotlight.page = 'actions';
                 root.phase = 21; step.restart();
             } else if (root.phase === 21) {
-                const field = root.find(host.contentItem, 'spotlight-action-filter');
+                const field = root.find(host.contentItem, 'spotlight-action-search');
                 root.check('large-actions-menu-focuses-filter', !!field?.visible && field.activeFocus);
                 root.keys.keyClick(Qt.Key_Z, Qt.NoModifier, 0);
                 root.check('action-filter-keeps-original-query-and-target',
@@ -465,7 +554,10 @@ ShellRoot {
                     && fixtureSpotlight.actionChosen === '');
                 root.keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
                 root.check('action-filter-enter-chooses-visible-row', fixtureSpotlight.actionChosen === 'fixture-9'
-                    && fixtureSpotlight.page === 'results' && host.search.activeFocus);
+                    && fixtureSpotlight.page === 'results');
+                root.phase = 23; step.restart();
+            } else if (root.phase === 23) {
+                root.check('action-filter-enter-restores-original-search-focus', host.search.activeFocus);
                 fixtureSpotlight.actionChosen = '';
                 fixtureSpotlight.page = 'actions';
                 root.phase = 22; step.restart();
@@ -475,6 +567,8 @@ ShellRoot {
                 root.check('action-filter-no-match-enter-is-inert', !fixtureSpotlight.actions.length
                     && fixtureSpotlight.page === 'actions' && fixtureSpotlight.actionChosen === '');
                 root.keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.phase = 24; step.restart();
+            } else if (root.phase === 24) {
                 root.check('action-filter-escape-restores-search', fixtureSpotlight.page === 'results'
                     && fixtureSpotlight.query === 'original' && !fixtureSpotlight.menuFilterText && host.search.activeFocus);
                 root.finish();

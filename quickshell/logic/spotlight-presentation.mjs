@@ -54,3 +54,29 @@ export function windowsFact(tr, windows) {
   if (!spaces.length) return count;
   return count + ' · ' + tr.text('workspace {list}', { list: spaces.slice(0, 3).join(', ') });
 }
+
+
+// Order the exact snapshot for the approved pane; keep the merged action filter's Unicode
+// normalization and visible-only catalog field policy in spotlight-contributions.mjs.
+export function actionGroup(row, category) {
+  if (category === 'file') return ['primary', 'details'].includes(row?.id) ? 0 : 1;
+  return row?.id === 'primary' ? 0 : 1;
+}
+export function orderActions(rows, category) {
+  if (!Array.isArray(rows)) return [];
+  const valid = rows.filter(row => row && typeof row.id === 'string');
+  if (category !== 'file') return valid;
+  return valid.filter(row => actionGroup(row, category) === 0).concat(valid.filter(row => actionGroup(row, category) === 1));
+}
+
+
+// The usual 288dp side pane is replaced in-place. With no room for two columns,
+// keep the selected result area above a scrollable actions list, if height allows.
+export function actionsLayout(width, height) {
+  const w = Math.max(0, width || 0), h = Math.max(0, height || 0);
+  if (w >= 600) return { x: w - 288, y: 0, width: 288, height: h, resultsWidth: w - 301, resultsHeight: h, split: true };
+  const top = h >= 280 ? Math.min(132, Math.floor(h * 0.32)) : 0;
+  const gap = top ? 8 : 0;
+  return { x: 0, y: top + gap, width: w, height: Math.max(0, h - top - gap),
+    resultsWidth: w, resultsHeight: top, split: false };
+}

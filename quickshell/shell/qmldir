@@ -52,4 +52,5 @@ ResourceInspectorFeed 1.0 ResourceInspectorFeed.qml
 ResourceInspectorStream 1.0 ResourceInspectorStream.qml
 SpotlightLaunchMenu 1.0 SpotlightLaunchMenu.qml
 SpotlightActionList 1.0 SpotlightActionList.qml
+SpotlightActionPane 1.0 SpotlightActionPane.qml
 SpotlightContributionStrip 1.0 SpotlightContributionStrip.qml
