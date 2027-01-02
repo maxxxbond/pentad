@@ -899,13 +899,16 @@ class SetupTests(unittest.TestCase):
               'hl.bind("Print",                     hl.dsp.exec_cmd(noctCall .. "screenshot-region"))\n'
               'hl.bind(mainMod .. " + X",           hl.dsp.exec_cmd(noctCall .. "panel-toggle control-center"))\n'
               'hl.bind("super + x",                 hl.dsp.exec_cmd("my-own-script"))\n'
-              'hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"), { locked = true, repeating = true })\n')
+              'hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"), { locked = true, repeating = true })\n'
+              'hl.bind("XF86AudioNext", hl.dsp.exec_cmd(noctCall .. "media next"), { locked = true })\n')
         output, status = self.run_setup()
         self.assertEqual(status, 0, output)
         volume = ('hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), '
                   '{ locked = true, repeating = true })\n')
         written = (f'{LUA_HEADER}{LUA_START}\nhl.unbind("SUPER + L")\nhl.unbind("Print")\nhl.unbind("XF86AudioRaiseVolume")\n'
-                   f'dofile("{self.root}/defaults/hyprland-quickshell.lua")\n{volume}')
+                   'hl.unbind("XF86AudioNext")\n'
+                   f'dofile("{self.root}/defaults/hyprland-quickshell.lua")\n{volume}'
+                   'hl.bind("XF86AudioNext", hl.dsp.global("pentad:media-next"), { locked = true })\n')
         self.assertEqual(self.read("pentad.lua"), written)
         # Noctalia no longer runs the next time, and its keys stay free.
         self.layers()

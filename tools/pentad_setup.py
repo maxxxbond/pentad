@@ -227,19 +227,19 @@ def owned(before: bytes | None) -> bool:
 
 PLAIN_KEY = re.compile(r"[A-Za-z0-9_:+ ]+")
 REPEATS, ONCE = "locked = true, repeating = true", "locked = true"
-# What the keys of a keyboard's top row run once the shell that handled them is gone: the commands of Hyprland's own
-# example config. Pentad shows the change on screen by itself.
+# What the keys of a keyboard's top row run once the shell that handled them is gone: the volume and
+# brightness commands of Hyprland's own example config, and Pentad itself for the player it shows.
 HARDWARE_KEYS = {
-    "XF86AudioRaiseVolume": ("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+", REPEATS),
-    "XF86AudioLowerVolume": ("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-", REPEATS),
-    "XF86AudioMute": ("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", ONCE),
-    "XF86AudioMicMute": ("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", ONCE),
-    "XF86AudioPlay": ("playerctl play-pause", ONCE),
-    "XF86AudioPause": ("playerctl play-pause", ONCE),
-    "XF86AudioNext": ("playerctl next", ONCE),
-    "XF86AudioPrev": ("playerctl previous", ONCE),
-    "XF86MonBrightnessUp": ("brightnessctl set 5%+", REPEATS),
-    "XF86MonBrightnessDown": ("brightnessctl set 5%-", REPEATS),
+    "XF86AudioRaiseVolume": ('hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+")', REPEATS),
+    "XF86AudioLowerVolume": ('hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")', REPEATS),
+    "XF86AudioMute": ('hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")', ONCE),
+    "XF86AudioMicMute": ('hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")', ONCE),
+    "XF86AudioPlay": ('hl.dsp.global("pentad:media-play-pause")', ONCE),
+    "XF86AudioPause": ('hl.dsp.global("pentad:media-play-pause")', ONCE),
+    "XF86AudioNext": ('hl.dsp.global("pentad:media-next")', ONCE),
+    "XF86AudioPrev": ('hl.dsp.global("pentad:media-previous")', ONCE),
+    "XF86MonBrightnessUp": ('hl.dsp.exec_cmd("brightnessctl set 5%+")', REPEATS),
+    "XF86MonBrightnessDown": ('hl.dsp.exec_cmd("brightnessctl set 5%-")', REPEATS),
 }
 
 def include_line(fragment: Path, is_lua: bool) -> str:
@@ -476,8 +476,8 @@ def freed_key_lines(keys: tuple[str, ...], bindings_file: Path | None, fragment:
 
     shipped = content(bindings_file)
     unbinds = [f'hl.unbind("{key}")' for key in keys if PLAIN_KEY.fullmatch(key) and f'"{key}"' not in shipped]
-    bound = [f'hl.bind("{key}", hl.dsp.exec_cmd("{command}"), {{ {options} }})'
-             for key, (command, options) in HARDWARE_KEYS.items() if key.lower() in {name.lower() for name in keys}]
+    bound = [f'hl.bind("{key}", {action}, {{ {options} }})'
+             for key, (action, options) in HARDWARE_KEYS.items() if key.lower() in {name.lower() for name in keys}]
     earlier = content(fragment).splitlines()
     if not (earlier and MARKER in earlier[0]):
         earlier = []

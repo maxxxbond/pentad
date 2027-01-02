@@ -10,10 +10,18 @@ import "../logic/board-gesture.mjs" as BoardGesture
 Scope {
     id: root
     required property var services
+    function mediaKey(action) {
+        const state = services.media.state;
+        if (state.kind === 'ready' && state.value.current) services.media.command(state.value.current.id, action);
+    }
     GlobalShortcut { appid: 'pentad'; name: 'search-release'; description: 'Search apps on bare Super release'; onReleased: { if (root.services.navigation.bareSuperTap()) root.services.spotlight.toggle(); } }
     GlobalShortcut { appid: 'pentad'; name: 'super-left'; description: 'Observe left Super'; onPressed: root.services.navigation.modifier('Super_L', true); onReleased: root.services.navigation.modifier('Super_L', false) }
     GlobalShortcut { appid: 'pentad'; name: 'super-right'; description: 'Observe right Super'; onPressed: root.services.navigation.modifier('Super_R', true); onReleased: root.services.navigation.modifier('Super_R', false) }
     GlobalShortcut { appid: 'pentad'; name: 'alt-left'; description: 'Observe left Alt'; onPressed: root.services.navigation.modifier('Alt_L', true); onReleased: root.services.navigation.modifier('Alt_L', false) }
+    // The media keys of a keyboard, when `pentad setup` takes them over from the shell it replaces.
+    GlobalShortcut { appid: 'pentad'; name: 'media-play-pause'; description: 'Play or pause'; onPressed: root.mediaKey('play-pause') }
+    GlobalShortcut { appid: 'pentad'; name: 'media-next'; description: 'Next track'; onPressed: root.mediaKey('next') }
+    GlobalShortcut { appid: 'pentad'; name: 'media-previous'; description: 'Previous track'; onPressed: root.mediaKey('previous') }
     // Touchpad gestures (Settings → Input → Touchpad) dispatch these; they are not keys of their own.
     GlobalShortcut { appid: 'pentad'; name: 'gesture-board-open'; description: 'Three-finger swipe up: open the Board'; onPressed: root.services.navigation.openOverview() }
     GlobalShortcut { appid: 'pentad'; name: 'gesture-board-close'; description: 'Three-finger swipe down: close the Board'; onPressed: if (root.services.navigation.mode === 'overview') root.services.navigation.cancel() }
