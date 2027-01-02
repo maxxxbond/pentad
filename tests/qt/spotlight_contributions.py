@@ -108,7 +108,7 @@ def run(stage):
                 pos=point(addon)
                 QTest.mousePress(view,Qt.LeftButton,Qt.NoModifier,pos)
                 if cause=='selected': set_(cause,1);set_(cause,0)
-                elif cause=='revision': set_(cause,2)
+                elif cause=='revision': set_(cause,root.property('revision')+1)
                 elif cause=='granted': set_(cause,False);set_(cause,True)
                 else: set_(cause,True);assert not find(addon) and not find(native);set_(cause,False)
                 QTest.mouseRelease(view,Qt.LeftButton,Qt.NoModifier,pos)
