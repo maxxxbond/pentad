@@ -6,8 +6,8 @@
 # To follow a new revision, change _commit and pkgver (the version in its pyproject.toml) together; for another
 # revision with the same version, raise pkgrel. Published bytes never change under the same file name.
 pkgname=pentad-tools
-pkgver=0.1.0a2
-_commit=b0c2d7115e9173101fff2abf77ac1deaa8c6fddc
+pkgver=0.1.0a3
+_commit=0dd585863779ae160bc14d6eea486229ffec1704
 pkgrel=1
 pkgdesc='Local file tools and QR codes for Linux, used by the Pentad shell'
 arch=('any')
