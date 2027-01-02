@@ -174,3 +174,20 @@ test('actual Shell wiring tracks the helper and only publishes truthful status d
   assert.match(runner, /scenario === 'app-appearance'[\s\S]*fake-app-appearance.py[\s\S]*private inert fixture/);
   assert.match(read('scripts/verify-quickshell.mjs'), /'app-appearance'/);
 });
+
+
+test('PR startup CI gates actual app-appearance Process checks, not just registration', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const startup = workflow.split(/^  startup:\s*$/m)[1];
+  assert.ok(startup, 'the signed native startup job exists');
+  const benchmark = startup.indexOf('node scripts/test-quickshell-headless.mjs --startup');
+  const fixture = startup.indexOf('node scripts/test-quickshell-headless.mjs --scenario app-appearance --report "$report" || fixture_status=$?');
+  assert.ok(benchmark >= 0 && fixture > benchmark, 'fixture runs after the unchanged benchmark');
+  assert.match(startup, /install -d -m 700 -o nobody "\$scratch\/app-appearance"/);
+  assert.match(startup, /timeout -k 5 60 runuser -u nobody -- env "PATH=\$scratch\/bin:\$PATH"/);
+  assert.match(startup, /\[ "\$fixture_status" -eq 0 \]/);
+  assert.ok(startup.includes('r.status !== "pass"') && startup.includes('r.checks.length === 0') && startup.includes('r.checks.every(c => c.status === "pass")'));
+  const runner = readFileSync(new URL('../../scripts/test-quickshell.mjs', import.meta.url), 'utf8');
+  assert.match(runner, /if \(scenario === 'app-appearance'\) \{/);
+  assert.match(runner, /fake-app-appearance\.py/);
+});
