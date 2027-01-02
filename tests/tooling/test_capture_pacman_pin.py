@@ -262,11 +262,14 @@ class CaptureBuildEntryTest(unittest.TestCase):
         qs = (PACMAN / "quickshell/PKGBUILD").read_text()
         qs_version = next(line.split("=", 1)[1] for line in qs.splitlines() if line.startswith("pkgver="))
         self.qs_file = f"pentad-quickshell-{qs_version}-61201-x86_64.pkg.tar.zst"
+        tools = dict(line.split("=", 1) for line in (PACMAN / "tools/PKGBUILD").read_text().splitlines()
+                     if line.startswith(("pkgver=", "pkgrel=")))
+        self.tools_file = f"pentad-tools-{tools['pkgver']}-{tools['pkgrel']}-any.pkg.tar.zst"
         self.capture_file = f"pentad-capture-{VERSION}-{REL}-x86_64.pkg.tar.zst"
         self.capture_digest = archive(self.capture / self.capture_file, f"pkgname = pentad-capture\npkgver = {VERSION}-{REL}\narch = x86_64\n")
         (self.pacman / "capture.pin").write_text(f"enabled {VERSION} {REL} x86_64 {self.capture_digest} {COMMIT}\n")
         (self.pacman / "capture-iced.pin").write_text("disabled\n")
-        for directory, name in ((self.shell, self.pentad_file), (self.published, self.qs_file)):
+        for directory, name in ((self.shell, self.pentad_file), (self.published, self.qs_file), (self.published, self.tools_file)):
             (directory / name).write_bytes(b"mock package bytes")
             (directory / (name + ".sig")).write_bytes(b"fixture signature")
         (self.published / "pentad.asc").write_bytes(b"fixture public key")
@@ -318,7 +321,8 @@ if cmd=='runuser':
     text=(build/'PKGBUILD').read_text()
     field=lambda name:re.search(r'^'+name+r'=(.+)$',text,re.M).group(1)
     name=field('pkgname'); version=field('pkgver'); rel=field('pkgrel')
-    (build/f'{name}-{version}-{rel}-x86_64.pkg.tar.zst').write_bytes(b'mock built package')
+    arch='any' if re.search(r"^arch=\('any'\)$",text,re.M) else 'x86_64'
+    (build/f'{name}-{version}-{rel}-{arch}.pkg.tar.zst').write_bytes(b'mock built package')
     sys.exit(0)
 if cmd=='curl':
     url=next(value for value in args if value.startswith('https://'))
@@ -387,6 +391,7 @@ raise AssertionError(cmd)
         self.assertIn("sudo pacman -Syu pentad-capture", (self.site/"index.html").read_text())
         self.assertTrue((self.site/"x86_64"/self.pentad_file).is_file())
         self.assertTrue((self.site/"x86_64"/self.qs_file).is_file())
+        self.assertTrue((self.site/"x86_64"/self.tools_file).is_file())
         self.assertFalse((self.site/"sentinel").exists())
 
     def test_both_pins_stage_independent_packages_and_only_enabled_preview_is_advertised(self):
