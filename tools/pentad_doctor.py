@@ -103,6 +103,7 @@ FEATURES = (
             (python_module("gi", "python-gobject"), program("zenity")), any_of=True),
     Feature("Stash previews", (python_module("gi", "python-gobject"),)),
     Feature("Stash clipboard", (program("wl-copy", "wl-clipboard"), program("wl-paste", "wl-clipboard"))),
+    Feature("Shared file tools (Python host)", (Need("python", "pentad_tools.host"),)),
     Feature("Image tools and wallpaper colors", (program("magick", "imagemagick"),)),
     Feature("Audio and video tools", (program("ffmpeg"),)),
     # Not in the Arch repositories: both install with pipx (pipx install whisper-ctranslate2 auto-editor).
@@ -114,7 +115,11 @@ FEATURES = (
     Feature("Archives", (program("7z", "7zip"), program("zstd"))),
     # tesseract alone makes pacman ask which of 128 language packs to install, with Afrikaans first.
     Feature("Text recognition", (program("tesseract", "tesseract tesseract-data-eng"),)),
-    Feature("QR codes", (program("zbarimg", "zbar"), program("qrencode"))),
+    Feature("Read QR codes", (Need("program", "pentad-tools"), program("zbarimg", "zbar"))),
+    Feature("Phone link QR code", (program("qrencode"),)),
+    # The standalone owner is not yet a published Arch package. Do not offer
+    # a pacman install until a reviewed, compatible artifact is available.
+    Feature("Styled QR code", (Need("program", "pentad-tools"), program("qrencode"))),
     Feature("Translation", (program("trans", "translate-shell"), program("jq")), any_of=True),
     Feature("YAML widget", (program("yq", "go-yq"),)),
     Feature("Model provider keys in the keyring",
@@ -227,7 +232,10 @@ def has(need: Need, env, families: set[str] | None) -> bool | None:
     if need.kind == "program":
         return which(need.name, env) is not None
     if need.kind == "python":
-        return importlib.util.find_spec(need.name) is not None
+        try:
+            return importlib.util.find_spec(need.name) is not None
+        except (ImportError, AttributeError, ValueError):
+            return False
     if need.kind == "ladspa":
         return any((Path(folder) / f"{need.name}.so").is_file() for folder in sound.ladspa_dirs(env))
     if families is None:

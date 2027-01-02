@@ -133,3 +133,66 @@ test('pinned Images keeps its direction and accepts either the file or an outer 
   assert.equal(selected.toolId, target.toolId);
   assert.equal(Drops.dropTarget(Ring.pick(0, -115, pinned, 0), pinned, 0, -115), null);
 });
+
+test('scaled window coordinates keep the drop hit gate aligned with the visible sectors', () => {
+  const source=readFileSync(new URL('../../quickshell/shell/RingWindow.qml',import.meta.url),'utf8');
+  const group={kind:'group',items:[{kind:'action',id:'tool-example.photo'}]};
+  const grouped=Drops.dropSlots([group],actions,entries,image,true,[]);
+  for(const [w,h] of [[1920,1080],[320,200],[360,800],[800,320]]) {
+    const geometryScale=Ring.geometryScaleFor(w,h);
+    const centre=Ring.centreFor(w/2,h/2,w,h,geometryScale);
+    const window={width:w,height:h,geometryScale,centre,origin:centre,placed:true,armed:true,
+      dropMode:true,interacted:false,choice:{slot:0,sub:-1,group:0},slots:grouped};
+    const context=vm.createContext({window,Ring,Drops,Qt:{point:(x,y)=>({x,y})}});
+    for(const match of source.matchAll(/^    function (\w+)\(([^\n]*)\) \{(.*?)^    \}/gms))
+      window[match[1]]=vm.runInContext(`(function(${match[2]}) {${match[3]}})`,context);
+    for(const [x,y] of [[0,-148],[42,-142],[0,0],[0,-75],[0,-195],[0,-115],[0,-175],[0,-177]]) {
+      window.choice={slot:0,sub:-1,group:0};
+      const expected=Drops.dropTarget(Ring.pick(x,y,grouped,0),grouped,x,y);
+      const result=window.targetAt({x:centre.x+x*geometryScale,y:centre.y+y*geometryScale});
+      assert.equal(result,expected,JSON.stringify({w,h,x,y,geometryScale}));
+    }
+  }
+});
+
+test('pointer and drop movement publish only distinct final choices, retaining exact hit testing', () => {
+  const source = readFileSync(new URL('../../quickshell/shell/RingWindow.qml', import.meta.url), 'utf8');
+  const none = { slot: -1, sub: -1, group: -1 };
+  const drop = { kind: 'drop', toolId: 'pentad.images' };
+  const fixtureSlots = [drop, null, { kind: 'group', drop, items: [drop, { kind: 'drop', toolId: 'pentad.pdf' }] },
+    null, { kind: 'drop', stash: true }, null, null, null];
+  for (const [w,h] of [[1920,1080], [320,200], [360,800], [800,320]]) {
+    const geometryScale = Ring.geometryScaleFor(w,h);
+    const centre = Ring.centreFor(w/2,h/2,w,h,geometryScale);
+    for (const isDrop of [false,true]) {
+      let choice = none, publications = 0;
+      const window = { width:w, height:h, centre, origin:centre, geometryScale, placed:true, armed:true,
+        interacted:false, dropMode:isDrop, slots:fixtureSlots, fired:null,
+        get choice() { return choice; }, set choice(value) { publications++; choice=value; } };
+      const context = vm.createContext({ window, Ring, Drops, Qt:{ point:(x,y)=>({x,y}) } });
+      for (const match of source.matchAll(/^    function (\w+)\(([^\n]*)\) \{(.*?)^    \}/gms))
+        window[match[1]] = vm.runInContext(`(function(${match[2]}) {${match[3]}})`,context);
+      let expected=none, expectedPublications=0;
+      const coordinates = [[0,0],[0,-75],[1,-74],[-1,-77],[0,-130],[0,-129],[0,-310],[0,-75],
+        [76,0],[148,-20],[148,20],[176,0],[230,0],[0,0],[0,76],[0,77],[0,320],[0,321],
+        [0,0],[0,0],[-100,0]];
+      // Repeat sectors, cross boundaries, open/close groups, move outside a drop target,
+      // and return to it. Calculate against the unchanged owner and actual hit gate.
+      for (let repeat=0;repeat<40;repeat++) for (const [dx,dy] of coordinates) {
+        const x=centre.x+dx*geometryScale,y=centre.y+dy*geometryScale;
+        let next=Ring.pick((x-centre.x)/geometryScale,(y-centre.y)/geometryScale,fixtureSlots,expected.group);
+        const hit=isDrop?Drops.dropTarget(next,fixtureSlots,(x-centre.x)/geometryScale,(y-centre.y)/geometryScale):null;
+        if(isDrop&&!hit&&next.group<0) next=none;
+        if(next.slot!==expected.slot||next.sub!==expected.sub||next.group!==expected.group) expectedPublications++;
+        expected=next;
+        if(isDrop) assert.equal(window.targetAt({x,y}),hit);
+        else window.point(x,y);
+        assert.deepEqual(JSON.parse(JSON.stringify(window.choice)),expected);
+      }
+      assert.equal(publications,expectedPublications,`${w}x${h} ${isDrop?'drop':'pointer'}`);
+      const saved=window.choice;
+      window.fired={slot:0,sub:-1};
+      if(!isDrop) { window.point(centre.x,centre.y-75*geometryScale);assert.equal(window.choice,saved); }
+    }
+  }
+});

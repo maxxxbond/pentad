@@ -37,7 +37,7 @@ Item {
     readonly property string shownMode: direction === 'auto' && outcome && outcome.ok ? outcome.mode : mode
     readonly property string modeLabel: (modes.find(item => item.id === shownMode) || {}).label || ''
     readonly property var resultItem: ({ kind: 'text', mimeType: 'text/plain', value: root.result, compatibleTypes: ['text/plain'] })
-    readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
+    readonly property var resultTargets: root.services.toolWorkspace.resultTargets([root.resultItem], root.services.plugins.catalog, root.context.outputId, 'pentad.codec')
     implicitWidth: 330
     implicitHeight: content.implicitHeight
     function acceptInput(items, choice) {
@@ -110,7 +110,7 @@ Item {
             ]
             onActivated: function(id) {
                 if (id === 'copy') { stage.resultEdit.selectAll(); stage.resultEdit.copy(); stage.resultEdit.deselect(); }
-                else if (id === 'handoff') root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '');
+                else if (id === 'handoff') root.services.toolWorkspace.offerResult([root.resultItem], root.services.plugins.catalog, root.services.plugins.revision, root.context.outputId, 'pentad.codec');
             }
         }
     }

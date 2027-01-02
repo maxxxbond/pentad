@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import * as Feed from '../../quickshell/logic/activity-feed.mjs';
 
 const HOUR = 60 * 60 * 1000;
@@ -123,4 +124,52 @@ test('a fact splits into where it started and what it came to', () => {
   assert.deepEqual(Feed.factParts('5.9 MB → 1.3 MB'), { lead: '5.9 MB →', fact: '1.3 MB' });
   assert.deepEqual(Feed.factParts('3 files'), { lead: '', fact: '3 files' });
   assert.deepEqual(Feed.factParts(''), { lead: '', fact: '' });
+});
+
+test('timeline clock selects a same-day representative preserving all fixed timestamp comparisons',()=>{
+  const base=new Date(2026,11,16,12).getTime();
+  const data={
+    jobs:[job('done','done',base-2),job('active','running',base+3)],
+    changes:{entries:[entry('old',base-4),entry('future',base+12)]},
+    threads:[{id:'p',at:base+8,status:'needs'},{id:'a',at:base+8,status:'done'},{id:'old',at:base-100,status:'done'}]
+  };
+  const times=Feed.activityTimelineTimes(data);
+  assert.deepEqual(times,[base-100,base-4,base-2,base+3,base+8,base+12]);
+  for(let n=base-120;n<base+40;n++) {
+    const representative=Feed.activityTimelineTime(n,times);
+    assert.equal(Feed.dayStart(representative),Feed.dayStart(n));
+    assert.ok(representative<=n);
+    for(const fixed of times)assert.equal(Math.sign(representative-fixed),Math.sign(n-fixed));
+  }
+  assert.equal(Feed.activityTimelineTime(base+12,times),base+12,'exact equality changes the tie group');
+  assert.equal(Feed.activityTimelineTime(base+13,times),base+13);
+  assert.equal(Feed.activityTimelineTime(base+100000,times),base+13,'same bucket after all fixed events');
+  assert.equal(Feed.activityTimelineTime(base-90,times),base-99,'backward clock crosses back');
+});
+
+test('same-day empty timeline and midnight/DST remain calendar-correct',()=>{
+  const previous=process.env.TZ;
+  try {
+    process.env.TZ='Europe/Berlin';
+    for(const ymd of [[2026,2,29],[2026,9,25],[2026,11,31]]) {
+      const morning=new Date(...ymd,1,0).getTime(),evening=new Date(...ymd,23,59).getTime();
+      assert.equal(Feed.activityTimelineTime(morning,[]),Feed.activityTimelineTime(evening,[]));
+      assert.equal(Feed.activityTimelineTime(evening,[]),Feed.dayStart(evening));
+      const next=new Date(...ymd,23,59).getTime()+60000;
+      assert.notEqual(Feed.activityTimelineTime(next,[]),Feed.activityTimelineTime(evening,[]));
+      assert.equal(Feed.dayLabel(morning,next),'Yesterday');
+    }
+  } finally { if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous; }
+});
+
+test('the Activity view separates the live countdown from the model clock and observes visibility/zone',()=>{
+  const code=readFileSync(new URL('../../quickshell/features/sidebar/ActivityFeed.qml',import.meta.url),'utf8');
+  const bounds=code.slice(code.indexOf('readonly property var allRows:'),code.indexOf('// Status counts only serve'));
+  assert.doesNotMatch(bounds,/now:\s*root\.now/);
+  assert.equal((bounds.match(/now:\s*root\.modelTime/g)||[]).length,2);
+  assert.match(code,/modelTime: Feed\.activityTimelineTime\(now, modelTimes\)/);
+  assert.match(code,/modelTimes: Feed\.activityTimelineTimes\(modelInput\)/);
+  assert.match(code,/if \(visible\) \{ now = Date\.now\(\); modelVisit\+\+; \}/);
+  assert.match(code,/return Math\.max\(0, Math\.ceil\(\(until - root\.now\) \/ 1000\)\)/);
+  assert.match(code,/return Feed\.shortAgo\(root\.now - at, root\.t\)/);
 });

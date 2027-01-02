@@ -50,31 +50,9 @@ Item {
             PathSvg { path: root.cornerGeometry.path || "M 0 0" }
         }
     }
-    // The bottom `radius` px of the body: square at the top, a continuous corner on each side below.
-    readonly property string capPath: {
-        const w = bodyWidth;
-        const r = radius;
-        let d = `M 0 0 L ${w} 0`;
-        const c = { curveTo: (...points) => { d += " C " + points.join(" "); } };
-        CornerGeometry.continuousCorner(c, [w, 0], r, [0, 1], [-1, 0]);
-        d += ` L ${r} ${r}`;
-        CornerGeometry.continuousCorner(c, [r, r], r, [-1, 0], [0, -1]);
-        return d + " Z";
-    }
-    // A shoulder: a square of the shoulder's size whose corner away from the bar and the body is cut
-    // by a continuous curve. `left` is the one at the body's left edge. It overlaps the body by 1 px.
+    readonly property string capPath: CornerGeometry.attachedCapPath(bodyWidth, radius)
     function shoulderPath(left) {
-        const s = shoulder;
-        let d = "";
-        const c = { curveTo: (...points) => { d += " C " + points.join(" "); } };
-        if (left) {
-            d = `M ${s + 1} 0 L 0 0`;
-            CornerGeometry.continuousCorner(c, [0, 0], s, [1, 0], [0, 1]);
-            return d + ` L ${s + 1} ${s} Z`;
-        }
-        d = `M -1 0 L ${s} 0`;
-        CornerGeometry.continuousCorner(c, [s, 0], s, [-1, 0], [0, 1]);
-        return d + ` L -1 ${s} Z`;
+        return CornerGeometry.attachedShoulderPath(shoulder, left);
     }
 
     Item {

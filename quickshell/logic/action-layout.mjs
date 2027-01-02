@@ -35,3 +35,16 @@ export function segmentContentWidth(option, textWidth, iconSize, iconGap, markSi
   const mark = option.marked === true ? markSize + (textWidth > 0 ? markGap : 0) : 0;
   return naturalWidth(textWidth + mark, hasIcon ? iconSize : 0, iconGap);
 }
+
+// Navigation tabs share geometry, but some destinations are cheap to activate on
+// focus (Settings) and some preserve an explicit Enter/Space commit (Organizer).
+// Return the focused index separately from activation so a controlled host can
+// reject a route without optimistically changing the selected pill.
+export function navigationTabAction(action, current, count, manual) {
+  if (!["next", "previous", "first", "last", "commit"].includes(action) || (action === "commit" && !manual)) return null;
+  if (count < 1) return { index: -1, activate: false };
+  const index = Math.max(-1, Math.min(count - 1, current));
+  const target = action === "next" ? index + 1 : action === "previous" ? index - 1
+    : action === "first" ? 0 : action === "last" ? count - 1 : index;
+  return { index: Math.max(0, Math.min(count - 1, target)), activate: !manual || action === "commit" };
+}

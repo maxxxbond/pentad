@@ -156,51 +156,43 @@ Item {
         }
     }
 
-    Rectangle {
+    PentadIconActionGroup {
         id: actionGroup
         anchors.right: parent.right
         y: root.stacked ? root.controlSize + Metrics.space1 : Math.floor((parent.height - height) / 2)
-        width: actionRow.width + root.inset * 2
         height: root.controlSize
-        radius: height / 2
-        color: Theme.tokens.surfaceRaised
-        Row {
-            id: actionRow
-            x: root.inset
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 0
-            HeaderAction {
-                objectName: "control-center-session-edit"
-                text: root.editing ? root.services.text("Done") : root.services.text("Edit grid")
-                iconSource: root.iconUrl(root.editing ? "check-symbolic.svg" : "edit-symbolic.svg")
-                selected: root.editing
-                Accessible.checked: root.editing
-                onClicked: root.editRequested()
-            }
-            HeaderAction {
-                objectName: "control-center-session-settings"
-                text: root.services.text("System settings")
-                iconSource: root.iconUrl("settings-symbolic.svg")
-                onClicked: root.openSettings()
-            }
-            HeaderAction {
-                objectName: "control-center-session-lock"
-                text: root.services.text("Lock")
-                iconSource: root.iconUrl("lock-symbolic.svg")
-                enabled: root.session.canRequest("lock")
-                busy: root.session.pending === "lock"
-                onPressed: root.requestAction("lock")
-            }
-            HeaderAction {
-                id: powerButton
-                objectName: "control-center-session-menu"
-                text: root.services.text("Power")
-                iconSource: root.iconUrl("power-settings-new-symbolic.svg")
-                checked: powerMenu.opened
-                busy: root.powerPending
-                Accessible.role: Accessible.ButtonMenu
-                onPressed: powerMenu.toggle()
-            }
+        inset: root.inset
+        HeaderAction {
+            objectName: "control-center-session-edit"
+            text: root.editing ? root.services.text("Done") : root.services.text("Edit grid")
+            iconSource: root.iconUrl(root.editing ? "check-symbolic.svg" : "edit-symbolic.svg")
+            selected: root.editing
+            Accessible.checked: root.editing
+            onClicked: root.editRequested()
+        }
+        HeaderAction {
+            objectName: "control-center-session-settings"
+            text: root.services.text("System settings")
+            iconSource: root.iconUrl("settings-symbolic.svg")
+            onClicked: root.openSettings()
+        }
+        HeaderAction {
+            objectName: "control-center-session-lock"
+            text: root.services.text("Lock")
+            iconSource: root.iconUrl("lock-symbolic.svg")
+            enabled: root.session.canRequest("lock")
+            busy: root.session.pending === "lock"
+            onPressed: root.requestAction("lock")
+        }
+        HeaderAction {
+            id: powerButton
+            objectName: "control-center-session-menu"
+            text: root.services.text("Power")
+            iconSource: root.iconUrl("power-settings-new-symbolic.svg")
+            checked: powerMenu.opened
+            busy: root.powerPending
+            Accessible.role: Accessible.ButtonMenu
+            onPressed: powerMenu.toggle()
         }
     }
 

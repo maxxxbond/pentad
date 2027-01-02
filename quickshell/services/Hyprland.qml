@@ -44,7 +44,8 @@ QtObject {
             var name = event ? event.name : '';
             root.noteFocusEvent(name, event ? String(event.data || '') : '');
             if (Overview.nativeIdentityEvent(name)) root.scheduleIdentityRefresh();
-            root.invalidateOverview();
+            // The keyboard layout is independent of the window/desktop snapshot.
+            if (name !== 'activelayout') root.invalidateOverview();
             if (Overview.nativeGeometryEvent(name)) root.refreshNavigationCatalog();
             else root.scheduleNativeRefresh();
         }
@@ -383,7 +384,7 @@ QtObject {
                 ? String((compositor.activeToplevel.lastIpcObject || ({ })).class || '') : '' };
     }
 
-    function nativeClientRows() {
+    function nativeClientRows(identitiesOnly) {
         var rows = [];
         var objects = [];
         var addresses = [];
@@ -393,9 +394,12 @@ QtObject {
             if (!toplevel) continue;
             var address = canonicalAddress(toplevel.address);
             if (!address) continue;
-            var details = toplevel.lastIpcObject || ({ });
+            var details = identitiesOnly ? null : toplevel.lastIpcObject || ({ });
             var workspace = toplevel.workspace;
             if (!workspace) continue;
+            objects.push(toplevel);
+            addresses.push(address);
+            if (identitiesOnly) continue;
             var workspaceId = workspaceIdForNative(workspace);
             rows.push({ address: address, workspace: { id: workspaceId },
                 monitor: toplevel.monitor ? String(toplevel.monitor.name || '') : '',
@@ -409,16 +413,14 @@ QtObject {
                     ? nativeSequence(details.grouped) : undefined,
                 group: nativeSequence(details.group),
                 focusHistoryID: typeof details.focusHistoryID === 'number' ? details.focusHistoryID : -1 });
-            objects.push(toplevel);
-            addresses.push(address);
         }
         return { rows: rows, objects: objects, addresses: addresses };
     }
 
-    function buildNativeOverviewSnapshot(native, revision) {
+    function buildNativeOverviewSnapshot(nativeData, revision) {
         var desktop = snapshot;
         var identityState = overviewCache.identities;
-        var clients = Overview.normalizeOverviewClients(native.rows, desktop.outputs);
+        var clients = Overview.normalizeOverviewClients(nativeData.rows, desktop.outputs);
         for (var j = 0; j < clients.length; j++)
             clients[j].instanceId = identityState.byAddress[clients[j].address] || '';
         var active = compositor.activeToplevel;
@@ -465,12 +467,12 @@ QtObject {
         // A valuesChanged signal can precede both rawEvent and the deferred identity sync.
         // Never let an imperative click resolve a reused address from the previous snapshot.
         if (!cache.dirty && !cache.identityQueued && cache.state) return cache.state;
-        var native = nativeClientRows();
-        if (cache.identityQueued || !identitiesCover(native.addresses)) refreshNativeIdentities(native);
+        var nativeData = nativeClientRows();
+        if (cache.identityQueued || !identitiesCover(nativeData.addresses)) refreshNativeIdentities(nativeData);
         cache.dirty = false;
         cache.revision++;
         cache.state = snapshot.outputs.length
-            ? ({ kind: 'ready', value: buildNativeOverviewSnapshot(native, cache.revision) })
+            ? ({ kind: 'ready', value: buildNativeOverviewSnapshot(nativeData, cache.revision) })
             : unavailableOverviewSnapshot();
         return cache.state;
     }
@@ -488,7 +490,8 @@ QtObject {
     function refreshNativeIdentities(nativeRows) {
         var cache = overviewCache;
         cache.identityQueued = false;
-        var native = nativeRows || nativeClientRows();
+        // Identity refreshes have no use for row geometry, titles or grouping metadata.
+        var nativeData = nativeRows || nativeClientRows(true);
         if (!compositor.monitors.values.length) {
             identityTracker.clear();
             cache.lastActiveInstanceId = '';
@@ -496,12 +499,12 @@ QtObject {
             invalidateOverview();
             return;
         }
-        var tracked = identityTracker.sync(native.objects, native.addresses);
+        var tracked = identityTracker.sync(nativeData.objects, nativeData.addresses);
         var activeAddress = compositor.activeToplevel
             ? canonicalAddress(compositor.activeToplevel.address) : '';
         var activeInstanceId = '';
-        for (var i = 0; i < native.addresses.length; i++) {
-            if (native.addresses[i] === activeAddress) {
+        for (var i = 0; i < nativeData.addresses.length; i++) {
+            if (nativeData.addresses[i] === activeAddress) {
                 activeInstanceId = tracked.instanceIds[i];
                 break;
             }
@@ -509,13 +512,13 @@ QtObject {
         if (activeInstanceId && activeInstanceId !== cache.lastActiveInstanceId) {
             identityTracker.activate(activeAddress);
             cache.lastActiveInstanceId = activeInstanceId;
-            tracked = identityTracker.sync(native.objects, native.addresses);
+            tracked = identityTracker.sync(nativeData.objects, nativeData.addresses);
         } else if (!activeInstanceId) {
             cache.lastActiveInstanceId = '';
         }
         var byAddress = ({ });
-        for (var j = 0; j < native.addresses.length; j++)
-            byAddress[native.addresses[j]] = tracked.instanceIds[j];
+        for (var j = 0; j < nativeData.addresses.length; j++)
+            byAddress[nativeData.addresses[j]] = tracked.instanceIds[j];
         cache.identities = ({ byAddress: byAddress, mru: tracked.mru.slice() });
         invalidateOverview();
     }

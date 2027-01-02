@@ -25,7 +25,7 @@ HubTab {
         const parts = Library.durationParts(seconds);
         return parts.hours > 0 ? t('{hours} h {minutes} min', parts) : t('{minutes} min', parts);
     }
-    function short(seconds) {
+    function shortDurationText(seconds) {
         const parts = Library.durationParts(seconds);
         return parts.hours > 0 ? t('{hours} h', parts) : t('{minutes} min', parts);
     }
@@ -592,7 +592,7 @@ HubTab {
                                 width: bars.barWidth
                                 height: bars.height
                                 Accessible.role: Accessible.StaticText
-                                Accessible.name: dayName.text + ': ' + (day.modelData.seconds > 0 ? root.duration(day.modelData.seconds) : (root.counting ? root.short(0) : '—'))
+                                Accessible.name: dayName.text + ': ' + (day.modelData.seconds > 0 ? root.duration(day.modelData.seconds) : (root.counting ? root.shortDurationText(0) : '—'))
                                 PentadText {
                                     id: amount
                                     width: parent.width

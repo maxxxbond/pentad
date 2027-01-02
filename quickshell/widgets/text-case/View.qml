@@ -33,7 +33,7 @@ Item {
     readonly property string result: converted && converted.ok ? converted.value : ''
     readonly property var stats: TextTools.textStats(source.text)
     readonly property var resultItem: ({ kind: 'text', mimeType: 'text/plain', value: root.result, compatibleTypes: ['text/plain'] })
-    readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
+    readonly property var resultTargets: root.services.toolWorkspace.resultTargets([root.resultItem], root.services.plugins.catalog, root.context.outputId, 'pentad.text-case')
     implicitWidth: 330
     implicitHeight: content.implicitHeight
     function acceptInput(items, choice) {
@@ -86,7 +86,7 @@ Item {
             ]
             onActivated: function(id) {
                 if (id === 'copy') { stage.resultEdit.selectAll(); stage.resultEdit.copy(); stage.resultEdit.deselect(); }
-                else if (id === 'handoff') root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '');
+                else if (id === 'handoff') root.services.toolWorkspace.offerResult([root.resultItem], root.services.plugins.catalog, root.services.plugins.revision, root.context.outputId, 'pentad.text-case');
             }
         }
     }

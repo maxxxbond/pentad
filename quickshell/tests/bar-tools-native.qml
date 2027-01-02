@@ -1,6 +1,7 @@
 import QtQuick
 import QtQml
 import Quickshell
+import Quickshell.Io
 import "../services"
 
 // Drives the real Desktop service through the bar tool commands. The area picker is replaced by a stand-in
@@ -37,10 +38,32 @@ ShellRoot {
         translate: { target: "UK", provider: "deepl", keyFile: Quickshell.env("PENTAD_BT_KEY") },
         search: { mode: root.scenario === "direct" ? "direct" : "ask", engine: "bing", engines: root.engines }
     })
+    property string clipboardText: ""
+    property var clipboardDone: null
+    property Process qrClipboard: Process {
+        command: ["wl-copy"]
+        stdinEnabled: true
+        onStarted: { write(root.clipboardText); stdinEnabled = false; }
+        onExited: function(code, status) {
+            const done = root.clipboardDone;
+            root.clipboardDone = null;
+            root.clipboardText = "";
+            if (done) done({ ok: code === 0 && status === 0 });
+        }
+    }
     property Desktop desktop: Desktop {
         telemetryEnabled: false
         barTools: root.config
         screenshotController: root.picker
+        barcodeHelperPath: decodeURIComponent(Qt.resolvedUrl("helpers/pentad_file_tool.py").toString().replace(/^file:\/\//, ""))
+        writeQrText: function(text, done) {
+            if (root.qrClipboard.running) return false;
+            root.clipboardText = text;
+            root.clipboardDone = done;
+            root.qrClipboard.stdinEnabled = true;
+            root.qrClipboard.running = true;
+            return true;
+        }
         recordingScreens: [{ name: "DP-1", x: 0, y: 0, width: 1280, height: 720 }]
     }
     property var pending: ({})

@@ -10,8 +10,8 @@
 // conversation is tainted and every change needs a click. Pure rules; services/Assistant.qml runs them.
 import { pages as catalogPages } from './settings-catalog.mjs';
 import { readValue, commitCheck } from './settings-bindings.mjs';
-import { resultLabel } from './settings-search.mjs';
-import { english } from './i18n.mjs';
+import { resultLabel, normalizeSearchText, labelForms, keywordForms, extraWords } from './settings-search.mjs';
+import { english, translator } from './i18n.mjs';
 
 export const tiers = Object.freeze({ read: 'read', change: 'change', confirm: 'confirm' });
 
@@ -115,7 +115,7 @@ export function assistantSettings(pages) {
 const stopWords = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'how', 'make', 'turn', 'set', 'can', 'want', 'please',
   'should', 'would', 'into', 'from', 'more', 'less', 'off', 'on']);
 function queryWords(query) {
-  return String(query === undefined || query === null ? '' : query).normalize('NFKC').toLocaleLowerCase()
+  return normalizeSearchText(query === undefined || query === null ? '' : query)
     .split(/[\s.,!?;:()\[\]{}"'«»„“”\/\\|+*=<>~`@#$%^&-]+/).filter(word => word.length > 2 && !stopWords.has(word)).slice(0, 12);
 }
 
@@ -132,39 +132,92 @@ export function describeSetting(setting, documents) {
   return description;
 }
 
-// Natural phrases rarely match every word. Item-specific evidence outranks inherited section
-// and page context, which otherwise gives unrelated rows on a broad page the same score.
-export function searchSettings(settings, query, documents, limit) {
+// The index contains catalog metadata only; never query text, current setting
+// values, documents or user conversation data. Search in English and the active
+// UI language, but keep the broker's output (keys, labels, values) unchanged.
+export function compileSettingsSearch(settings, catalog) {
+  const t = catalog ? translator(catalog) : english;
+  const forms = values => values.map(normalizeSearchText);
+  const joined = values => forms(values).join(' ');
+  return settings.map(setting => {
+    const labels = labelForms(setting.item, t);
+    const hit = { pageId: setting.page, key: setting.key, label: setting.label, labelArgs: setting.item.labelArgs };
+    const displayed = [resultLabel(hit, english.text), resultLabel(hit, t.text)];
+    const options = setting.optionLabels || [];
+    const englishChoices = new Set(forms(options.concat(setting.options || [])));
+    const choices = new Set([...englishChoices, ...forms(options.map(value => t.text(value)))]);
+    const itemKeywords = joined(keywordForms(setting.item, t).concat(extraWords(t, 'item:' + setting.key)));
+    const keywords = joined(keywordForms({keywords:setting.keywords}, t).concat(extraWords(t, 'page:' + setting.page)));
+    return {
+      setting, label: joined(labels), section: joined([setting.sectionLabel, t.text(setting.sectionLabel)]),
+      choices, itemKeywords, keywords, englishLabel: normalizeSearchText(labels[0]), englishChoices,
+      englishItemKeywords: joined(setting.item.keywords || []),
+      rest: joined([setting.help, t.text(setting.help), setting.pageLabel, t.text(setting.pageLabel), setting.key, ...choices]),
+      displayed: displayed.map((label, index) => ({ words:queryWords(label), decorated:label !== labels[index] })),
+    };
+  });
+}
+
+// Natural phrases rarely match every word. Item-specific evidence outranks inherited
+// section and page context; retain the upstream ordering and deterministic tie-breaks.
+export function searchSettingsCompiled(index, query, documents, limit) {
   const words = queryWords(query);
   if (!words.length) return [];
+  const phrase = words.join(' ');
   const scored = [];
-  for (const setting of settings) {
-    const label = setting.label.toLocaleLowerCase();
-    const displayLabel = resultLabel({ pageId: setting.page, key: setting.key, label: setting.label }, english.text);
-    const section = setting.sectionLabel.toLocaleLowerCase();
-    const choices = (setting.optionLabels || []).concat(setting.options || []).map(value => String(value).toLocaleLowerCase());
-    const itemKeywords = (setting.item.keywords || []).join(' ').toLocaleLowerCase();
-    const keywords = setting.keywords.join(' ').toLocaleLowerCase();
-    const rest = (setting.help + ' ' + setting.pageLabel + ' ' + setting.key + ' '
-      + choices.join(' ')).toLocaleLowerCase();
+  const directCounts = words.map(() => 0);
+  const sourceCounts = words.map(() => 0);
+  for (const entry of index) {
+    const { setting, label, section, choices, itemKeywords, keywords, rest, displayed,
+      englishLabel, englishChoices, englishItemKeywords } = entry;
     let score = 0;
-    for (const word of words) {
-      if (choices.includes(word)) score += 4;
-      else if (label.includes(word)) score += 4;
-      else if (itemKeywords.includes(word)) score += 3;
+    const direct = [];
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
+      if (choices.has(word) || label.includes(word)) { score += 4; direct.push(i); }
+      else if (itemKeywords.includes(word)) { score += 3; direct.push(i); }
       else if (section.includes(word)) score += 2;
       else if (keywords.includes(word) || rest.includes(word)) score += 1;
     }
-    // A complete displayed label is stronger than coincidental matches in broad UI context.
-    // In particular, Settings displays a Bar visibility row as 'Show {name} on bar'.
-    const displayWords = queryWords(displayLabel);
-    const exact = displayWords.join(' ') === words.join(' ');
-    const fullLabel = displayLabel !== setting.label && words.every(word => displayWords.includes(word)) && words.some(word => label.includes(word));
-    if (score > 0) scored.push({ setting, score, exact, fullLabel });
+    for (const i of direct) {
+      directCounts[i]++;
+      if (englishChoices.has(words[i]) || englishLabel.includes(words[i]) || englishItemKeywords.includes(words[i])) sourceCounts[i]++;
+    }
+    const exact = displayed.some(value => value.words.join(' ') === phrase);
+    const fullLabel = displayed.some(value => value.decorated && words.every(word => value.words.includes(word))
+      && words.some(word => label.includes(word)));
+    if (score > 0) scored.push({ setting, score, exact, fullLabel, direct });
   }
-  // Plain code-point order on ties: localeCompare differs between engines.
-  scored.sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.fullLabel) - Number(a.fullLabel) || b.score - a.score || (a.setting.key < b.setting.key ? -1 : a.setting.key > b.setting.key ? 1 : 0));
+  // For translated-only terms on equal scores, a rare item-level term is stronger
+  // than a common translated verb. Preserve the upstream English tie ordering.
+  // Compute counts only from the bounded catalog, not user history or a corpus.
+  for (const entry of scored) entry.specificity = entry.direct.reduce((sum, i) => sum + (sourceCounts[i] ? 0 : 1 / directCounts[i]), 0);
+  // Plain code-point order on remaining ties: localeCompare differs between engines.
+  scored.sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.fullLabel) - Number(a.fullLabel) || b.score - a.score || b.specificity - a.specificity
+    || (a.setting.key < b.setting.key ? -1 : a.setting.key > b.setting.key ? 1 : 0));
   return scored.slice(0, Number.isInteger(limit) && limit > 0 ? limit : 8).map(entry => describeSetting(entry.setting, documents));
+}
+
+export function searchSettings(settings, query, documents, limit, catalog) {
+  return queryWords(query).length ? searchSettingsCompiled(compileSettingsSearch(settings, catalog), query, documents, limit) : [];
+}
+
+// One lazy, replaceable index per broker. The catalog object itself changes when
+// the language or user overlay changes. The cache reads values only at query time.
+export function createSettingsSearchCache() {
+  let previousSettings, previousCatalog, index;
+  return Object.freeze({
+    search(settings, query, documents, limit, catalog) {
+      if (!queryWords(query).length) return [];
+      if (settings !== previousSettings || catalog !== previousCatalog || !index) {
+        index = compileSettingsSearch(settings, catalog);
+        previousSettings = settings;
+        previousCatalog = catalog;
+      }
+      return searchSettingsCompiled(index, query, documents, limit);
+    },
+    clear() { previousSettings = previousCatalog = index = undefined; },
+  });
 }
 
 function valueError(setting, value) {

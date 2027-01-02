@@ -14,6 +14,7 @@ ShellRoot {
     property int waited: 0
     property var results: ({})
     property var fileJobs: ({})
+    property var readJobs: ({})
     property var events: []
     property var marks: ({})
     readonly property string home: Quickshell.env('HOME')
@@ -155,6 +156,14 @@ ShellRoot {
                 root.keep(root.fileJobs[requestId], result);
         }
     }
+    Native.FileInput {
+        id: reader
+        helperPath: root.helper('pentad_read_input.py')
+        worker: mainWorker
+        onCommandFinished: (requestId, result) => {
+            if (root.readJobs[requestId]) root.keep(root.readJobs[requestId], result);
+        }
+    }
     Native.Capabilities {
         id: caps
         worker: mainWorker
@@ -215,19 +224,30 @@ ShellRoot {
                     pid: mainWorker.worker.processId,
                     ocr: root.ocrCalls()
                 };
+                const readId = reader.readUris([root.input('page.png')], 524288);
+                root.readJobs = Object.assign({}, root.readJobs, { [readId]: 'warmReader' });
+                root.check('file-input-reuses-ready-idle-worker', !!reader.requests[readId] && reader.requests[readId].workerId > 0);
                 mainWorker.request('image.ocr', {
                     uri: root.input('page.png'),
                     psm: 6,
                     filterInstalled: true
                 }, root.recorder('ocr'));
+                const busyReadId = reader.readUris([root.input('page.png')], 524288);
+                root.readJobs = Object.assign({}, root.readJobs, { [busyReadId]: 'busyReader' });
+                root.check('file-input-uses-helper-when-worker-busy', !!reader.requests[busyReadId]?.helper);
                 mainWorker.request('vendor.nothing', {}, root.recorder('unsupported'));
                 const fileId = root.runFile('checksum', 'checksum', [], {}, 'abc');
                 root.check('file-tools-go-through-the-worker', !!tools.requests[fileId] && tools.requests[fileId].workerId > 0, root.json(Object.keys(tools.requests)));
                 root.runFile('missing', 'checksum', ['file:///nonexistent-pentad-fixture/missing.txt'], {});
                 root.phase = 2;
             } else if (root.phase === 2) {
-                if (!root.settled(root.have(['ocr', 'unsupported', 'checksum', 'missing'])))
+                if (!root.settled(root.have(['ocr', 'unsupported', 'checksum', 'missing', 'warmReader', 'busyReader'])))
                     return;
+                const warm = root.results.warmReader || {};
+                const busy = root.results.busyReader || {};
+                root.check('file-input-keeps-reader-shape', warm.ok === true && warm.items?.length === 1
+                    && warm.items[0].mimeType === 'image/png' && warm.items[0].value === undefined
+                    && root.json(warm) === root.json(busy) && Object.keys(reader.requests).length === 0);
                 const ocr = root.results.ocr || {};
                 root.check('ocr-through-the-worker', ocr.ok === true && ocr.value && ocr.value.text === 'Hello worker\nsecond line' && ocr.cached === false, root.json(ocr));
                 root.check('unknown-op-is-unsupported', root.results.unsupported && root.results.unsupported.reason === 'unsupported', root.json(root.results.unsupported));

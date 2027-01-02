@@ -35,6 +35,7 @@ function serviceFixture() {
   const session = new Dispatch.LauncherSession(); session.open();
   const ctx = vm.createContext({Search, ClipboardRecovery: {clipboardRecovery, recoveryAction}, session,
     visible: true, clipboardMode: true, clipboardWatching: false, clipboardRecovery: 'start', clipboardWatchWanted: false,
+    clipboard:[], clearClipboardPreviews() {},
     clipboardWatch: { running: false }, pending: false, actionPending: false,
     services: { preview: false, safeMode: false, settings: {openPage: id => calls.push(['settings',id])}},
     close: () => { session.close(); calls.push(['close']); },

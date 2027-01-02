@@ -130,6 +130,36 @@ export function mergeAccessPoints(previous, live, scanning) {
   return sortAccessPoints(next);
 }
 
+// Wi-Fi controls describe the radio and reported adapter, not system-wide connectivity.
+// This semantic projection is shared by switches and quick tiles; their shapes stay independent.
+export function radioControlState(actual, available, pending = false, previous = null) {
+  if (!available) return { state: 'unavailable', active: false, available: false, pending: false };
+  if (pending) return { state: 'pending', active: previous === true, available: false, pending: true };
+  if (typeof actual !== 'boolean') return { state: 'unavailable', active: false, available: false, pending: false };
+  return { state: actual ? 'on' : 'off', active: actual, available: true, pending: false };
+}
+
+export function wifiControlState(snapshot, operation = null) {
+  const value = snapshot && snapshot.kind === 'ready' ? snapshot.value : null;
+  const reported = value && Array.isArray(value.devices);
+  const present = !!reported && value.devices.some(device => device.type === 'wifi');
+  const pending = operation && operation.kind === 'wifi';
+  const hardware = present && value.wifiHardwareEnabled === true;
+  const state = radioControlState(value?.wifiEnabled, hardware, !!pending, operation?.previousWifiEnabled);
+  const reason = !value ? 'service-unavailable' : !reported ? 'state-unknown' : !present ? 'no-adapter'
+    : value.wifiHardwareEnabled === false ? 'hardware-blocked'
+    : !hardware ? 'state-unknown' : state.state === 'unavailable' ? 'state-unknown' : '';
+  // Only live connected AP names from reported Wi-Fi devices. Do not copy a primary Ethernet label.
+  const connected = state.state === 'on' && Array.isArray(value?.accessPoints)
+    ? value.accessPoints.find(point => point.connected === true && !point.stale) : null;
+  const wifiOnly = state.state === 'on' && !!value.connected && value.primary === 'wifi'
+    && !value.devices.some(device => device.type !== 'wifi' && device.connected === true);
+  // NM Connectivity is global; label it in the Wi-Fi-only view only with an unambiguous Wi-Fi connection.
+  const connectivityCaption = wifiOnly && value.connectivity === 'portal' ? 'Sign in to the network'
+    : wifiOnly && value.connectivity === 'limited' ? 'Connected · limited internet' : '';
+  return Object.assign({}, state, { reason, present, connectedName: connected?.name || '', connectivityCaption });
+}
+
 // Bar indicator. `reason` is 'unavailable', 'disconnected', 'no-internet', 'portal' or 'online';
 // only a known bad state is a problem, so a missing network service stays neutral.
 export function networkIndicator(state) {

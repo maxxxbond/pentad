@@ -62,7 +62,7 @@ Item {
             value: root.result,
             compatibleTypes: ['text/plain']
         })
-    readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
+    readonly property var resultTargets: root.services.toolWorkspace.resultTargets([root.resultItem], root.services.plugins.catalog, root.context.outputId, 'pentad.translate')
     implicitWidth: 330
     implicitHeight: content.implicitHeight
     function acceptInput(items, choice) {
@@ -271,7 +271,7 @@ Item {
                     clipboard.copy();
                     clipboard.deselect();
                 } else if (id === 'handoff')
-                    root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, '');
+                    root.services.toolWorkspace.offerResult([root.resultItem], root.services.plugins.catalog, root.services.plugins.revision, root.context.outputId, 'pentad.translate');
             }
         }
     }

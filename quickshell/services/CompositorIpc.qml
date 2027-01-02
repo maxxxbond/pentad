@@ -157,10 +157,19 @@ QtObject {
     function niriLine(line) {
         if (!root.niri || root.niriPhase === 'offline')
             return;
-        const result = Niri.reduce(root.niriState, line);
+        const previous = root.niriState;
+        const result = Niri.reduce(previous, line);
         if (!result.changed)
             return;
-        if (result.state.windows !== root.niriState.windows || result.state.workspaces !== root.niriState.workspaces)
+        // The reducer preserves the desktop arrays for layout, cast and overview events.
+        // Their indicators still update immediately, without rebuilding the desktop rows.
+        const desktopChanged = result.state.windows !== previous.windows
+            || result.state.workspaces !== previous.workspaces
+            || result.state.outputs !== previous.outputs
+            || result.state.ready !== previous.ready
+            || result.state.windowsReady !== previous.windowsReady
+            || (result.retiredWindows && result.retiredWindows.length > 0);
+        if (desktopChanged)
             root.niriPhase = 'syncing';
         if (result.retiredWindows) for (const id of result.retiredWindows)
             root.retireWindow(CompositorLogic.addressForId(id));
@@ -169,7 +178,8 @@ QtObject {
         root.screencasting = result.state.casts > 0;
         if (result.outputsStale)
             root.readNiriOutputs();
-        root.queuePublish();
+        if (desktopChanged)
+            root.queuePublish();
     }
 
     function readNiriOutputs() {

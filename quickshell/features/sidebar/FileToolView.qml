@@ -7,6 +7,7 @@ import qs.theme
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/file-tools.mjs' as Files
 import '../../logic/jobs.mjs' as Jobs
+import '../../logic/result-text.mjs' as ResultText
 import '../../logic/i18n.mjs' as I18n
 
 // Shared body of the sidebar file tools: files in, one action with options, results beside the originals.
@@ -19,7 +20,8 @@ Item {
     required property string toolId
     required property var accepts
     property var controller: null
-    property bool canAppendInput: true
+    property bool canAppendInput: !(running && (services.toolWorkspace.pendingInput?.qrExportRevision !== undefined
+        || services.toolWorkspace.pendingInput?.resultRevision !== undefined))
     property var files: []
     property string actionId: ''
     property var options: ({})
@@ -55,11 +57,11 @@ Item {
     }
     readonly property var outputs: result && result.outputs ? result.outputs : []
     readonly property var handoffItems: Files.outputItems(result)
-    readonly property var handoffTargets: handoffItems.length
-        ? Tools.compatibleTools(Tools.toolEntries(services.plugins.catalog), handoffItems).map(entry => entry.manifest.id) : []
-    readonly property var textItem: ({ kind: 'text', mimeType: 'text/plain', value: result && result.text || '', compatibleTypes: ['text/plain'] })
-    readonly property var textTargets: result && result.text
-        ? Tools.compatibleTools(Tools.toolEntries(services.plugins.catalog), [textItem]).map(entry => entry.manifest.id) : []
+    readonly property var handoffTargets: services.toolWorkspace.resultTargets(handoffItems, services.plugins.catalog, context.outputId, toolId)
+    readonly property bool completeTextResult: ResultText.completeResultText(result)
+    readonly property string displayedTextResult: completeTextResult ? result.text : ResultText.unicodePreview(result?.text, ResultText.TOOL_TEXT_LIMIT)
+    readonly property var textItem: ({ kind: 'text', mimeType: 'text/plain', value: completeTextResult ? result.text : '', compatibleTypes: ['text/plain'] })
+    readonly property var textTargets: services.toolWorkspace.resultTargets([textItem], services.plugins.catalog, context.outputId, toolId)
     implicitWidth: 330
     implicitHeight: content.implicitHeight
 
@@ -71,12 +73,29 @@ Item {
             : I18n.english.plural(count, one, other, args);
     }
     function acceptInput(items, choice) {
+        // Explicit result offers do not replace an active job's draft until
+        // the user chooses Replace. The old job stays in Activity.
+        if ((services.toolWorkspace.pendingInput?.qrExportRevision !== undefined
+                || services.toolWorkspace.pendingInput?.resultRevision !== undefined) && running && choice !== 'replace') return false;
         if (running && !jobs) { message = 'Wait for the current job or cancel it.'; return false; }
-        // New files while a job runs start over: the job stays in the Activity feed.
+        // Ordinary drops while a job runs start over. A Spotlight setup is
+        // different: preserve the visible draft until explicit Replace/Append,
+        // even while its original job continues in Activity.
+        const offered = services.toolWorkspace.preset;
+        const confirmation = offered?.confirmReplace && offered.toolId === toolId;
+        if (confirmation && running && !choice) return false;
         const fresh = running;
-        const merged = Files.mergeFiles(fresh ? [] : files, items, accepts, fresh ? '' : choice || '');
+        const merged = Files.mergeFiles(fresh && !confirmation ? [] : files, items, accepts,
+            fresh && !confirmation ? '' : choice || '');
         if (!merged.ok) {
             if (merged.reason !== 'choose-replace-or-append') message = merged.reason;
+            return false;
+        }
+        // An explicitly chosen Spotlight preset may no longer fit after Append.
+        // Leave the draft and preset untouched rather than switching to a different action.
+        if (offered?.confirmReplace && offered.toolId === toolId
+                && !Files.availableActions(toolId, merged.files).some(action => action.id === offered.actionId)) {
+            message = tr('This action is unavailable right now.');
             return false;
         }
         if (fresh) jobId = '';
@@ -168,7 +187,8 @@ Item {
     }
     // Another surface asked for one of this tool's actions (Settings' "Marks on vertical videos").
     function takeRequestedAction() {
-        const requested = services.toolWorkspace && services.toolWorkspace.takeRequestedAction ? services.toolWorkspace.takeRequestedAction(toolId) : '';
+        const requested = services.toolWorkspace && services.toolWorkspace.takeRequestedAction ? services.toolWorkspace.takeRequestedAction(toolId, context?.outputId || '',
+            {actionId:root.actionId, files:root.files, result:root.result, jobId:root.jobId}) : '';
         if (requested && actions.some(item => item.id === requested)) selectAction(requested);
     }
     Connections {
@@ -490,7 +510,7 @@ Item {
             services: root.services
             result: root.result
             handoffTargets: root.handoffTargets
-            onUseElsewhere: root.services.toolWorkspace.receive(root.handoffItems, root.handoffTargets, '')
+            onUseElsewhere: root.services.toolWorkspace.offerResult(root.handoffItems, root.services.plugins.catalog, root.services.plugins.revision, root.context.outputId, root.toolId)
             onDismissed: { root.result = null; root.save(); }
         }
         Caption {
@@ -566,19 +586,27 @@ Item {
                     id: resultText
                     objectName: root.toolId + '-text'
                     readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap
-                    text: root.result && root.result.text || ''
+                    text: root.displayedTextResult
                     color: Theme.tokens.text
                     font.family: Theme.tokens.fontFamily; font.pixelSize: Metrics.textBody
                     background: Rectangle { color: Theme.tokens.surfaceRaised; radius: Metrics.radiusSmall }
                 }
             }
+            PentadText {
+                visible: !root.completeTextResult
+                width: parent.width
+                text: root.tr('Only a text preview is available.')
+                role: 'caption'
+                color: Theme.tokens.textMuted
+                wrapMode: Text.Wrap
+            }
             Row {
                 spacing: Metrics.space2
-                PentadButton { text: root.tr('Copy'); onClicked: { resultText.selectAll(); resultText.copy(); resultText.deselect(); } }
+                PentadButton { text: root.tr(root.completeTextResult ? 'Copy' : 'Copy preview'); onClicked: { resultText.selectAll(); resultText.copy(); resultText.deselect(); } }
                 PentadButton {
                     text: root.tr('Use in another tool')
                     visible: root.textTargets.length > 0
-                    onClicked: root.services.toolWorkspace.receive([root.textItem], root.textTargets, '')
+                    onClicked: root.services.toolWorkspace.offerResult([root.textItem], root.services.plugins.catalog, root.services.plugins.revision, root.context.outputId, root.toolId)
                 }
             }
         }

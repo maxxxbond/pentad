@@ -119,3 +119,32 @@ test("the music card's karaoke button follows the shared state instead of keepin
   assert.doesNotMatch(qml, /root\.karaokeEnabled\s*=(?!=)/);
   assert.match(qml, /karaokeChanged\(!root\.karaokeEnabled\)/);
 });
+
+test("stall tracker expires old tracks but retains observations at the exact gap boundary", () => {
+  const tracker = createStallTracker(2500);
+  const a = player("one", "playing", { positionMicros: 10, trackId: "/track/a", trackRevision: "1" });
+  tracker.apply(a, 1000);
+  tracker.apply(a, 2000);
+  for (let i = 0; i < 10; i++) tracker.apply(player("one", "playing", { positionMicros: 10, trackRevision: "other-" + i }), 2000);
+  assert.equal(tracker.prune(4500), 0);
+  assert.equal(tracker.apply(a, 4500).stalled, true, "the previous observation at exactly 2500 ms remains valid");
+  assert.equal(tracker.prune(7001), 11, "all expired records are retired together");
+  assert.equal(tracker.apply(a, 7001).playback, "playing", "a long gap starts a fresh observation");
+  assert.equal(tracker.prune(9502), 1);
+});
+
+test("empty media snapshots retire old observations and rollback resets the stall clock", () => {
+  const tracker = createStallTracker(2500);
+  const a = player("one", "playing", { positionMicros: 10, trackRevision: "1" });
+  tracker.apply(a, 1000);
+  tracker.apply(a, 2000);
+  assert.equal(tracker.apply(a, 4000).stalled, true);
+  assert.equal(tracker.apply(a, 3000).playback, "playing", "a clock rollback starts a new observation");
+  assert.equal(tracker.apply(a, 4000).playback, "playing");
+  assert.equal(tracker.apply(a, 6000).stalled, true);
+  mediaValue([], "", 10000, true, tracker);
+  assert.equal(tracker.prune(13000), 0, "disappeared players were retired by the empty snapshot");
+  assert.equal(tracker.apply(a, 13000).playback, "playing");
+  tracker.reset();
+  assert.equal(tracker.prune(0), 0);
+});

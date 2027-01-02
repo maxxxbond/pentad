@@ -32,6 +32,7 @@ PanelWindow {
     // Where the pointer was when the ring opened, and the ring's centre (pulled in from the edges).
     property point origin: Qt.point(0, 0)
     property point centre: Qt.point(0, 0)
+    property real geometryScale: 1
     property bool placed: false
     property bool interacted: false
     // The pointer has left the spot the ring opened on. A ring pulled in from an edge does not
@@ -77,27 +78,45 @@ PanelWindow {
     function reposition() {
         if (!window.placed)
             return;
-        const placement = Ring.placementFor(window.origin, window.width, window.height, window.interacted);
+        const scale = Ring.geometryScaleFor(window.width, window.height);
+        const placement = Ring.placementFor(window.origin, window.width, window.height, window.interacted, scale);
         if (!placement)
             return;
+        window.geometryScale = scale;
         window.centre = Qt.point(placement.centre.x, placement.centre.y);
         window.armed = placement.armed;
     }
     onWidthChanged: reposition()
     onHeightChanged: reposition()
-    function point(x, y) {
+    function point(x, y, dropping) {
         if (!window.placed)
             window.place(x, y);
         if (x !== window.origin.x || y !== window.origin.y)
             window.interacted = true;
-        if (window.fired)
-            return;
-        if (!window.armed) {
-            if (Math.abs(x - window.origin.x) + Math.abs(y - window.origin.y) < 12)
-                return;
-            window.armed = true;
+        const previous = window.choice;
+        let next = previous;
+        if (!window.fired) {
+            if (!window.armed && !(Math.abs(x - window.origin.x) + Math.abs(y - window.origin.y) < 12))
+                window.armed = true;
+            if (window.armed)
+                next = Ring.pick((x - window.centre.x) / window.geometryScale, (y - window.centre.y) / window.geometryScale, window.slots, next.group);
         }
-        window.choice = Ring.pick(x - window.centre.x, y - window.centre.y, window.slots, window.choice.group);
+        // A drop must land inside the visible sector. Resolve its final choice before
+        // publishing, avoiding a transient highlight outside the ring.
+        let item = null;
+        if (dropping) {
+            item = Drops.dropTarget(next, window.slots, (x - window.centre.x) / window.geometryScale, (y - window.centre.y) / window.geometryScale);
+            if (!item && next.group < 0)
+                next = {
+                    slot: -1,
+                    sub: -1,
+                    group: -1
+                };
+        }
+        // As in the standalone Ring, only a distinct place/subpiece/group changes the view.
+        if (next.slot !== previous.slot || next.sub !== previous.sub || next.group !== previous.group)
+            window.choice = next;
+        return item;
     }
     function fire(item) {
         window.interacted = true;
@@ -125,36 +144,35 @@ PanelWindow {
         else
             window.ring.close();
     }
-    // Keyboard: arrows go round the pieces and into a group, Enter runs.
+    // The Ring-owned traversal model is shared with the standalone menu.
     function step(by) {
+        if (window.dropMode || window.fired)
+            return;
         if (!window.placed)
             window.place(window.width / 2, window.height / 2);
         window.interacted = true;
-        const filled = [];
-        for (let i = 0; i < window.slots.length; i++)
-            if (window.slots[i])
-                filled.push(i);
-        if (!filled.length)
-            return;
-        if (window.choice.sub >= 0) {
-            const count = window.slots[window.choice.group].items.length;
-            window.choice = { slot: window.choice.slot, group: window.choice.group, sub: (window.choice.sub + by + count) % count };
-            return;
-        }
-        const at = filled.indexOf(window.choice.slot);
-        const next = filled[((at < 0 ? (by > 0 ? -1 : 0) : at) + by + filled.length) % filled.length];
-        window.choice = { slot: next, sub: -1, group: window.slots[next].kind === 'group' ? next : -1 };
         window.ring.held = false;
+        window.choice = Ring.keyboardStep(window.choice, window.slots, by, window.ring.actions, window.ring.sendsKeys);
     }
     function enter() {
+        if (window.dropMode || window.fired)
+            return;
         if (!window.placed)
             window.place(window.width / 2, window.height / 2);
         window.interacted = true;
+        window.ring.held = false;
         const item = Ring.chosen(window.choice, window.slots);
-        if (item)
+        if (item && Ring.keyboardReady(item, window.ring.actions, window.ring.sendsKeys))
             window.fire(item);
-        else if (window.choice.group >= 0 && window.slots[window.choice.group].items.length)
-            window.choice = { slot: window.choice.slot, group: window.choice.group, sub: 0 };
+        else
+            window.choice = Ring.keyboardEnterGroup(window.choice, window.slots, window.ring.actions, window.ring.sendsKeys);
+    }
+    function back() {
+        if (window.dropMode || window.fired)
+            return;
+        window.interacted = true;
+        window.ring.held = false;
+        window.choice = Ring.keyboardBack(window.choice, window.slots);
     }
 
     Connections {
@@ -257,11 +275,7 @@ PanelWindow {
         window.targetAt(drag);
     }
     function targetAt(drag) {
-        window.point(drag.x, drag.y);
-        const item = Drops.dropTarget(window.choice, window.slots, drag.x - window.centre.x, drag.y - window.centre.y);
-        if (!item && window.choice.group < 0)
-            window.choice = { slot: -1, sub: -1, group: -1 };
-        return item;
+        return window.point(drag.x, drag.y, true);
     }
     function receiveDrop(drop, item) {
         if (!item || !window.ring.writable || window.fired || !(drop.supportedActions & Qt.CopyAction))
@@ -343,9 +357,9 @@ PanelWindow {
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
-        onEntered: window.point(mouseX, mouseY)
+        onEntered: window.point(mouseX, mouseY, false)
         onPositionChanged: function (mouse) {
-            window.point(mouse.x, mouse.y);
+            window.point(mouse.x, mouse.y, false);
         }
         onPressed: function (mouse) {
             if (!window.placed)
@@ -357,7 +371,7 @@ PanelWindow {
                 window.ring.close();
                 return;
             }
-            window.point(mouse.x, mouse.y);
+            window.point(mouse.x, mouse.y, false);
             const item = Ring.chosen(window.choice, window.slots);
             if (item)
                 window.fire(item);
@@ -376,9 +390,24 @@ PanelWindow {
         Keys.onLeftPressed: window.step(-1)
         Keys.onUpPressed: window.step(-1)
         Keys.onBacktabPressed: window.step(-1)
-        Keys.onReturnPressed: window.enter()
-        Keys.onEnterPressed: window.enter()
-        Keys.onSpacePressed: window.enter()
+        Keys.onPressed: function (event) {
+            if (event.key === Qt.Key_Backspace) {
+                window.back();
+                event.accepted = true;
+            }
+        }
+        Keys.onReturnPressed: function (event) {
+            if (!event.isAutoRepeat)
+                window.enter();
+        }
+        Keys.onEnterPressed: function (event) {
+            if (!event.isAutoRepeat)
+                window.enter();
+        }
+        Keys.onSpacePressed: function (event) {
+            if (!event.isAutoRepeat)
+                window.enter();
+        }
     }
     // Wide enough for the open group and a name on either side; the ring's centre is its middle.
     RingView {
@@ -389,9 +418,12 @@ PanelWindow {
         x: Math.round(window.centre.x - width / 2)
         y: Math.round(window.centre.y - height / 2)
         visible: window.placed
+        viewport: Qt.rect(-view.x, -view.y, window.width, window.height)
+        geometryScale: window.geometryScale
         services: window.services
         slots: window.slots
         actions: window.ring.actions
+        sendsKeys: window.ring.sendsKeys
         choice: window.choice
         fired: window.fired
         shown: false

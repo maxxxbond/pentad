@@ -338,3 +338,149 @@ test('layer badges survive moves, rename, delete, undo and a later same-kind mar
   assert.equal(layerBadgeNumber(find(undo(removed),'c'),later),3);
   assert.equal(layerBadgeNumber(find(newDoc,'d'),layerBadgeState(newDoc)),2,'another capture has its own numbering');
 });
+
+test('path hit filter includes Catmull-Rom overshoot, reversed endpoints and stroke tolerance', () => {
+  const doc = addAnnotation(createDocument(400, 400), annotation('overshoot', {
+    type: 'arrow', x: 40, y: 40, width: 120, height: 0,
+    points: [{ x: 80, y: 140 }, { x: 120, y: 140 }], strokeWidth: 2,
+  }));
+  const path = doc.annotations[0];
+  const crest = segmentPoint(pathSegments(path)[1], 0.5);
+  assert.ok(crest.y > 140, 'a curve can extend beyond every anchor');
+  assert.equal(hitTest(doc, crest, 0), 'overshoot');
+  assert.equal(hitTest(doc, { x: crest.x, y: crest.y + 0.99 }, 0), 'overshoot');
+  assert.equal(hitTest(doc, { x: 380, y: 380 }, 1), null);
+  const reverse = addAnnotation(doc, annotation('reverse', {
+    type: 'line', x: 350, y: 350, width: -250, height: -300, points: [], strokeWidth: 4,
+  }));
+  assert.equal(hitTest(reverse, { x: 350, y: 350 }, 0), 'reverse');
+  assert.equal(hitTest(reverse, { x: 100, y: 50 }, 0), 'reverse');
+  assert.equal(hitTest(updateAnnotation(reverse, 'reverse', { hidden: true }), crest, 0), 'overshoot');
+});
+
+test('path hit filter agrees with the exact flattened test for mixed bounds, z-order and edge points', () => {
+  let seed = 937;
+  const rand = n => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % n; };
+  const doc = createDocument(16384, 4096);
+  doc.annotations = Array.from({ length: 60 }, (_, i) => {
+    const x = rand(doc.width), y = rand(doc.height), endX = rand(doc.width), endY = rand(doc.height);
+    return { id: 'path-' + i, type: i % 2 ? 'line' : 'arrow', x, y, width: endX - x, height: endY - y,
+      points: Array.from({ length: rand(MAX_BEND_POINTS + 1) }, () => ({ x: rand(doc.width), y: rand(doc.height) })),
+      strokeWidth: 1 + rand(100), hidden: i % 11 === 0, locked: i % 13 === 0 };
+  });
+  const expected = (point, tolerance) => {
+    for (let i = doc.annotations.length - 1; i >= 0; i--) {
+      const row = doc.annotations[i];
+      if (!row.hidden && !row.locked && nearestOnPath(row, point).distance <= tolerance + row.strokeWidth / 2) return row.id;
+    }
+    return null;
+  };
+  for (let i = 0; i < 250; i++) {
+    const row = doc.annotations[rand(doc.annotations.length)], segments = pathSegments(row), seg = segments[rand(segments.length)];
+    const at = segmentPoint(seg, rand(17) / 16), tolerance = rand(100) / 20;
+    const point = i % 3 === 0 ? { x: rand(doc.width), y: rand(doc.height) }
+      : { x: at.x + (i % 3 === 1 ? 0 : row.strokeWidth / 2 + tolerance), y: at.y };
+    assert.equal(hitTest(doc,point,tolerance), expected(point,tolerance), 'query ' + i);
+  }
+});
+
+test('segment culling and early hits preserve the exact nearest point used by path editing', () => {
+  function flattenedNearest(row, point) {
+    let best = { distance: Infinity, segment: 0, t: 0 };
+    for (const [index, segment] of pathSegments(row).entries()) {
+      let from = segment.a;
+      for (let step = 1; step <= 16; step++) {
+        const to = segmentPoint(segment, step / 16);
+        const dx = to.x - from.x, dy = to.y - from.y, squared = dx * dx + dy * dy;
+        const along = squared ? Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / squared)) : 0;
+        const distance = Math.hypot(point.x - (from.x + along * dx), point.y - (from.y + along * dy));
+        if (distance < best.distance) best = { distance, segment: index, t: (step - 1 + along) / 16 };
+        from = to;
+      }
+    }
+    return best;
+  }
+  const doc = createDocument(2000, 2000);
+  doc.annotations = [
+    { id: 'zero', type: 'line', x: 100, y: 100, width: 0, height: 0, points: [{ x: 100, y: 100 }], strokeWidth: 3 },
+    { id: 'overlapping', type: 'arrow', x: 0, y: 0, width: 1000, height: 1000,
+      points: [{ x: 100, y: 100 }, { x: 350, y: 350 }, { x: 600, y: 600 }, { x: 800, y: 800 }], strokeWidth: 2 },
+    { id: 'bent', type: 'line', x: 1400, y: 500, width: -300, height: 500,
+      points: [{ x: 1600, y: 900 }, { x: 500, y: 1200 }, { x: 600, y: 1300 }], strokeWidth: 7 },
+  ];
+  for (const point of [{ x: 100, y: 100 }, { x: 100, y: 900 }, { x: 500, y: 500 },
+    { x: 1000, y: 1000 }, { x: 550, y: 1250 }, { x: 1600, y: 890 }, { x: 1999, y: 1999 }]) {
+    const tolerance = 3;
+    let selected = null;
+    for (const row of doc.annotations) {
+      const expected = flattenedNearest(row, point);
+      assert.deepEqual(nearestOnPath(row, point), expected);
+      if (expected.distance <= tolerance + row.strokeWidth / 2) selected = row.id;
+    }
+    assert.equal(hitTest(doc, point, tolerance), selected);
+  }
+  assert.deepEqual(nearestOnPath(doc.annotations[0], { x: 100, y: 100 }), { distance: 0, segment: 0, t: 0 });
+});
+
+test('brush chunk hit testing includes the connecting segment and uses points rather than the annotation box', () => {
+  const points = Array.from({ length: 130 }, (_, i) => ({ x: i <= 64 ? 10 : 300, y: 80 }));
+  const brush = { id: 'stroke', type: 'brush', x: 0, y: 0, width: 0, height: 0, points, strokeWidth: 4 };
+  const doc = { annotations: [brush] };
+  assert.equal(hitTest(doc, { x: 150, y: 82 }, 0), 'stroke', 'segment crosses the chunk boundary');
+  assert.equal(hitTest(doc, { x: 150, y: 82.1 }, 0), null);
+  assert.equal(hitTest(doc, { x: 10, y: 80 }, 0), 'stroke');
+  assert.equal(hitTest(doc, { x: 300, y: 80 }, 0), 'stroke');
+  assert.equal(hitTest({ annotations: [{ ...brush, points: [{ x: 10, y: 80 }] }] }, { x: 10, y: 82 }, 0), 'stroke');
+  assert.equal(hitTest({ annotations: [{ ...brush, hidden: true }] }, { x: 150, y: 80 }, 0), null);
+  assert.equal(hitTest({ annotations: [{ ...brush, locked: true }] }, { x: 150, y: 80 }, 0), null);
+});
+
+test('brush chunk filtering matches a full stroke reference across short, long, zero-length and hidden strokes', () => {
+  let seed = 1559;
+  const rand = n => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % n; };
+  function distance(point, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, squared = dx * dx + dy * dy;
+    const t = squared ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / squared)) : 0;
+    return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+  }
+  const doc = { annotations: Array.from({ length: 14 }, (_, i) => {
+    const size = [1, 2, 63, 64, 65, 66, 129, 130, 500, 1000, 10000, 200, 300, 127][i];
+    let x = rand(1000), y = rand(1000);
+    const points = Array.from({ length: size }, () => {
+      x = Math.max(0, Math.min(16384, x + rand(41) - 20));
+      y = Math.max(0, Math.min(16384, y + rand(41) - 20));
+      return { x, y };
+    });
+    return { id: 'stroke-' + i, type: 'brush', x: 0, y: 0, width: 0, height: 0,
+      strokeWidth: 1 + rand(20), points, locked: i % 11 === 0, hidden: i % 13 === 0 };
+  }) };
+  const expected = (p, tolerance) => {
+    for (let i = doc.annotations.length - 1; i >= 0; i--) {
+      const row = doc.annotations[i];
+      if (row.hidden || row.locked) continue;
+      const radius = tolerance + row.strokeWidth / 2;
+      if (row.points.length === 1 && Math.hypot(p.x - row.points[0].x, p.y - row.points[0].y) <= radius) return row.id;
+      if (row.points.slice(1).some((b, index) => distance(p, row.points[index], b) <= radius)) return row.id;
+    }
+    return null;
+  };
+  for (let i = 0; i < 250; i++) {
+    const a = doc.annotations[rand(doc.annotations.length)], p = a.points[rand(a.points.length)], tolerance = rand(30) / 2;
+    const point = i % 3 === 0 ? { x: rand(16384), y: rand(16384) }
+      : { x: p.x + (i % 3 === 1 ? 0 : a.strokeWidth / 2 + tolerance), y: p.y };
+    assert.equal(hitTest(doc, point, tolerance), expected(point, tolerance), 'query ' + i);
+  }
+});
+
+test('prepared cubic segments preserve endpoint tangent angles for directional caps', () => {
+  const cases = [
+    { type: 'line', x: 10, y: 20, width: 90, height: 0, points: [] },
+    { type: 'arrow', x: 100, y: 140, width: -90, height: -30, points: [{ x: 60, y: 60 }, { x: 40, y: 155 }] },
+    { type: 'line', x: 10, y: 20, width: 0, height: 0, points: [{ x: 10, y: 20 }] },
+    { type: 'arrow', x: 10, y: 20, width: 90, height: 0, points: [{ x: 100, y: 20 }] },
+  ];
+  for (const path of cases) {
+    const segments = pathSegments(path);
+    for (const atStart of [true, false]) assert.equal(pathEndAngle(path, atStart, segments), pathEndAngle(path, atStart));
+  }
+});

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "repository": "maxxxbond/pentad-calendar",
+  "sourceCommit": "6d3a70352f7e4d20581c99bfe47872c344374d9c",
+  "review": "https://github.com/maxxxbond/pentad-calendar/pull/1",
+  "sourceDirectory": "src/pentad_calendar/ui/features/calendar",
+  "license": "GPL-3.0-only",
+  "files": {
+    "CalendarAgenda.qml": {
+      "sourceSha256": "67686639359f7f6af59c01c286f94a59a77f976f1ee647cce301ff4826634169",
+      "shellSha256": "83371a50246c253329662acc8ee2fb274132740e7ab95c4ca4d2e508aa90c895"
+    },
+    "CalendarChoice.qml": {
+      "sourceSha256": "b1b656baec586a59ae58bac638032b06fba05594f80f78c7118c093c568c7289",
+      "shellSha256": "87b486c2e780c0876902fdc341425c9a38165b11b36f1f5ed3077b97a08e0547"
+    },
+    "CalendarDateNavigation.qml": {
+      "sourceSha256": "b8fd5314264d54c8421e46409fb63105d14743be031b47c53e60c519160a1f73",
+      "shellSha256": "b8fd5314264d54c8421e46409fb63105d14743be031b47c53e60c519160a1f73"
+    },
+    "CalendarEditor.qml": {
+      "sourceSha256": "25fc0ed12a11c0e8de9550c7449ce7da412a67d53cd55eb7945e6c06a295a9f8",
+      "shellSha256": "73e006425ffe23124629f4adfb0a162c74fb8f7fcf51220ab5502d588f49142e"
+    },
+    "CalendarInspector.qml": {
+      "sourceSha256": "f46279d0bafd005e45ccb5162a404ae686ef1a0f4b25eb50ef5a1fd4dc2100f5",
+      "shellSha256": "663c2579995d51e4463ad414ea7a30212a2cf9aef765e2069d10d636660d8045"
+    },
+    "CalendarMonth.qml": {
+      "sourceSha256": "a692861ff1c907b234d75324517954d666261eb3c612508dcebfc9324e1ee18b",
+      "shellSha256": "a48f6df0060810579bc2bd9dff15f2d70ab6089bf60802cd2a6ca721236f49f5"
+    },
+    "CalendarWeek.qml": {
+      "sourceSha256": "353a58316fd903fdf233b27ff07c9e5542efed5ae96bcc9712ab008337df3f95",
+      "shellSha256": "1ee41bc4566fe9c6c1d21da41457c2f43ee3246130c6b3e26e732ae43967bdd8"
+    }
+  }
+}

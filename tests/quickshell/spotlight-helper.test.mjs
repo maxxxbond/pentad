@@ -149,3 +149,16 @@ test('invalid and oversized requests are refused before they reach the helper', 
   assert.equal(client.idle, true);
   assert.match(client.request({ operation: 'copy-text', text: 'x'.repeat(1000) }, () => {}).lines[0], /^\{"id":\d+,"request":/);
 });
+
+test('UTF-8 request framing preserves large text and rejects oversize Unicode or escaped controls', () => {
+  const client = new HelperClient();
+  client.started();
+  const text = '--Україна\r\n😀'.repeat(10000);
+  const sent = client.request({operation:'copy-text',text}, () => {});
+  assert.ok(Buffer.byteLength(sent.lines[0]) > 128 * 1024);
+  assert.equal(JSON.parse(sent.lines[0]).request.text, text);
+  for (const value of ['界'.repeat(360000), '\u0001'.repeat(200000)]) {
+    assert.deepEqual(client.request({operation:'copy-text',text:value}, () => {}), {error:'io'});
+  }
+  assert.equal(client.entries.size, 1);
+});

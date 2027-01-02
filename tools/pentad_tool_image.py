@@ -6,7 +6,7 @@ import threading
 import time
 
 from pentad_tool_heif import check_heif, HEIF_SUFFIXES, INVALID as HEIF_INVALID
-from pentad_tool_core import MAX_TEXT, ToolError, _savings, choice, each, run, split_name
+from pentad_tool_core import MAX_TEXT, ToolError, _savings, choice, each, report, run, split_name
 
 
 IMAGE_FORMATS = {'jpg': ('.jpg', 90), 'png': ('.png', None), 'webp': ('.webp', 85), 'avif': ('.avif', 60), 'heic': ('.heic', 70)}
@@ -422,10 +422,13 @@ def image_ocr_words(job, options, *, resolved_language=None):
 
 
 def image_barcode(job, options):
-    found = []
-    for path in each(job.inputs):
-        code, out, _ = run(['zbarimg', '--quiet', '--raw', job.link(path)], job.work, 60, ok_codes=(0, 4))
-        if code == 0:
-            found.append(out.decode('utf-8', 'replace').strip())
-    text = '\n'.join(found)
-    return {'text': text[:MAX_TEXT], 'summary': f'{len(text.splitlines())} code{"s" if len(text.splitlines()) != 1 else ""} found' if text else 'No QR code or barcode found'}
+    from pentad_tools_barcode_client import backend, scan, snapshot_inputs
+    owner = backend()
+    if len(job.inputs) > owner[1]:
+        raise ToolError('Too many files for the installed barcode decoder', reason='invalid-input')
+    report(0.0)
+    paths = snapshot_inputs(job)
+    report(0.1)
+    result = scan(owner, paths, job.work)
+    report(1.0)
+    return result

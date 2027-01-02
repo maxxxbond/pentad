@@ -1,4 +1,8 @@
+import { presentationDefaults, parsePresentation } from './spotlight-layout.mjs';
+import { parseSavedActions } from './spotlight-saved-actions.mjs';
 import { fileUri } from './local-file-uri.mjs';
+import { usageRanking } from './spotlight-dispatch.mjs';
+import { aliasMatches, parseAppAliases, parseLaunchAliases } from './spotlight-personalization.mjs';
 import { detectIntent } from './spotlight-intent.mjs';
 import { parseFileQuery, filterMenu, assistantText, filterSuggestionEntries } from './spotlight-filters.mjs';
 
@@ -22,12 +26,32 @@ export function fuzzyScore(query, target) {
   return fuzzyScoreNormalized(normalizedQuery(query), target);
 }
 
-function fuzzyScoreNormalized(q, target) {
-  const t = String(target).toLowerCase().trim().slice(0, 512);
+// Reuse the normalized query across many fields. Subsequence scoring can exceed
+// 100: each matched UTF-16 code unit contributes at most 15 points.
+export function compileFuzzyScorer(query) {
+  const normalized = normalizedQuery(query);
+  return { score: target => fuzzyScoreNormalized(normalized, target),
+    upperBound: Math.max(100, normalized.length * 15) };
+}
+
+function normalizedTarget(target) {
+  return String(target).toLowerCase().trim().slice(0, 512);
+}
+
+function fuzzyScoreNormalized(q, target, prepared = false) {
+  const t = prepared ? target : String(target).toLowerCase().trim().slice(0, 512);
   if (!q || !t) return 0;
   if (q === t) return 100;
   if (t.startsWith(q)) return 80 + q.length / t.length * 15;
   if (t.includes(q)) return 50 + q.length / t.length * 15;
+  // Initials are themselves a subsequence of the original text. Reject
+  // impossible matches before allocating words or running the scoring loop.
+  // indexOf uses the same UTF-16 code-unit positions as the existing scorer.
+  let at = -1;
+  for (let qi = 0; qi < q.length; qi++) {
+    at = t.indexOf(q[qi], at + 1);
+    if (at < 0) return 0;
+  }
   const words = t.split(/[\s\-_]+/);
   const initials = words.map(word => word[0] || '').join('');
   if (initials.includes(q)) return 40 + q.length / initials.length * 20;
@@ -49,8 +73,8 @@ export function wordStartScore(query, target) {
   return wordStartScoreNormalized(normalizedQuery(query), target);
 }
 
-function wordStartScoreNormalized(q, target) {
-  const t = String(target).toLowerCase().trim().slice(0, 512);
+function wordStartScoreNormalized(q, target, prepared = false) {
+  const t = prepared ? target : String(target).toLowerCase().trim().slice(0, 512);
   if (!q || !t) return 0;
   if (q === t) return 100;
   if (t.startsWith(q)) return 80 + q.length / t.length * 15;
@@ -70,53 +94,162 @@ export function layoutMatch(queries, title, alias = '') {
   return best;
 }
 
+// The keyboard adapter supplies at most three alternate spellings per query.
+// Prepare them once and reuse the normalized app title on layout fallback.
+// Keep the original matcher for other callers' array/iterable shapes.
+export function compileLayoutMatcher(queries) {
+  const fallback = (title, alias) => layoutMatch(queries, title, alias);
+  if (!Array.isArray(queries) || queries.length > 3 || queries[Symbol.iterator] !== Array.prototype[Symbol.iterator])
+    return fallback;
+  if (!queries.length) return () => null;
+  for (let i = 0; i < queries.length; i++)
+    if (typeof queries[i] !== 'string') return fallback;
+  const originals = Array.from(queries);
+  const normalized = originals.map(normalizedQuery);
+  return (title, alias = '', preparedTitle) => {
+    let best = null;
+    const t = preparedTitle === undefined ? normalizedTarget(title) : preparedTitle;
+    const a = alias ? normalizedTarget(alias) : '';
+    for (let i = 0; i < normalized.length; i++) {
+      const q = normalized[i];
+      const score = Math.max(wordStartScoreNormalized(q, t, true), a ? wordStartScoreNormalized(q, a, true) * 0.9 : 0);
+      if (score > (best?.score || 0)) best = { layoutQuery: originals[i], score };
+    }
+    return best;
+  };
+}
+
 // Apply this before the per-provider cap as well as in final ranking. Otherwise
 // popular suggestions can evict results actually matching the typed query.
 export function localMatchOrder(a, b) {
   return !!a.layoutQuery === !!b.layoutQuery ? b.score - a.score : a.layoutQuery ? 1 : -1;
 }
 
-export function searchIndexedApps(query, apps, layoutQueries = []) {
+// Derived desktop metadata only, owned by a visible Spotlight search session.
+// Check the current raw string before reusing its exact normalization.
+// Admission is bounded even when the catalog changes in place.
+export function createAppSearchCache(catalog) {
+  let rows = Object.create(null);
+  let enabled = Array.isArray(catalog) && catalog.length >= 100;
+  let entries = 0, units = 0, slots = 0, waves = 0;
+  return {
+    begin() { return enabled && ++waves > 1; },
+    record(id) {
+      if (!enabled || typeof id !== 'string' || id.length > 512) return null;
+      let row = rows[id];
+      if (row) return row;
+      if (entries >= 2000) return null;
+      entries++;
+      row = { raw: [], normalized: [] };
+      rows[id] = row;
+      return row;
+    },
+    store(row, k, value) {
+      const normalized = normalizedTarget(value);
+      if (enabled && slots < 24000 && units + value.length + normalized.length <= 524288) {
+        slots++;
+        units += value.length + normalized.length;
+        row.raw[k] = value;
+        row.normalized[k] = normalized;
+      } else {
+        row.raw[k] = undefined;
+        row.normalized[k] = undefined;
+      }
+      return normalized;
+    },
+    // The last dispatcher may retain its provider after cancel(). Release the
+    // derived table even if that old provider still holds this object.
+    dispose() {
+      enabled = false;
+      rows = Object.create(null);
+      entries = slots = units = waves = 0;
+    },
+    stats() { return { entries, slots, units, waves }; },
+  };
+}
+
+export function searchIndexedApps(query, apps, layoutQueries = [], personalization = {}, appSearchCache = null) {
   const clean = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!Array.isArray(apps)) return [];
   const normalized = normalizedQuery(clean);
-  const scored = [];
+  const useCache = clean && appSearchCache && appSearchCache.begin();
+  let matchLayout;
+  const prepareTitle = clean && Array.isArray(layoutQueries) && layoutQueries.length > 0 && layoutQueries.length <= 3;
+  const scored = [], preferred = [];
+  const history = personalization.history;
+  const ranking = clean ? usageRanking(history, personalization.now) : null;
+  const aliases = clean ? personalization.matches || aliasMatches(clean, personalization.aliases, personalization.reservedKeywords || []) : null;
+  const haveAliases = !!aliases?.size;
+  const pendingPreferred = clean ? null
+    : new Set((history?.pinned || []).concat((history?.recent || []).map(item => item.id), Object.keys(history?.gameActivity || {})).filter(id => id.startsWith('app-')));
   for (let i = 0; i < Math.min(apps.length, MAX_APPS); i++) {
     const app = apps[i];
     if (!app || typeof app.id !== 'string' || typeof app.name !== 'string') continue;
     if (!clean) {
-      // Home uses only the first 500 apps, then ranks them by history. Every text score is zero.
-      scored.push({ app, score: 0 });
-      if (scored.length === 500) break;
+      // Keep history and pins before the fallback cap; without history retain the early exit.
+      if (pendingPreferred.delete('app-' + app.id)) preferred.push({ app, score: 0 });
+      else if (scored.length < 500) scored.push({ app, score: 0 });
+      if (!pendingPreferred.size && scored.length + preferred.length >= 500) break;
       continue;
     }
-    const nameScore = fuzzyScoreNormalized(normalized, app.name) * 1.5;
-    const commentScore = app.comment ? wordStartScoreNormalized(normalized, app.comment) * 0.8 : 0;
-    const keywordScore = Array.isArray(app.keywords) ? app.keywords.reduce((best, keyword) => Math.max(best, wordStartScoreNormalized(normalized, keyword)), 0) : 0;
-    const score = Math.round(Math.max(nameScore, commentScore, keywordScore));
-    if (score > 15) scored.push({ app, score });
+    const alias = haveAliases ? aliases.get('app-' + app.id) : null;
+    const name = app.name;
+    const cached = useCache ? appSearchCache.record(app.id) : null;
+    const cacheName = cached && typeof name === 'string' && name.length <= 512;
+    const title = cacheName ? (cached.raw[16] === name ? cached.normalized[16] : appSearchCache.store(cached, 16, name))
+      : prepareTitle ? normalizedTarget(name) : undefined;
+    let best = Math.max(fuzzyScoreNormalized(normalized, title === undefined ? name : title, title !== undefined) * 1.5, alias?.score || 0);
+    // Word-start scoring is capped at 100. Stop once the maximum cannot increase.
+    if (best < 100 && Array.isArray(app.keywords)) {
+      const keywords = app.keywords, length = keywords.length;
+      // Like reduce, skip missing entries in sparse keyword arrays.
+      for (let k = 0; k < length && best < 100; k++) {
+        if (!(k in keywords)) continue;
+        const word = keywords[k];
+        if (cached && k < 16 && typeof word === 'string' && word.length <= 512) {
+          const value = cached.raw[k] === word ? cached.normalized[k] : appSearchCache.store(cached, k, word);
+          best = Math.max(best, wordStartScoreNormalized(normalized, value, true));
+        } else best = Math.max(best, wordStartScoreNormalized(normalized, word));
+      }
+    }
+    // A weighted comment contributes at most 80.
+    if (best < 80 && app.comment) {
+      const comment = app.comment;
+      const cacheComment = cached && typeof comment === 'string' && comment.length <= 512;
+      const value = cacheComment ? (cached.raw[17] === comment ? cached.normalized[17] : appSearchCache.store(cached, 17, comment)) : comment;
+      best = Math.max(best, wordStartScoreNormalized(normalized, value, !!cacheComment) * 0.8);
+    }
+    const score = Math.round(best);
+    if (score > 15) scored.push({ app, score, weighted: score + ranking.bonus('app-' + app.id), matchedAlias: alias?.alias });
     else if (layoutQueries.length) {
-      const match = layoutMatch(layoutQueries, app.name);
+      if (!matchLayout) matchLayout = compileLayoutMatcher(layoutQueries);
+      const currentName = app.name;
+      const match = matchLayout(currentName, '', currentName === name ? title : undefined);
       if (match) scored.push({ app, score: match.score * 1.5, layoutQuery: match.layoutQuery });
     }
   }
-  if (clean) scored.sort(localMatchOrder);
-  return (clean ? scored.slice(0, 40) : scored).map(({ app, score, layoutQuery }) => ({
-    id: `app-${app.id}`, category: 'app', title: app.name, subtitle: app.comment || app.exec || '',
+  if (clean) scored.sort((a, b) => !!a.layoutQuery === !!b.layoutQuery
+    ? (b.weighted ?? b.score) - (a.weighted ?? a.score)
+    : localMatchOrder(a, b));
+  return (clean ? scored.slice(0, 40) : preferred.concat(scored).slice(0, 500)).map(({ app, score, layoutQuery, matchedAlias }) => {
+    const result = { id: `app-${app.id}`, category: 'app', title: app.name, subtitle: app.comment || app.exec || '',
     icon: app.iconName || 'application-x-executable', score, layoutQuery,
     actions: [action('launch-app', `Launch ${app.name}`, 'Enter', { desktopId: app.id })],
     preview: { type: 'app-info', content: app.comment || app.name,
       metadata: { Name: app.name, Executable: app.exec || '', Keywords: Array.isArray(app.keywords) ? app.keywords.join(', ') || 'None' : 'None' } },
-  }));
+    };
+    if (matchedAlias) result.matchedAlias = matchedAlias;
+    return result;
+  });
 }
 
-export function createAppsProvider(initialApps = [], layoutQueries = []) {
+export function createAppsProvider(initialApps = [], layoutQueries = [], personalization = {}, appSearchCache = null) {
   let apps = Array.isArray(initialApps) ? initialApps.slice(0, MAX_APPS) : [];
   return {
     id: 'apps', category: 'app', matches: query => typeof query === 'string' && query.trim().length > 0,
     setApps(value) { apps = Array.isArray(value) ? value.slice(0, MAX_APPS) : []; },
     browse(signal) { return this.search('', signal); },
-    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchIndexedApps(query, apps, layoutQueries)); },
+    search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchIndexedApps(query, apps, layoutQueries, personalization, appSearchCache)); },
   };
 }
 
@@ -224,6 +357,36 @@ export function parseCliphistLine(line) {
   return { id, isBinary: true, preview: info ? `PNG image (${info})` : 'PNG image' };
 }
 
+// The provider can only search the first MAX_CLIPS valid rows. Walk the
+// native list once, without allocating strings/objects for the unused tail.
+export function parseCliphistList(text) {
+  if (typeof text !== 'string' || !text.length) return [];
+  const entries = [];
+  let start = 0;
+  while (start < text.length && entries.length < MAX_CLIPS) {
+    const next = text.indexOf('\n', start);
+    const end = next < 0 ? text.length : next;
+    if (end - start <= 8192) {
+      const entry = parseCliphistLine(text.slice(start, end));
+      if (entry !== null) entries.push(entry);
+    }
+    if (next < 0) break;
+    start = next + 1;
+  }
+  return entries;
+}
+
+// A changed source list can recycle IDs after an external wipe. Do not retain
+// decoded previews across a change; an identical list preserves warm previews.
+export function sameClipboardEntries(before, after) {
+  if (before.length !== after.length) return false;
+  for (let index = 0; index < before.length; index++) {
+    const entry = before[index], next = after[index];
+    if (entry.id !== next.id || entry.isBinary !== next.isBinary || entry.preview !== next.preview) return false;
+  }
+  return true;
+}
+
 // What a clipboard entry holds, for its glyph and preview: image, link, color, path or text.
 export function clipboardKind(entry) {
   if (!entry || entry.isBinary) return 'image';
@@ -242,15 +405,24 @@ function linkHost(text) {
 export function searchClipboardEntries(query, entries) {
   const clean = typeof query === 'string' ? query.toLowerCase().trim().slice(0, MAX_QUERY) : '';
   if (!Array.isArray(entries)) return [];
-  return entries.slice(0, MAX_CLIPS).filter(entry => entry && typeof entry.id === 'string'
-      && typeof entry.preview === 'string' && (!clean || entry.preview.toLowerCase().includes(clean)))
-    .slice(0, 30).map((entry, index) => ({
+  // The result cap is applied after matching, within the original input cap.
+  // Stop reading preview text as soon as the visible result window is full.
+  const results = [];
+  const limit = Math.min(entries.length, MAX_CLIPS);
+  for (let at = 0; at < limit && results.length < 30; at++) {
+    const entry = entries[at];
+    if (!entry || typeof entry.id !== 'string' || typeof entry.preview !== 'string'
+        || (clean && !entry.preview.toLowerCase().includes(clean))) continue;
+    const index = results.length;
+    results.push({
       id: `clip-${entry.id}`, category: 'clipboard', title: entry.preview.slice(0, 2048),
       subtitle: entry.isBinary ? 'Image' : `Clipboard item ${entry.id}`, icon: entry.isBinary ? 'photo' : 'clipboard-text', score: 100 - index,
       actions: [action('copy-to-clipboard', 'Paste', 'Enter', { clipboardId: entry.id })],
       preview: { type: entry.isBinary ? 'image' : 'text', kind: clipboardKind(entry), host: linkHost(entry.preview.trim()),
         content: entry.preview.slice(0, 2048), metadata: { ID: entry.id, Type: entry.isBinary ? 'Image' : 'Text' } },
-    }));
+    });
+  }
+  return results;
 }
 
 export function createClipboardProvider(initialEntries = []) {
@@ -264,16 +436,27 @@ export function createClipboardProvider(initialEntries = []) {
 }
 
 const MAX_FILES = 60;
-const FILE_KINDS = [
-  ['image', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif', 'tif', 'tiff', 'ico']],
-  ['video', ['mp4', 'mkv', 'webm', 'mov', 'avi', 'm4v']],
-  ['audio', ['mp3', 'flac', 'ogg', 'opus', 'wav', 'm4a', 'aac']],
-  ['pdf', ['pdf']],
-  ['archive', ['zip', 'tar', 'gz', 'xz', 'zst', '7z', 'rar', 'bz2']],
-  ['text', ['txt', 'md', 'json', 'csv', 'log', 'conf', 'ini', 'toml', 'yaml', 'yml', 'xml', 'html', 'css',
-    'js', 'mjs', 'ts', 'py', 'sh', 'qml', 'c', 'h', 'cpp', 'rs', 'go', 'java', 'lua']],
-  ['document', ['odt', 'doc', 'docx', 'rtf', 'ods', 'xls', 'xlsx', 'odp', 'ppt', 'pptx', 'epub']],
-];
+// Index the static extension groups on first file classification, preserving first match.
+// No filename or user data is cached.
+let fileKindByExtension = null;
+function makeFileKindIndex() {
+  const index = Object.create(null);
+  for (const [kind, extensions] of [
+    ['image', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif', 'tif', 'tiff', 'ico']],
+    ['video', ['mp4', 'mkv', 'webm', 'mov', 'avi', 'm4v']],
+    ['audio', ['mp3', 'flac', 'ogg', 'opus', 'wav', 'm4a', 'aac']],
+    ['pdf', ['pdf']],
+    ['archive', ['zip', 'tar', 'gz', 'xz', 'zst', '7z', 'rar', 'bz2']],
+    ['text', ['txt', 'md', 'json', 'csv', 'log', 'conf', 'ini', 'toml', 'yaml', 'yml', 'xml', 'html', 'css',
+      'js', 'mjs', 'ts', 'py', 'sh', 'qml', 'c', 'h', 'cpp', 'rs', 'go', 'java', 'lua']],
+    ['document', ['odt', 'doc', 'docx', 'rtf', 'ods', 'xls', 'xlsx', 'odp', 'ppt', 'pptx', 'epub']],
+  ]) {
+    for (const extension of extensions) {
+      if (!(extension in index)) index[extension] = kind;
+    }
+  }
+  return index;
+}
 // Freedesktop icon names, resolved through the user's icon theme.
 export const fileKindIcons = Object.freeze({ folder: 'folder', image: 'image-x-generic', video: 'video-x-generic',
   audio: 'audio-x-generic', pdf: 'application-pdf', archive: 'package-x-generic', text: 'text-x-generic',
@@ -283,7 +466,8 @@ export function fileKind(name, directory = false) {
   if (directory) return 'folder';
   const dot = typeof name === 'string' ? name.lastIndexOf('.') : -1;
   const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
-  return FILE_KINDS.find(([, extensions]) => extensions.includes(extension))?.[0] || 'other';
+  const index = fileKindByExtension || (fileKindByExtension = makeFileKindIndex());
+  return index[extension] || 'other';
 }
 
 // Dragging, Quick Look and Stash use the same local URI. Keep the existing fileUrl export.
@@ -322,7 +506,8 @@ export function fileRevealCommands(result) {
 export function quickLookUri(result) {
   const uri = selectionUri(result);
   if (!uri) return '';
-  const kind = fileKind(result.preview.path.split('/').pop());
+  const path = result.preview.path;
+  const kind = fileKind(path.slice(path.lastIndexOf('/') + 1));
   return ['image', 'pdf', 'text', 'audio', 'video', 'other'].includes(kind) ? uri : '';
 }
 
@@ -350,14 +535,25 @@ export function searchFileEntries(query, entries, rankedFor = '') {
   const list = entries.slice(0, MAX_FILES);
   const ranked = typeof rankedFor === 'string' && rankedFor.toLowerCase().trim() === clean
     && list.length > 0 && list.every(entry => entry && Number.isFinite(entry.score));
+  if (advanced.local && !ranked) return [];
   const results = [];
   for (const entry of list) {
     if (!entry || typeof entry.path !== 'string' || typeof entry.name !== 'string' || !entry.path.startsWith('/')) continue;
-    const name = entry.name.toLowerCase();
-    if (advanced.local && !ranked || !ranked && !terms.every(term => name.includes(term))) continue;
-    const start = name.startsWith(terms[0]) ? 3 : name.includes(` ${terms[0]}`) || name.includes(`_${terms[0]}`)
+    // The local finder has already ordered ranked rows; only fallback rows need a name score.
+    const name = ranked ? '' : entry.name.toLowerCase();
+    if (!ranked && !terms.every(term => name.includes(term))) continue;
+    const start = ranked ? 0 : name.startsWith(terms[0]) ? 3 : name.includes(` ${terms[0]}`) || name.includes(`_${terms[0]}`)
       || name.includes(`-${terms[0]}`) ? 2 : 0;
-    const depth = Math.min(9, (entry.folder || '').split('/').length);
+    const folder = entry.folder || '';
+    let depth = 0;
+    // Preserve malformed metadata's existing failure path. For valid strings, ranked
+    // rows ignore depth and fallback rows only need up to nine split components.
+    if (typeof folder !== 'string') depth = Math.min(9, folder.split('/').length);
+    else if (!ranked) {
+      depth = 1;
+      let at = -1;
+      while (depth < 9 && (at = folder.indexOf('/', at + 1)) >= 0) depth++;
+    }
     const kind = fileKind(entry.name, entry.directory === true);
     results.push({
       id: `file-${entry.path}`, category: 'file', title: entry.name.slice(0, 512), subtitle: (entry.folder || '').slice(0, 1024),
@@ -465,7 +661,8 @@ export const webSearchEngines = Object.freeze([
 export const clipboardEnterActions = Object.freeze(['paste', 'copy']);
 export const pasteShortcuts = Object.freeze(['auto', 'ctrl-v', 'ctrl-shift-v', 'shift-insert']);
 export const spotlightOptionDefaults = Object.freeze({ calculator: true, webSearch: true, webEngine: 'duckduckgo',
-  clipboardEnter: 'paste', pasteShortcut: 'auto', windows: true, fileIndex: true, layoutFallback: false,
+  clipboardEnter: 'paste', pasteShortcut: 'auto', windows: true, fileIndex: true, layoutFallback: false, useGameActivity: false,
+  presentation: presentationDefaults,
   sources: Object.freeze({ ssh: true, vscode: true, tmux: true, obsidian: true, captures: true, games: true, snippets: true }) });
 
 // Terminals paste with Ctrl+Shift+V because Ctrl+V reaches the program inside them.
@@ -503,6 +700,15 @@ export function parseSpotlightOptions(input) {
   if (input.webEngine !== undefined) {
     if (!webSearchEngines.some(engine => engine.id === input.webEngine)) throw new Error('webEngine is not supported');
     value.webEngine = input.webEngine;
+  }
+  if (input.appAliases !== undefined) value.appAliases = parseAppAliases(input.appAliases);
+  if (input.presentation !== undefined) value.presentation = parsePresentation(input.presentation);
+  if (input.savedActions !== undefined) value.savedActions = parseSavedActions(input.savedActions);
+  if (input.launchAliases !== undefined) value.launchAliases = parseLaunchAliases(input.launchAliases);
+  if ((value.appAliases?.length || 0) + (value.launchAliases?.length || 0) > 200) throw new Error('Too many launch aliases');
+  if (input.useGameActivity !== undefined) {
+    if (typeof input.useGameActivity !== 'boolean') throw new Error('useGameActivity must be a boolean');
+    value.useGameActivity = input.useGameActivity;
   }
   // Result sources by id (built-in names or widget ids), each on unless set to false.
   if (input.sources !== undefined) {
@@ -714,12 +920,22 @@ export function createEmojiProvider(recordsByLocale, options = {}) {
     search(query, signal) { return Promise.resolve(searchEmojiRecords(query, recordsByLocale, options, signal)); } };
 }
 
-export function createDefaultProviders({ apps = [], layoutQueries = [], clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, webTitle, options = {} } = {}) {
+export function createDefaultProviders({ apps = [], layoutQueries = [], appSearchCache = null, personalization = {}, clipboard = [], emojiRecords = {}, emoji = {}, files = [], filesQuery = '', webTemplate, webTitle, options = {} } = {}, scope = undefined) {
   const settings = Object.assign({}, spotlightOptionDefaults, options);
-  const engine = webSearchEngines.find(item => item.id === settings.webEngine) || webSearchEngines[0];
-  const providers = [createAppsProvider(apps, layoutQueries), createClipboardProvider(clipboard), createEmojiProvider(emojiRecords, emoji),
-    createFilesProvider(files, filesQuery)];
-  if (settings.calculator !== false) providers.unshift(createMathProvider());
-  if (settings.webSearch !== false) providers.push(createWebSearchProvider(webTemplate || engine.template, webTemplate ? undefined : engine.name, webTitle));
+  // The host creates a new dispatcher for every wave. A scoped factory need not
+  // snapshot data for categories the dispatcher cannot ask. Calls without a
+  // scope still return the reusable, complete provider set.
+  const allows = category => !scope || (scope === 'home' ? category === 'app'
+    : scope === 'all' ? category !== 'clipboard' && category !== 'emoji' : category === scope);
+  const providers = [];
+  if (allows('calc') && settings.calculator !== false) providers.push(createMathProvider());
+  if (allows('app')) providers.push(createAppsProvider(apps, layoutQueries, personalization, appSearchCache));
+  if (allows('clipboard')) providers.push(createClipboardProvider(clipboard));
+  if (allows('emoji')) providers.push(createEmojiProvider(emojiRecords, emoji));
+  if (allows('file')) providers.push(createFilesProvider(files, filesQuery));
+  if (allows('web') && settings.webSearch !== false) {
+    const engine = webSearchEngines.find(item => item.id === settings.webEngine) || webSearchEngines[0];
+    providers.push(createWebSearchProvider(webTemplate || engine.template, webTemplate ? undefined : engine.name, webTitle));
+  }
   return providers;
 }

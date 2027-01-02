@@ -28,6 +28,7 @@ from pentad_tool_core import (MAX_INPUTS, MAX_REQUEST, MAX_TEXT, Cancelled, Job,
 from pentad_tool_image import (image_barcode, image_compress, image_convert, image_crop, image_frame, image_ocr, image_pdf, image_resize,
                                image_rotate, image_strip, ocr_languages)
 from pentad_tool_media import media_audio, media_fit, media_gif, media_reel, media_trim, media_vertical, media_video
+import pentad_tools_file_client as owner_client
 from pentad_tool_speech import media_silence, media_subtitles
 from pentad_tool_pdf import (pdf_compress, pdf_delete, pdf_extract, pdf_images, pdf_lock, pdf_merge, pdf_rotate,
                              pdf_split, pdf_text, pdf_unlock)
@@ -71,6 +72,7 @@ OPERATIONS = {
 
 
 def execute(request):
+    """Host-specific legacy engine; production entry points call dispatch()."""
     if not isinstance(request, dict):
         raise ToolError('Expected a request object')
     operation = request.get('operation')
@@ -122,6 +124,14 @@ def execute(request):
             'outputBytes': sum(item['sizeBytes'] for item in outputs), **result}
 
 
+def dispatch(request):
+    """Resident entry point: only named host-specific operations keep the
+    host engine. The portable owner is authoritative for all other jobs."""
+    if owner_client.route(request) == 'host':
+        return execute(request)
+    return owner_client.execute(request)
+
+
 class _InputsOnly:
     """Checksums read inputs in place and publish nothing, so they skip the work directory."""
     def __init__(self, inputs):
@@ -135,7 +145,11 @@ def main():
         raw = sys.stdin.buffer.read(MAX_REQUEST + 1)
         if len(raw) > MAX_REQUEST:
             raise ToolError('Request is too large')
-        result = execute(json.loads(raw.decode('utf-8')))
+        request = json.loads(raw.decode('utf-8'))
+        if owner_client.route(request) == 'owner':
+            owner_client.exec_one_shot(request, raw)
+        else:
+            result = execute(request)
     except Cancelled:
         result = {'ok': False, 'cancelled': True, 'reason': 'Canceled'}
     except ToolError as error:

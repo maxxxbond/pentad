@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HUB_TABS, weekRecap, weekStart, latestClock, captureGames, capturesOf, clampFocus, defaultTab, durationParts, featuredGame, gridRows, hubTab,
-  dayBarHeight, launchCommand, libraryGames, moveFocus, sessionStats, stepTab, weekStats, achievementShowcase, percentText, steamAppId }
+  dayBarHeight, launchCommand, libraryGames, normalTitle, shiftDay, moveFocus, sessionStats, stepTab, weekStats, achievementShowcase, percentText, steamAppId }
   from '../../quickshell/logic/game-library.mjs';
 
 test('the hub opens on what runs now during a game, else on the library; LB and RB wrap', () => {
@@ -56,6 +56,129 @@ test('the library joins the games source, game shortcuts, hours and clips', () =
   assert.equal(featuredGame(games, { recent: [{ title: 'osu!', ended: 1 }] }).id, 'app-osu.desktop');
   assert.equal(featuredGame(games, { recent: [] }).id, 'steam-730');
   assert.equal(featuredGame([], {}), null);
+});
+
+// Original per-game lookup and clip scan, retained as an independent differential oracle.
+const eagerObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const eagerWhole = value => Math.max(0, Math.floor(Number(value) || 0));
+const eagerText = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+const eagerPicture = value => {
+  const path = eagerText(value, 1024);
+  return path.startsWith('/') && !path.includes('/../') ? path : '';
+};
+function eagerPlayFor(playTime, key, title, today) {
+  const games = eagerObject(playTime) && eagerObject(playTime.games) ? playTime.games : {};
+  let entry = key && eagerObject(games[key]) ? games[key] : null;
+  if (!entry) {
+    const wanted = normalTitle(title);
+    entry = Object.values(games).find(game => eagerObject(game) && wanted && normalTitle(game.title) === wanted) || null;
+  }
+  const days = entry && eagerObject(entry.days) ? entry.days : {};
+  const from = shiftDay(today, -6);
+  let total = 0, week = 0;
+  for (const [day, seconds] of Object.entries(days)) {
+    total += eagerWhole(seconds);
+    if (day >= from && day <= today) week += eagerWhole(seconds);
+  }
+  return { total, week, today: eagerWhole(days[today]) };
+}
+
+function eagerClipsFor(captures, title) {
+  const wanted = normalTitle(title);
+  return wanted ? (Array.isArray(captures) ? captures : []).filter(capture => eagerObject(capture) && normalTitle(capture.game) === wanted).length : 0;
+}
+
+function eagerLibraryGames(items, apps, playTime, captures, today) {
+  const games = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(items) ? items.slice(0, 400) : []) {
+    if (!eagerObject(raw)) continue;
+    const title = eagerText(raw.title, 256);
+    const action = Array.isArray(raw.actions) ? raw.actions.find(item => eagerObject(item) && typeof item.open === 'string') : null;
+    const target = action ? eagerText(action.open, 2048) : '';
+    const id = eagerText(raw.id, 200) || title;
+    if (!title || !target || seen.has(id)) continue;
+    seen.add(id);
+    const icon = eagerPicture(raw.icon);
+    const image = eagerPicture(raw.image);
+    games.push(Object.assign({
+      id, key: id, title, store: eagerText(String(raw.subtitle || '').split(' · ')[0], 64),
+      cover: eagerPicture(raw.cover), hero: eagerPicture(raw.hero) || image, logo: eagerPicture(raw.logo), image, icon, iconName: '',
+      launch: { kind: 'open', target },
+    }, eagerPlayFor(playTime, id, title, today), { clips: eagerClipsFor(captures, title) }));
+  }
+  const titles = new Set(games.map(game => normalTitle(game.title)));
+  const shortcuts = (Array.isArray(apps) ? apps : []).filter(app => eagerObject(app) && typeof app.id === 'string' && eagerText(app.name, 256)
+    && !titles.has(normalTitle(app.name)));
+  for (const app of shortcuts.slice(0, 200)) {
+    const title = eagerText(app.name, 256);
+    games.push(Object.assign({
+      id: 'app-' + app.id, key: '', title, store: '', cover: '', hero: '', logo: '', image: '', icon: '',
+      iconName: eagerText(app.iconName, 256), launch: { kind: 'app', desktopId: app.id },
+    }, eagerPlayFor(playTime, '', title, today), { clips: eagerClipsFor(captures, title) }));
+  }
+  return games;
+}
+
+test('game library joins preserve eager first-title fallback, exact keys, all clips and dates', () => {
+  const today='2026-03-29';
+  const history={games:{
+    '2':{title:'Counter-Strike™ 2',days:{'2026-03-29':10,'2026-03-23':20}},
+    '1':{title:'Counter Strike 2',days:{'2026-03-29':99,'2026-03-22':100}},
+    key:{title:'Different title',days:{'2026-03-29':7}},
+    empty:{title:'Counter Strike 2'},
+    omitted:null,
+    strange:{title:'__proto__',days:{bad:8,'2026-03-29':2,'2026-03-28':'3.8'}},
+    accent:{title:'İstanbul Café',days:{'2026-03-29':13}},
+    zero:{title:'--',days:{'2026-03-29':18}},
+  }};
+  const row=(id,title)=>({id,title,subtitle:'Steam · synthetic',cover:'/fixture/cover.jpg',actions:[{label:'Open',open:'steam://rungameid/1'}]});
+  const items=[row('missing','Counter-Strike 2'),row('key','Counter-Strike 2'),row('empty','Counter Strike 2'),row('other','--'),
+    row('other2','__proto__'),row('accent','İstanbul Café'),row('key','Duplicate ID'),null,{title:'bad',actions:[]}];
+  const apps=[{id:'one.desktop',name:'Counter Strike 2'},{id:'two.desktop',name:'New Game'},{id:'three.desktop',name:'New Game'},
+    {id:'long.desktop',name:'a'.repeat(270)},{id:'empty.desktop',name:'  '}];
+  const captures=[{game:'Counter Strike 2'},{game:'COUNTER-STRIKE™ 2',kind:'gif'},{game:'--'},{game:'__proto__'},null,{game:'İstanbul Café'},{game:'New Game',kind:'screenshot'}];
+  for (const day of [today,'2026-10-25','2024-02-29','2026-12-31','bad',undefined])
+    assert.deepEqual(libraryGames(items,apps,history,captures,day),eagerLibraryGames(items,apps,history,captures,day));
+  const result=libraryGames(items,apps,history,captures,today);
+  assert.equal(result[0].today,99,'first Object.values entry wins after normalization');
+  assert.equal(result[1].today,7,'exact key wins even when title differs');
+  assert.equal(result[2].total,0,'valid exact entry without days does not fall back');
+  assert.equal(result[0].clips,2,'all capture kinds are counted');
+  assert.equal(result[3].clips,0,'empty normalized name does not match');
+  assert.equal(result[4].clips,1,'prototype-like title is an ordinary map key');
+  const before=libraryGames(items,apps,history,captures,today);
+  history.games['1'].days[today]+=11; captures.push({game:'Counter Strike 2'});
+  const after=libraryGames(items,apps,history,captures,today);
+  assert.equal(after[0].today,before[0].today+11);
+  assert.equal(after[0].clips,before[0].clips+1);
+  assert.deepEqual(after,eagerLibraryGames(items,apps,history,captures,today));
+});
+
+test('indexed library is exactly equivalent for generated histories, caps, collisions and no data', () => {
+  const names=['Counter-Strike 2','Counter Strike™ 2','CS2','Photo','İstanbul Café','Café','cafe','__proto__','--','α β','α-β','Game 0','Game 1','Missing','',null,123];
+  const days=['2026-03-29','2026-10-25','2024-02-29','2026-12-31','bad','0001-01-01'];
+  let seed=0x5ca1ab1e;
+  const rnd=n=>{ seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) % n; };
+  const make=(count)=>Array.from({length:count},(_,i)=>({id:'key-'+i,title:'Game '+i,actions:[{open:'steam://rungameid/1'}]}));
+  const limitItems=make(450), limitApps=Array.from({length:250},(_,i)=>({id:'desktop-'+i,name:'Shortcut '+i}));
+  const bounded=libraryGames(limitItems,limitApps,{},[],'2026-03-29');
+  assert.equal(bounded.length,600);
+  assert.deepEqual(bounded,eagerLibraryGames(limitItems,limitApps,{},[],'2026-03-29'));
+  for(let i=0;i<200;i++){
+    const day=days[rnd(days.length)],history={games:{}};
+    const values=[0,-3,'4.8','invalid',null,undefined,Infinity,600];
+    for(let j=0,n=rnd(30);j<n;j++){
+      const recorded={'2026-03-29':values[rnd(values.length)],bad:values[rnd(values.length)],'2026-03-23':values[rnd(values.length)]};
+      history.games['key-'+j]=rnd(6)===0?null:{title:names[rnd(names.length)],days:rnd(5)===0?[]:recorded};
+    }
+    const items=Array.from({length:rnd(35)},(_,j)=>rnd(7)===0?null:{id:(rnd(2)?'key-':'other-')+j,title:names[rnd(names.length)],actions:[{open:'steam://rungameid/1'}]});
+    const apps=Array.from({length:rnd(20)},(_,j)=>({id:'app-'+j,name:names[rnd(names.length)]}));
+    const captures=Array.from({length:rnd(48)},()=>rnd(5)===0?null:{game:names[rnd(names.length)],kind:'screenshot'});
+    assert.deepEqual(libraryGames(items,apps,history,captures,day),eagerLibraryGames(items,apps,history,captures,day));
+  }
+  for(const value of [null,undefined,{},[],false])
+    assert.deepEqual(libraryGames(value,value,value,value,'bad'),eagerLibraryGames(value,value,value,value,'bad'));
 });
 
 test('replays filter by game folder', () => {
@@ -270,4 +393,99 @@ test('the anti-cheat step follows eac-setup, and only restarts ask twice', async
   assert.match(at('firmware', ['tpm', 'iommu']).help, /TPM.*IOMMU/);
   for (const stage of ['setup-mode', 'setup']) assert.match(at(stage).help, /BitLocker/, stage + ' warns before keys change');
   assert.equal(at('ready').done, true);
+});
+
+test('week recap retains malformed in-range keys in game totals, but not calendar slots', () => {
+  const games = {
+    a: { title: 'Zulu', days: { '2026-03-23': 650, '2026-03-24x': 650, '2026-03-16': '14.7' } },
+    b: { title: 'Alpha', days: { '2026-03-25': 1300, '2026-03-29': -2 } },
+    c: { title: 'Empty', days: null },
+  };
+  const recap = weekRecap({ games }, '2026-03-30');
+  assert.equal(recap.total, 1950);
+  assert.equal(recap.previous, 14);
+  assert.deepEqual(recap.days, [650, 0, 1300, 0, 0, 0, 0]);
+  assert.equal(recap.busiest, 2);
+  assert.equal(recap.games, 2);
+  assert.deepEqual(recap.top, { title: 'Alpha', seconds: 1300, share: 1300 / 1950 });
+  assert.equal(weekRecap({games}, 'invalid'), null);
+  assert.equal(weekRecap({}, '2026-03-30'), null);
+  games.a.days['2026-03-23'] = 1000;
+  assert.equal(weekRecap({games}, '2026-03-30').total, 2300);
+});
+
+test('week recap includes Sunday night up to Monday 04:59 and keeps first longest tie', () => {
+  const at = (day, hour, minute = 0) => new Date(day + 'T' + String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0')).getTime();
+  const recent = [
+    null, {}, { ended: 'invalid' }, { ended: Infinity },
+    { title: 'Previous night', ended: at('2026-03-23', 4, 59), played: 10000 },
+    { title: 'First', ended: at('2026-03-23', 5), played: 1000, captures: '3.8', highlights: 1 },
+    { title: 'Sunday night', ended: at('2026-03-30', 4, 59), played: 1000, captures: 2, highlights: 4 },
+    { title: 'Next week', ended: at('2026-03-30', 5), played: 2000, captures: 99 },
+    { title: 'Early evening', ended: at('2026-03-25', 17), played: 10, captures: -1 },
+  ];
+  const recap = weekRecap({games:{a:{days:{'2026-03-23':600}}}, recent}, '2026-03-30');
+  assert.equal(recap.sessions, 3);
+  assert.deepEqual(recap.longest, { title: 'First', played: 1000 });
+  assert.equal(recap.captures, 5);
+  assert.equal(recap.highlights, 5);
+  assert.equal(recap.latest, 659);
+  assert.equal(latestClock(recap.latest), '04:59');
+});
+
+test('week recap preserves every local calendar slot across skipped civil dates', () => {
+  const today = '2012-01-02';
+  const to = shiftDay(weekStart(today), -1), from = shiftDay(to, -6);
+  const localSlots = Array.from({length:7}, (_, i) => shiftDay(from, i));
+  const gameDays = { '2011-12-29': 1200, '2011-12-30': 600, '2011-12-31': 1400 };
+  const recap = weekRecap({ games: {a:{days:gameDays}} }, today);
+  const expected = localSlots.map(day => day >= from && day <= to ? gameDays[day] || 0 : 0);
+  assert.deepEqual(recap.days, expected);
+  assert.equal(recap.total, expected.reduce((sum, amount) => sum + amount, 0));
+  assert.equal(recap.top.seconds, 3200);
+});
+
+test('week stats keeps range totals, first local date slot and original sort ties', () => {
+  const today = '2012-01-02';
+  const dateKeys = Array.from({ length: 7 }, (_, index) => shiftDay(today, index - 6));
+  const history = {
+    games: {
+      a: { title: 'Zulu', days: { '2011-12-29': 1200, '2011-12-30': 600, '2011-12-31': 1400, '2011-12-31x': 500, '2011-12-20': 42 } },
+      b: { title: 'Alpha', days: { '2012-01-01': 3700 } },
+    },
+  };
+  const expected = dateKeys.map((day, index) => ({ day, seconds: dateKeys.indexOf(day) !== index ? 0
+    : day === '2012-01-01' ? 3700 : history.games.a.days[day] || 0 }));
+  const result = weekStats(history, today);
+  assert.deepEqual(result.days, expected);
+  assert.equal(result.total, expected.reduce((sum, item) => sum + item.seconds, 0));
+  assert.equal(result.lastWeek, 42);
+  assert.equal(result.peak, 3700);
+  assert.deepEqual(result.top, [{ key: 'b', title: 'Alpha', seconds: 3700 }, { key: 'a', title: 'Zulu', seconds: 3700 }]);
+  history.games.a.days['2011-12-29'] = 1400;
+  assert.equal(weekStats(history, today).top[0].key, 'a');
+});
+
+test('week stats uses only own enumerable date keys, not prototype or hidden fields', () => {
+  const days = Object.create({ '2026-03-30': 3000 });
+  Object.defineProperty(days, '2026-03-29', { enumerable: false, value: 9000 });
+  days['2026-03-28'] = '7.9';
+  days['2026-03-29x'] = 6;
+  days['2026-03-23'] = 10;
+  days['2026-03-16'] = 9999;
+  Object.defineProperty(days, '__proto__', { enumerable: true, value: null });
+  const stats = weekStats({ games: { a: { days } } }, '2026-03-30');
+  assert.equal(stats.total, 7);
+  assert.equal(stats.lastWeek, 10);
+  assert.deepEqual(stats.top, [{ key: 'a', title: 'a', seconds: 13 }]);
+  assert.equal(stats.peak, 7);
+  assert.equal(stats.days.at(-1).seconds, 0);
+});
+
+test('week stats keeps the engine sort result when more than five games tie', () => {
+  const games = Object.fromEntries(Array.from({ length: 500 }, (_, index) => ['game-' + index,
+    { title: 'Same title', days: { '2026-03-30': 600 } }]));
+  const expected = Object.entries(games).map(([key, game]) => ({ key, title: game.title, seconds: 600 }))
+    .sort((a, b) => b.seconds - a.seconds || a.title.localeCompare(b.title)).slice(0, 5);
+  assert.deepEqual(weekStats({ games }, '2026-03-30').top, expected);
 });

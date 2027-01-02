@@ -144,7 +144,7 @@ test('a finished row names the result, what changed and when', () => {
   jobs = finishJob(jobs, 'm', { ok: true, outputs: [file('a.webp'), file('b.webp')] }, NOW - 3 * 3600000);
   const row = id => jobPresentation(jobs.find(job => job.id === id), jobs, NOW);
   assert.deepEqual(row('v'), { title: 'trip.mp4', state: 'Ready', tone: 'success', action: 'show', detail: '148 MB → 41 MB · 2 min ago' });
-  assert.deepEqual(row('t'), { title: 'Text from scan.png', state: 'Copied', tone: 'success', action: 'copy', detail: '1 word · 9 min ago' });
+  assert.deepEqual(row('t'), { title: 'Text from scan.png', state: 'Ready', tone: 'success', action: 'copy', detail: '1 word · 9 min ago' });
   assert.deepEqual(row('z'), { title: 'Compress 2 files', state: 'Stopped', tone: 'error', detail: 'Not enough space', action: 'retry' });
   assert.deepEqual(row('c'), { title: 'Compress a.pdf', state: 'Canceled', tone: 'text', detail: 'nothing was changed', action: 'retry' });
   assert.deepEqual(row('m'), { title: 'Convert 2 files', state: 'Ready', tone: 'success', action: 'show', detail: '2 files · 3 h ago' });

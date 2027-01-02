@@ -78,7 +78,7 @@ optdepends=(
   'tesseract: text recognition'
   'tesseract-data-eng: text recognition in English'
   'zbar: QR code scanning'
-  'qrencode: QR code widget'
+  'qrencode: phone link and styled QR encoder'
   'translate-shell: translation'
   'jq: translation with DeepL'
   'go-yq: YAML widget'

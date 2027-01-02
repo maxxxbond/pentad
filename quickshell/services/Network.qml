@@ -425,6 +425,7 @@ QtObject {
             return requestId;
         }
         operation = { requestId: requestId, kind: kind, target: target,
+            previousWifiEnabled: kind === "wifi" ? actualWifiEnabled : null,
             wifiDevices: kind === "wifi" && nativeBackend.devices
                 ? nativeBackend.devices.values.filter(function(device) { return device.type === DeviceType.Wifi; })
                 : [] };
@@ -452,6 +453,9 @@ QtObject {
         }
         const current = operation;
         if (current.kind === "wifi") {
+            if (nativeBackend.wifiHardwareEnabled !== true) {
+                finishOperation(false, "wifi-control-unavailable"); return;
+            }
             if (current.wifiDevices.length > 0 && current.wifiDevices.some(function(device) {
                 return !devicePresent(device);
             })) {
@@ -479,8 +483,11 @@ QtObject {
             && target.device.networks.values.indexOf(target) >= 0;
     }
     function setWifiEnabled(enabled) {
-        if (!backendReady || safeMode || !nativeBackend.wifiHardwareEnabled)
+        if (!backendReady || safeMode || nativeBackend.wifiHardwareEnabled !== true || !nativeBackend.devices
+            || !nativeBackend.devices.values.some(device => device.type === DeviceType.Wifi))
             return unavailable("wifi-control-unavailable");
+        if (typeof actualWifiEnabled !== "boolean")
+            return unavailable(wifiReadbackReason || "read-only-unavailable");
         if (wifiReadbackRequired && (!wifiReadbackReady || !wifiReadbackKnown))
             return unavailable(wifiReadbackReason || "read-only-unavailable");
         const requestId = begin("wifi", !!enabled);
@@ -648,6 +655,7 @@ QtObject {
             if (root.wifiReadbackRequired) root.startWifiReadback();
             else root.checkOperation();
         }
+        function onWifiHardwareEnabledChanged() { root.checkOperation(); }
     }
     property Connections overrideChanges: Connections {
         target: root.backendOverride
@@ -655,6 +663,7 @@ QtObject {
             if (root.wifiReadbackRequired) root.startWifiReadback();
             else root.checkOperation();
         }
+        function onWifiHardwareEnabledChanged() { root.checkOperation(); }
         function onBackendChanged() { root.checkOperation(); }
         function onReadyChanged() { root.checkOperation(); }
         function onDevicesChanged() { root.checkOperation(); }

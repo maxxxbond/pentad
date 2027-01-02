@@ -1,7 +1,8 @@
 import QtQuick
+import '../logic/worker-protocol.mjs' as Protocol
 
 // Runs sidebar file operations through the resident worker (`file.run`) when it is available,
-// otherwise through tools/pentad_file_tool.py, one helper process per job. Either way a job ends
+// otherwise through tools/pentad_file_tool.py, which selects the same installed owner before dispatch. Either way a job ends
 // with one jobFinished(requestId, result) in the helper's shape: the success object, or
 // { ok: false, reason: <message for people>, cancelled? }.
 QtObject {
@@ -54,7 +55,7 @@ QtObject {
         const job = requests[requestId];
         if (!job) return;
         // The worker could not take the job at all (it never ran): the one-shot helper runs it instead.
-        if (!job.cancelled && result && result.ok === false && (result.reason === 'unavailable' || result.reason === 'unsupported')) {
+        if (!job.cancelled && Protocol.canFallbackFileRun(result)) {
             const next = Object.assign({}, requests);
             delete next[requestId];
             requests = next;

@@ -43,6 +43,30 @@ export function surfaceGeometry(width, height, radius, shoulder = 0, join = 0) {
   return { radius: r, shoulder: s, join: j, bodyWidth: width - 2 * s, path: d + " Z" };
 }
 
+// The bottom radius pixels of an attached surface: square above, rounded below.
+export function attachedCapPath(w, r) {
+  let d = `M 0 0 L ${w} 0`;
+  const c = { curveTo: (...points) => { d += " C " + points.join(" "); } };
+  continuousCorner(c, [w, 0], r, [0, 1], [-1, 0]);
+  d += ` L ${r} ${r}`;
+  continuousCorner(c, [r, r], r, [-1, 0], [0, -1]);
+  return d + " Z";
+}
+
+// A shoulder is concave away from the bar and overlaps the body by one pixel.
+export function attachedShoulderPath(s, left) {
+  let d = "";
+  const c = { curveTo: (...points) => { d += " C " + points.join(" "); } };
+  if (left) {
+    d = `M ${s + 1} 0 L 0 0`;
+    continuousCorner(c, [0, 0], s, [1, 0], [0, 1]);
+    return d + ` L ${s + 1} ${s} Z`;
+  }
+  d = `M -1 0 L ${s} 0`;
+  continuousCorner(c, [s, 0], s, [-1, 0], [0, 1]);
+  return d + ` L -1 ${s} Z`;
+}
+
 // The open notch: the lit item of the row on the bar is the top of a tab, and the card hangs from it
 // like a folder from its tab, in one colour and one outline. Both windows draw this same outline (the
 // island the part above the bar's edge, the panel the rest), so their lines meet. y 0 is the top of the

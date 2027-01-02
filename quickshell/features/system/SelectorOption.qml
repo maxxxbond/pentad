@@ -11,6 +11,8 @@ import qs.theme
 Button {
     id: root
     property bool selected: false
+    // Opt into the compact shared grid only for the Wi-Fi list. Other selector families keep their existing layout.
+    property bool sharedRowGrid: false
     property string subtitle: ""
     // Keep the distinguishing end of a wireless name on a single line above its subtitle.
     property bool preserveLabelEnd: false
@@ -39,7 +41,7 @@ Button {
 
     PentadHint {
         text: root.tooltipText
-        shown: (root.hovered || root.activeFocus) && (truncatedLabel.truncated || root.tooltipText !== root.text)
+        shown: (root.hovered || root.activeFocus) && ((root.sharedRowGrid ? sharedText.truncated : truncatedLabel.truncated) || root.tooltipText !== root.text)
     }
 
     background: Rectangle {
@@ -50,11 +52,21 @@ Button {
         border.color: Theme.tokens.accent
     }
     contentItem: Item {
+        PentadRowGeometry {
+            id: grid
+            availableWidth: root.width
+            reservedTail: Metrics.panelIcon
+            rtl: root.mirrored
+        }
+        // The shared grid coordinates include the row inset, while this
+        // content item already lives inside the Button padding.
+        readonly property real contentInset: root.sharedRowGrid ? Metrics.space2 : 0
         opacity: root.enabled ? 1 : Metrics.stateDisabled
         Rectangle {
             id: disc
             objectName: "selector-leading-disc"
             visible: root.hasDisc
+            x: root.sharedRowGrid ? grid.leadX - parent.contentInset : 0
             width: root.discSize
             height: root.discSize
             radius: height / 2
@@ -83,12 +95,13 @@ Button {
             }
         }
         Column {
+            visible: !root.sharedRowGrid
             x: disc.visible ? disc.width + Metrics.space3 : 0
             width: Math.max(0, parent.width - x - (trailing.width > 0 ? trailing.width + Metrics.space3 : 0))
             anchors.verticalCenter: parent.verticalCenter
             PentadText {
                 id: truncatedLabel
-                objectName: "selector-choice-label"
+                objectName: root.sharedRowGrid ? "" : "selector-choice-label"
                 width: parent.width
                 text: root.text
                 role: "body"
@@ -108,13 +121,39 @@ Button {
                 wrapMode: Text.NoWrap
             }
         }
+        PentadRowText {
+            id: sharedText
+            visible: root.sharedRowGrid
+            titleObjectName: root.sharedRowGrid ? "selector-choice-label" : ""
+            rtl: root.mirrored
+            x: grid.textX - parent.contentInset
+            width: grid.textWidth
+            height: parent.height
+            title: root.text
+            subtitle: root.subtitle
+            titleElide: root.preserveLabelEnd ? Text.ElideMiddle : Text.ElideRight
+            subtitleElide: root.preserveSubtitleEnd ? Text.ElideMiddle : Text.ElideRight
+        }
+        // A Wi-Fi row has a fixed lock slot even when it is open or connected.
+        // The general selector keeps its legacy trailing group for other uses.
+        PentadIcon {
+            objectName: root.sharedRowGrid ? "selector-lock-glyph" : ""
+            visible: root.sharedRowGrid && root.secured
+            x: grid.tailX - parent.contentInset + (grid.tailWidth - width) / 2
+            anchors.verticalCenter: parent.verticalCenter
+            source: Qt.resolvedUrl("../../assets/icons/material/lock-symbolic.svg")
+            pixelSize: Metrics.panelIcon
+            color: Theme.tokens.textMuted
+            Accessible.ignored: true
+        }
         Row {
             id: trailing
+            visible: !root.sharedRowGrid
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Metrics.space2
             PentadIcon {
-                objectName: "selector-lock-glyph"
+                objectName: root.sharedRowGrid ? "" : "selector-lock-glyph"
                 visible: root.secured
                 anchors.verticalCenter: parent.verticalCenter
                 source: Qt.resolvedUrl("../../assets/icons/material/lock-symbolic.svg")

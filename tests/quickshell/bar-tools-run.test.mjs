@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { audioOutputScript, clipUtf8, fileUri, imageCaptureScript, ocrCopyScript, ocrScript, ocrTextBytes, qrScript, rulerScript, translateScript } from '../../quickshell/logic/bar-tools.mjs';
+import { audioOutputScript, clipUtf8, fileUri, imageCaptureScript, ocrCopyScript, ocrScript, ocrTextBytes, qrScanRecords, qrScanChoice, rulerScript, translateScript } from '../../quickshell/logic/bar-tools.mjs';
 
 // Runs the real scripts in a private directory against the picked image, the way the Desktop service does.
 // The clipboard, notifications, browser and curl are stand-ins that record what they receive, so nothing
@@ -64,36 +64,41 @@ test('the image capture puts the picked PNG on the clipboard', { skip: !ready },
   } finally { box.cleanup(); }
 });
 
-test('the QR scan copies the decoded text', { skip: !ready }, () => {
-  const box = sandbox({ image: qrImage('https://example.test/pentad') });
-  try {
-    const result = box.run(qrScript);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(box.read('clipboard'), 'https://example.test/pentad');
-    assert.equal(result.stdout, 'https://example.test/pentad');
-  } finally { box.cleanup(); }
+// The bar's fallback uses the installed Tools owner through the same file helper.
+// This real-process test is opt-in by dependency presence; worker and UI routing
+// have independent stand-in tests even on systems without the unpublished owner.
+const barcodeReady = ready && have('pentad-tools');
+const fileHelper = new URL('../../tools/pentad_file_tool.py', import.meta.url);
+const clipboardHelper = new URL('../../tools/pentad_spotlight.py', import.meta.url);
+const helper = (box, script, payload) => spawnSync('python3',[...(script === clipboardHelper ? [] : ['-I']),script.pathname,...(script === clipboardHelper ? ['--state-root',box.dir,'--emoji-data',box.dir] : [])],{
+    env:{...process.env,PATH:`${box.bin}:${process.env.PATH}`,HOME:box.dir,XDG_CACHE_HOME:box.dir},
+    input:JSON.stringify(payload),encoding:'utf8',timeout:30000
 });
-
-test('a Wi-Fi code is printed for the island but its password stays out of the notification', { skip: !ready }, () => {
-  const code = 'WIFI:T:WPA;S:Cafe;P:hunter22secret;;';
-  const box = sandbox({ image: qrImage(code) });
-  try {
-    const result = box.run(qrScript);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, code);
-    assert.equal(box.read('clipboard'), code);
-    assert.match(box.read('notify'), /Wi-Fi code copied/);
-    assert.doesNotMatch(box.read('notify'), /hunter22secret/);
-  } finally { box.cleanup(); }
+function scan(box) {
+    const reply=helper(box,fileHelper,{operation:'image.barcode',inputs:[fileUri(box.picked)],options:{}});
+    assert.equal(reply.status,0,reply.stderr);
+    return qrScanRecords(JSON.parse(reply.stdout),true);
+}
+test('real owner QR and stdin clipboard preserve exact scanned text', {skip:!barcodeReady}, () => {
+    const code='  - Київ 💙\r\nline\n ';
+    const box=sandbox({image:qrImage(code)});
+    try {
+        const records=scan(box);
+        assert.equal(qrScanChoice(records),'copy');
+        assert.equal(records[0].text,code);
+        const copied=helper(box,clipboardHelper,{operation:'copy-text',text:records[0].text});
+        assert.equal(copied.status,0,copied.stderr);
+        assert.equal(JSON.parse(copied.stdout).ok,true);
+        assert.equal(box.read('clipboard'),code);
+        assert.equal(box.read('clipboard.args').trim(),'');
+    } finally {box.cleanup();}
 });
-
-test('an image without a code reports it', { skip: !ready }, () => {
-  const box = sandbox({ image: textImage('no code here') });
-  try {
-    assert.equal(box.run(qrScript).status, 4);
-    assert.match(box.read('notify'), /No code found/);
-    assert.equal(box.read('clipboard'), null);
-  } finally { box.cleanup(); }
+test('real owner no-code result does not touch clipboard', {skip:!barcodeReady}, () => {
+    const box=sandbox({image:textImage('no code here')});
+    try {
+        assert.equal(qrScanChoice(scan(box)),'empty');
+        assert.equal(box.read('clipboard'),null);
+    } finally {box.cleanup();}
 });
 
 test('translation sends the recognized text to DeepL with the key on stdin only', { skip: !ready }, () => {
@@ -189,7 +194,7 @@ test('recognised text is clipped to whole UTF-8 characters within one argv entry
 });
 
 test('no script selects an area or captures the screen itself any more', () => {
-  for (const script of [ocrScript('eng'), ocrCopyScript, imageCaptureScript, qrScript, rulerScript, translateScript({ target: 'UK', languages: 'eng', provider: 'deepl' })]) {
+  for (const script of [ocrScript('eng'), ocrCopyScript, imageCaptureScript, rulerScript, translateScript({ target: 'UK', languages: 'eng', provider: 'deepl' })]) {
     assert.doesNotMatch(script, /slurp|grim/);
   }
 });

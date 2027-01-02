@@ -164,7 +164,7 @@ Pentad uses this catalog for your widget alone when the interface runs in that l
 
 A widget sits inside Pentad's surfaces, so it has to look like the rest of them. The shared parts do most of the work:
 
-- **Controls** come from `qs.components`: `PentadText`, `PentadButton`, `PentadToggle`, `PentadSlider`, `PentadTextField`, `PentadIcon`, `PentadChip`, `PentadListRow`, `PentadEmptyState`. They carry the hover, press, focus and disabled states and the accessible names.
+- **Controls** come from `qs.components`: `PentadText`, `PentadButton`, `PentadToggle`, `PentadSlider`, `PentadTextField`, `PentadIcon`, `PentadChip`, `PentadListRow`, `PentadEmptyState`. They carry the hover, press, focus and disabled states and the accessible names. For new icon-only actions use the additive `PentadIconAction` styles and `PentadIconActionGroup`; for passive counts use `PentadCountBadge`. See [the controls guide](controls.md#icon-only-actions) for compatibility with earlier hosts.
 - **Colors** come from `Theme.tokens` (`text`, `textMuted`, `accent`, `surfaceRaised`). Never write a color out: the palette changes with the theme and the wallpaper.
 - **Sizes** come from `Metrics`: spacing `space1` to `space6` (4 to 32 px), text roles through `PentadText { role: "caption" | "body" | "section" | "title" }`, radii `radiusSmall`, `radiusMedium`, `radiusCard`.
 - **Motion** comes from `Motion` tokens and the `Pentad*Animation` types, which stop under reduced motion.

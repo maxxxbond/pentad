@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WorkerClient, encodeRequest, decodeLine, backoffMs, utf8Length, WORKER_BACKOFF_MS, WORKER_REQUEST_LIMIT, WORKER_RECOVERY_MS } from '../../quickshell/logic/worker-protocol.mjs';
+import { WorkerClient, canFallbackFileRun, encodeRequest, decodeLine, backoffMs, utf8Length, WORKER_BACKOFF_MS, WORKER_REQUEST_LIMIT, WORKER_RECOVERY_MS } from '../../quickshell/logic/worker-protocol.mjs';
 
 const hello = (ops, protocol) => JSON.stringify({ type: 'hello', protocol: protocol === undefined ? 1 : protocol, worker: '1', ops: ops || ['file.run', 'image.ocr', 'llm.chat'] });
 const make = () => {
@@ -79,6 +79,29 @@ test('hello timeout kills and marks unavailable', () => {
   assert.equal(out.state, 'unavailable');
   assert.equal(r.results.length, 1);
   assert.equal(h.client.helloTimedOut().kill, undefined);
+});
+
+test('only the client can prove an operation was never dispatched', () => {
+  const queued = make(), before = rec();
+  queued.client.request('file.run', {}, before.options);
+  queued.client.started();
+  queued.client.receive(hello([], 1));
+  assert.equal(before.results[0].reason, 'unsupported');
+  assert.equal(before.results[0].notDispatched, true);
+  assert.equal(canFallbackFileRun(before.results[0]), true);
+  assert.equal(queued.lines.length, 0);
+
+  const active = ready(['file.run']), after = rec();
+  const id = active.client.request('file.run', {}, after.options);
+  active.client.receive(JSON.stringify({ type: 'result', id, result: {
+    ok: false, reason: 'unavailable', message: 'owner missing', notDispatched: true
+  } }));
+  assert.equal(after.results[0].reason, 'unavailable');
+  assert.equal(after.results[0].notDispatched, undefined);
+  assert.equal(canFallbackFileRun(after.results[0]), false);
+  assert.equal(canFallbackFileRun({ ok: false, reason: 'service-stopped', notDispatched: true }), false);
+  assert.equal(active.lines.length, 1);
+  assert.equal(active.client.busyCount, 0);
 });
 
 test('progress, partial and result reach the right callbacks, result exactly once', () => {

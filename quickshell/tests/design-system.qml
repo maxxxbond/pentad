@@ -15,6 +15,8 @@ ShellRoot {
     property int chipToggles: 0
     property int fixedChipToggles: 0
     property int emptyActions: 0
+    property int iconClicks: 0
+    property int disabledIconClicks: 0
     readonly property string requestedAppearance: Quickshell.env("PENTAD_GALLERY_APPEARANCE")
     readonly property string requestedAccent: Quickshell.env("PENTAD_GALLERY_ACCENT")
     readonly property string requestedScale: Quickshell.env("PENTAD_GALLERY_SCALE")
@@ -353,6 +355,79 @@ ShellRoot {
                     }
                 }
             }
+            Row {
+                id: iconActionStrip
+                x: 24 * root.galleryScale
+                y: 850 * root.galleryScale
+                spacing: Metrics.space2
+                scale: root.galleryScale
+                transformOrigin: Item.TopLeft
+                PentadIconAction {
+                    id: quietIconAction
+                    presentation: "quiet"
+                    iconSource: Qt.resolvedUrl("assets/icons/material/media/close-symbolic.svg")
+                    accessibleName: "Close fixture"
+                    onClicked: root.iconClicks++
+                }
+                PentadIconAction {
+                    id: circleIconAction
+                    presentation: "circle"
+                    iconSource: Qt.resolvedUrl("assets/icons/material/stash/open-in-new-symbolic.svg")
+                    accessibleName: "Detach fixture"
+                    checkable: true
+                    onClicked: root.iconClicks++
+                }
+                PentadIconActionGroup {
+                    id: groupedIconActions
+                    PentadIconAction {
+                        id: groupIconAction
+                        presentation: "grouped"
+                        iconSource: Qt.resolvedUrl("assets/icons/material/media/close-symbolic.svg")
+                        accessibleName: "Close grouped fixture"
+                        onClicked: root.iconClicks++
+                    }
+                    PentadIconAction {
+                        id: groupOtherAction
+                        presentation: "grouped"
+                        chevron: "right"
+                        accessibleName: "Open grouped fixture"
+                        onClicked: root.iconClicks++
+                    }
+                }
+                PentadIconAction {
+                    id: disabledIconAction
+                    iconSource: Qt.resolvedUrl("assets/icons/material/media/close-symbolic.svg")
+                    requestedEnabled: false
+                    accessibleName: "Disabled fixture"
+                    onClicked: root.disabledIconClicks++
+                }
+                PentadIconAction {
+                    id: pendingIconAction
+                    iconSource: Qt.resolvedUrl("assets/icons/material/media/close-symbolic.svg")
+                    pending: true
+                    actionFeedback: true
+                    accessibleName: "Pending fixture"
+                    onClicked: root.disabledIconClicks++
+                }
+                PentadIconAction {
+                    id: dangerIconAction
+                    iconSource: Qt.resolvedUrl("assets/icons/material/media/close-symbolic.svg")
+                    presentation: "grouped"
+                    variant: "danger"
+                    accessibleName: "Danger fixture"
+                    opticalOffset: Qt.point(99, -99)
+                }
+                PentadIconAction {
+                    id: invalidIconAction
+                    iconSource: Qt.resolvedUrl("assets/icons/material/media/close-symbolic.svg")
+                    presentation: "unsupported"
+                    accessibleName: "Fallback fixture"
+                }
+                PentadCountBadge { id: passiveBadge; count: 1 }
+                PentadCountBadge { id: zeroBadge; count: 0 }
+                PentadCountBadge { id: knownZeroBadge; count: 0; hideZero: false }
+                PentadCountBadge { id: hiddenBadge; count: -1 }
+            }
         }
     }
 
@@ -500,7 +575,59 @@ ShellRoot {
             root.pointer.keyClick(Qt.Key_Home, Qt.NoModifier, 0);
             const tabReturned = demoSmoothTabs.currentIndex === 0;
             demoSurface.forceActiveFocus();
+            const sdkActions = [quietIconAction, circleIconAction, groupIconAction, groupOtherAction,
+                disabledIconAction, pendingIconAction, dangerIconAction, invalidIconAction];
+            const iconGeometry = sdkActions.every(action => action.width === Metrics.space6
+                && action.height === Metrics.space6 && action.iconSize === Metrics.statusIcon
+                && Math.abs(action.background.width - Metrics.controlSmall) < 0.5
+                && Math.abs(action.background.height - Metrics.controlSmall) < 0.5);
+            const iconPresentation = quietIconAction.restFill.a === 0 && groupIconAction.restFill.a === 0
+                && circleIconAction.restFill.a > 0 && groupedIconActions.color.a > 0
+                && invalidIconAction.effectivePresentation === "circle"
+                && groupedIconActions.width === 2 * Metrics.space6 + 2 * Metrics.capsulePadding
+                && groupOtherAction.mapToItem(groupedIconActions, 0, 0).x
+                    - groupIconAction.mapToItem(groupedIconActions, 0, 0).x === Metrics.space6;
+            const clicksBefore = root.iconClicks;
+            root.pointer.mouseClick(quietIconAction, quietIconAction.width / 2, quietIconAction.height / 2,
+                Qt.LeftButton, Qt.NoModifier, 0);
+            const noPointerRing = !quietIconAction.visualFocus && quietIconAction.background.border.width === 0;
+            circleIconAction.forceActiveFocus(Qt.TabFocusReason);
+            const focusMark = circleIconAction.children.find(item => item.objectName === "pentad-button-focus-mark");
+            const iconKeyboardFocus = circleIconAction.visualFocus && !!focusMark && focusMark.visible
+                && circleIconAction.background.border.width === 0;
+            root.pointer.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+            const checkedAfterEnter = circleIconAction.checked;
+            root.pointer.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+            root.pointer.mouseClick(groupOtherAction, groupOtherAction.width / 2, groupOtherAction.height / 2,
+                Qt.LeftButton, Qt.NoModifier, 0);
+            const iconInput = noPointerRing && checkedAfterEnter && !circleIconAction.checked
+                && root.iconClicks === clicksBefore + 4;
+            root.pointer.mouseClick(disabledIconAction, disabledIconAction.width / 2, disabledIconAction.height / 2,
+                Qt.LeftButton, Qt.NoModifier, 0);
+            root.pointer.mouseClick(pendingIconAction, pendingIconAction.width / 2, pendingIconAction.height / 2,
+                Qt.LeftButton, Qt.NoModifier, 0);
+            const iconBlocked = root.disabledIconClicks === 0 && !disabledIconAction.enabled
+                && !pendingIconAction.enabled && pendingIconAction.actionPhase === "pending";
+            const iconSemantic = dangerIconAction.danger && Qt.colorEqual(dangerIconAction.ink, Theme.tokens.error)
+                && !Qt.colorEqual(dangerIconAction.ink, groupIconAction.ink)
+                && dangerIconAction.iconOpticalOffset.x === Metrics.space1 / 2
+                && dangerIconAction.iconOpticalOffset.y === -Metrics.space1 / 2;
+            const badgeOne = passiveBadge.width;
+            passiveBadge.count = 8;
+            const badgeSameWidth = passiveBadge.width === badgeOne;
+            passiveBadge.count = 100;
+            const badgeGrows = passiveBadge.width > badgeOne && passiveBadge.height === Metrics.space4;
+            const badgeStates = badgeSameWidth && badgeGrows && !zeroBadge.visible && zeroBadge.width === 0
+                && knownZeroBadge.visible && knownZeroBadge.width > 0 && !hiddenBadge.visible;
+            passiveBadge.count = 1;
+            demoSurface.forceActiveFocus();
             const checks = [
+                { name: "icon-actions-sdk-stable-geometry", passed: iconGeometry },
+                { name: "icon-actions-sdk-presentation-and-group", passed: iconPresentation },
+                { name: "icon-actions-sdk-keyboard-focus-and-input", passed: iconKeyboardFocus && iconInput },
+                { name: "icon-actions-sdk-disabled-and-pending", passed: iconBlocked },
+                { name: "icon-actions-sdk-danger-and-optical-offset", passed: iconSemantic, detail: JSON.stringify({danger:dangerIconAction.danger,ink:String(dangerIconAction.ink),error:String(Theme.tokens.error),groupInk:String(groupIconAction.ink),offsetX:dangerIconAction.iconOpticalOffset.x,offsetY:dangerIconAction.iconOpticalOffset.y,metric:Metrics.space1/2}) },
+                { name: "count-badge-sdk-visible-and-tabular", passed: badgeStates },
                 { name: "button-centres-leading-icon-with-label", passed: centred },
                 { name: "button-receipt-reuses-slot-and-recovers", passed: pendingStable && errorStable && recovered },
                 { name: "button-elides-before-mirrored-icon", passed: mirrored },

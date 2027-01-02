@@ -1,8 +1,6 @@
 import QtQuick
 import qs.components
-import qs.theme
 import '../logic/drag-drop.mjs' as DropLogic
-import '../logic/spring.mjs' as SpringLogic
 
 Item {
     id: root
@@ -13,7 +11,7 @@ Item {
     // On a side bar the left group is the top of the column: the zone runs down instead of across.
     property bool vertical: false
     property real sidebarWidth: 0
-    // The left group's content, which the left zone's rim hugs.
+    // The left group's content anchors the refusal tooltip.
     property real leftContentStart: 0
     property real leftContentEnd: sidebarWidth
     property string destination: ''
@@ -59,6 +57,11 @@ Item {
         refusing = false;
         refused = false;
     }
+    // A bare bar drop uses the same content path as a drawer drop, and must retire its hover plan.
+    function deliverSidebarDrop(sidebar, drop) {
+        sidebar.handleDrop(drop, '');
+        if (typeof sidebar.clearDrag === 'function') sidebar.clearDrag();
+    }
     function receive(drop) {
         dwell.stop();
         root.stopRefusing();
@@ -66,7 +69,7 @@ Item {
         root.pendingSidebarOffer = null;
         if (!writable || destination !== 'left') { drop.accepted = false; destination = ''; return; }
         root.reveal();
-        if (root.leftHost.leftContent) root.leftHost.leftContent.handleDrop(drop, '');
+        if (root.leftHost.leftContent) root.deliverSidebarDrop(root.leftHost.leftContent, drop);
         else {
             // Opening builds the drawer at once; one that is still missing gets a copy of the drop
             // (the event does not outlive this handler) as soon as it exists.
@@ -127,8 +130,10 @@ Item {
         if (root.destination === side) return;
         root.pendingSidebarOffer = null;
         root.leftHost.prepareSide('left');
-        if (sidebar && typeof sidebar.enterDrag === 'function') sidebar.enterDrag(drag);
-        else if (!sidebar) root.pendingSidebarOffer = root.offerSnapshot(drag);
+        // prepareSide may build synchronously. Read the actual content after preparation.
+        const preparedSidebar = root.leftHost.leftContent;
+        if (preparedSidebar && typeof preparedSidebar.enterDrag === 'function') preparedSidebar.enterDrag(drag);
+        else if (!preparedSidebar) root.pendingSidebarOffer = root.offerSnapshot(drag);
         root.destination = side;
         dwell.restart();
     }
@@ -165,7 +170,7 @@ Item {
             if (offer && root.destination === 'left' && typeof sidebar.enterDrag === 'function') sidebar.enterDrag(offer);
             const drop = root.pendingSidebarDrop;
             root.pendingSidebarDrop = null;
-            if (drop && typeof sidebar.handleDrop === 'function') sidebar.handleDrop(drop, '');
+            if (drop && root.writable && typeof sidebar.handleDrop === 'function') root.deliverSidebarDrop(sidebar, drop);
         }
         // A plain pointer in the drawer (hover is silent during a drag) means it is in use: it then
         // closes like one opened by hand, not when the pointer leaves it.
@@ -179,76 +184,16 @@ Item {
         ignoreUnknownSignals: true
         function onDropHandled() { if (root.openedSurface === 'left') root.openedSurface = ''; }
     }
-    // How far the bar's target capsule has risen, 0..1, for tests.
-    readonly property real zoneLift: zoneLiftSpring.value
-    // The left group wears a soft tinted capsule with no rim, rising on the drop zones' hover
-    // spring. A refused drag gets a fainter capsule that stays still, with the reason in the bar's
-    // tooltip.
-    Item {
-        id: zone
-        objectName: 'bar-drag-zone'
-        readonly property real pad: 8
-        readonly property real targetX: Math.max(2, root.leftContentStart - pad)
-        readonly property real targetWidth: Math.max(0, Math.min((root.vertical ? root.height : root.width) - 2, root.leftContentEnd + pad) - targetX)
-        readonly property real lift: Math.max(0, Math.min(1, zoneLiftSpring.value))
-        // While the capsule is hidden it jumps to the new side instead of gliding there.
-        readonly property bool shown: lift > 0.02 || root.refused
-        x: root.vertical ? 0 : zoneX.value
-        y: root.vertical ? zoneX.value : 0
-        width: root.vertical ? root.width : zoneWidth.value
-        height: root.vertical ? zoneWidth.value : root.height
-        visible: shown
-
-        PentadSpring {
-            id: zoneLiftSpring
-            stiffness: SpringLogic.fileDropSprings.hover[0]
-            damping: SpringLogic.fileDropSprings.hover[1]
-            target: root.destination ? 1 : 0
-        }
-        PentadSpring {
-            id: zoneX
-            stiffness: SpringLogic.sharedSprings.soft[0]
-            damping: SpringLogic.sharedSprings.soft[1]
-            target: zone.targetX
-        }
-        PentadSpring {
-            id: zoneWidth
-            stiffness: SpringLogic.sharedSprings.soft[0]
-            damping: SpringLogic.sharedSprings.soft[1]
-            target: zone.targetWidth
-        }
-        function place() {
-            zoneX.snap();
-            zoneWidth.snap();
-        }
-        // A refused drag's capsule stands still: it never glides into place.
-        readonly property bool still: root.refused && !root.destination
-        onShownChanged: if (shown) place()
-        onStillChanged: if (still) place()
-        Component.onCompleted: place()
-        PentadFrameClock {
-            running: root.visible && (!zoneLiftSpring.settled || !zoneX.settled || !zoneWidth.settled)
-            onTriggered: {
-                if (!zone.shown || zone.still)
-                    zone.place();
-                [zoneLiftSpring, zoneX, zoneWidth].forEach(spring => spring.advance(frameTime));
-            }
-        }
-        // The capsule rises from a slimmer band to nearly the bar's height as it lifts.
-        Rectangle {
-            readonly property real fullHeight: Math.max(0, root.height - 6)
-            width: parent.width
-            height: root.refused && !root.destination ? fullHeight : fullHeight * (0.7 + 0.3 * zone.lift)
-            y: Math.round((root.height - height) / 2)
-            radius: height / 2
-            color: Qt.alpha(Theme.tokens.text, Math.max(0.1 * zone.lift, root.refused ? 0.05 : 0))
-        }
-    }
+    // Supported drags open the actual drawer; the bar itself never draws a drag highlight.
     Item {
         parent: root.barFace || root
-        x: Math.max(2, root.leftContentStart - zone.pad)
-        width: Math.max(0, Math.min(root.width - 2, root.leftContentEnd + zone.pad) - x)
-        height: root.height
+        readonly property real pad: 8
+        readonly property real anchorStart: Math.max(2, root.leftContentStart - pad)
+        readonly property real anchorLength: Math.max(0, Math.min((root.vertical ? root.height : root.width) - 2, root.leftContentEnd + pad) - anchorStart)
+        x: root.vertical ? 0 : anchorStart
+        y: root.vertical ? anchorStart : 0
+        width: root.vertical ? root.width : anchorLength
+        height: root.vertical ? anchorLength : root.height
         PentadToolTip {
             objectName: 'bar-drag-refusal'
             visible: root.refused

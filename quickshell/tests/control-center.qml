@@ -17,6 +17,20 @@ ShellRoot {
         id: compactHeaderProbe
         SystemUi.SessionHeader { width: 226; height: implicitHeight; visible: false }
     }
+    // Geometry-only Settings-style credential prompt, using the existing synthetic
+    // radio while the real drawer fixture owns its scan. No provider or submit.
+    Component {
+        id: inlineWifiComponent
+        SystemUi.NetworkControls {
+            objectName: "wifi-inline-grid-fixture"
+            services: root.fakeUiServices
+            selectorMode: true
+            instrument: false
+            autoScanOnOpen: false
+            opacity: 0
+            height: implicitHeight
+        }
+    }
     property int reservedTopHeight: 40
     property var checks: []
     property int step: 0
@@ -639,6 +653,8 @@ ShellRoot {
                 // and keeps the device chevron in its top slot.
                 const volumeCell = named("control-center-edit-cell-audio-output");
                 const volumeSlider = panel.audioControls.compactOutputSlider;
+                root.check("vertical-volume-keeps-legacy-presentation", !panel.audioControls.boundedRegulatorPreview
+                    && volumeSlider.orientation === Qt.Vertical);
                 root.check("vertical-volume-fills-its-cell", volumeCell.height > 150
                     && Math.abs(volumeSlider.height - volumeCell.height) < 1,
                     JSON.stringify({ slider: volumeSlider.height, cell: volumeCell.height }));
@@ -725,26 +741,44 @@ ShellRoot {
                 Qt.callLater(function() { microphoneMuteProbe.start(); });
                 return;
             }
-            // The fill runs the whole capsule while dragged: near the top it passes under the device chevron
-            // without a step, the grip fades before the separator, and at 100 % the chevron keeps the `text` ink.
+            // The bounded rail keeps its independent device picker. On very narrow cells the existing
+            // fallback still has the old whole-capsule behaviour, tested explicitly below.
             const inputPicker = root.findNamed(panel.microphoneControls, "control-center-details-audio-input");
             const dragY = microphone.height / 2;
             const dragFrom = microphone.width * 0.3;
             const startPosition = microphone.position;
             root.pointer.mousePress(microphone, dragFrom, dragY, Qt.LeftButton, Qt.NoModifier, 0);
             root.pointer.mouseMove(microphone, dragFrom + 20, dragY, 0, Qt.LeftButton, Qt.NoModifier);
-            root.pointer.mouseMove(microphone, dragFrom + (0.95 - startPosition) * microphone.travel, dragY, 0, Qt.LeftButton, Qt.NoModifier);
-            root.check("near-full-level-passes-under-chevron-continuously", microphone.grabbing
-                && Math.abs(microphone.position - 0.95) < 0.011
-                && microphone.fillExtent > microphone.separatorAt && microphone.fillExtent < microphone.availableWidth
-                && microphone.handle.opacity === 0,
-                JSON.stringify({ position: microphone.position, fill: microphone.fillExtent, separator: microphone.separatorAt }));
-            root.pointer.mouseMove(microphone, microphone.width - 2, dragY, 0, Qt.LeftButton, Qt.NoModifier);
-            root.check("full-level-fills-capsule-under-chevron", microphone.position === 1
-                && Math.abs(microphone.fillExtent - microphone.availableWidth) < 0.5 && microphone.separatorOnFill,
-                JSON.stringify({ fill: microphone.fillExtent, width: microphone.availableWidth }));
-            root.check("full-level-chevron-keeps-text-ink", microphone.endOnFill
-                && !!inputPicker && Qt.colorEqual(inputPicker.ink, Theme.tokens.text));
+            if (microphone.regulatorActive) {
+                const rail = microphone.regulatorLayout.rail;
+                const marker = root.findNamed(microphone, "regulatorMarker");
+                const travel = microphone.regulatorLayout.travel;
+                root.pointer.mouseMove(microphone, dragFrom + (0.95 - startPosition) * travel, dragY, 0, Qt.LeftButton, Qt.NoModifier);
+                root.check("near-full-bounded-level-keeps-marker-inside-rail", microphone.grabbing
+                    && Math.abs(microphone.position - 0.95) < 0.011
+                    && microphone.regulatorFill.solid < rail.width && !!marker && marker.visible
+                    && marker.x >= rail.x && marker.x + marker.width <= rail.x + rail.width);
+                root.pointer.mouseMove(microphone, microphone.width - 2, dragY, 0, Qt.LeftButton, Qt.NoModifier);
+                root.check("full-level-fills-bounded-rail-not-device-action", microphone.position === 1
+                    && Math.abs(microphone.regulatorFill.solid - rail.width) < 0.5
+                    && !!marker && marker.visible && marker.x + marker.width <= rail.x + rail.width
+                    && !!inputPicker && inputPicker.x >= rail.x + rail.width);
+                root.check("full-bounded-level-chevron-keeps-text-ink", !!inputPicker
+                    && Qt.colorEqual(inputPicker.ink, Theme.tokens.text));
+            } else {
+                root.pointer.mouseMove(microphone, dragFrom + (0.95 - startPosition) * microphone.travel, dragY, 0, Qt.LeftButton, Qt.NoModifier);
+                root.check("near-full-level-passes-under-chevron-continuously", microphone.grabbing
+                    && Math.abs(microphone.position - 0.95) < 0.011
+                    && microphone.fillExtent > microphone.separatorAt && microphone.fillExtent < microphone.availableWidth
+                    && microphone.handle.opacity === 0,
+                    JSON.stringify({ position: microphone.position, fill: microphone.fillExtent, separator: microphone.separatorAt }));
+                root.pointer.mouseMove(microphone, microphone.width - 2, dragY, 0, Qt.LeftButton, Qt.NoModifier);
+                root.check("full-level-fills-capsule-under-chevron", microphone.position === 1
+                    && Math.abs(microphone.fillExtent - microphone.availableWidth) < 0.5 && microphone.separatorOnFill,
+                    JSON.stringify({ fill: microphone.fillExtent, width: microphone.availableWidth }));
+                root.check("full-level-chevron-keeps-text-ink", microphone.endOnFill
+                    && !!inputPicker && Qt.colorEqual(inputPicker.ink, Theme.tokens.text));
+            }
             root.pointer.mouseRelease(microphone, microphone.width - 2, dragY, Qt.LeftButton, Qt.NoModifier, 0);
             root.check("full-level-drag-keeps-device-picker-closed", panel.detailsSection === "");
             root.fakeUiServices.audio.commandFinished(panel.microphoneControls.inputVolumeRequest, { ok: true });
@@ -915,6 +949,8 @@ ShellRoot {
     }
     Timer {
         id: networkPickerCapture
+        property real visibleGuestLabelX: -1
+        property real visibleGuestLabelRight: -1
         interval: 280
         onTriggered: {
             const panel = root.findNamed(bar.popup.focusItem, "right-control-center");
@@ -957,6 +993,16 @@ ShellRoot {
             }
             root.check("wifi-and-bottom-utilities-share-label-and-icon-columns",
                 matchesColumn(labels, false) && matchesColumn(glyphs, true));
+            root.check("wifi-grid-height-and-state-independent-label-width",
+                !!connected && !!guest && !!spare && [connected, guest, spare].every(item => item.height === 44)
+                && labels.slice(0, 3).every(item => !!item && Math.abs(item.width - labels[0].width) < 0.5));
+            const visibleGuestLabel = labels[1];
+            visibleGuestLabelX = visibleGuestLabel ? visibleGuestLabel.mapToItem(network, 0, 0).x : -1;
+            visibleGuestLabelRight = visibleGuestLabel ? visibleGuestLabel.mapToItem(network, visibleGuestLabel.width, 0).x : -1;
+            root.check("wifi-visible-ssid-aligns-to-shared-grid-before-password",
+                !!guest && guest.visible && !!visibleGuestLabel && visibleGuestLabel.visible
+                && Math.abs(visibleGuestLabelX - Metrics.networkListLabelX) < 0.5
+                && Metrics.networkListLabelX === 48);
             const opened = root.clickButton(network, "Pentad Guest");
             const field = root.findNamed(network, "wifi-password");
             root.check("secured-row-opens-one-panel-password", opened && !!field && field.visible);
@@ -993,20 +1039,106 @@ ShellRoot {
             const submit = root.findNamed(network, "wifi-submit");
             const cancel = root.findNamed(network, "wifi-cancel");
             const chevron = root.findNamed(root.findNamed(network, "network-open-details"), "network-more-chevron");
-            root.check("wifi-password-aligns-to-ssid-and-network-gutter", !!field && !!label && !!submit && !!chevron
-                && Math.abs(field.mapToItem(network, 0, 0).x - label.mapToItem(network, 0, 0).x) < 0.5
-                && Math.abs(field.mapToItem(network, field.width, 0).x
-                    - chevron.mapToItem(network, chevron.width, 0).x) < 0.5
-                && Math.abs(submit.mapToItem(network, submit.width, 0).x
-                    - chevron.mapToItem(network, chevron.width, 0).x) < 0.5);
+            // The dedicated password page uses the outer gutter, not the
+            // hidden SSID label. On the old layout the hidden disc collapsed,
+            // accidentally moving the invisible label to that same gutter.
+            // Verify both the actual page and the retained row geometry.
+            const fieldLeft = field ? field.mapToItem(network, 0, 0).x : -1;
+            const fieldRight = field ? field.mapToItem(network, field.width, 0).x : -1;
+            const submitRight = submit ? submit.mapToItem(network, submit.width, 0).x : -1;
+            const chevronRight = chevron ? chevron.mapToItem(network, chevron.width, 0).x : -1;
+            const hiddenLabelX = label ? label.mapToItem(network, 0, 0).x : -1;
+            const hiddenLabelRight = label ? label.mapToItem(network, label.width, 0).x : -1;
+            root.check("wifi-password-page-aligns-to-network-gutter", !!field && field.visible && !!submit
+                && submit.visible && !!chevron && panel.quickSettingsDetails.wifiPasswordPage
+                && Math.abs(fieldLeft - Metrics.networkListInset) < 0.5
+                && Math.abs(fieldRight - (network.width - Metrics.networkListInset)) < 0.5
+                && Math.abs(fieldRight - chevronRight) < 0.5
+                && Math.abs(submitRight - chevronRight) < 0.5,
+                JSON.stringify({ fieldLeft, fieldRight, submitRight, chevronRight }));
+            root.check("wifi-hidden-ssid-retains-visible-grid-through-password-page",
+                !!guest && !guest.visible && !!label && !label.visible
+                && Math.abs(hiddenLabelX - networkPickerCapture.visibleGuestLabelX) < 0.5
+                && Math.abs(hiddenLabelRight - networkPickerCapture.visibleGuestLabelRight) < 0.5,
+                JSON.stringify({ hiddenLabelX, hiddenLabelRight,
+                    visibleLabelX: networkPickerCapture.visibleGuestLabelX,
+                    visibleLabelRight: networkPickerCapture.visibleGuestLabelRight }));
             root.check("wifi-password-uses-a-separate-desktop-action-row", !!field && !!cancel && !!submit
                 && field.mapToItem(network, 0, field.height).y < cancel.mapToItem(network, 0, 0).y
                 && cancel.mapToItem(network, 0, 0).y === submit.mapToItem(network, 0, 0).y
                 && field.displayText.length > 0 && field.displayText !== field.text);
             root.clickButton(network, "wifi-cancel");
             root.check("cancel-wifi-clears-draft", !!field && !field.visible && field.text === "");
-            root.clickButton(panel.quickSettingsDetails, "control-center-details-back");
+            inlineWifiProbe.panel = panel;
+            inlineWifiProbe.scanOwnersBefore = root.fakeUiServices.network.scanOwners.length;
+            inlineWifiProbe.control = inlineWifiComponent.createObject(network, { width: network.width });
+            inlineWifiProbe.phase = 0;
+            inlineWifiProbe.start();
+        }
+    }
+    Timer {
+        id: inlineWifiProbe
+        interval: 160
+        property Item control: null
+        property Item panel: null
+        property int phase: 0
+        property int scanOwnersBefore: 0
+        function complete() {
+            if (control) {
+                control.destroy();
+                control = null;
+            }
+            root.check("wifi-inline-fixture-does-not-acquire-scan-owner",
+                root.fakeUiServices.network.scanOwners.length === scanOwnersBefore);
+            if (panel) root.clickButton(panel.quickSettingsDetails, "control-center-details-back");
+            panel = null;
             profilePickerProbe.start();
+        }
+        onTriggered: {
+            if (!control) {
+                root.check("wifi-inline-password-aligns-to-visible-ssid-and-network-gutter", false, "missing inline control");
+                complete();
+                return;
+            }
+            const guest = root.findButton(control, "Pentad Guest");
+            const label = root.findNamed(guest, "selector-choice-label");
+            const field = root.findNamed(control, "wifi-password");
+            const submit = root.findNamed(control, "wifi-submit");
+            if (phase === 0) {
+                const point = control.shownAccessPoints.find(item => item.name === "Pentad Guest");
+                if (!point || !guest || !label || !field || !submit) {
+                    root.check("wifi-inline-password-aligns-to-visible-ssid-and-network-gutter", false, "missing synthetic credential target");
+                    complete();
+                    return;
+                }
+                // A fixture-owned fake network, no submit or service action.
+                control.choose(point);
+                phase = 1;
+                start();
+                return;
+            }
+            if (phase === 1) {
+                const fieldLeft = field ? field.mapToItem(control, 0, 0).x : -1;
+                const fieldRight = field ? field.mapToItem(control, field.width, 0).x : -1;
+                const labelLeft = label ? label.mapToItem(control, 0, 0).x : -1;
+                const submitRight = submit ? submit.mapToItem(control, submit.width, 0).x : -1;
+                if (field) field.text = "fixture-inline-only";
+                root.check("wifi-inline-password-aligns-to-visible-ssid-and-network-gutter",
+                    !control.passwordPage && control.credentialPromptOpen && !!guest && guest.visible
+                    && !!label && label.visible && !!field && field.visible && !!submit && submit.visible
+                    && Math.abs(labelLeft - Metrics.networkListLabelX) < 0.5
+                    && Math.abs(fieldLeft - labelLeft) < 0.5
+                    && Math.abs(fieldRight - (control.width - Metrics.networkListInset)) < 0.5
+                    && Math.abs(submitRight - fieldRight) < 0.5
+                    && field.displayText.length > 0 && field.displayText !== field.text,
+                    JSON.stringify({ fieldLeft, fieldRight, labelLeft, submitRight }));
+                control.cancelForm();
+                phase = 2;
+                start();
+                return;
+            }
+            root.check("wifi-inline-cancel-clears-draft", !!field && !field.visible && field.text === "");
+            complete();
         }
     }
     Timer {
@@ -1236,6 +1368,12 @@ ShellRoot {
                     && Math.abs(panel.microphoneControls.width - panel.audioControls.width) < 1);
                 const grid = panel.quickSettingsGrid;
                 root.check("tailscale-has-no-tile-of-its-own", !root.findNamed(grid, "control-center-toggle-tailscale"));
+                const actualLevels = [panel.audioControls.compactOutputSlider,
+                    panel.microphoneControls.compactInputSlider, panel.brightnessControl.brightnessSlider];
+                root.check("actual-horizontal-grid-levels-enable-bounded-regulator", actualLevels.every(function(level) {
+                    return level.boundedRegulator && level.regulatorActive === level.regulatorLayout.usable;
+                }) && actualLevels.every(function(level) { return level.regulatorActive; }),
+                    JSON.stringify(actualLevels.map(function(level) { return {width:level.width, minimum:level.regulatorLayout.minWidth, active:level.regulatorActive}; })));
                 root.check("range-controls-show-confirmed-values", panel.audioControls.compactOutputSlider.valueKnown
                     && Math.abs(panel.audioControls.compactOutputSlider.confirmedValue - 0.64) < 0.01
                     && Math.abs(panel.brightnessControl.brightnessSlider.confirmedValue - 0.72) < 0.01);

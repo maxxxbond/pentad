@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "repository": "maxxxbond/pentad-core",
+  "sourceCommit": "b9501388a7d0fec2d1fefa2e6ab6921e6e0debf5",
+  "sourcePath": "src/actions-v1.mjs",
+  "license": "GPL-3.0-only",
+  "sourceSha256": "1e1730097a6d8463080b2df4d0a485d52143b20a311e17c69d238f6495866492",
+  "shellSha256": "d02f0d7bf24d312e1745d153126667e82afaa1a506514f9d32efd6ddb658a238"
+}

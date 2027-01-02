@@ -110,3 +110,6 @@ SettingsStudioCards 1.0 SettingsStudioCards.qml
 SettingsCloudSync 1.0 SettingsCloudSync.qml
 
 SettingsLaunchProfiles 1.0 SettingsLaunchProfiles.qml
+
+SettingsSpotlightAliases 1.0 SettingsSpotlightAliases.qml
+SettingsSpotlightSavedActions 1.0 SettingsSpotlightSavedActions.qml

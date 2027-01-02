@@ -18,8 +18,10 @@ const windows = (id, title) => ({ WindowsChanged: { windows: [{ id, title, works
 
 function fixture() {
     const tasks = new Set(), snapshots = [];
+    let rowsBuilt = 0;
+    const niri = { ...Niri, rows(state) { rowsBuilt++; return Niri.rows(state); } };
     const timer = { running: false, stop() { this.running = false; }, restart() { this.running = true; } };
-    const f = vm.createContext({ Niri, CompositorLogic, kind: 'niri', active: true, niri: true, safeMode: false,
+    const f = vm.createContext({ Niri: niri, CompositorLogic, kind: 'niri', active: true, niri: true, safeMode: false,
         model: CompositorLogic.createDesktopModel(), signature: '', niriState: Niri.initialState(),
         niriPhase: 'offline', niriGeneration: 0, publishQueued: false, queue: [],
         monitors: { values: [] }, workspaces: { values: [] }, toplevels: { values: [] },
@@ -47,7 +49,7 @@ function fixture() {
         f.niriLine(workspaces(name)); f.niriLine(windows(id, title)); finishRead(outputs); tick();
         assert.equal(f.niriPhase, 'ready');
     }
-    return { f, tick, timer, snapshots, finishRead, begin };
+    return { f, tick, timer, snapshots, finishRead, begin, rowsBuilt: () => rowsBuilt };
 }
 
 test('the first Niri publication waits for all three snapshots, in any completion order', () => {
@@ -169,4 +171,89 @@ test('Niri close and reopen in the same event-loop turn cannot revive a queued f
     assert.equal(f.runner.command, undefined);
     assert.equal(f.focusWindow('0x15'), true);
     assert.deepEqual(f.runner.command, ['niri', 'msg', 'action', 'focus-window', '--id', '21']);
+});
+
+
+test('Niri side channels update immediately without scheduling desktop rows', () => {
+    const { f, tick, snapshots, begin, rowsBuilt } = fixture();
+    begin();
+    const previousWindow = f.toplevels.values[0], previousWorkspace = f.workspaces.values[0];
+    const builds = rowsBuilt();
+    f.niriLine({ KeyboardLayoutsChanged: { keyboard_layouts: { names: ['English', 'Ukrainian'], current_idx: 0 } } });
+    assert.equal(f.keyboardLayouts.names[1], 'Ukrainian');
+    f.niriLine({ KeyboardLayoutSwitched: { idx: 1 } });
+    assert.equal(f.keyboardLayouts.current, 1);
+    f.niriLine({ OverviewOpenedOrClosed: { is_open: true } });
+    assert.equal(f.niriState.overview, true);
+    f.niriLine({ CastStartedOrChanged: { cast: { stream_id: 1, is_active: true,
+        kind: 'PipeWire', target: { Output: { name: 'DP-1' } } } } });
+    assert.equal(f.screencasting, true);
+    f.niriLine({ CastStopped: { stream_id: 1 } });
+    assert.equal(f.screencasting, false);
+    assert.equal(f.activationReady, true);
+    assert.equal(f.publishQueued, false);
+    tick(); tick();
+    assert.equal(rowsBuilt(), builds);
+    assert.equal(snapshots.length, 1);
+    assert.equal(f.toplevels.values[0], previousWindow);
+    assert.equal(f.workspaces.values[0], previousWorkspace);
+    assert.equal(f.focusWindow('0x15'), true);
+});
+
+test('Niri config refresh still reads outputs; only the output receipt rebuilds rows', () => {
+    const { f, tick, snapshots, begin, finishRead, rowsBuilt } = fixture();
+    begin();
+    const builds = rowsBuilt();
+    f.niriLine({ ConfigLoaded: {} });
+    assert.equal(f.niriOutputs.running, true);
+    assert.equal(f.publishQueued, false);
+    tick();
+    assert.equal(rowsBuilt(), builds);
+    finishRead({ 'DP-1': { logical: { x: 10, y: 0, width: 800, height: 600, scale: 1 } } });
+    assert.equal(f.activationReady, false);
+    tick();
+    assert.equal(rowsBuilt(), builds + 1);
+    assert.equal(snapshots.length, 2);
+    assert.equal(f.monitors.values[0].x, 10);
+    assert.equal(f.activationReady, true);
+});
+
+test('a Niri side channel cannot cancel a queued structural publication or unlock syncing', () => {
+    const { f, tick, snapshots, begin, rowsBuilt } = fixture();
+    begin();
+    const builds = rowsBuilt();
+    f.niriLine(windows(42, 'replacement'));
+    assert.equal(f.activationReady, false);
+    f.niriLine({ KeyboardLayoutSwitched: { idx: 1 } });
+    f.niriLine({ CastsChanged: { casts: [{ stream_id: 1, is_active: true,
+        kind: 'PipeWire', target: { Output: { name: 'DP-1' } } }] } });
+    assert.equal(f.screencasting, true);
+    assert.equal(f.activationReady, false);
+    assert.equal(f.publishQueued, true);
+    assert.equal(f.focusWindow('0x15'), false);
+    tick(); tick();
+    assert.equal(rowsBuilt(), builds + 1);
+    assert.deepEqual(snapshots.at(-1).windows, ['replacement']);
+    assert.equal(f.activationReady, true);
+    assert.equal(f.focusWindow('0x2a'), true);
+});
+
+test('Niri side channels do not manufacture a complete initial snapshot', () => {
+    const { f, tick, snapshots, finishRead, rowsBuilt } = fixture();
+    f.beginNiriStream();
+    f.niriLine({ KeyboardLayoutSwitched: { idx: 1 } });
+    f.niriLine({ CastsChanged: { casts: [{ stream_id: 1, is_active: true,
+        kind: 'PipeWire', target: { Output: { name: 'DP-1' } } }] } });
+    assert.equal(f.keyboardLayouts.current, 1);
+    assert.equal(f.screencasting, true);
+    tick();
+    assert.equal(rowsBuilt(), 0);
+    assert.equal(f.activationReady, false);
+    f.niriLine(workspaces('initial')); finishRead(outputs); tick();
+    assert.equal(snapshots.length, 0);
+    f.niriLine(windows(21, 'initial window')); tick();
+    assert.equal(rowsBuilt(), 1);
+    assert.equal(snapshots.length, 1);
+    assert.equal(f.activationReady, true);
+    assert.equal(f.screencasting, true);
 });

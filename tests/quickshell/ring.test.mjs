@@ -42,8 +42,8 @@ test('a late layer resize corrects placement until the person starts using the r
 test('RingWindow handles delayed width and height changes and freezes after pointer or keyboard use', () => {
   const source = readFileSync(new URL('../../quickshell/shell/RingWindow.qml', import.meta.url), 'utf8');
   function fixture() {
-    const window = { width: 500, height: 500, placed: false, interacted: false, fired: null,
-      slots: DEFAULT_SLOTS, choice: { slot: -1, sub: -1, group: -1 }, ring: { held: true } };
+    const window = { width: 500, height: 500, placed: false, interacted: false, fired: null, geometryScale: 1,
+      slots: DEFAULT_SLOTS, choice: { slot: -1, sub: -1, group: -1 }, ring: { held: true, actions: ACTIONS, sendsKeys: true } };
     const context = vm.createContext({ window, Ring, Qt: { point: (x, y) => ({ x, y }) }, placeFallback: { stop() {} } });
     for (const match of source.matchAll(/^    function (\w+)\(([^\n]*)\) \{(.*?)^    \}/gms)) {
       window[match[1]] = vm.runInContext(`(function(${match[2]}) {${match[3]}})`, context);
@@ -78,6 +78,22 @@ test('RingWindow handles delayed width and height changes and freezes after poin
   resize('width', 1920);
   window.place(900, 600);
   assert.deepEqual(window.centre, { x: 250, y: 250 });
+  // A tiny configure fits the ring first, expands on the real configure
+  // until input arrives, then keeps both geometry scale and centre frozen.
+  const small=fixture();
+  small.resize('width',320);small.resize('height',200);
+  small.window.place(310,190);
+  const fitted=small.window.geometryScale;
+  assert.ok(fitted<1);
+  small.resize('width',960);small.resize('height',540);
+  assert.equal(small.window.geometryScale,1);
+  small.resize('width',320);small.resize('height',200);
+  assert.equal(small.window.geometryScale,fitted);
+  const centre=small.window.centre;
+  small.window.step(1);
+  small.resize('width',960);small.resize('height',540);
+  assert.equal(small.window.geometryScale,fitted);
+  assert.deepEqual(small.window.centre,centre);
 });
 
 test('the ring Pentad ships holds only actions the registry has, and never itself', () => {
@@ -211,4 +227,75 @@ test('keys to press become modifiers and a key code', () => {
   assert.equal(sendKeys(''), null);
   assert.equal(sendKeys('Mouse4'), null);
   assert.equal(sendKeys('Super+NoSuchKey'), null);
+});
+
+test('Ring interaction snapshot is pinned and the Shell uses the owner exports', async () => {
+    const { createHash } = await import('node:crypto');
+    const owner = await import('../../quickshell/logic/vendor/ring-interaction-v1.mjs');
+    const host = await import('../../quickshell/logic/ring.mjs');
+    const pin = JSON.parse(readFileSync(new URL('../../quickshell/logic/vendor/ring-interaction-v1.json', import.meta.url), 'utf8'));
+    const bytes = readFileSync(new URL('../../quickshell/logic/vendor/ring-interaction-v1.mjs', import.meta.url));
+    assert.equal(pin.owner, 'maxxxbond/pentad-ring');
+    assert.equal(pin.sourcePath, 'shell/logic/interaction-v1.mjs');
+    assert.match(pin.sourceCommit, /^[0-9a-f]{40}$/);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), pin.sha256);
+    for (const name of ['SLOTS','MAX_GROUP','GEOMETRY','slotAngle','subAngle','piecePath','slotPath','subPath','rimPath','pick','placeAt','chosen','centreFor','geometryScaleFor','labelPlace','keyboardBack'])
+        assert.equal(host[name], owner[name], name);
+});
+
+test('shared Ring keyboard traversal respects Shell action and compositor readiness', async () => {
+    const host = await import('../../quickshell/logic/ring.mjs');
+    const actions = [{id:'search', label:'Search', group:'desktop'}, {id:'tools',label:'Tools',group:'tools'}];
+    const slots = host.parseRing({slots:[
+        {kind:'action',id:'missing'},
+        {kind:'keys',combo:'Ctrl+C'},
+        {kind:'command',command:''},
+        {kind:'group',items:[{kind:'action',id:'missing'},{kind:'action',id:'tools'}]},
+        {kind:'action',id:'search'}
+    ]}).slots;
+    const none={slot:-1,sub:-1,group:-1};
+    const group={slot:3,sub:-1,group:3};
+    assert.deepEqual(host.keyboardStep(none,slots,1,actions,false),group);
+    assert.deepEqual(host.keyboardStep(none,slots,1,actions,true),{slot:1,sub:-1,group:-1});
+    const child=host.keyboardEnterGroup(group,slots,actions,false);
+    assert.deepEqual(child,{slot:3,sub:1,group:3});
+    assert.deepEqual(host.keyboardBack(child,slots),group);
+    assert.deepEqual(host.keyboardStep(group,slots,1,actions,false),{slot:4,sub:-1,group:-1});
+    assert.equal(host.keyboardReady(slots[0],actions,false),false);
+    assert.equal(host.keyboardReady(slots[1],actions,false),false);
+    assert.equal(host.keyboardReady(slots[4],actions,false),true);
+});
+
+test('pinned Ring label layout stays inside the logical viewport', async () => {
+    const owner = await import('../../quickshell/logic/vendor/ring-interaction-v1.mjs');
+    const viewport = { x: -0.75, y: 0.25, width: 800, height: 360 };
+    for (const centre of [{ x: 184, y: 180 }, { x: 616, y: 180 }]) {
+        for (let i = 0; i < 8; i++) {
+            const place = owner.labelPlace(owner.slotAngle(i), owner.GEOMETRY.subOuter);
+            const label = owner.labelLayout(centre, place, owner.GEOMETRY.subOuter, 700, 32, viewport);
+            assert.ok(label.width <= 360);
+            assert.ok(label.x >= viewport.x + 4 && label.y >= viewport.y + 4);
+            assert.ok(label.x + label.width <= viewport.x + viewport.width - 4);
+            assert.ok(label.y + label.height <= viewport.y + viewport.height - 4);
+        }
+    }
+});
+
+test('narrow Settings preview edits the visually scaled main and child pieces', async () => {
+    const Geometry = await import('../../quickshell/logic/vendor/ring-interaction-v1.mjs');
+    const source=readFileSync(new URL('../../quickshell/features/settings/SettingsRing.qml',import.meta.url),'utf8');
+    const body=source.match(/onClicked: mouse => \{\n\s*const dx = \(mouse.x - width \/ 2\)(.*?)^                \}/ms);
+    assert.ok(body);
+    const root={slots:[{kind:'group',items:[{kind:'action',id:'search'},{kind:'action',id:'tools'}]}],selected:0};
+    const editor={child:-1};
+    const width=220,height=376;
+    const preview={geometryScale:Geometry.geometryScaleFor(width,height),openGroup:0};
+    const context=vm.createContext({root,editor,width,height,preview,Geometry});
+    const click=vm.runInContext('(function(mouse){const dx = (mouse.x - width / 2)'+body[1]+'})',context);
+    const angle=Geometry.subAngle(0,1,2),scale=preview.geometryScale;
+    click({x:width/2+148*scale*Math.cos(angle),y:height/2+148*scale*Math.sin(angle)});
+    assert.equal(editor.child,1);
+    click({x:width/2+76*scale,y:height/2});
+    assert.equal(root.selected,2);
+    assert.equal(editor.child,-1);
 });

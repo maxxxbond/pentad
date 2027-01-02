@@ -1,0 +1,496 @@
+{
+  "schemaVersion": 1,
+  "baseSource": "c6ef97001affa8834d773eed61bce3363cad1ba6",
+  "notes": "Documentation classification, not a QML engine visibility restriction or a change to Widget API major version.",
+  "components": [
+    {
+      "name": "AttachedPopover",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "AttachedSideSurface",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "AttachedTopSurface",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "ContinuousSurface",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "DropOutline",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "GeometryDiagnostics",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "GeometryOverlay",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "KeyedRows",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "MenuGrid",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "MenuPointerIntent",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "MenuPointerIntentOverlay",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "OutsideGrab",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "OverlayShadowEffect",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadActionBar",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadActionFeedback",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadBubble",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadButton",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadButtonCursor",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadButtonFace",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadButtonSurface",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadCard",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadChevron",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadChip",
+      "layer": "semantic-control",
+      "status": "legacy-compatible",
+      "canonical": "PentadSelectionChip"
+    },
+    {
+      "name": "PentadColorAnimation",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadComboBox",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadControl",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "PentadCountBadge",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadDial",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadDragHandle",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadEasedValue",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadEffectsAnimation",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadEmptyState",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadFieldSurface",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadFileDrop",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadFilterChip",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadFrameClock",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadHelpVideo",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadHint",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadHoldButton",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadIcon",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadIconAction",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadIconActionGroup",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "PentadInfoButton",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadJelly",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadKeycap",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadListRow",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadLoadingIndicator",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadLogo",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadMarquee",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadMenu",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadMorph",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadPopup",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadProgressRing",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadRangeControl",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadReadout",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadReadoutGroup",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "PentadRecolorVeil",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadRow",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadRowGeometry",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadRowText",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadScrollView",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadScrubber",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSectionHeader",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSegment",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSegmented",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSelectionChip",
+      "layer": "semantic-control",
+      "status": "canonical-alias",
+      "implementation": "PentadChip"
+    },
+    {
+      "name": "PentadSeparator",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSlider",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSmoothTabs",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSpatialAnimation",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSpinBox",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSpring",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSpringDropdown",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSpringValue",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadStage",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "PentadStand",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSteadySize",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadSwitch",
+      "layer": "semantic-control",
+      "status": "canonical-alias",
+      "implementation": "PentadToggle"
+    },
+    {
+      "name": "PentadText",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadTextArea",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadTextField",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadTextStage",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadToggle",
+      "layer": "semantic-control",
+      "status": "legacy-compatible",
+      "canonical": "PentadSwitch"
+    },
+    {
+      "name": "PentadToolTip",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadTravel",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadWheelColumn",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "PentadWheelPicker",
+      "layer": "semantic-control",
+      "status": "existing"
+    },
+    {
+      "name": "PentadWidgetFace",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "QuickLookContent",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "QuickLookMedia",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "QuickLookPopup",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "SettledValue",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "StudioCard",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "SurfaceRegion",
+      "layer": "internal-primitive",
+      "status": "existing"
+    },
+    {
+      "name": "TextCopyFeedback",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "WallpaperSurface",
+      "layer": "composition",
+      "status": "existing"
+    },
+    {
+      "name": "WallpaperTone",
+      "layer": "internal-primitive",
+      "status": "existing"
+    }
+  ]
+}

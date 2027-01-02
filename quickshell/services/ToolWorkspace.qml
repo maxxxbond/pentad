@@ -1,4 +1,6 @@
+import "../logic/file-tools.mjs" as Files
 import QtQuick
+import "../logic/spotlight-tool-commands.mjs" as ToolCommands
 
 QtObject {
     id: root
@@ -34,11 +36,30 @@ QtObject {
         requestedAction = { toolId: toolId, actionId: actionId };
         selectTool(toolId, true);
     }
-    function takeRequestedAction(id) {
-        if (!requestedAction || requestedAction.toolId !== id) return '';
-        const actionId = requestedAction.actionId;
+    property Timer setupExpiry: Timer {
+        interval: 3000
+        running: !!root.requestedAction && !!root.requestedAction.outputId
+        onTriggered: root.requestedAction = null
+    }
+    function canRequestToolSetup(toolId, actionId) {
+        return !picked && !pendingInput && !preset && !requestedAction && !requestedAssistantThread && exports === 0
+            && ToolCommands.setupDraftFits(draftFor(toolId), actionId);
+    }
+    function requestToolSetup(toolId, actionId, outputId) {
+        if (!outputId || !canRequestToolSetup(toolId, actionId)) return false;
+        selectTool(toolId, true);
+        if (actionId) requestedAction = { toolId, actionId, outputId };
+        return true;
+    }
+    function takeRequestedAction(id, outputId, liveDraft) {
+        if (!requestedAction || requestedAction.toolId !== id
+                || (requestedAction.outputId && requestedAction.outputId !== outputId)) return '';
+        const request = requestedAction;
         requestedAction = null;
-        return actionId;
+        if (request.outputId && (picked || pendingInput || preset || requestedAssistantThread || exports > 0
+                || !ToolCommands.setupDraftFits(draftFor(id), request.actionId)
+                || !ToolCommands.setupDraftFits(liveDraft, request.actionId))) return '';
+        return request.actionId;
     }
     function takePreset(id) {
         if (!preset || preset.toolId !== id) return null;
@@ -68,6 +89,45 @@ QtObject {
         return id;
     }
 
+    // Built-in, explicitly selected results share the same ingress ownership.
+    // No new service reference is exposed through the public widget object.
+    property bool resultOffersEnabled: true
+    function canOfferResult(outputId, sourceId) {
+        return resultOffersEnabled && !!outputId && selectedTool === sourceId && !picked && !pendingInput
+            && !preset && !requestedAction && !requestedAssistantThread && exports === 0;
+    }
+    function resultTargets(items, catalog, outputId, sourceId) {
+        return canOfferResult(outputId, sourceId) ? Files.prepareResultHandoff(catalog, items).targets : [];
+    }
+    function stageResultOffer(input, outputId) {
+        deliveryOutput = outputId;
+        nextChoice = '';
+        ingressMessage = '';
+        searchQuery = '';
+        catalogView = 'all';
+        catalogCategory = '';
+        catalogScrollY = 0;
+        pendingInput = input;
+        selectedTool = '';
+        return true;
+    }
+    function offerResult(items, catalog, revision, outputId, sourceId) {
+        if (!canOfferResult(outputId, sourceId) || !Number.isInteger(revision)) return false;
+        const offer = Files.prepareResultHandoff(catalog, items);
+        if (!offer.targets.length) return false;
+        return stageResultOffer({value:offer.items, compatibleIds:offer.targets, targetId:'', resultRevision:revision}, outputId);
+    }
+
+    // QR already read the explicitly saved file and confirmed its exact format.
+    // Keep that narrow eligibility check, but reuse the same state transition.
+    function canOfferQrExport(outputId) {
+        return canOfferResult(outputId, 'pentad.qr');
+    }
+    function offerQrExport(item, compatibleIds, format, outputId, revision) {
+        if (!canOfferQrExport(outputId) || !item || !compatibleIds.length || !Number.isInteger(revision)) return false;
+        return stageResultOffer({value:[item], compatibleIds, targetId:'', qrExportFormat:format, qrExportRevision:revision}, outputId);
+    }
+
     // Counts showActivity() requests: every left panel turns to its Activity feed on a new one. A panel
     // built just after the request (the popup opens it) reads activityRequestedAt instead.
     property int activityRequest: 0
@@ -83,6 +143,7 @@ QtObject {
         catalogScrollY = 0;
     }
     function selectTool(id, preserveInput) {
+        if (requestedAction?.outputId && requestedAction.toolId !== id) requestedAction = null;
         selectedTool = id;
         recent = [id].concat(recent.filter(function(value) { return value !== id; })).slice(0, 8);
         if (!preserveInput) pendingInput = null;
@@ -93,11 +154,21 @@ QtObject {
     function toggleFavorite(id) {
         favorites = favorites.indexOf(id) >= 0 ? favorites.filter(function(value) { return value !== id; }) : favorites.concat([id]);
     }
-    function receive(value, compatibleIds, targetId) {
+    function receive(value, compatibleIds, targetId, localTextRevision) {
         deliveryOutput = '';
         if (!targetId) selectedTool = '';
         ingressMessage = '';
-        pendingInput = { value: value, compatibleIds: compatibleIds, targetId: targetId || '' };
+        const input = { value: value, compatibleIds: compatibleIds, targetId: targetId || '' };
+        if (localTextRevision !== undefined) input.localTextRevision = localTextRevision;
+        pendingInput = input;
     }
-    function clearIngress() { pendingInput = null; deliveryOutput = ''; }
+    function clearIngress() {
+        // The confirmation belongs only to the pending input. Cancel (or a
+        // successful delivery) cannot leave a preset/choice for a later file.
+        pendingInput = null;
+        deliveryOutput = '';
+        preset = null;
+        nextChoice = '';
+        ingressMessage = '';
+    }
 }

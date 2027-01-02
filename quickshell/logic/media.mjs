@@ -59,8 +59,33 @@ export const STALL_MS = 2500;
 // that went offline or lost its media element) is shown as paused until it advances.
 export function createStallTracker(thresholdMs = STALL_MS) {
   const seen = new Map();
+  let lastNow = null;
+  let lastSweep = null;
+  function prune(now) {
+    if (!Number.isFinite(now) || !Number.isFinite(thresholdMs) || thresholdMs < 0) return 0;
+    // A wall-clock rollback starts a fresh observation window, not a future stall.
+    if (lastNow !== null && now < lastNow) {
+      const removed = seen.size;
+      seen.clear();
+      lastNow = now;
+      lastSweep = now;
+      return removed;
+    }
+    lastNow = now;
+    if (lastSweep !== null && now - lastSweep <= thresholdMs) return 0;
+    // After this gap, apply would already treat the old observation as a new one.
+    // Collect first: deleting during iteration can skip entries in QV4.
+    const expired = [];
+    for (const [key, entry] of seen) {
+      if (now - entry.seenAt > thresholdMs) expired.push(key);
+    }
+    for (const key of expired) seen.delete(key);
+    lastSweep = now;
+    return expired.length;
+  }
   return {
     apply(player, now) {
+      prune(now);
       if (!player || player.positionMicros === undefined) return player;
       const key = `${player.id}|${player.trackId || ""}|${player.trackRevision}`;
       const last = seen.get(key);
@@ -70,11 +95,13 @@ export function createStallTracker(thresholdMs = STALL_MS) {
       if (player.playback !== "playing" || now - entry.changedAt <= thresholdMs) return player;
       return Object.assign({}, player, { playback: "paused", stalled: true });
     },
-    reset() { seen.clear(); },
+    prune,
+    reset() { seen.clear(); lastNow = null; lastSweep = null; },
   };
 }
 
 export function mediaValue(players, selectedId = "", now = Date.now(), allowCommands = true, tracker = null) {
+  if (!players.length && tracker && typeof tracker.prune === "function") tracker.prune(now);
   const normalized = players
     .map((player) => normalizeMprisPlayer(player, now, allowCommands))
     .map((player) => tracker ? tracker.apply(player, now) : player)

@@ -88,30 +88,44 @@ function rows(words) {
   return grouped;
 }
 
+// The per-snapshot line geometry also indexes word hit testing. Keep only offsets and
+// bounds, not a second copy of recognised text. Contiguous groups preserve reading order.
+export function indexLines(words) {
+  const list = Array.isArray(words) ? words : [];
+  const lines = [];
+  let start = 0;
+  for (const line of rows(list)) {
+    const end = start + line.length;
+    lines.push({ box: Object.assign(union(line), { row: line[0].row }), start, end });
+    start = end;
+  }
+  return lines;
+}
+
 // One box per line around its words.
-export function lineBoxes(words) {
-  return rows(Array.isArray(words) ? words : []).map(line => Object.assign(union(line), { row: line[0].row }));
+export function lineBoxes(words, lines = indexLines(words)) {
+  return lines.map(line => line.box);
 }
 
 // The word a point falls on, or the nearest one: on the line the point is level with (else the
 // nearest line), the word under it or the nearest along the line. -1 when there are no words.
-export function wordAt(words, point) {
+export function wordAt(words, point, lines = null) {
   const list = Array.isArray(words) ? words : [];
   if (!list.length || !isObject(point) || !finite(point.x) || !finite(point.y)) return -1;
-  const lines = rows(list);
   let best = null;
   let bestDistance = Infinity;
-  for (const line of lines) {
-    const box = union(line);
+  for (const line of lines || indexLines(list)) {
+    const box = line.box;
     const distance = point.y < box.y ? box.y - point.y : point.y > box.y + box.height ? point.y - box.y - box.height : 0;
     if (distance < bestDistance) {
       best = line;
       bestDistance = distance;
     }
   }
-  let chosen = best[0];
+  let chosen = list[best.start];
   let chosenDistance = Infinity;
-  for (const word of best) {
+  for (let i = best.start; i < best.end; i++) {
+    const word = list[i];
     const distance = point.x < word.x ? word.x - point.x : point.x > word.x + word.width ? point.x - word.x - word.width : 0;
     if (distance < chosenDistance) {
       chosen = word;
@@ -122,11 +136,16 @@ export function wordAt(words, point) {
 }
 
 // The words from one point to another in reading order, whichever way the drag went.
-export function selectRange(words, from, to) {
-  const a = wordAt(words, from);
-  const b = wordAt(words, to);
+export function selectRange(words, from, to, lines = indexLines(words)) {
+  const a = wordAt(words, from, lines);
+  const b = wordAt(words, to, lines);
   if (a < 0 || b < 0) return null;
   return { start: Math.min(a, b), end: Math.max(a, b) };
+}
+
+// A pointer can move without changing the selected word endpoints.
+export function sameRange(a, b) {
+  return (!a && !b) || (!!a && !!b && a.start === b.start && a.end === b.end);
 }
 
 export function allRange(words) {
@@ -144,9 +163,27 @@ export function selectionText(words, range) {
   return rows(selected(words, range)).map(line => line.map(word => word.text).join(' ')).join('\n');
 }
 
-// One box per selected line, for drawing the selection.
-export function selectionBoxes(words, range) {
-  return rows(selected(words, range)).map(line => union(line));
+// One box per selected line, for drawing the selection. Whole selected lines
+// already have exact geometry in the snapshot index; only partial lines need
+// their individual word boxes unioned.
+export function selectionBoxes(words, range, lines = null) {
+  if (!lines) return rows(selected(words, range)).map(line => union(line));
+  const list = Array.isArray(words) ? words : [];
+  if (!isObject(range) || !Number.isInteger(range.start) || !Number.isInteger(range.end)) return [];
+  const start = Math.max(0, range.start), end = Math.min(list.length, Math.max(0, range.end + 1));
+  if (end <= start) return [];
+  const boxes = [];
+  for (const line of lines) {
+    if (line.end <= start) continue;
+    if (line.start >= end) break;
+    if (start <= line.start && end >= line.end) {
+      const box = line.box;
+      boxes.push({ x: box.x, y: box.y, width: box.width, height: box.height });
+    } else {
+      boxes.push(union(list.slice(Math.max(start, line.start), Math.min(end, line.end))));
+    }
+  }
+  return boxes;
 }
 
 // Boxes to cover the selected words with redactions, `pad` pixels larger on every side and kept

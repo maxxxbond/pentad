@@ -51,11 +51,16 @@ Item {
                     - (openApp.visible ? openApp.width + Metrics.space2 : 0))
                 height: parent.height
                 visible: !root.collapsed
-                PentadSegmented {
+                PentadSmoothTabs {
+                    id: organizerTabs
                     objectName: "organizer-tabs"
                     width: Math.min(implicitWidth, parent.width)
                     anchors.verticalCenter: parent.verticalCenter
-                    tabList: true
+                    panelHeight: 0
+                    fill: Theme.tokens.surfaceRaised
+                    navigationFeedback: true
+                    manualActivation: true
+                    controlled: true
                     activateOnPress: true
                     segmentObjectName: "organizer-tab-"
                     accessibleName: root.services.text("Organizer")
@@ -64,8 +69,8 @@ Item {
                         { value: "tasks", label: root.services.text("Tasks") },
                         { value: "focus", label: root.services.text("Focus") }
                     ]
-                    value: root.activeTab
-                    onActivated: function(tab) { root.organizer.setTab(String(tab)); }
+                    currentIndex: options.findIndex(option => option.value === root.activeTab)
+                    onActivated: function(index) { root.organizer.setTab(String(organizerTabs.options[index].value)); }
                 }
             }
             PentadText {

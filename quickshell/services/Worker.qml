@@ -25,7 +25,7 @@ QtObject {
     property bool processStarted: false
     property int previewSerial: 0
 
-    // callbacks: { onProgress(data), onPartial(chunk), onResult(result), timeoutMs }. Returns the request id.
+    // callbacks: { beforeSend(), onProgress(data), onPartial(chunk), onResult(result), timeoutMs }. Returns the request id.
     function request(op, payload, callbacks) {
         const handlers = callbacks || {};
         if (preview) {
@@ -49,6 +49,9 @@ QtObject {
         };
         const id = client.request(op, payload, {
             timeoutMs: handlers.timeoutMs,
+            // Trusted local synchronous policy callback. It is not a wire field and must not
+            // be deferred like result/progress callbacks.
+            beforeSend: handlers.beforeSend,
             onProgress: data => deliver(handlers.onProgress, data),
             onPartial: chunk => deliver(handlers.onPartial, chunk),
             onResult: result => {
@@ -69,6 +72,12 @@ QtObject {
     function accepts(op) {
         return !preview && client.accepts(op);
     }
+    // Short, opportunistic reads must not start a worker or sit behind a slow
+    // file/model job. The op must have been announced by the live process.
+    function acceptsInteractive(op) {
+        return !preview && client.state === 'ready' && !client.retiring
+            && client.busyCount === 0 && client.accepts(op);
+    }
     // Leaves crash-loop or unavailable so the next request tries a fresh process.
     function retry() {
         client.reset();
@@ -83,8 +92,12 @@ QtObject {
         return true;
     }
     function writeLine(line) {
-        if (worker.running)
-            worker.write(line);
+        // Quickshell.Io Process.write() is void. A stopped Process cannot write, and we
+        // refuse disabled stdin ourselves: native 0.3.2 can still accept bytes despite
+        // stdinEnabled=false. A normal void return is not proof of delivery.
+        if (!worker.running || !worker.stdinEnabled)
+            return false;
+        return worker.write(line);
     }
     function start() {
         if (preview || worker.running)

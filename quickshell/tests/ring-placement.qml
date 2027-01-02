@@ -20,6 +20,7 @@ ShellRoot {
             property var slots: Ring.DEFAULT_SLOTS
             property var actions: []
             property bool held: true
+            property bool sendsKeys: false
             signal released()
             function close() {}
             function run(item) {}

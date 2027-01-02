@@ -58,8 +58,8 @@ ShellRoot {
         property bool failSave: false
         property int serial: 0
         property var documents: {
-            const native = root.nativeServices.config;
-            const layout = native.documents.layout;
+            const nativeConfig = root.nativeServices.config;
+            const layout = nativeConfig.documents.layout;
             const tools = Object.assign({}, layout.barTools, { show: Object.assign({}, layout.barTools.show, { record: true }) });
             return { layout: Object.assign({}, layout, { barTools: tools }) };
         }

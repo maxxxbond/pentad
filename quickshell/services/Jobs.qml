@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import '../logic/jobs.mjs' as Model
+import '../logic/result-text.mjs' as ResultText
 
 // Tool jobs, apart from the tool views that start them: what is working, what waits for a free
 // slot and what has finished. FileTools runs each job; this service decides when it starts, keeps
@@ -16,6 +17,8 @@ QtObject {
     // Translation, from the services container; English when missing.
     property var text: null
     property var plural: null
+    // The host clipboard writer owns the bounded stdin transport.
+    property var writeText: null
     // Oldest first; see logic/jobs.mjs for the shape of a job.
     property var jobs: []
     property bool loaded: false
@@ -67,7 +70,7 @@ QtObject {
             delete left[jobId];
             progress = left;
         }
-        if (result && result.ok === true && result.text) copyText(result.text);
+        if (result && result.ok === true && result.text && ResultText.completeResultText(result)) copyText(result.text);
         notify(find(jobId));
         pump();
         save();
@@ -106,9 +109,24 @@ QtObject {
             '--', notice.title, notice.body]);
     }
     // A text result goes straight to the clipboard; its row copies it again on request.
-    function copyText(text) {
-        if (!enabled || !text) return;
-        Quickshell.execDetached(['wl-copy', '--', String(text)]);
+    function copyText(value) {
+        if (!enabled || typeof value !== 'string' || !value) return false;
+        // Report only a fixed failure message, never the clipboard payload.
+        let settled = false;
+        const done = reply => {
+            if (settled) return;
+            settled = true;
+            if (root.enabled && (!reply || reply.ok !== true)) {
+                const message = 'Could not copy. Try again.';
+                Quickshell.execDetached(['notify-send', '--app-name=Pentad', '--icon=dialog-error',
+                    '--', root.text ? root.text(message) : message]);
+            }
+        };
+        let started = false;
+        try { started = typeof writeText === 'function' && writeText(value, done); }
+        catch (error) { }
+        if (!started) done({ ok: false });
+        return started;
     }
 
     function save() {

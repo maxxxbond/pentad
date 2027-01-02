@@ -17,7 +17,7 @@ Item {
     property string message: ''
     property bool canAppendInput: true
     readonly property var resultItem: ({ kind: 'json', mimeType: 'application/json', value: root.result, compatibleTypes: ['application/json','text/plain'] })
-    readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
+    readonly property var resultTargets: root.services.toolWorkspace.resultTargets([root.resultItem], root.services.plugins.catalog, root.context.outputId, 'pentad.json')
     readonly property var rows: !readout ? [] : [
         { id: 'check', label: t('Check'), value: t(readout.summary) },
         { id: 'formatted', label: t('Formatted'), value: readout.formatted, maxHeight: 9 * Metrics.textBody * 1.4 },
@@ -66,7 +66,7 @@ Item {
         PentadActionBar {
             width: parent.width
             actions: [{ id: 'handoff', symbol: 'tools/input', name: root.t('Use in another tool'), enabled: !!root.result && root.resultTargets.length > 0 }]
-            onActivated: function(id) { if (id === 'handoff') root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, ''); }
+            onActivated: function(id) { if (id === 'handoff') root.services.toolWorkspace.offerResult([root.resultItem], root.services.plugins.catalog, root.services.plugins.revision, root.context.outputId, 'pentad.json'); }
         }
     }
 }

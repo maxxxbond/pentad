@@ -96,6 +96,41 @@ function jobTime(job) {
   return job.finishedAt || job.startedAt || job.createdAt || 0;
 }
 
+// The activity view's structural model depends on the local calendar day
+// and on how its live "now" rows compare with fixed event timestamps. Build
+// the sorted breakpoints only when the sources change, not on countdown ticks.
+export function activityTimelineTimes(input) {
+  const options = isObject(input) ? input : {};
+  const times = new Set();
+  const add = value => { if (Number.isFinite(value)) times.add(value); };
+  for (const job of Array.isArray(options.jobs) ? options.jobs : [])
+    if (isObject(job)) add(jobTime(job));
+  for (const entry of Array.isArray(options.changes?.entries) ? options.changes.entries : [])
+    if (isObject(entry)) add(entry.at);
+  for (const thread of Array.isArray(options.threads) ? options.threads : [])
+    if (isObject(thread)) add(thread.at || 0);
+  return Array.from(times).sort((a,b) => a - b);
+}
+
+// A representative instant in the same local day, preserving <, = and >
+// against every fixed event. This also handles future-dated data and backward
+// clock jumps: a timestamp crossing invalidates the model just as midnight does.
+// The live clock itself still drives relative labels and held countdowns.
+export function activityTimelineTime(now, sortedTimes) {
+  const day = dayStart(now);
+  if (!Number.isFinite(day)) return now;
+  const times = Array.isArray(sortedTimes) ? sortedTimes : [];
+  let low = 0, high = times.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (times[mid] < now) low = mid + 1;
+    else high = mid;
+  }
+  if (times[low] === now) return now;
+  const previous = low ? Math.floor(times[low - 1]) + 1 : day;
+  return Math.min(now, Math.max(day, previous));
+}
+
 // Rows newest first. Working and waiting jobs and threads that need a click stay at the top.
 // input: { jobs, changes (journal), threads (threadRows), now, days, text, tr }.
 export function feedRows(input) {

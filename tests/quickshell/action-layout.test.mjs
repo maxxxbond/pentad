@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actionLayout, naturalWidth, segmentContentWidth, segmentOffset } from "../../quickshell/logic/action-layout.mjs";
+import { actionLayout, naturalWidth, segmentContentWidth, segmentOffset, navigationTabAction } from "../../quickshell/logic/action-layout.mjs";
 import { expressive, sampleCurve } from "../../quickshell/logic/motion.mjs";
 
 test("the icon, progress and label centre as one group even with fractional advances", () => {
@@ -66,5 +66,22 @@ test("a fast marker stays inside a resizing capsule in both directions", () => {
       assert.ok(x >= 0 && mirrored >= 0 && x <= 3 * width && mirrored <= 3 * width);
       assert.ok(Math.abs(x + mirrored - 3 * width) < 1e-8);
     }
+  }
+});
+
+
+test("navigation tabs preserve automatic and explicit activation without changing radio choices", () => {
+  assert.deepEqual(navigationTabAction("next", 0, 3, false), { index: 1, activate: true });
+  assert.deepEqual(navigationTabAction("next", 0, 3, true), { index: 1, activate: false });
+  assert.deepEqual(navigationTabAction("commit", 1, 3, true), { index: 1, activate: true });
+  assert.equal(navigationTabAction("commit", 1, 3, false), null);
+  for (const manual of [true, false]) {
+    assert.deepEqual(navigationTabAction("next", -1, 3, manual), { index: 0, activate: !manual });
+    assert.deepEqual(navigationTabAction("previous", 0, 3, manual), { index: 0, activate: !manual });
+    assert.deepEqual(navigationTabAction("next", 2, 3, manual), { index: 2, activate: !manual });
+    assert.deepEqual(navigationTabAction("first", 2, 3, manual), { index: 0, activate: !manual });
+    assert.deepEqual(navigationTabAction("last", 0, 3, manual), { index: 2, activate: !manual });
+    assert.deepEqual(navigationTabAction("next", 0, 0, manual), { index: -1, activate: false });
+    assert.equal(navigationTabAction("unhandled", 0, 3, manual), null);
   }
 });

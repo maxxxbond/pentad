@@ -80,8 +80,10 @@ Optional. A missing program only turns off the feature that uses it:
 | File picker, shelf previews | PyGObject (`python-gobject`) with xdg-desktop-portal, or `zenity` for the picker |
 | Image tools, wallpaper colors | `magick` (`imagemagick`) |
 | Audio and video, PDF, archives | `ffmpeg`, `qpdf`, `gs` (`ghostscript`), `pdftoppm` and `pdftotext` (`poppler`), `7z` (`7zip`), `zstd` |
-| Text recognition, QR codes | `tesseract` with `tesseract-data-eng`, `zbarimg` (`zbar`), `qrencode` |
-| Subtitles, trim silence (media tool) | `whisper-ctranslate2` and, to trim, `auto-editor`; neither is in the Arch repositories, so install both with `pipx install whisper-ctranslate2 auto-editor`. The first run downloads the chosen Whisper model (`small` by default) from Hugging Face into `~/.cache/huggingface` |
+| Text recognition, QR scanning, phone link QR | `tesseract` with `tesseract-data-eng`, `zbarimg` (`zbar`), `qrencode` |
+| Styled QR code widget and all barcode reading | Compatible [Pentad Tools](https://github.com/maxxxbond/pentad-tools) executable with QR and barcode protocol 1 and native encoder/decoder |
+| Portable sidebar file jobs | Reviewed Pentad Tools with host protocol 1 installed in the same Python environment that runs Shell; an isolated CLI install alone is insufficient |
+| Subtitles, trim silence (media tool) | `whisper-ctranslate2` and, to trim, `auto-editor`; neither is in the Arch repositories, so install both with `pipx install whisper-ctranslate2 auto-editor`. The compatible Whisper CLI must already have the small model cached locally. File jobs request offline/cache-only transcription; they do not download models or retry online |
 | Model provider keys in the keyring | `secret-tool` (`libsecret`) with a Secret Service such as GNOME Keyring or KWallet |
 | Translation, YAML widget, LocalSend | `trans` (`translate-shell`) or `jq`, `yq` (`go-yq`), `localsend` |
 | Phone link (battery, find my phone, send clipboard and files) | KDE Connect (`kdeconnect`, its daemon running and the phone paired) with `busctl` (`systemd`) |
@@ -95,6 +97,17 @@ Pentad serves desktop notifications and draws the wallpaper itself: the one chos
 Google's 3D emoji (`noto-fonts-emoji-3d`, the style of Android 17) come as an sbix font with the same family name as the flat Noto emoji. Qt Quick draws sbix glyphs blank, and fontconfig prefers that font, so on its own it leaves Pentad and other Qt programs without emoji. With fontTools (`python-fonttools`) installed, `pentad start` rewrites the same pictures in the CBDT format of the flat Noto font to `~/.local/share/fonts/pentad/` and hides the other "Noto Color Emoji" files with `~/.config/fontconfig/conf.d/90-pentad-emoji-3d.conf`, so every program uses the copy. It converts again after the package is updated, and removes both files after it is uninstalled. The first start after an install takes about two seconds longer; later starts only compare the file's size and date.
 
 The native screenshot editor needs no external annotation application. `xdg-user-dir` is used when available to find the Pictures folder. Right-click the screenshot button to configure shortcuts and export a Hyprland Lua fragment; the fragment is not activated automatically.
+
+The styled QR widget is a client of Pentad Tools, not an independent renderer.
+It checks `pentad-tools list` once when first used and accepts only its QR
+protocol 1 catalog. Preview and export pass JSON through stdin to
+`pentad-tools qr --protocol 1`. No QR payload goes into process arguments;
+themes and both image formats are owned by the standalone application.
+If the owner is absent or incompatible, the widget explains the dependency
+and offers Retry. The basic phone-link QR remains unchanged. The bar, resident worker and sidebar file tool use the same read-only barcode owner; missing or incompatible Tools reports unavailable instead of using an old decoder. One decoded text code is copied exactly, through stdin rather than arguments. Multiple, empty or binary codes open a transient chooser; copying a selected Base64 payload is explicit. Packaging gate: before merging this migration, make a reviewed
+compatible Tools artifact available to users and add the actual signed package
+dependency to every applicable package and ISO. The portable file runner needs the same reviewed package importable by the worker Python, not just its CLI. Host-only replay branding and editing remain explicit routes. Do not substitute an unpinned
+source checkout or download code at runtime.
 
 ## Arch package
 

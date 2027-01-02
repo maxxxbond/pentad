@@ -18,7 +18,7 @@ function fresh(config = {}) {
   const calls = [], picks = [], results = [];
   const ctx = { Tools, Feedback: { captureKinds: ['image-search'], scanKinds: [] }, pendingPicks: {}, pickFiles: {},
     pendingRecording: null, preview: false, safeMode: false, barTools: config, scriptRequest: '', serial: 0,
-    Qt: { callLater: cb => cb() }, trackTool() {}, console: { log() {} },
+    Qt: { callLater: cb => cb() }, trackTool() {}, closeQrResults() {}, console: { log() {} },
     screenshotController: { pick(token, options) { picks.push({ token, options }); return true; } },
     run(argv, kind) { calls.push({ kind, argv: Array.from(argv) }); },
     commandFinished(token, result) { results.push({ token, ...result }); },

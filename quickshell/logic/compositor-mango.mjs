@@ -35,6 +35,16 @@ export function rows(monitors, clients, focusSerial) {
     const monitorList = Array.isArray(monitors) ? monitors : [];
     const clientList = Array.isArray(clients) ? clients : [];
     const seen = isObject(focusSerial) ? focusSerial : {};
+    // Normalize tags once per snapshot. Occupancy includes clients whose IDs
+    // are not usable as windows, just as the monitor-side scan did.
+    const prepared = [], usedTags = new Set();
+    for (const client of clientList) {
+        const monitor = String(client.monitor || '');
+        const tags = Array.isArray(client.tags) ? client.tags.map(Number).filter(tag => Number.isInteger(tag) && tag > 0) : [];
+        prepared.push({ client, monitor, tags });
+        if (isObject(client)) for (const tag of tags)
+            if (validTag(tag)) usedTags.add(tagKey(monitor, tag));
+    }
     const outputs = [];
     const workspaces = [];
     monitorList.forEach((monitor, outputIndex) => {
@@ -50,8 +60,7 @@ export function rows(monitors, clients, focusSerial) {
             if (!Number.isInteger(index) || index < 1 || index > MAX_TAGS) continue;
             // Mango always has all its tags. Only the one on screen and those with windows count as
             // workspaces, so "new workspace" lands on the first empty tag instead of one past the last.
-            const used = Number(tag.client_count) > 0 || clientList.some(client => isObject(client)
-                && String(client.monitor || '') === name && Array.isArray(client.tags) && client.tags.map(Number).indexOf(index) >= 0);
+            const used = Number(tag.client_count) > 0 || usedTags.has(tagKey(name, index));
             if (tag !== shown && !used) continue;
             workspaces.push({ key: tagKey(name, index), id: workspaceNumber(outputIndex, index), name: String(index),
                 output: name, active: tag === shown, focused: tag === shown && monitor.active === true,
@@ -59,14 +68,14 @@ export function rows(monitors, clients, focusSerial) {
         }
     });
     const known = new Set(workspaces.map(item => item.key));
+    const active = new Set(workspaces.filter(item => item.active).map(item => item.key));
     const windows = [];
-    for (const client of clientList) {
+    for (const item of prepared) {
+        const client = item.client, monitor = item.monitor, tags = item.tags;
         const id = Number(client.id);
-        const monitor = String(client.monitor || '');
-        const tags = Array.isArray(client.tags) ? client.tags.map(Number).filter(tag => Number.isInteger(tag) && tag > 0) : [];
         if (!Number.isSafeInteger(id) || id < 0 || !tags.length) continue;
         // A window shown on several tags belongs to the one on screen, or to its first.
-        const visible = tags.find(tag => workspaces.some(item => item.key === tagKey(monitor, tag) && item.active));
+        const visible = tags.find(tag => active.has(tagKey(monitor, tag)));
         const key = tagKey(monitor, visible || tags[0]);
         if (!known.has(key)) continue;
         windows.push({ id, title: typeof client.title === 'string' ? client.title : '',

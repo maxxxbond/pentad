@@ -30,6 +30,16 @@ Control {
     property color selectedInk: Theme.tokens.text
     property color focusColor: Theme.tokens.accent
     property bool activateOnPress: false
+    // Organizer keeps explicit keyboard activation and the service-owned route.
+    // Settings keeps its existing immediate activation; swipe panels stay automatic.
+    property bool manualActivation: false
+    property bool controlled: false
+    property bool navigationFeedback: false
+    property int focusIndex: -1
+    property bool keyboardEngaged: false
+    property bool pointerFocused: false
+    readonly property bool ringVisible: activeFocus && (keyboardEngaged || (visualFocus && !pointerFocused))
+        && focusIndex >= 0 && focusIndex < count
     // How much larger the strip ends up on screen because it or an ancestor is scaled (the game hub):
     // the surfaces draw their labels at that size so they stay sharp (ContinuousSurface.rasterScale).
     property real rasterScale: 1
@@ -48,12 +58,14 @@ Control {
 
     readonly property int count: options ? options.length : 0
     readonly property real position: spring.value
-    readonly property real inset: 4
+    readonly property real inset: Metrics.space1
     readonly property real tabHeight: Metrics.controlMedium
     readonly property real segmentWidth: count > 0 ? Math.max(0, (width - 2 * inset) / count) : 0
     readonly property bool rtl: LayoutMirroring.enabled
     readonly property real direction: rtl ? -1 : 1
     readonly property alias dragging: drag.active
+    readonly property alias segments: segmentRepeater
+    readonly property alias indicator: pill
 
     FontMetrics {
         id: labelMetrics
@@ -75,12 +87,24 @@ Control {
     activeFocusOnTab: true
     Accessible.name: accessibleName
     Accessible.role: Accessible.PageTabList
+    Accessible.description: currentIndex >= 0 && currentIndex < count ? options[currentIndex].label : ""
+
+    onActiveFocusChanged: {
+        if (activeFocus) focusIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : count > 0 ? 0 : -1;
+        else keyboardEngaged = false;
+        pointerFocused = false;
+    }
+    onCurrentIndexChanged: if (!manualActivation || !activeFocus) focusIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : -1
+    onCountChanged: {
+        if (focusIndex >= count || (focusIndex < 0 && count > 0))
+            focusIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : count > 0 ? 0 : -1;
+    }
 
     function select(index) {
         if (count === 0) return;
         const next = Math.max(0, Math.min(count - 1, index));
-        if (next === currentIndex) return;
-        currentIndex = next;
+        if (next === currentIndex && !manualActivation) return;
+        if (!controlled) currentIndex = next;
         activated(next);
     }
     function placePanels() {
@@ -104,11 +128,18 @@ Control {
     Keys.onPressed: function(event) {
         const forward = rtl ? Qt.Key_Left : Qt.Key_Right;
         const backward = rtl ? Qt.Key_Right : Qt.Key_Left;
-        if (event.key === forward) select(currentIndex + 1);
-        else if (event.key === backward) select(currentIndex - 1);
-        else if (event.key === Qt.Key_Home) select(0);
-        else if (event.key === Qt.Key_End) select(count - 1);
-        else return;
+        let action = "";
+        if (event.key === forward || (manualActivation && event.key === Qt.Key_Down)) action = "next";
+        else if (event.key === backward || (manualActivation && event.key === Qt.Key_Up)) action = "previous";
+        else if (event.key === Qt.Key_Home) action = "first";
+        else if (event.key === Qt.Key_End) action = "last";
+        else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) action = "commit";
+        const current = manualActivation && focusIndex >= 0 ? focusIndex : currentIndex;
+        const result = ActionLayout.navigationTabAction(action, current, count, manualActivation);
+        if (!result) return;
+        keyboardEngaged = true;
+        focusIndex = result.index;
+        if (result.activate && result.index >= 0) select(result.index);
         event.accepted = true;
     }
 
@@ -135,7 +166,7 @@ Control {
         opacity: root.enabled ? 1 : Metrics.stateDisabled
         ContinuousSurface {
             id: pill
-            visible: root.count > 0
+            visible: root.currentIndex >= 0 && root.currentIndex < root.count
             x: root.inset + ActionLayout.segmentOffset(root.position, root.count, root.segmentWidth, root.rtl)
             y: root.inset
             width: root.segmentWidth
@@ -145,15 +176,24 @@ Control {
             rasterScale: root.rasterScale
         }
         Rectangle {
-            visible: root.visualFocus && pill.visible
-            x: pill.x
-            y: pill.y
-            width: pill.width
-            height: pill.height
+            id: focusRing
+            objectName: "navigationTabFocusRing"
+            // Focus stays above temporary hover/pressed fills and never acts as selection.
+            z: 1
+            visible: root.ringVisible
+            property real markerPosition: root.manualActivation ? root.focusIndex : root.position
+            x: root.inset + ActionLayout.segmentOffset(markerPosition, root.count, root.segmentWidth, root.rtl)
+            y: root.inset
+            width: root.segmentWidth
+            height: Math.max(0, root.tabHeight - 2 * root.inset)
             radius: height / 2
             color: "transparent"
             border.width: Metrics.focusRing
             border.color: root.focusColor
+            Behavior on markerPosition {
+                enabled: root.manualActivation && focusRing.visible && !Theme.tokens.reducedMotion
+                PentadSpatialAnimation { speed: "fast" }
+            }
         }
         Row {
             x: root.inset
@@ -161,6 +201,7 @@ Control {
             height: root.tabHeight - 2 * root.inset
             layoutDirection: root.rtl ? Qt.RightToLeft : Qt.LeftToRight
             Repeater {
+                id: segmentRepeater
                 model: root.options
                 delegate: PentadSegment {
                     id: tab
@@ -174,8 +215,12 @@ Control {
                     selectedInk: root.selectedInk
                     rasterScale: root.rasterScale
                     activateOnPress: root.activateOnPress
+                    navigationFeedback: root.navigationFeedback
                     onActivated: {
-                        root.forceActiveFocus();
+                        root.forceActiveFocus(Qt.MouseFocusReason);
+                        root.keyboardEngaged = false;
+                        root.pointerFocused = true;
+                        root.focusIndex = tab.index;
                         root.select(tab.index);
                     }
                 }

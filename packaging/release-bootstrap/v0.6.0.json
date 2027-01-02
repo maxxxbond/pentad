@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "kind": "reviewed-bootstrap",
+  "tag": "v0.6.0",
+  "sourceCommit": "975e0d4c42fc2a8064088b74943e611096d48524",
+  "runId": 53049730817,
+  "assets": [
+    {
+      "name": "pentad-0.6.0.tar.gz",
+      "bytes": 6732005,
+      "sha256": "5776ec19a48ebe46f165c6d661db578129113776a9dc5bb20db9f807f345b58f"
+    },
+    {
+      "name": "pentad-0.6.0-1-x86_64.pkg.tar.zst",
+      "bytes": 7201689,
+      "sha256": "1abb5dc494bd927412886f7935b4c6641206615803c6682450d0814ccda3bc9a"
+    },
+    {
+      "name": "pentad-live-0.6.0.iso",
+      "bytes": 2051080192,
+      "sha256": "2e5f43c890773b7bb7be629b49b4fb6c08c3836c07f92808e0ed0071aa9c632d"
+    },
+    {
+      "name": "pentad-0.6.0.tar.gz.sha256",
+      "bytes": 86,
+      "sha256": "766873dc0ba0b105a12d4c311f58880debeb18539846b6407ccf8f24cdb21e41"
+    },
+    {
+      "name": "pentad-live-0.6.0.iso.sha256",
+      "bytes": 88,
+      "sha256": "91662eefc34a3a69ab8e1fa6aca3361273ca4e09da67238add982c0e6405f285"
+    },
+    {
+      "name": "pentad-0.6.0-1-x86_64.pkg.tar.zst.sig",
+      "bytes": 438,
+      "sha256": "9698d744d5514bc6b37ed24afbdb1b183353ae4925f70fce2485621ba2939d54"
+    }
+  ],
+  "tarUncompressedSha256": "a85e4e52598f887db8164639aee4bd4c41bdcb16b488973fa3300c30bffc3f1a",
+  "installer": {
+    "url": "https://raw.githubusercontent.com/maxxxbond/pentad/975e0d4c42fc2a8064088b74943e611096d48524/packaging/pacman/install.sh",
+    "sha256": "4db5d5f4bff66aff6e18ce41f05707336575f815238c59b9c2f8442b16813871",
+    "bytes": 10179
+  },
+  "packageArtifact": {
+    "name": "pacman-packages",
+    "bytes": 9340061,
+    "digest": "sha256:aaabccafef9a069c086b28f3a914be56e11bc456d0c7871a687a7c13f46e135b"
+  },
+  "isoSmokeArtifact": {
+    "name": "live-iso-smoke-test",
+    "bytes": 501650,
+    "digest": "sha256:4d80fdd2ae0c694532360362fafdfe30657724ac0488a83c74586638a0ea758f",
+    "summarySha256": "dc630d8532d040d0a178926bdcf67d2e8960808b115c7d2f04f59008ea7a9945"
+  },
+  "sourceforgeChecksum": {
+    "url": "https://downloads.sourceforge.net/project/pentad/pentad-live-0.6.0.iso.sha256",
+    "bytes": 88,
+    "sha256": "91662eefc34a3a69ab8e1fa6aca3361273ca4e09da67238add982c0e6405f285"
+  }
+}

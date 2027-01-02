@@ -19,10 +19,16 @@ export function previewKind(reply) {
 
 // Preserve visual order, skip non-files and stop at either end.
 export function adjacentPreview(files, id, step) {
-  const index = files.findIndex(file => file.id === id);
-  if (index < 0 || (step !== -1 && step !== 1)) return null;
+  return adjacentPreviewAt(files, files.findIndex(file => file.id === id), step);
+}
+
+// A caller with raw results can project only the candidates visited in this direction.
+// Never cache eligibility: the next key uses the current results and URI validation.
+export function adjacentPreviewAt(files, index, step, project = null) {
+  if (!Number.isInteger(index) || index < 0 || index >= files.length || (step !== -1 && step !== 1)) return null;
   for (let at = index + step; at >= 0 && at < files.length; at += step) {
-    if (previewUri(files[at])) return files[at];
+    const file = project ? project(files[at], at) : files[at];
+    if (previewUri(file)) return file;
   }
   return null;
 }

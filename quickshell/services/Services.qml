@@ -8,6 +8,8 @@ QtObject {
     id: container
     property bool safeMode: false
     property bool preview: false
+    // Status data only, set by the full Shell host; never expose its worker via the service graph.
+    property var appThemeStatus: null
     readonly property string apiVersion: "1"
     readonly property var state: ({ kind: "ready", phase: "Q05" })
     // The organizer's calendars; tests and previews may assign their own sources.
@@ -70,6 +72,7 @@ QtObject {
         journal: container.changeJournal
         settingsController: container.settings
         toolRunner: container.assistantToolRunner
+        settingsCatalog: container.i18n.catalog
         localize: function(source, args) { return container.text(source, args); }
     }
     readonly property Tray tray: Tray { services: container }
@@ -112,6 +115,8 @@ QtObject {
         safeMode: container.safeMode
         screenshotController: container.screenshot
         worker: container.worker
+        barcodeHelperPath: container.config.helperPath.replace(/pentad-files\.py$/, 'pentad_file_tool.py')
+        writeQrText: function(text, done) { return container.spotlight.copyPlainText(text, done); }
         barTools: container.config.documents.layout.barTools || null
         telemetryEnabled: container.config.documents.layout.widgets.some(function(widget) {
             return widget.enabled && widget.moduleId === 'pentad.telemetry';
@@ -476,15 +481,17 @@ QtObject {
     }
     // Text tools on the selection, run by hotkeys (logic/instant-text.mjs).
     readonly property InstantText instantText: InstantText {
+        writeText: function(text, done) { return container.spotlight.copyPlainText(text, done); }
         desktop: container.desktop
         fileTools: container.fileTools
         i18n: container.i18n
         preview: container.preview
         safeMode: container.safeMode
     }
-    readonly property ToolWorkspace toolWorkspace: ToolWorkspace {}
+    readonly property ToolWorkspace toolWorkspace: ToolWorkspace { resultOffersEnabled: !container.preview && !container.safeMode }
     readonly property FileInput fileInput: FileInput {
         helperPath: container.config.helperPath.replace(/pentad-files\.py$/, 'pentad_read_input.py')
+        worker: container.worker
     }
     // One resident helper for OCR, file, model and secret jobs; started on first use.
     readonly property Worker worker: Worker {
@@ -512,6 +519,7 @@ QtObject {
         worker: container.worker
     }
     readonly property Jobs jobs: Jobs {
+        writeText: function(text, done) { return container.spotlight.copyPlainText(text, done); }
         fileTools: container.fileTools
         text: (source, args) => container.text(source, args)
         plural: (count, one, other, args) => container.plural(count, one, other, args)

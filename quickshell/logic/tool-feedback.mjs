@@ -102,6 +102,7 @@ export function feedbackFor(kind, result, text = english, plural = englishPlural
       case 'translate': return { tone: 'success', title: text('Translation copied'), detail: '' };
       // A Wi-Fi code also carries the network, which the island offers to join (logic/wifi-code.mjs).
       case 'qr-scan': {
+        if (result.reason === 'binary-copied') return { tone: 'success', title: text('Base64 copied'), detail: '' };
         const wifi = parseWifiCode(result.message);
         return wifi ? { tone: 'success', title: wifiCodeTitle(wifi, text), detail: text('Code copied'), wifi }
           : { tone: 'success', title: text('Code copied'), detail: '' };

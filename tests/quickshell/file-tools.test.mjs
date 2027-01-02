@@ -90,6 +90,20 @@ test('builds helper requests without empty options and keeps passwords verbatim'
   assert.equal(runLabel(findAction('pentad.pdf', 'pdf.merge'), 3), 'Merge');
 });
 
+test('owner password and expected checksum bounds match Shell validation', () => {
+  const lock = findAction('pentad.pdf', 'pdf.lock');
+  assert.equal(validate(lock, [pdf()], { password: '   ' }).ok, true);
+  assert.equal(requestFor(lock, [pdf()], { password: '   ' }).options.password, '   ');
+  assert.equal(validate(lock, [pdf()], { password: 'я'.repeat(63) + 'x' }).ok, true);
+  assert.equal(validate(lock, [pdf()], { password: 'я'.repeat(64) }).ok, false);
+  assert.equal(validate(lock, [pdf()], { password: 'a\0b' }).ok, false);
+  assert.equal(validate(lock, [pdf()], { password: '\ud800' }).ok, false);
+  const sum = findAction('pentad.checksum', 'checksum');
+  assert.equal(validate(sum, [pdf()], { algorithm: 'sha256', expected: 'deadbeef' }).ok, false);
+  assert.equal(validate(sum, [pdf()], { algorithm: 'sha256', expected: '0'.repeat(64) }).ok, true);
+  assert.equal(validate(sum, [pdf()], { algorithm: 'md5', expected: '0'.repeat(32) }).ok, true);
+});
+
 test('merges local file references and rejects text or unsupported files', () => {
   assert.equal(mergeFiles([], [{ kind: 'text', value: 'hi', mimeType: 'text/plain' }], ['application/pdf']).ok, false);
   assert.equal(mergeFiles([], [video], ['application/pdf']).ok, false);

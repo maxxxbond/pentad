@@ -129,7 +129,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
   let summaryEnabled = true;
   let nextId = 1, disposed = false;
   const live = new Map(), ephemeral = new Map(), timers = new Map(), remaining = new Map(), deadlines = new Map();
-  const generations = new Map(), presented = new Set(), hovered = new Set(), popupKeys = new Set();
+  const presented = new Set(), hovered = new Set(), popupKeys = new Set();
   const openCenters = new Set(), visibleCenters = new Set();
   let popupTimeout = DEFAULT_TIMEOUT, popupLimit = DEFAULT_POPUP_LIMIT;
   // What the Do not disturb switch lets through (logic/notification-focus.mjs dndModes).
@@ -152,7 +152,12 @@ export function createNotificationController(sessionId, scheduler, effects) {
         .concat(Array.from(ephemeral.values())) });
     effects.changed(state);
   }
-  function stopTimer(key) { const stop = timers.get(key); if (stop) stop(); timers.delete(key); }
+  function stopTimer(key) {
+    const timer = timers.get(key);
+    // Retire ownership first; even a queued callback must not affect a replacement.
+    timers.delete(key);
+    if (timer && timer.cancel) timer.cancel();
+  }
   function update(key, patch) {
     state = Object.assign({}, state, { history: state.history.map((record) =>
       record.key === key ? Object.assign({}, record, patch) : record) });
@@ -184,15 +189,28 @@ export function createNotificationController(sessionId, scheduler, effects) {
   }
   function timeout(key, delay) {
     stopTimer(key);
-    const generation = (generations.get(key) || 0) + 1;
-    generations.set(key, generation);
+    const timer = { cancel: null };
     const duration = Math.max(0, delay);
     remaining.set(key, duration);
     deadlines.set(key, scheduler.monotonicNow() + duration);
-    timers.set(key, scheduler.schedule(duration, function() {
-      if (disposed || generations.get(key) !== generation) return;
-      retirePopup(key, 1); publish();
-    }));
+    timers.set(key, timer);
+    let cancel;
+    try {
+      cancel = scheduler.schedule(duration, function() {
+        if (disposed || timers.get(key) !== timer) return;
+        // The one-shot scheduler already owns completion of the fired timer.
+        timers.delete(key);
+        retirePopup(key, 1); publish();
+      });
+    } catch (error) {
+      if (timers.get(key) === timer) {
+        timers.delete(key);
+        deadlines.delete(key);
+      }
+      throw error;
+    }
+    if (timers.get(key) === timer) timer.cancel = cancel;
+    else if (cancel) cancel();
   }
   // Retires the popups on screen; with `keep`, those it returns true for stay.
   function policyDismiss(reason, keep) {
@@ -276,6 +294,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
       }
       if (existing) {
         stopTimer(existing.key); presented.delete(existing.key); hovered.delete(existing.key); popupKeys.delete(existing.key);
+        remaining.delete(existing.key); deadlines.delete(existing.key);
       }
       if (record.transient) {
         if (existing) {
@@ -458,7 +477,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
         const deadline = deadlines.get(key);
         if (deadline !== undefined) {
           remaining.set(key, Math.max(0, deadline - scheduler.monotonicNow()));
-          deadlines.delete(key); stopTimer(key); generations.set(key, (generations.get(key) || 0) + 1);
+          deadlines.delete(key); stopTimer(key);
         }
         return;
       }
@@ -469,13 +488,13 @@ export function createNotificationController(sessionId, scheduler, effects) {
         timeout(key, remaining.get(key));
     },
     setHovered: function(key, isHovered) {
+      if (!hasLivePopup(key)) return;
       if (isHovered) {
         hovered.add(key);
-        const cancel = timers.get(key);
-        if (cancel) {
+        if (timers.has(key)) {
           const deadline = deadlines.get(key);
           if (deadline !== undefined) remaining.set(key, Math.max(0, deadline - scheduler.monotonicNow()));
-          cancel(); timers.delete(key); deadlines.delete(key); generations.set(key, (generations.get(key) || 0) + 1);
+          stopTimer(key); deadlines.delete(key);
         }
       } else {
         hovered.delete(key);
@@ -487,7 +506,7 @@ export function createNotificationController(sessionId, scheduler, effects) {
       live.forEach((record, id) => { if (record.sender === sender) matches.push([id, record]); });
       matches.forEach((pair) => {
         const id = pair[0], record = pair[1]; stopTimer(record.key); live.delete(id);
-        presented.delete(record.key); deadlines.delete(record.key); popupKeys.delete(record.key);
+        presented.delete(record.key); hovered.delete(record.key); remaining.delete(record.key); deadlines.delete(record.key); popupKeys.delete(record.key);
         if (ephemeral.has(record.key)) ephemeral.delete(record.key);
         else update(record.key, OFFLINE);
       });
@@ -520,8 +539,12 @@ export function createNotificationController(sessionId, scheduler, effects) {
     },
     dispose: function() {
       if (disposed) return;
-      timers.forEach((cancel) => cancel()); timers.clear(); live.clear(); presented.clear(); popupKeys.clear();
-      openCenters.clear(); visibleCenters.clear(); deadlines.clear(); disposed = true;
+      disposed = true;
+      const ownedTimers = Array.from(timers.values());
+      timers.clear();
+      ownedTimers.forEach(timer => { if (timer.cancel) timer.cancel(); });
+      live.clear(); ephemeral.clear(); presented.clear(); hovered.clear(); popupKeys.clear();
+      remaining.clear(); openCenters.clear(); visibleCenters.clear(); deadlines.clear();
     },
   };
 }

@@ -4,6 +4,10 @@ Pentad is built for Hyprland. It also starts on Niri, Sway and MangoWC, with few
 support is experimental: Sway and Niri are checked in a headless session, MangoWC is not checked on
 a running compositor yet.
 
+## Shared desktop model ownership
+
+[Pentad Core](https://github.com/maxxxbond/pentad-core) owns the pure `src/shell-desktop-model.mjs` normalizer (GPL-3.0-only, originally extracted from Pentad). Shell's old `logic/compositor.mjs` path is a pure re-export of the byte-identical offline snapshot and its pinned Core revision/SHA-256 under `logic/core/`. The `tests/quickshell/core-desktop-owner.test.mjs` regression verifies the digest and identity of every existing export. Changes go to Core first; then refresh the pin in a reviewed Shell PR. Native IPC adapters, session generations, window target validation and actual grants stay in Shell. The normalized model is descriptive, not a permission provider. No runtime download or unpublished package dependency is introduced.
+
 ## How it works
 
 Everything the shell asks the compositor goes through one service, `services.compositor`

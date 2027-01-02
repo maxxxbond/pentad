@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "repository": "maxxxbond/pentad-core",
+  "sourceCommit": "fc98f5548c8757db3ac2d0df288391c034f6497f",
+  "sourcePath": "src/shell-desktop-model.mjs",
+  "review": "https://github.com/maxxxbond/pentad-core/pull/3",
+  "license": "GPL-3.0-only",
+  "sha256": "995552db3c363bbc88f0207f44b47bc5a53eda0f168507f6068b477438b09a01"
+}

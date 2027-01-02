@@ -13,13 +13,15 @@ Item {
     required property bool rtl
     property bool highlighted: selected
     property bool tabList: false
+    // Opt-in from navigation strips only; value/radio controls retain their existing look and click policy.
+    property bool navigationFeedback: false
     property color selectedInk: Theme.tokens.text
     property real rasterScale: 1
     property real markSize: Metrics.space1
     readonly property string iconSource: modelData.icon !== undefined ? String(modelData.icon) : ""
     readonly property bool iconOnly: iconSource !== "" && modelData.iconOnly === true
     readonly property bool marked: modelData.marked === true && !iconOnly
-    property color foreground: highlighted ? selectedInk : hover.hovered ? Theme.tokens.text : Theme.tokens.textMuted
+    property color foreground: highlighted ? selectedInk : hover.hovered || (navigationFeedback && tap.pressed) ? Theme.tokens.text : Theme.tokens.textMuted
     signal activated()
 
     Accessible.name: modelData.label
@@ -32,6 +34,18 @@ Item {
         PentadColorAnimation { speed: "fast" }
     }
 
+    // No extra shape or effect is instantiated in the radio/value path.
+    Loader {
+        anchors.fill: parent
+        active: segment.navigationFeedback
+        visible: tap.pressed || hover.hovered
+        sourceComponent: ContinuousSurface {
+            capsule: true
+            clipContent: false
+            rasterScale: segment.rasterScale
+            fill: tap.pressed ? Theme.tokens.layerPressed : Theme.tokens.layerHover
+        }
+    }
     Row {
         id: content
         anchors.centerIn: parent
@@ -85,6 +99,7 @@ Item {
     }
     HoverHandler { id: hover; enabled: segment.enabled; cursorShape: Qt.PointingHandCursor }
     TapHandler {
+        id: tap
         enabled: segment.enabled
         onPressedChanged: if (pressed && segment.activateOnPress) segment.activated()
         onTapped: if (!segment.activateOnPress) segment.activated()

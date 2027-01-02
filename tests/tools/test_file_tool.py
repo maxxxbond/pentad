@@ -19,6 +19,11 @@ from tools.pentad_file_tool import ToolError, execute, page_ranges, parse_pages,
 core = sys.modules['pentad_tool_core']
 HELPER = Path(tool.__file__).resolve()
 have = shutil.which
+try:
+    from pentad_tools.host import HOST_PROTOCOL as FILE_OWNER_PROTOCOL
+    HAS_FILE_OWNER = FILE_OWNER_PROTOCOL == 1
+except ImportError:
+    HAS_FILE_OWNER = False
 
 
 def uri(path):
@@ -152,11 +157,19 @@ class FileOperationTests(unittest.TestCase):
         self.assertTrue(first.exists() and second.exists())
         self.assert_no_work_dirs()
 
-    @unittest.skipUnless(have('qrencode') and have('zbarimg'), 'qrencode and zbar are required')
+    @unittest.skipUnless(have('qrencode') and have('zbarimg') and have('pentad-tools'), 'compatible Pentad Tools, qrencode and zbar are required')
     def test_reads_qr_codes_and_reports_absent_codes(self):
         code = self.root / 'code.png'
         subprocess.run(['qrencode', '-o', str(code), 'hello pentad'], check=True)
-        self.assertEqual(self.run_op('image.barcode', [code])['text'], 'hello pentad')
+        result = self.run_op('image.barcode', [code])
+        self.assertEqual(result['text'], 'hello pentad')
+        self.assertEqual(result['codes'][0]['text'], 'hello pentad')
+        multiline = self.root / '- Київ.png'
+        subprocess.run(['qrencode', '-o', str(multiline), '--', '  line\r\nКиїв\n '], check=True)
+        result = self.run_op('image.barcode', [code, multiline])
+        self.assertEqual([item['text'] for item in result['codes']], ['hello pentad', '  line\r\nКиїв\n '])
+        self.assertEqual([item['inputIndex'] for item in result['codes']], [0, 1])
+        self.assert_no_work_dirs()
         if have('magick'):
             self.assertEqual(self.run_op('image.barcode', [self.make_image()])['summary'], 'No QR code or barcode found')
 
@@ -375,6 +388,7 @@ class ProcessTests(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
+    @unittest.skipUnless(HAS_FILE_OWNER, "Requires installed Pentad Tools owner")
     def test_sigterm_stops_the_cli_and_removes_partial_work(self):
         fake = self.root / 'bin'
         fake.mkdir()
@@ -397,7 +411,7 @@ class ProcessTests(unittest.TestCase):
             child = int(marker.read_text())
             process.send_signal(signal.SIGTERM)
             result = json.loads(process.stdout.read())
-            self.assertEqual(process.wait(timeout=10), 0)
+            self.assertEqual(process.wait(timeout=10), 1)
         finally:
             if process.poll() is None:
                 process.kill()

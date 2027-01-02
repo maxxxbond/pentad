@@ -9,6 +9,8 @@ Item {
     required property var brightness
     property var services: null
     property bool compact: false
+    // Private design fixture opt-in only; vertical sliders/settings stay unchanged.
+    property bool boundedRegulatorPreview: false
     property string presentation: "range-horizontal"
     readonly property bool vertical: compact && presentation === "range-vertical"
     // In the control-center grid the cell owns size: the slider fills `levelHeight`
@@ -177,6 +179,8 @@ Item {
                     PentadScrubber {
                         id: scrubber
                         visible: root.scrubberRow
+                        boundedRegulator: root.boundedRegulatorPreview
+                        regulatorIconSize: Metrics.chevronIcon
                         anchors.fill: parent
                         relativeDrag: true
                         from: 0.01

@@ -23,8 +23,8 @@ Item {
     readonly property var status: settings ? settings.status : null
     readonly property var adapterState: networkService.state
     readonly property var value: adapterState.kind === "ready" ? adapterState.value : null
-    readonly property bool wifiPresent: !!value && (value.devices || []).some(function(d) { return d.type === "wifi"; })
-    readonly property bool radioReady: !!value && wifiPresent && value.wifiHardwareEnabled && value.wifiEnabled === true
+    readonly property var wifi: NetworkLogic.wifiControlState(adapterState, networkService.operation)
+    readonly property bool radioReady: wifi.state === "on"
     readonly property bool writable: networkService.active && !networkService.safeMode
     readonly property bool busy: pendingRequestId !== "" || forgetRequestId !== "" || queuedConnect || !!networkService.operation
     readonly property bool scanAvailable: visible && writable && radioReady && !scanning
@@ -444,16 +444,15 @@ Item {
                     objectName: "networkWifiToggle"
                     accessibleName: root.services.text("Wi-Fi")
                     checkable: false
-                    pending: !!root.pendingWifiToggleId
+                    pending: root.wifi.pending
                     pendingDescription: root.services.text("In progress")
                     Binding on checked {
-                        value: !!root.value && root.value.wifiEnabled === true
-                        when: !wifiToggle.down && !root.pendingWifiToggleId
+                        value: root.wifi.active
+                        when: !wifiToggle.down
                         restoreMode: Binding.RestoreNone
                     }
-                    requestedEnabled: root.writable && root.wifiPresent && root.value.wifiHardwareEnabled
-                        && typeof root.value.wifiEnabled === "boolean" && !root.busy
-                    onClicked: root.run(root.networkService.setWifiEnabled(!checked), "wifi-toggle")
+                    requestedEnabled: root.writable && root.wifi.available && !root.busy
+                    onClicked: root.run(root.networkService.setWifiEnabled(!root.wifi.active), "wifi-toggle")
                 }
                 PentadButton {
                     id: scanButton
@@ -724,10 +723,11 @@ Item {
                 objectName: "networkEmptyAccessPoints"
                 visible: !root.passwordPage && !!root.value && root.shownAccessPoints.length === 0
                 width: parent.width
-                text: !root.wifiPresent ? root.services.text("No Wi-Fi adapter")
-                    : root.value && !root.value.wifiHardwareEnabled ? root.services.text("Wi-Fi is turned off by a hardware switch")
-                    : root.value && root.value.wifiEnabled === null ? root.services.text("Wi-Fi state unavailable")
-                    : root.value && root.value.wifiEnabled === false ? root.services.text("Wi-Fi is off")
+                text: root.wifi.reason === "no-adapter" ? root.services.text("No Wi-Fi adapter")
+                    : root.wifi.reason === "hardware-blocked" ? root.services.text("Wi-Fi is turned off by a hardware switch")
+                    : root.wifi.reason ? root.services.text("Wi-Fi state unavailable")
+                    : root.wifi.pending ? root.services.text("In progress")
+                    : root.wifi.state === "off" ? root.services.text("Wi-Fi is off")
                     : root.scanning || firstScan.running ? root.services.text("Scanning for networks…") : root.services.text("No networks found")
                 color: Theme.tokens.textMuted; role: "caption"
             }
@@ -799,10 +799,10 @@ Item {
                 }
             }
             PentadText {
-                visible: !root.instrument && !!root.value
-                    && (root.value.connectivity === "portal" || root.value.connectivity === "limited")
-                text: root.value && root.value.connectivity === "portal"
-                    ? root.services.text("Sign in to the network") : root.services.text("Connected · limited internet")
+                objectName: "wifi-connectivity-caption"
+                visible: !root.instrument && root.wifi.connectivityCaption !== ""
+                text: root.wifi.connectivityCaption === "Sign in to the network" ? root.services.text("Sign in to the network")
+                    : root.wifi.connectivityCaption === "Connected · limited internet" ? root.services.text("Connected · limited internet") : ""
                 color: Theme.tokens.textMuted; role: "caption"
             }
         }

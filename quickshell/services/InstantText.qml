@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../logic/instant-text.mjs" as Model
+import "../logic/result-text.mjs" as ResultText
 
 // Text tools on the selection, from a hotkey (logic/instant-text.mjs): reads the primary selection,
 // or the clipboard when nothing is selected, puts the result on the clipboard and tells the island
@@ -13,6 +14,7 @@ QtObject {
     property var desktop: null
     property var fileTools: null
     property var i18n: null
+    property var writeText: null
     property bool preview: false
     property bool safeMode: false
     readonly property bool enabled: !preview && !safeMode
@@ -20,9 +22,12 @@ QtObject {
     property string label: ''
     property bool triedClipboard: false
     property string translateRequest: ''
+    property int copySerial: 0
+    property int pendingCopy: 0
+    onEnabledChanged: if (!enabled) pendingCopy = 0
 
     function run(kind, label) {
-        if (!enabled || reader.running || translateRequest)
+        if (!enabled || reader.running || translateRequest || pendingCopy)
             return false;
         root.kind = kind;
         root.label = label || '';
@@ -72,17 +77,32 @@ QtObject {
             });
             return;
         }
-        copy(result.value);
-        finish({
-            ok: true,
-            title: result.title,
-            detail: Model.preview(result.value)
-        });
+        copy(result.value, result.title);
     }
 
-    function copy(value) {
-        if (enabled && value)
-            Quickshell.execDetached(['wl-copy', '--', String(value)]);
+    function copy(value, title) {
+        if (!enabled || pendingCopy)
+            return false;
+        const token = ++copySerial;
+        pendingCopy = token;
+        const done = reply => {
+            if (root.pendingCopy !== token)
+                return;
+            root.pendingCopy = 0;
+            if (!root.enabled)
+                return;
+            root.finish(reply && reply.ok === true ? {
+                ok: true, title: title, detail: Model.preview(value)
+            } : {
+                ok: false, reason: 'instant', message: 'Could not copy. Try again.'
+            });
+        };
+        let started = false;
+        try { started = typeof writeText === 'function' && typeof value === 'string' && !!value && writeText(value, done); }
+        catch (error) { }
+        if (!started)
+            done({ ok: false });
+        return started;
     }
 
     property Process reader: Process {
@@ -91,6 +111,7 @@ QtObject {
         }
         stderr: StdioCollector {}
         onExited: function (code) {
+            if (!root.enabled) return;
             const text = code === 0 ? String(readOut.text || '') : '';
             if (!text.trim() && !root.triedClipboard) {
                 root.triedClipboard = true;
@@ -117,13 +138,10 @@ QtObject {
             root.translateRequest = '';
             if (root.desktop && root.desktop.toolWorking === 'text-translate')
                 root.desktop.toolWorking = '';
-            if (result && result.ok && typeof result.text === 'string' && result.text) {
-                root.copy(result.text);
-                root.finish({
-                    ok: true,
-                    title: 'Translation copied',
-                    detail: Model.preview(result.text)
-                });
+            if (!root.enabled)
+                return;
+            if (result && result.ok && result.text && ResultText.completeResultText(result)) {
+                root.copy(result.text, 'Translation copied');
             } else
                 root.finish({
                     ok: false,

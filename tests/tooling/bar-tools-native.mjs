@@ -68,6 +68,10 @@ async function runScenario(qs, scratch, name) {
   const [config, bin, home, runtime] = ['config', 'bin', 'home', 'runtime'].map(part => path.join(dir, part));
   for (const folder of [config, bin, home, runtime]) await mkdir(folder, { recursive: true, mode: 0o700 });
   await cp(path.join(repo, 'quickshell'), config, { recursive: true });
+  await cp(path.join(repo, 'tools'), path.join(config,'helpers'), {recursive:true});
+  await copyFile(path.join(repo,'tests/quickshell/fake-qr-tools.py'),path.join(bin,'pentad-tools'));
+  await chmod(path.join(bin,'pentad-tools'),0o700);
+  await writeFile(path.join(bin,'zbarimg'),'#!/bin/sh\nexit 1\n',{mode:0o700});
   const source = await readFile(fixture, 'utf8');
   await writeFile(path.join(config, 'shell.qml'), source.replaceAll('import "../services"', 'import "services"'));
   for (const [program, body] of Object.entries(fakes)) {
@@ -91,6 +95,7 @@ async function runScenario(qs, scratch, name) {
     XDG_DATA_HOME: path.join(dir, 'xdg-data'), XDG_STATE_HOME: path.join(dir, 'xdg-state'), XDG_CACHE_HOME: path.join(dir, 'xdg-cache'),
     LANG: 'C.UTF-8', QT_QPA_PLATFORM: 'offscreen', PENTAD_BT_SCENARIO: name, PENTAD_BT_LOG: log,
     PENTAD_BT_PICKS: picks, PENTAD_BT_KEY: spec.key === false ? '' : key,
+    PENTAD_QR_FIXTURE_TEXT: name === 'qr' ? 'https://example.test/pentad' : '',
   };
   const child = spawn(qs, ['--no-duplicate', '--path', config], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';

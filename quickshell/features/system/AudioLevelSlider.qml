@@ -83,6 +83,8 @@ Row {
         PentadScrubber {
             id: levelScrubber
             visible: !row.owner.vertical
+            boundedRegulator: row.owner.boundedRegulatorPreview
+            regulatorIconSize: row.isOutput ? Metrics.menuIcon : Metrics.menuIcon - 2
             joined: row.joined
             relativeDrag: true
             width: sliderHost.width
@@ -117,7 +119,8 @@ Row {
         Button {
             id: muteButton
             objectName: "control-center-toggle-audio-" + row.kind
-            x: row.owner.vertical ? (sliderHost.width - width) / 2 : 0
+            x: row.owner.vertical ? (sliderHost.width - width) / 2
+                : levelScrubber.regulatorActive ? levelScrubber.regulatorLayout.leading.x : 0
             y: row.owner.vertical ? sliderHost.height - height : 0
             width: row.owner.vertical ? 44 : sliderHost.height
             height: 48
@@ -156,12 +159,13 @@ Row {
             id: picker
             objectName: "control-center-details-audio-" + row.kind
             visible: !row.owner.vertical || row.owner.verticalPicker
-            x: row.owner.vertical ? 0 : sliderHost.width - width
+            x: row.owner.vertical ? 0 : levelScrubber.regulatorActive
+                ? levelScrubber.regulatorLayout.trailing.x : sliderHost.width - width
             width: row.owner.vertical ? sliderHost.width : sliderHost.height
             controlHeight: row.owner.vertical ? 44 : 48
             text: ""
             variant: "quiet"
-            chevron: "right"
+            chevron: levelScrubber.regulatorActive && levelScrubber.mirrored ? "left" : "right"
             iconSize: Metrics.chevronIcon
             ink: Theme.tokens.text
             accessibleName: row.isOutput ? row.owner.services.text("Choose audio output")

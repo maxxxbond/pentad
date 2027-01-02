@@ -176,31 +176,33 @@ HubTab {
             anchors.left: parent.left
             anchors.right: actions.left
             anchors.rightMargin: Metrics.space4
-            spacing: Metrics.space2
-            PentadChip {
+            spacing: Metrics.space1
+            PentadFilterChip {
                 id: allChip
+                width: Math.min(implicitWidth, filters.width)
                 text: root.t('All')
-                checked: root.game === ''
+                selected: root.game === ''
                 count: root.capture.captures.length
-                onToggled: root.game = ''
-                HubFocusRing { shown: root.focusedItem === allChip }
+                externalFocus: root.focusedItem === allChip
+                onActivated: root.game = ''
             }
             Repeater {
                 id: chips
                 model: root.games
-                delegate: PentadChip {
+                delegate: PentadFilterChip {
                     id: chip
                     required property var modelData
+                    width: Math.min(implicitWidth, filters.width)
                     text: modelData.game
-                    checked: root.game === modelData.game
+                    selected: root.game === modelData.game
                     count: modelData.count
-                    onToggled: root.game = chip.modelData.game
-                    HubFocusRing { shown: root.focusedItem === chip }
+                    externalFocus: root.focusedItem === chip
+                    onActivated: root.game = chip.modelData.game
                 }
             }
         }
-        // The moments caught in these clips, most common first.
-        Row {
+        // Independent, optional single moment filter. Flow wraps long translated tags instead of clipping them.
+        Flow {
             id: tagRow
             objectName: 'game-replay-tags'
             anchors.left: parent.left
@@ -208,28 +210,33 @@ HubTab {
             anchors.rightMargin: Metrics.space4
             anchors.top: filters.bottom
             anchors.topMargin: visible ? Metrics.space2 : 0
-            height: visible ? Metrics.controlSmall + 2 * Metrics.space1 : 0
+            height: visible ? implicitHeight : 0
             visible: root.tags.length > 0
-            spacing: Metrics.space2
-            PentadIcon {
-                rasterScale: root.zoom
-                anchors.verticalCenter: parent.verticalCenter
-                source: root.icon('activity/trophy')
-                pixelSize: Metrics.panelIcon
-                color: Theme.tokens.textMuted
+            spacing: Metrics.space1
+            Item {
+                width: Metrics.panelIcon
+                height: Metrics.controlSmall
+                PentadIcon {
+                    rasterScale: root.zoom
+                    anchors.centerIn: parent
+                    source: root.icon('activity/trophy')
+                    pixelSize: Metrics.panelIcon
+                    color: Theme.tokens.textMuted
+                }
             }
             Repeater {
                 id: tagChips
                 model: root.tags
-                delegate: PentadChip {
+                delegate: PentadFilterChip {
                     id: tagChip
                     required property var modelData
-                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    width: Math.min(implicitWidth, tagRow.width)
+                    selectionMode: "singleOptional"
                     text: modelData.tag
-                    checked: root.shownTag === modelData.tag
+                    selected: root.shownTag === modelData.tag
                     count: modelData.count
-                    onToggled: root.tag = root.shownTag === tagChip.modelData.tag ? '' : tagChip.modelData.tag
-                    HubFocusRing { shown: root.focusedItem === tagChip }
+                    externalFocus: root.focusedItem === tagChip
+                    onActivated: root.tag = root.shownTag === tagChip.modelData.tag ? '' : tagChip.modelData.tag
                 }
             }
         }

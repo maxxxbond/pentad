@@ -7,6 +7,7 @@ import '../../logic/file-tools.mjs' as Files
 import '../../logic/quick-look.mjs' as Preview
 import '../../logic/tool-catalog.mjs' as Tools
 import '../../logic/jobs.mjs' as Jobs
+import '../../logic/result-text.mjs' as ResultText
 
 // One tool job as a row: what it works on, how far it is, and its result to open, drag out, keep in
 // Stash or hand to another tool. Used by the Activity feed.
@@ -216,7 +217,7 @@ Control {
             : row.view.action === 'copy' ? 'screenshot/content-copy' : 'tools/folder-open')
         iconSize: Metrics.panelIcon
         accessibleName: row.view.action === 'cancel' ? row.t('Cancel')
-            : row.view.action === 'copy' ? row.t('Copy')
+            : row.view.action === 'copy' ? row.t(ResultText.completeArchivedText(row.job) ? 'Copy' : 'Copy preview')
             : row.view.action === 'show' ? row.t('Show in folder') : row.t('Try again')
         onClicked: row.act()
     }

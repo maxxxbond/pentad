@@ -125,22 +125,55 @@ export function clampFocus(rows, position) {
 
 // --- Library ---------------------------------------------------------------------------------------
 
-// Seconds per game: by its key, else by its title (a game counted before it had a key).
-function playFor(playTime, key, title, today) {
-  const games = isObject(playTime) && isObject(playTime.games) ? playTime.games : {};
-  let entry = key && isObject(games[key]) ? games[key] : null;
-  if (!entry) {
-    const wanted = normalTitle(title);
-    entry = Object.values(games).find(game => isObject(game) && wanted && normalTitle(game.title) === wanted) || null;
+// Per-library-build lookup state only. The history remains read-only, with exact
+// key preference and first normalized-title fallback as before.
+function libraryStats(playTime, captures, today) {
+  const history = isObject(playTime) && isObject(playTime.games) ? playTime.games : {};
+  const clips = clipCounter(captures);
+  let byTitle = null, from = null, fallbackTotals = null;
+  let entries = null, next = 0;
+
+  function namedEntry(wanted) {
+    if (!wanted) return null;
+    if (!byTitle) {
+      byTitle = new Map();
+      entries = Object.values(history);
+    }
+    if (byTitle.has(wanted)) return byTitle.get(wanted);
+    // Preserve find()'s first title match and stop at it. Resume the same
+    // history scan for later names instead of normalizing existing entries again.
+    while (next < entries.length) {
+      const game = entries[next++];
+      if (!isObject(game)) continue;
+      const title = normalTitle(game.title);
+      if (!title || byTitle.has(title)) continue;
+      byTitle.set(title, game);
+      if (title === wanted) return game;
+    }
+    return null;
   }
-  const days = entry && isObject(entry.days) ? entry.days : {};
-  const from = shiftDay(today, -6);
-  let total = 0, week = 0;
-  for (const [day, seconds] of Object.entries(days)) {
-    total += whole(seconds);
-    if (day >= from && day <= today) week += whole(seconds);
-  }
-  return { total, week, today: whole(days[today]) };
+  return (key, wanted) => {
+    const direct = key && isObject(history[key]) ? history[key] : null;
+    const entry = direct || namedEntry(wanted);
+    // Duplicate fallback titles (and missing history) may resolve to the same entry.
+    // Keyed source IDs are distinct, so avoid building a totals cache for that path.
+    if (!direct) {
+      if (!fallbackTotals) fallbackTotals = new Map();
+      const cached = fallbackTotals.get(entry);
+      if (cached) return { total: cached.total, week: cached.week, today: cached.today, clips: clips(wanted) };
+    }
+    if (from === null) from = shiftDay(today, -6);
+    const days = entry && isObject(entry.days) ? entry.days : {};
+    let total = 0, week = 0;
+    for (const [day, seconds] of Object.entries(days)) {
+      const amount = whole(seconds);
+      total += amount;
+      if (day >= from && day <= today) week += amount;
+    }
+    const current = whole(days[today]);
+    if (!direct) fallbackTotals.set(entry, { total, week, today: current });
+    return { total, week, today: current, clips: clips(wanted) };
+  };
 }
 
 // A stopped counter can still have a real recorded history; an unobserved zero isn't a claim
@@ -153,9 +186,21 @@ export function playHistoryLabel(tr, seconds, tracking) {
   return parts.hours > 0 ? t.text('{hours} h {minutes} min', parts) : t.text('{minutes} min', parts);
 }
 
-function clipsFor(captures, title) {
-  const wanted = normalTitle(title);
-  return wanted ? (Array.isArray(captures) ? captures : []).filter(capture => isObject(capture) && normalTitle(capture.game) === wanted).length : 0;
+// The capture list is already bounded. Normalize each title once per library build.
+function clipCounter(captures) {
+  let counts = null;
+  return wanted => {
+    if (!wanted) return 0;
+    if (!counts) {
+      counts = new Map();
+      for (const capture of Array.isArray(captures) ? captures : []) {
+        if (!isObject(capture)) continue;
+        const title = normalTitle(capture.game);
+        if (title) counts.set(title, (counts.get(title) || 0) + 1);
+      }
+    }
+    return counts.get(wanted) || 0;
+  };
 }
 
 // The library: the games source's items (last played first) and then the game desktop entries
@@ -165,7 +210,8 @@ function clipsFor(captures, title) {
 // `store` is '' for a desktop entry; the view names it.
 export function libraryGames(items, apps, playTime, captures, today) {
   const games = [];
-  const seen = new Set();
+  const seen = new Set(), titles = new Set();
+  const stats = libraryStats(playTime, captures, today);
   for (const raw of Array.isArray(items) ? items.slice(0, 400) : []) {
     if (!isObject(raw)) continue;
     const title = text(raw.title, 256);
@@ -174,15 +220,16 @@ export function libraryGames(items, apps, playTime, captures, today) {
     const id = text(raw.id, 200) || title;
     if (!title || !target || seen.has(id)) continue;
     seen.add(id);
+    const wanted = normalTitle(title);
+    titles.add(wanted);
     const icon = picture(raw.icon);
     const image = picture(raw.image);
     games.push(Object.assign({
       id, key: id, title, store: text(String(raw.subtitle || '').split(' · ')[0], 64),
       cover: picture(raw.cover), hero: picture(raw.hero) || image, logo: picture(raw.logo), image, icon, iconName: '',
       launch: { kind: 'open', target },
-    }, playFor(playTime, id, title, today), { clips: clipsFor(captures, title) }));
+    }, stats(id, wanted)));
   }
-  const titles = new Set(games.map(game => normalTitle(game.title)));
   const shortcuts = (Array.isArray(apps) ? apps : []).filter(app => isObject(app) && typeof app.id === 'string' && text(app.name, 256)
     && !titles.has(normalTitle(app.name)));
   for (const app of shortcuts.slice(0, 200)) {
@@ -190,7 +237,7 @@ export function libraryGames(items, apps, playTime, captures, today) {
     games.push(Object.assign({
       id: 'app-' + app.id, key: '', title, store: '', cover: '', hero: '', logo: '', image: '', icon: '',
       iconName: text(app.iconName, 256), launch: { kind: 'app', desktopId: app.id },
-    }, playFor(playTime, '', title, today), { clips: clipsFor(captures, title) }));
+    }, stats('', normalTitle(title))));
   }
   return games;
 }
@@ -456,16 +503,20 @@ export function weekStats(playTime, today) {
   const days = [];
   for (let back = 6; back >= 0; back--) days.push({ day: shiftDay(today, -back), seconds: 0 });
   const from = days[0].day, lastFrom = shiftDay(today, -13);
+  // Only the first matching slot receives the day's seconds, including duplicate local dates.
+  const slots = new Map();
+  for (const slot of days) if (!slots.has(slot.day)) slots.set(slot.day, slot);
   let lastWeek = 0;
   const top = [];
   for (const [key, game] of Object.entries(games)) {
     if (!isObject(game) || !isObject(game.days)) continue;
     let seconds = 0;
-    for (const [day, value] of Object.entries(game.days)) {
-      const amount = whole(value);
+    // Enumerate the same own date keys without allocating a key/value pair for every day.
+    for (const day of Object.keys(game.days)) {
+      const amount = whole(game.days[day]);
       if (day >= from && day <= today) {
         seconds += amount;
-        const slot = days.find(item => item.day === day);
+        const slot = slots.get(day);
         if (slot) slot.seconds += amount;
       } else if (day >= lastFrom && day < from) lastWeek += amount;
     }
@@ -579,6 +630,7 @@ export function weekRecap(playTime, today) {
   const games = isObject(playTime) && isObject(playTime.games) ? playTime.games : {};
   const days = [0, 0, 0, 0, 0, 0, 0];
   let previous = 0, count = 0, top = null;
+  let dayKeys = null;
   for (const [key, game] of Object.entries(games)) {
     if (!isObject(game) || !isObject(game.days)) continue;
     let seconds = 0;
@@ -586,7 +638,10 @@ export function weekRecap(playTime, today) {
       const amount = whole(value);
       if (day >= from && day <= to) {
         seconds += amount;
-        for (let index = 0; index < 7; index++) if (shiftDay(from, index) === day) days[index] += amount;
+        // Calculate the seven local calendar dates once, not once for every recorded day.
+        // Compare all slots: a skipped local date can give two slots the same key.
+        if (!dayKeys) dayKeys = days.map((_, index) => shiftDay(from, index));
+        for (let index = 0; index < 7; index++) if (dayKeys[index] === day) days[index] += amount;
       } else if (day >= previousFrom && day < from) previous += amount;
     }
     if (seconds <= 0) continue;
@@ -596,27 +651,29 @@ export function weekRecap(playTime, today) {
   }
   const total = days.reduce((sum, value) => sum + value, 0);
   if (total < 600 || !top) return null;
-  const sessions = (isObject(playTime) && Array.isArray(playTime.recent) ? playTime.recent : [])
-    .filter(item => isObject(item) && item.ended > 0)
-    .filter(item => { const day = dayOf(new Date(item.ended)); return day >= from && day <= shiftDay(to, 1); })
+  const recent = isObject(playTime) && Array.isArray(playTime.recent) ? playTime.recent : [];
+  const after = shiftDay(to, 1);
+  let sessions = 0, longest = null, captures = 0, highlights = 0, latest = -1;
+  for (const item of recent) {
+    if (!isObject(item) || !(item.ended > 0)) continue;
+    const end = new Date(item.ended), day = dayOf(end), hour = end.getHours();
+    if (!(day >= from && day <= after)) continue;
     // A session that ended before five on the Monday after still belongs to Sunday night.
-    .filter(item => { const end = new Date(item.ended), day = dayOf(end);
-      return (day <= to || end.getHours() < 5) && !(day === from && end.getHours() < 5); });
-  const longest = sessions.reduce((best, item) => !best || item.played > best.played ? item : best, null);
-  let latest = -1;
-  for (const item of sessions) {
-    const end = new Date(item.ended);
-    const minutes = (end.getHours() + (end.getHours() < 5 ? 24 : 0)) * 60 + end.getMinutes() - 18 * 60;
+    if (!(day <= to || hour < 5) || (day === from && hour < 5)) continue;
+    sessions++;
+    if (!longest || item.played > longest.played) longest = item;
+    captures += whole(item.captures);
+    highlights += whole(item.highlights);
+    const minutes = (hour + (hour < 5 ? 24 : 0)) * 60 + end.getMinutes() - 18 * 60;
     if (minutes >= 0) latest = Math.max(latest, minutes);
   }
   return {
     week: from, from, to, total, previous, games: count,
     top: { title: top.title, seconds: top.seconds, share: total > 0 ? top.seconds / total : 0 },
     days, busiest: days.indexOf(Math.max(...days)),
-    sessions: sessions.length,
+    sessions,
     longest: longest ? { title: longest.title, played: whole(longest.played) } : null,
-    captures: sessions.reduce((sum, item) => sum + whole(item.captures), 0),
-    highlights: sessions.reduce((sum, item) => sum + whole(item.highlights), 0),
+    captures, highlights,
     latest,
   };
 }

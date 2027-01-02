@@ -113,6 +113,57 @@ In the short labels, `r≠`, `insets≠` and `curve≠` correspond to these viol
 
 `leadingIcon` puts an icon before the label; `iconSource` alone still makes a round icon button. A setting that is only an action is never a lone button on an empty row: a catalog item with `control: 'button'` or `'link'` renders as an action row (`PentadListRow` with `iconWell`), led by a round badge with its `icon` (required), its `label` over its `help` as the subtitle, and a chevron for `link` (it opens another place). `tone: 'danger'` makes the badge red for actions that reset what the user set.
 
+### Icon-only actions
+
+Use `PentadIconAction` for new icon-only controls. It extends `PentadButton` and keeps its command
+`variant` (`secondary`, `primary`, `quiet`, `danger`), checkable/checked, pending, action feedback,
+error, cursor, and accessible name contract. Choose the independent `presentation`:
+
+| Presentation | Placement |
+| --- | --- |
+| `quiet` | A secondary action without a resting fill (e.g. close the Tools catalog). |
+| `circle` (default) | An individual tonal circle (e.g. detach or close Stash). |
+| `grouped` | An action on a shared `PentadIconActionGroup` capsule, without an extra resting disc. |
+
+A selected, primary, dangerous or pending action retains its semantic feedback in every presentation.
+The defaults are a 32 logical px hit target, a 28 px painted circle, and a 20 px icon slot. Hover,
+press, disabled and keyboard focus change paint rather than geometry; keyboard focus has a local
+marker instead of an outline. Return/Enter invoke the native button click, Space remains the ordinary
+button key. Use a normalized SVG viewBox; set the optional `opticalOffset` point for a small correction
+to the artwork inside the slot, never to the hit target or receipt. The built-in chevron retains its
+existing optical centering. Unknown presentation strings fall back to `circle`. For a larger target,
+set `controlHeight` to an appropriate existing size token. A grouped host is passive, does not own
+selection or dispatch, and preserves independent action names and focus.
+
+```qml
+PentadIconAction {
+    presentation: "quiet"
+    iconSource: Qt.resolvedUrl("icons/close.svg")
+    accessibleName: services.text("Close")
+    onClicked: closePanel()
+}
+PentadIconActionGroup {
+    PentadIconAction {
+        presentation: "grouped"
+        iconSource: Qt.resolvedUrl("icons/edit.svg")
+        accessibleName: services.text("Edit")
+        onClicked: editItem()
+    }
+    PentadIconAction {
+        presentation: "grouped"
+        iconSource: Qt.resolvedUrl("icons/open.svg")
+        accessibleName: services.text("Open")
+        onClicked: openItem()
+    }
+}
+```
+
+Individual actions may use their own fill token when resting on a raised surface. Do not apply a
+presentation globally to all text buttons or turn a labeled destructive action into an unlabeled icon.
+Existing `PentadButton { iconSource: ... }` remains supported, including its legacy focus and geometry.
+The new controls are additive to `qs.components`; use the older type when a widget must run on a host
+that predates them.
+
 ### Button alignment and motion
 
 `PentadButtonFace` measures the leading icon and one line of text together. Stretch the button to fill a row and let the face centre the group. When space runs out, the label elides first. A progress ring, success mark or error mark replaces the icon in its slot. `PentadHoldButton` uses the same face with a fixed leading column so a changing hint stays aligned with its menu neighbours. Both layouts mirror for right-to-left text.
@@ -225,6 +276,12 @@ PentadSectionHeader {
 
 - Children become the trailing content, laid out in a row at the end. A long label elides before it pushes the badge or the trailing content out.
 - Accessible role `Heading`, named by `text`; the count is its description. RTL mirrors the order.
+- `PentadCountBadge { count: number }` is the same passive neutral 16 px badge for an inline title
+  or other genuinely numeric count. It hides zero by default, hides negative values, reserves
+  horizontal padding and grows for more tabular digits. Use `hideZero: false` where zero conveys
+  information; the legacy section-header count retains that behavior. It never has a click target.
+  It exposes the complete count to accessibility, or set `accessibleName: ""` when its containing
+  heading already announces it.
 
 ## List row
 
@@ -249,7 +306,7 @@ PentadListRow {
 
 ## Chip
 
-`PentadChip` is the one filter or choice chip: a capsule `Metrics.controlSmall` tall with a label and an optional count. Selected is tonal elevation, a brighter medium-weight label and an accent check mark, never an accent fill.
+`PentadChip` is the legacy choice/removable chip: a capsule `Metrics.controlSmall` tall with a label and an optional count. Selected is tonal elevation, a brighter medium-weight label and an accent check mark, never an accent fill.
 
 ```qml
 Flow {
@@ -260,8 +317,8 @@ Flow {
             required property var modelData
             text: modelData.label
             count: modelData.count     // -1 hides it
-            checked: view.filter === modelData.id
-            onToggled: view.setFilter(modelData.id)
+            checked: view.choice === modelData.id
+            onToggled: view.setChoice(modelData.id)
         }
     }
 }
@@ -270,6 +327,28 @@ Flow {
 - The host owns `checked`: click, Space and Enter only emit `toggled()`. Do not set `checkable`.
 - A chip given less width than it needs elides its label and keeps the count. Accessible role `CheckBox` with the checked state.
 - `removable: true` makes the chip an active filter the user can drop: it looks selected, ends in a close mark instead of leading with the check, and `toggled()` means "remove". Name it for assistive tech with what it removes (`Accessible.name`).
+
+## Content filter chip
+
+`PentadFilterChip` is a fill-only category/filter control, distinct from a tab, a toggle, and a removable selection. The host owns `selected`; pointer, Enter, Space, accessibility action and Game Hub's `clicked()` dispatch one `activated()` request. No check icon or reserved mark slot in any mode, including independent multi-select. Width is measured against both label weights; selecting a different category does not move its neighbors. The optional compact count badge is capped visually at `999+`; its exact value remains accessible. `showZeroCount: false` hides only the zero badge. If a deliberately constrained width cannot fit both minimum label and badge, the badge is visually hidden rather than clipping, while its count remains accessible. A keyboard or external gamepad focus underlines the label rather than using an outline; state is still shown only by tonal fill, stronger ink and the semantic Accessible.checked value. Existing legacy chip remains unchanged for v1 widget compatibility.
+
+```qml
+Flow {
+    spacing: Metrics.space1
+    Repeater {
+        model: filters
+        delegate: PentadFilterChip {
+            required property var modelData
+            text: modelData.label
+            count: modelData.count
+            selected: view.filter === modelData.id
+            onActivated: view.setFilter(modelData.id)
+        }
+    }
+}
+```
+
+Modes `single` (default, radio accessibility), `singleOptional` (host can clear current item), and `multi` (independent selections, checkbox accessibility) preserve the same form and only describe semantics. Host logic owns single/multi/filter membership. A Game Hub item marks `externalFocus` from its spatial navigation system; do not attach the old `HubFocusRing` (which scales and overlays the chip). For existing selection/removal controls keep `PentadChip` until explicitly migrating those semantics.
 
 ## Keycap
 

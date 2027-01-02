@@ -8,6 +8,8 @@ Item {
     id: root
     required property var services
     property bool compact: false
+    // Private design fixture opt-in only; default retains the existing audio level control.
+    property bool boundedRegulatorPreview: false
     property var kinds: ["output", "input"]
     readonly property bool single: kinds.length === 1
     property string presentation: "range-horizontal"

@@ -24,6 +24,8 @@ QtObject {
     property var settingsController: null
     property var toolRunner: null
     property var localize: null
+    property var settingsCatalog: null
+    readonly property var settingsSearchCache: Tools.createSettingsSearchCache()
     readonly property string instanceId: 'pentad.assistant'
     readonly property var manifest: ({
             id: 'pentad.assistant',
@@ -34,6 +36,7 @@ QtObject {
     // interface.assistantChat: off, there is no chat anywhere and the left panel is only tools.
     readonly property bool wanted: !config || !config.documents || !config.documents.interface || config.documents.interface.assistantChat !== false
     readonly property bool active: !preview && !safeMode && !!capabilities && !!config && wanted
+    onActiveChanged: if (!active && settingsSearchCache) settingsSearchCache.clear()
     // id -> conversation (logic/assistant-conversation.mjs)
     property var conversations: ({})
     // Reply text is draft data, like attached files, not part of the persisted conversation.
@@ -363,7 +366,7 @@ QtObject {
             return {
                 result: {
                     ok: true,
-                    settings: Tools.searchSettings(settingsList, args.query, config.documents, 8)
+                    settings: settingsSearchCache.search(settingsList, args.query, config.documents, 8, settingsCatalog)
                 }
             };
         if (action.name === 'settings.open') {

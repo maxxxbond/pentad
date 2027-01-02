@@ -306,14 +306,51 @@ export function clipUtf8(text, maxBytes) {
 
 export { fileUri } from './local-file-uri.mjs';
 
-// Decode a QR code or barcode in the picked image, copy its text and print it, so the shell can act
-// on it (a Wi-Fi code offers to join the network, logic/wifi-code.mjs). The notification leaves a Wi-Fi
-// code's password out. $1: the picked PNG.
-export const qrScript = need(['zbarimg', 'wl-copy']) + 'text=$(zbarimg --quiet --raw "$1" 2>/dev/null); '
-  + "[ -n \"$text\" ] || { notify-send -a Pentad 'Pentad' 'No code found'; exit 4; }; "
-  + 'printf %s "$text" | wl-copy; '
-  + 'case "$text" in [Ww][Ii][Ff][Ii]:*) notify-send -a Pentad -- \'Wi-Fi code copied\' ;; '
-  + '*) notify-send -a Pentad -- \'Code copied\' "$text" ;; esac; printf %s "$text"';
+// The bar consumes the same structured result as the worker/sidebar client.
+// Never turn binary into text, trim decoded whitespace or silently join codes.
+export function qrScanRecords(value, oneShot = false) {
+  if (!isObject(value) || !Array.isArray(value.codes)) return null;
+  if (oneShot && (value.ok !== true || value.truncated !== false
+      || !Array.isArray(value.outputs) || value.outputs.length !== 0 || value.binaryCodes !== undefined)) return null;
+  const binary = oneShot ? [] : value.binaryCodes === undefined ? [] : value.binaryCodes;
+  if (!Array.isArray(binary) || value.codes.length + binary.length > 64) return null;
+  const records = [];
+  let bytes = 0;
+  for (const [items, binaryOnly] of [[value.codes, false], [binary, true]]) {
+    for (const code of items) {
+      if (!isObject(code) || typeof code.type !== 'string' || !/^[A-Za-z0-9/ +.-]{1,64}$/.test(code.type)
+          || (oneShot && code.inputIndex !== 0)) return null;
+      if (!binaryOnly && typeof code.text === 'string' && code.encoding === undefined && code.dataBase64 === undefined) {
+        const text = code.text;
+        // Reject unpaired UTF-16 surrogates instead of copying a replacement character.
+        if (/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text)
+            || clipUtf8(text, 8192) !== text) return null;
+        for (const ch of text) {
+          const n = ch.codePointAt(0);
+          bytes += n < 128 ? 1 : n < 2048 ? 2 : n < 65536 ? 3 : 4;
+        }
+        records.push({ type: code.type, text, binary: false });
+      } else if ((binaryOnly && code.text === undefined || oneShot && code.text === null)
+          && code.encoding === 'base64' && typeof code.dataBase64 === 'string') {
+        const encoded = code.dataBase64;
+        if (!encoded || encoded.length > 10924 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) return null;
+        const length = encoded.length / 4 * 3 - (encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0);
+        if (length > 8192) return null;
+        bytes += length;
+        records.push({ type: code.type, text: encoded, binary: true });
+      } else return null;
+      if (bytes > 128 * 1024) return null;
+    }
+  }
+  return records;
+}
+
+export function qrScanChoice(records) {
+  if (!Array.isArray(records)) return 'invalid';
+  if (!records.length) return 'empty';
+  if (records.length === 1 && !records[0].binary && records[0].text !== '') return 'copy';
+  return 'choose';
+}
 
 // Copy the size of the picked area. $1: "WxH".
 export const rulerScript = need(['wl-copy']) + 'printf %s "$1" | wl-copy; notify-send -a Pentad -- \'Size copied\' "$1 px"';

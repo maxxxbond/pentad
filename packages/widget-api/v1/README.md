@@ -95,9 +95,23 @@ A controller receives only `instanceId`, `settings` and `services`. The host cre
 
 Keep views built from the shared Pentad components (`qs.components`, `qs.theme`) and let the host own focus, placement and lifecycle. Do not import relative paths into the Pentad source tree from an external widget.
 
+Shared controls follow the [component naming and compatibility policy](../../../docs/development/component-naming.md). Existing `PentadToggle` and `PentadChip` names remain supported. Their additive semantic aliases `PentadSwitch` and `PentadSelectionChip` are only available on a shell version that contains them; Widget API v1 alone does not guarantee their presence. Keep the existing names for compatibility with earlier v1 hosts.
+
 ### Preview states
 
 The live stand beside a widget's settings shows the view in its section, at its size and in its frame, and lets the user look at it `ready`, `unavailable` and `error`. While `context.preview` is true the host may set `context.previewState` to one of those three. A view that can draw them declares `readonly property bool previewStates: true` and, while `previewState` is set, draws that state with sample text instead of its own (for the bar face, `PentadWidgetFace` takes `status` and `message`). Any other value or an empty one means the view's own state. A view without `previewStates` is shown only as it is, and the stand offers no state choice for it.
+
+### Icon-only actions and counts
+
+On hosts that ship the new controls, use `PentadIconAction` from `qs.components` with
+`presentation: "quiet"`, `"circle"` (default), or `"grouped"`. A grouped action belongs inside
+`PentadIconActionGroup`, a passive shared surface; pass each action its own translated
+`accessibleName`, SVG `iconSource` or `chevron`, and normal `PentadButton` action handler.
+Keep the command's `variant`, enabled, checked and pending state independent from appearance.
+Use `PentadCountBadge { count: number }` for a passive count, with `hideZero: false` to show zero
+where meaningful. See the [control examples](../../../docs/development/controls.md#icon-only-actions)
+and [section header](../../../docs/development/controls.md#section-header). These are QML types, not
+manifest keys or services, so they do not require new permissions or a manifest migration.
 
 ## Services
 
@@ -290,7 +304,7 @@ Compatibility: this is an additive part of API v1 and `apiVersion` stays `1`. Ho
 | `text.embed` | `{ input: [string] }` | `{ vectors: [[number]], dims }` |
 | `text.translate` | `{ text, target, source? }` | `{ text }` |
 | `image.ocr` | `{ uri, language?, psm?, filterInstalled? }` | `{ text }` |
-| `image.barcode` | `{ uri }` | `{ codes: [{ type, text }] }` |
+| `image.barcode` | `{ uri }` | `{ codes: [{ type, text, bounds? }], binaryCodes? }` |
 | `pdf.text` | `{ uri }` | `{ text }` |
 
 Limits: `llm.chat` takes 1–100 messages of at most 16 KiB each, with `role` one of `system`, `user`, `assistant`; `images` are `file:///` URIs (at most 8 per message, 16 per call) on `user` messages only; all message text together is at most 512 KiB. `text.embed` takes 1–64 non-empty strings of at most 16 KiB. `text.translate` takes at most 64 KiB of text; `target` and `source` are language tags such as `de` or `zh-CN`. `uri` is always a `file:///` URI. Input outside these shapes fails with `invalid-input` and a `message` that names the field. Unknown input keys are ignored.
@@ -378,6 +392,10 @@ From a source checkout, run the contract and catalog logic tests with `pnpm run 
 
 - External widgets may optionally contribute per-result Spotlight buttons or a bounded background job; each requires separate user consent even when the widget is placed. Legacy v1 widget permissions and Spotlight sources do not grant them. Headless extension manifests are never placed, and older hosts reject them because they have no QML entry.
 
+- `PentadIconAction`, `PentadIconActionGroup` and `PentadCountBadge` are additive QML types; API v1
+  does not guarantee their presence on earlier hosts. Importing an unknown QML type is a load error,
+  not a feature-detection mechanism. Use the existing `PentadButton` and `PentadSectionHeader` in a
+  view that must still load on older hosts. No manifest or saved-data changes are needed.
 - **Only version 1 is accepted.** Earlier development snapshots used a provisional version number of 2; those unpublished manifests must change `apiVersion` to `1`. The manifest structure and saved layout/settings documents do not require a migration, and no compatibility alias for the provisional version is provided.
 - **External widgets receive only the documented services.** Earlier development snapshots forwarded every adapter of the runtime's service container to every widget, so an external widget could read undocumented members such as `services.config`, `services.plugins`, `services.fileTools`, `services.desktop` or `services.popups`. These members are host-internal and are now `undefined` for external widgets (`services.chat` is `null`); built-in widgets are unchanged. An external widget that relied on one of them must use a documented service instead, or guard the member (`services.config && …`) and degrade. `apiVersion` stays `1`: the documented contract did not change.
 - **A widget's own catalogs are additive.** Hosts before them ignore the `catalogs/` folder and translate the widget's text through the interface catalogs alone, so the widget still loads there and shows English where the interface has no translation.

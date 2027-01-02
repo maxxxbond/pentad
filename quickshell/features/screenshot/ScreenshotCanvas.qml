@@ -387,8 +387,12 @@ Item {
             for (const s of segments) ctx.bezierCurveTo(s.c1.x,s.c1.y,s.c2.x,s.c2.y,s.b.x,s.b.y);
             if (a.dash === 'dashed') ctx.setLineDash([2*w/root.dashUnit(w),3*w/root.dashUnit(w)]);
             ctx.stroke(); ctx.setLineDash([]);
-            paintCap(ctx, a.endCap || (a.type === 'arrow' ? 'arrow' : 'none'), x2, y2, Model.pathEndAngle(a, false), w);
-            paintCap(ctx, a.startCap || 'none', x, y, Model.pathEndAngle(a, true), w);
+            const endCap = a.endCap || (a.type === 'arrow' ? 'arrow' : 'none');
+            const startCap = a.startCap || 'none';
+            // The stroke already computed the cubic segments. Only directional caps
+            // need their endpoint tangent; dots use the endpoint alone.
+            if (endCap !== 'none') paintCap(ctx, endCap, x2, y2, endCap === 'dot' ? 0 : Model.pathEndAngle(a, false, segments), w);
+            if (startCap !== 'none') paintCap(ctx, startCap, x, y, startCap === 'dot' ? 0 : Model.pathEndAngle(a, true, segments), w);
         } else if (a.type === 'rectangle' || a.type === 'redact' || a.type === 'highlight') {
             if (a.type === 'highlight') { ctx.globalAlpha = 0.3; ctx.fillRect(x,y,a.width,a.height); }
             else if (a.type === 'redact') ctx.fillRect(x,y,a.width,a.height);

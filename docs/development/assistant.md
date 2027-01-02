@@ -44,6 +44,7 @@ The model never touches the system. It answers with a JSON envelope that names a
 | `change` | runs at once through the config store, is journaled and can be undone | `settings.set` |
 | `confirm` | waits for a click on a card the shell builds from the action, never from the model's words | `process.stop`, `session.reboot` |
 
+- Settings discovery matches English and the active interface catalog (labels, options and search keywords). A lazy per-broker metadata index is replaced on catalog changes and reads current values only when queried. The model still receives the original setting keys, English labels and typed values; custom translations do not become model instructions.
 - Anything outside the registry (a shell, files, the network, keys) does not exist for the model. `models` and the assistant's own settings are out of its reach, and settings that weaken a protection (`guardedSettings`) always wait for a click.
 - Text from outside the conversation (process names, a file, a notification) taints the conversation for good; after that every change waits for a click.
 - At most 6 actions per answer, 4 rounds per question, and 20 changes per conversation in 10 minutes; past that every change waits.
@@ -59,6 +60,8 @@ idle thread, **Undo** restores the latest deleted thread and its drafts for 12 s
 replay its actions or change anything recorded in the journal.
 
 ## The Activity feed
+
+The Activity model uses a calendar-day and event-order clock separate from the live relative-time/countdown clock. Ordinary one-second countdown or thirty-second display ticks do not merge and sort the retained journal again. Source, filter, timezone and visibility changes, midnight, and crossing a fixed event timestamp (including future-dated records after a clock change) still update the appropriate model. The actual held-action countdown stays live while visible.
 
 `features/sidebar/ActivityFeed.qml` draws the journal; `logic/activity-feed.mjs` merges its three sources (tool jobs from `services.jobs`, settings changes from the journal made outside a chat, and assistant threads) and folds them (`journalRows`):
 

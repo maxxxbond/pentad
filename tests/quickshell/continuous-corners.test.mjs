@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { capsuleGeometry, continuousCorner, attachedSurfaceGeometry, evenDashPeriod, surfaceGeometry, surfaceLength, notchGeometry, notchRowInset } from "../../quickshell/logic/continuous-corners.mjs";
+import { capsuleGeometry, continuousCorner, attachedCapPath, attachedShoulderPath, attachedSurfaceGeometry, evenDashPeriod, surfaceGeometry, surfaceLength, notchGeometry, notchRowInset } from "../../quickshell/logic/continuous-corners.mjs";
 
 test("matches the shipped two-segment SVG contour", () => {
   const svg = readFileSync(new URL("../../quickshell/assets/shapes/continuous-corner-symbolic.svg", import.meta.url), "utf8");
@@ -22,6 +22,35 @@ test("preserves C2 continuity for mirrored attached shoulders", () => {
     assert.ok(Math.abs((first[4 + axis] - 2 * first[2 + axis] + first[axis]) - (second[2 + axis] - 2 * second[axis] + first[4 + axis])) < 1e-8);
   }
   assert.deepEqual(second.slice(-2), [0, radius]);
+});
+
+test("attached cap and shoulders keep the established six-coordinate cubic paths", () => {
+  const cap = attachedCapPath(100, 25);
+  assert.equal(cap, "M 0 0 L 100 0 C 100 3 100 14.000000000000002 94.5 19.5 C 89 25 78 25 75 25 L 25 25 C 22 25 10.999999999999998 25 5.5 19.5 C 0 14 0 3 0 0 Z");
+  assert.equal(attachedShoulderPath(25, true), "M 26 0 L 0 0 C 3 0 14.000000000000002 0 19.5 5.5 C 25 11 25 22 25 25 L 26 25 Z");
+  assert.equal(attachedShoulderPath(25, false), "M -1 0 L 25 0 C 22 0 10.999999999999998 0 5.5 5.5 C 0 11 0 22 0 25 L -1 25 Z");
+});
+
+test("attached path segments keep the one-pixel seam at zero and fractional dimensions", () => {
+  for (const [width, height] of [[0, 0], [1, 1], [12.5, 23.75], [360, 88], [1280, 720]]) {
+    const { bodyWidth, radius, shoulder } = surfaceGeometry(width, height, 32, 32);
+    const cap = attachedCapPath(bodyWidth, radius);
+    const left = attachedShoulderPath(shoulder, true);
+    const right = attachedShoulderPath(shoulder, false);
+    assert.ok(cap.startsWith(`M 0 0 L ${bodyWidth} 0 C `));
+    assert.ok(left.startsWith(`M ${shoulder + 1} 0 L 0 0 C `));
+    assert.ok(left.endsWith(` L ${shoulder + 1} ${shoulder} Z`));
+    assert.ok(right.startsWith(`M -1 0 L ${shoulder} 0 C `));
+    assert.ok(right.endsWith(` L -1 ${shoulder} Z`));
+    for (const [path, count] of [[cap, 4], [left, 2], [right, 2]]) {
+      const curves = [...path.matchAll(/C ([^CLZ]+)/g)];
+      assert.equal(curves.length, count);
+      assert.ok(curves.every((curve) => {
+        const points = curve[1].trim().split(/\s+/).map(Number);
+        return points.length === 6 && points.every(Number.isFinite);
+      }));
+    }
+  }
 });
 
 test("rejects invalid corner geometry", () => {

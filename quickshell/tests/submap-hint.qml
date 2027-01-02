@@ -202,25 +202,25 @@ ShellRoot {
             const binds = root.services.keybinds;
             const window = host.overlay;
             const view = window ? window.view : null;
-            const native = root.nativeServices;
+            const nativeFixture = root.nativeServices;
             if (root.phase === 0 && ++root.ticks > 4) {
                 // Nothing is shown and nothing is read while no submap is active.
                 root.check('no-window-without-submap', !host.overlay && !nativeHost.overlay && !overflowHost.overlay
                     && !binds.active && binds.state.kind === 'loading' && root.overflowServices.keybinds.state.kind === 'loading'
-                    && native.submap.name === '' && !native.keybinds.active && native.keybinds.state.kind === 'loading',
-                    JSON.stringify({ binds: binds.state.kind, native: native.keybinds.state.kind }));
-                native.submap.name = 'resize';
+                    && nativeFixture.submap.name === '' && !nativeFixture.keybinds.active && nativeFixture.keybinds.state.kind === 'loading',
+                    JSON.stringify({ binds: binds.state.kind, 'native': nativeFixture.keybinds.state.kind }));
+                nativeFixture.submap.name = 'resize';
                 root.phase = 1;
             } else if (root.phase === 1 && root.settled(root.shown(nativeHost) && root.rowTexts(nativeHost.overlay.view).length === 3)) {
                 const nativeView = nativeHost.overlay ? nativeHost.overlay.view : null;
-                root.check('services-wire-the-submap', !!nativeView && native.keybinds.active && native.keybinds.state.kind === 'ready'
+                root.check('services-wire-the-submap', !!nativeView && nativeFixture.keybinds.active && nativeFixture.keybinds.state.kind === 'ready'
                     && nativeView.captionLabel.text === 'Submap: resize' && root.rowTexts(nativeView).length === 3,
-                    JSON.stringify({ active: native.keybinds.active, state: native.keybinds.state.kind,
+                    JSON.stringify({ active: nativeFixture.keybinds.active, state: nativeFixture.keybinds.state.kind,
                         rows: nativeView ? root.rowTexts(nativeView) : null }));
-                native.submap.name = '';
+                nativeFixture.submap.name = '';
                 root.phase = 2;
             } else if (root.phase === 2 && root.settled(!nativeHost.overlay)) {
-                root.check('services-reset-closes', !nativeHost.overlay && !native.keybinds.active);
+                root.check('services-reset-closes', !nativeHost.overlay && !nativeFixture.keybinds.active);
                 submap.name = 'resize';
                 root.phase = 3;
             } else if (root.phase === 3 && root.settled(root.shown(host) && binds.state.kind === 'ready' && root.rowTexts(view).length > 0)) {

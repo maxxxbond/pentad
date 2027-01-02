@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+from unittest import mock
+import os
 from pathlib import Path
 from urllib.parse import quote
 
@@ -65,6 +67,32 @@ class ReadInputTests(unittest.TestCase):
         for suffix in ['?download=1', '#fragment']:
             with self.subTest(suffix=suffix), self.assertRaises(ValueError):
                 read_inputs({'uris': [self.uri('words.txt') + suffix], 'maxBytes': 64})
+
+    def test_cancelled_reader_closes_descriptor_even_between_chunks(self):
+        (self.root / 'long.txt').write_bytes(b'x' * 200000)
+        class StopRead(BaseException):
+            pass
+        checks = [0]
+        def check():
+            checks[0] += 1
+            if checks[0] == 3:
+                raise StopRead()
+        with mock.patch('tools.pentad_read_input.os.close', wraps=os.close) as close:
+            with self.assertRaises(StopRead):
+                read_inputs({'uris': [self.uri('long.txt')], 'maxBytes': 250000}, check)
+        self.assertEqual(close.call_count, 1)
+        with self.assertRaises(OSError):
+            os.fstat(close.call_args.args[0])
+
+    def test_descriptor_closed_on_metadata_failure(self):
+        (self.root / 'words.txt').write_text('fixture', encoding='utf-8')
+        with mock.patch('tools.pentad_read_input.mimetypes.guess_type', side_effect=ValueError('bad metadata')), \
+                mock.patch('tools.pentad_read_input.os.close', wraps=os.close) as close:
+            with self.assertRaises(ValueError):
+                read_inputs({'uris': [self.uri('words.txt')], 'maxBytes': 100})
+        self.assertEqual(close.call_count,1)
+        with self.assertRaises(OSError):
+            os.fstat(close.call_args.args[0])
 
 if __name__ == '__main__':
     unittest.main()

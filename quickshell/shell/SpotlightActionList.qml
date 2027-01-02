@@ -38,6 +38,8 @@ ListView {
         width: list.width; height: detail ? 47 : 34
         hoverEnabled: true; focusPolicy: Qt.NoFocus
         Accessible.name: modelData.label
+        Accessible.selectable: true
+        Accessible.selected: action.selected
         Accessible.description: detail
         Accessible.onPressAction: { const exact = list.capture(modelData); if (exact) list.chosen(exact); }
         enabled: !list.busy

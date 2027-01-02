@@ -7,6 +7,7 @@ import "../sidebar"
 import "../../logic/shelf.mjs" as ShelfLogic
 import "../../logic/stash-view.mjs" as StashLogic
 import "../../logic/quick-look.mjs" as Preview
+import "../../logic/row-geometry.mjs" as RowGeometry
 
 // One Stash entry as a 44 px row: a 32 px lead (a thumbnail of the photo, video or page, or a type
 // badge until one exists), the title over a muted
@@ -24,9 +25,8 @@ Control {
     // tooltip and the accessible name.
     property bool chip: false
     property var now: new Date()
-    // The row's corner: 10 px, concentric with the 16 px Stash surface at the list's 6 px inset. The
-    // lead tile keeps the 6 px inset and stays concentric with it.
-    property real surfaceExtent: Metrics.radiusPopover - 6
+    // The row uses the compact shared grid; isolated chip/tile families keep their own surface.
+    property real surfaceExtent: Metrics.radiusMedium
     // What a drag exports; the view passes the whole selection when this row is part of it.
     property var dragUris: dragUri ? [dragUri] : []
     readonly property string localUri: ShelfLogic.shelfLocalUri(entry)
@@ -35,7 +35,9 @@ Control {
     readonly property var badge: StashLogic.typeBadge(entry, info)
     readonly property string thumbnail: StashLogic.previewSource(entry, info)
     readonly property string previewKind: StashLogic.previewKind(entry, info)
-    readonly property bool showActions: !compact && (selected || hover.hovered)
+    readonly property bool narrowActions: grid.tailWidth < 3 * Metrics.controlSmall + 2 * Metrics.space1
+    readonly property bool showActions: !compact && (selected || hover.hovered || activeFocus
+        || pin.activeFocus || copy.activeFocus || more.activeFocus)
     readonly property alias exporting: pointer.exporting
     signal activated(int modifiers)
     readonly property bool previewable: !!Preview.previewUri(Preview.stashPreviewFile(entry, info, false))
@@ -45,7 +47,7 @@ Control {
     signal pinToggled
     signal copyRequested
 
-    implicitHeight: 44
+    implicitHeight: chip ? Metrics.controlLarge : lines.implicitHeight
     implicitWidth: chip ? implicitHeight : 0
     focusPolicy: previewable ? Qt.TabFocus : Qt.NoFocus
     Keys.onPressed: event => {
@@ -58,12 +60,18 @@ Control {
         event.accepted = true;
     }
     Accessible.role: Accessible.ListItem
-    Accessible.name: title.text
-    Accessible.description: subtitle.text
+    Accessible.name: lines.title
+    Accessible.description: lines.subtitle
     Accessible.selected: row.selected
 
+    PentadRowGeometry {
+        id: grid
+        availableWidth: row.width
+        reservedTail: row.chip ? 0 : RowGeometry.stashTail(row.width, row.compact)
+        rtl: row.mirrored
+    }
     HoverHandler { id: hover }
-    // Concentric with the 16 px Stash surface at the list's 6 px inset: a 10 px row.
+    // Selection is fill; the keyboard-only edge remains a separate focus cue.
     ContinuousSurface {
         anchors.fill: parent
         extent: row.surfaceExtent
@@ -101,13 +109,14 @@ Control {
     }
     ContinuousSurface {
         id: lead
+        objectName: "stash-content-lead"
         // A capsule's lead is its bare type icon; a row's is a tile with a preview or a badge.
-        x: row.chip ? Math.round((row.width - width) / 2) : 6
+        x: row.chip ? Math.round((row.width - width) / 2) : grid.leadX
         anchors.verticalCenter: parent.verticalCenter
-        width: row.chip ? Metrics.panelIcon : 32
+        width: row.chip ? Metrics.panelIcon : grid.leadSize
         height: width
-        // Concentric with the row at its 6 px inset (radius 10 → 4).
-        extent: row.chip ? Metrics.radiusTag : Math.max(Metrics.radiusTag, row.surfaceExtent - 6)
+        // The same tile geometry is retained on every state.
+        extent: row.chip ? Metrics.radiusTag : Math.max(Metrics.radiusTag, row.surfaceExtent - Metrics.space2)
         capsule: row.chip
         readonly property string tone: row.badge.tone
         fill: row.chip ? 'transparent' : preview.visible ? Theme.tokens.surfaceRaised
@@ -165,48 +174,33 @@ Control {
             color: lead.tone === 'archive' || lead.tone === 'neutral' ? Theme.tokens.textMuted : Theme.tokens.text
         }
     }
-    Column {
+    PentadRowText {
+        id: lines
+        objectName: "stash-content-text-stack"
+        rtl: row.mirrored
         visible: !row.chip
-        anchors.left: lead.right
-        anchors.leftMargin: row.chip ? Metrics.space2 : Metrics.space3
-        anchors.right: trailing.left
-        anchors.rightMargin: row.chip ? 14 : Metrics.space2
-        anchors.verticalCenter: parent.verticalCenter
-        PentadText {
-            id: title
-            width: parent.width
-            solid: true
-            text: row.entry.label || row.entry.uri
-            textFormat: Text.PlainText
-            wrapMode: Text.NoWrap
-            elide: Text.ElideRight
-        }
-        PentadText {
-            id: subtitle
-            width: parent.width
-            visible: !row.chip
-            solid: true
-            role: 'caption'
-            color: Theme.tokens.textMuted
-            text: StashLogic.entrySubtitle(row.entry, row.info, { tr: row.services.i18n, home: Quickshell.env('HOME') || '' })
-            textFormat: Text.PlainText
-            wrapMode: Text.NoWrap
-            elide: Text.ElideMiddle
-        }
+        x: grid.textX
+        width: grid.textWidth
+        height: parent.height
+        title: row.entry.label || row.entry.uri
+        subtitle: StashLogic.entrySubtitle(row.entry, row.info, { tr: row.services.i18n, home: Quickshell.env('HOME') || '' })
+        subtitleElide: Text.ElideMiddle
     }
     Item {
         id: trailing
-        readonly property real actionWidth: 3 * Metrics.controlSmall + 2 * Metrics.space1
-        anchors.right: parent.right
-        anchors.rightMargin: Metrics.space2
+        objectName: "stash-content-tail"
+        x: grid.tailX
         anchors.verticalCenter: parent.verticalCenter
-        width: row.chip ? 0 : Math.max(time.implicitWidth, row.compact ? 0 : actionWidth)
+        width: grid.tailWidth
         height: Metrics.controlSmall
         visible: !row.chip
         PentadText {
             id: time
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            LayoutMirroring.enabled: false
+            anchors.fill: parent
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: row.mirrored ? Text.AlignLeft : Text.AlignRight
+            elide: Text.ElideMiddle
             visible: !row.showActions
             role: 'caption'
             color: Theme.tokens.textMuted
@@ -215,10 +209,14 @@ Control {
         }
         Row {
             id: actions
-            anchors.right: parent.right
+            LayoutMirroring.enabled: false
+            x: row.mirrored ? 0 : parent.width - width
             visible: row.showActions
+            layoutDirection: row.mirrored ? Qt.RightToLeft : Qt.LeftToRight
             spacing: Metrics.space1
             PentadButton {
+                id: pin
+                visible: !row.narrowActions
                 objectName: 'stash-row-pin'
                 width: Metrics.controlSmall
                 controlHeight: Metrics.controlSmall
@@ -230,6 +228,8 @@ Control {
                 onClicked: row.pinToggled()
             }
             PentadButton {
+                id: copy
+                visible: !row.narrowActions
                 width: Metrics.controlSmall
                 controlHeight: Metrics.controlSmall
                 iconSize: Metrics.panelIcon
@@ -252,6 +252,6 @@ Control {
     }
     PentadToolTip {
         visible: row.chip && hover.hovered
-        text: title.text
+        text: lines.title
     }
 }

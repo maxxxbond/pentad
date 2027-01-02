@@ -22,7 +22,7 @@ PentadPopup {
     popupType: Popup.Item
     modal: true
     dim: false
-    padding: Metrics.space3
+    padding: Metrics.space2
     // Derive the labels and aliases only while the launcher is open, not when the
     // drawer preloads. Searching here never writes to the Ask Pentad draft.
     readonly property var available: visible ? entries.filter(entry => entry.manifest.tool.execution !== 'ai') : []
@@ -108,18 +108,13 @@ PentadPopup {
                 color: Theme.tokens.textStrong
                 font.weight: Font.DemiBold
             }
-            PentadButton {
+            PentadIconAction {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 objectName: 'sidebar-tool-palette-close'
-                width: Metrics.controlSmall
-                controlHeight: Metrics.controlSmall
-                restFill: 'transparent'
+                presentation: "quiet"
                 iconSource: Qt.resolvedUrl('../../assets/icons/material/media/close-symbolic.svg')
-                iconSize: Metrics.panelIcon
                 accessibleName: root.t('Close')
                 onClicked: root.dismiss(true)
-                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.dismiss(true); }
-                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.dismiss(true); }
             }
         }
         PentadTextField {
@@ -183,8 +178,9 @@ PentadPopup {
                 readonly property string description: root.describeTool(manifest)
                 readonly property bool highlighted: root.dragRow ? root.dragRow === row : ListView.isCurrentItem && find.activeFocus
                 objectName: 'sidebar-tool-palette-row-' + manifest.id
-                width: ListView.view.width - Metrics.space1
-                height: Math.max(Metrics.controlLarge, lines.implicitHeight + 2 * Metrics.space1)
+                x: row.mirrored ? Metrics.space2 : 0
+                width: Math.max(0, ListView.view.width - Metrics.space2)
+                height: lines.implicitHeight
                 padding: 0
                 hoverEnabled: true
                 // The search field owns Up/Down + Enter; don't add 15 stops to Tab.
@@ -224,47 +220,40 @@ PentadPopup {
                 background: ContinuousSurface {
                     fill: row.down ? Theme.tokens.layerPressed
                         : row.highlighted ? Theme.tokens.layerHover : 'transparent'
-                    extent: Metrics.radiusSmall
+                    extent: Metrics.radiusMedium
                 }
                 contentItem: Item {
+                    PentadRowGeometry {
+                        id: grid
+                        availableWidth: row.width
+                        reservedTail: Metrics.panelIcon
+                        rtl: row.mirrored
+                    }
                     PentadIcon {
                         id: glyph
-                        anchors { left: parent.left; leftMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                        objectName: "tool-row-lead"
+                        x: grid.leadCenter - width / 2
+                        anchors.verticalCenter: parent.verticalCenter
                         source: Qt.resolvedUrl('../../assets/icons/material/' + root.toolSymbol(row.manifest.id) + '-symbolic.svg')
                         pixelSize: Metrics.panelIcon
                         color: Theme.tokens.textMuted
                         Accessible.ignored: true
                     }
-                    Column {
+                    PentadRowText {
                         id: lines
-                        anchors {
-                            left: glyph.right; leftMargin: Metrics.space2
-                            right: networkMark.visible ? networkMark.left : parent.right; rightMargin: Metrics.space2
-                            verticalCenter: parent.verticalCenter
-                        }
-                        PentadText {
-                            width: parent.width
-                            text: row.Accessible.name
-                            color: Theme.tokens.textStrong
-                            font.weight: Font.Medium
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
-                            Accessible.ignored: true
-                        }
-                        PentadText {
-                            width: parent.width
-                            text: row.description
-                            role: 'caption'
-                            color: Theme.tokens.textMuted
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
-                            Accessible.ignored: true
-                        }
+                        objectName: "tool-row-text"
+                        rtl: row.mirrored
+                        x: grid.textX
+                        width: grid.textWidth
+                        height: parent.height
+                        title: row.Accessible.name
+                        subtitle: row.description
                     }
                     PentadIcon {
                         id: networkMark
                         objectName: 'sidebar-tool-network'
-                        anchors { right: parent.right; rightMargin: Metrics.space2; verticalCenter: parent.verticalCenter }
+                        x: grid.tailX + (grid.tailWidth - width) / 2
+                        anchors.verticalCenter: parent.verticalCenter
                         visible: row.networkDependent
                         source: Qt.resolvedUrl('../../assets/icons/material/network/public-symbolic.svg')
                         pixelSize: Metrics.panelIcon

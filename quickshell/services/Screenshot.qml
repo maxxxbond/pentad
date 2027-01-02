@@ -106,15 +106,15 @@ QtObject {
         return false;
     }
     function applyLong() {
-        const long = pendingLong;
+        const captureResult = pendingLong;
         pendingLong = null;
         releaseMenus();
-        if (!long) { fail('The long screenshot is gone.'); return; }
+        if (!captureResult) { fail('The long screenshot is gone.'); return; }
         outputId = pendingOutput;
-        imagePath = long.path;
-        imageWidth = long.width;
-        imageHeight = long.height;
-        session = long.session;
+        imagePath = captureResult.path;
+        imageWidth = captureResult.width;
+        imageHeight = captureResult.height;
+        session = captureResult.session;
         windowRegions = [];
         const map = ({});
         map[outputId] = { output: outputId, session: session, path: imagePath, width: imageWidth, height: imageHeight, windowRegions: [] };

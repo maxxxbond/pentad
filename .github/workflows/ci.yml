@@ -36,6 +36,8 @@ jobs:
           python3 -m pip install fonttools numpy pycairo pyyaml
       - name: Logic tests
         run: timeout 300 node --test tests/quickshell/*.test.mjs
+      - name: Release documentation manifest contract
+        run: timeout 30 node --test tests/tooling/release-manifest.test.mjs tests/tooling/release-immutable-upload.test.mjs tests/tooling/release-asset-proof.test.mjs
       - name: Release tarball and installer rollback
         run: timeout 120 node --test tests/tooling/package-release.test.mjs
       - name: Build runtime rollback
@@ -137,13 +139,60 @@ jobs:
           set -euo pipefail
           # For a pull request HEAD is the test merge and HEAD^ is the target branch.
           git log -2 --first-parent --format='%H'
+          base=$(git rev-parse HEAD^)
+          # One-time recovery for the exact broken main revision: PentadChip fails
+          # configuration loading in its baseline warmup. Compare against the last
+          # CI-green first-parent predecessor instead, with the same frame and budget
+          # checks. Once main advances, the ordinary first-parent comparison resumes.
+          if [ "$base" = ec2e1449e58a4a52be5249d3c654d445b9acb57a ]; then
+            known_good=6039217dd366cadc1abd0bf6fcee1d097a8bff34
+            git fetch --no-tags --depth=3 origin "$base"
+            [ "$(git rev-parse "${base}~2")" = "$known_good" ]
+            git merge-base --is-ancestor "$known_good" "$base"
+            echo "Recovering from non-starting baseline $base; comparing against $known_good"
+            base=$known_good
+          fi
+          echo "Startup benchmark baseline: $base"
           scratch=$(mktemp -d)
           trap 'rm -rf -- "$scratch"' EXIT
           chmod 755 "$scratch"
           install -d -m 755 "$scratch/base" "$scratch/bin"
-          git archive HEAD^ | tar -x -C "$scratch/base"
+          git archive "$base" | tar -x -C "$scratch/base"
           # Arch gives KWin CAP_SYS_NICE, which Docker's default bounding set excludes.
           # The virtual compositor runs without that capability in a private copy.
           install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
           timeout -k 10 300 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
             node scripts/test-quickshell-headless.mjs --startup "$scratch/base"
+          # Exercise the actual AppAppearance QML/Process lifecycle with its inert
+          # helper in a new private KWin/D-Bus session; never touch real app themes.
+          install -d -m 700 -o nobody "$scratch/app-appearance"
+          report="$scratch/app-appearance/report.json"
+          fixture_status=0
+          timeout -k 5 60 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+            node scripts/test-quickshell-headless.mjs --scenario app-appearance --report "$report" || fixture_status=$?
+          # Print the structured assertion report even when the runner fails or is blocked.
+          if [ -f "$report" ]; then
+            cat "$report"
+          else
+            printf '{"scenario":"app-appearance","status":"blocked","reason":"no fixture report","exitCode":%s}\n' "$fixture_status"
+            exit 1
+          fi
+          [ "$fixture_status" -eq 0 ]
+          node -e '
+            const r = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const expected = new Set([
+              "disabled-start-does-not-spawn",
+              "actual-process-start-is-not-confirmation",
+              "newer-light-awaits-dark-process-not-another-launch",
+              "actual-latest-light-only-confirmed",
+              "disabled-change-no-actual-work",
+              "actual-missing-schema-is-not-success-or-retry",
+              "actual-refusal-is-not-success-or-retry",
+              "actual-cancel-started-process",
+              "cancelled-epoch-cannot-confirm",
+              "cancel-reaped-no-spawn-while-off",
+              "reenabled-process-fresh-light-readback",
+              "safe-mode-no-new-process",
+            ]);
+            if (r.scenario !== "app-appearance" || r.status !== "pass" || !Array.isArray(r.checks) || r.checks.length !== expected.size || !r.checks.every(c => c.status === "pass" && expected.delete(c.name)) || expected.size !== 0) process.exit(1);
+          ' < "$report"

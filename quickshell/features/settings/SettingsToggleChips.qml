@@ -29,7 +29,7 @@ FocusScope {
         layoutDirection: LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
         Repeater {
             model: root.items
-            delegate: PentadChip {
+            delegate: PentadSelectionChip {
                 id: chip
                 required property var modelData
                 readonly property bool confirmed: !!Bindings.readValue(root.documents, modelData)

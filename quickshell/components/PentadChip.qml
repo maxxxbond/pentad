@@ -16,7 +16,7 @@ AbstractButton {
     readonly property bool hasCount: count >= 0
     readonly property bool selectedLook: checked || removable
     readonly property real stateLayer: chipSurface.stateLayer
-    readonly property color foreground: selectedLook || hovered ? Theme.tokens.text : Theme.tokens.textMuted
+    property color foreground: selectedLook || hovered ? Theme.tokens.text : Theme.tokens.textMuted
     Behavior on foreground { enabled: root.visible && !Theme.tokens.reducedMotion; PentadColorAnimation { speed: "fast" } }
     readonly property real markSpace: selectedLook ? Metrics.panelIcon + Metrics.space1 : 0
     readonly property real countSpace: hasCount ? Metrics.space1 + Math.ceil(countLabel.implicitWidth) : 0

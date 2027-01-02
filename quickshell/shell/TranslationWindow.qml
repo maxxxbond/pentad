@@ -14,6 +14,10 @@ PanelWindow {
     required property var services
     readonly property var translation: services.desktop.translation
     readonly property string text: translation ? String(translation.text || "") : ""
+    property int copySerial: 0
+    property bool copyPending: false
+    property bool copyFailed: false
+    onTranslationChanged: { copySerial++; copyPending = false; copyFailed = false; }
     readonly property var area: translation ? translation.area : null
     readonly property var geometries: Quickshell.screens.map(function(item) {
         return { x: item.x, y: item.y, width: item.width, height: item.height };
@@ -44,8 +48,17 @@ PanelWindow {
 
     function close() { services.desktop.closeTranslation(); }
     function copyAgain() {
-        Quickshell.execDetached(["wl-copy", "--", window.text]);
-        close();
+        if (!visible || copyPending || !text) return;
+        const token = ++copySerial;
+        copyPending = true;
+        copyFailed = false;
+        const done = reply => {
+            if (window.copySerial !== token || !window.visible || !window.copyPending) return;
+            window.copyPending = false;
+            if (reply && reply.ok === true) window.close();
+            else window.copyFailed = true;
+        };
+        if (!services.spotlight.copyPlainText(text, done)) done({ ok: false });
     }
     // It takes the keyboard, so a click on another output closes it too.
     OutsideGrab {
@@ -86,7 +99,7 @@ PanelWindow {
                 spacing: Metrics.space2
                 PentadText {
                     width: parent.width
-                    text: window.services.text("Translation copied")
+                    text: window.services.text(window.copyFailed ? "Could not copy. Try again." : window.copyPending ? "Copying…" : "Translation")
                     role: "caption"
                     color: Theme.tokens.textMuted
                 }

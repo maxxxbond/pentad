@@ -15,15 +15,38 @@ function children(node) {
         .filter(isObject);
 }
 
-// Children in the order Sway would give them the focus: the `focus` list first, the rest after.
-function byFocus(node) {
-    const list = children(node);
-    const order = Array.isArray(node.focus) ? node.focus : [];
+function sortByFocus(list, order) {
     return list.slice().sort((a, b) => {
         const left = order.indexOf(a.id);
         const right = order.indexOf(b.id);
         return (left < 0 ? order.length : left) - (right < 0 ? order.length : right);
     });
+}
+
+// Children in the order Sway would give them the focus: the `focus` list first, the rest after.
+function byFocus(node) {
+    const list = children(node);
+    const order = Array.isArray(node.focus) ? node.focus : [];
+    if (list.length < 2) return list;
+    // Small groups are cheaper to sort than to index. A complete focus
+    // permutation has no equal-priority children, so its order is independent
+    // of the JS engine's sort behavior. Keep the comparator for other trees.
+    if (list.length < 128 || order.length < 128) return sortByFocus(list, order);
+    const childrenById = new Map(), ranked = [];
+    for (const child of list) {
+        if (!Number.isSafeInteger(child.id) || childrenById.has(child.id)) return sortByFocus(list, order);
+        childrenById.set(child.id, child);
+    }
+    for (const id of order) {
+        if (!Number.isSafeInteger(id)) return sortByFocus(list, order);
+        const child = childrenById.get(id);
+        if (!child) continue;
+        ranked.push(child);
+        childrenById.delete(id);
+    }
+    // Unlisted siblings have equal priority. Preserve the running engine's
+    // existing comparator rather than assuming a stable sort for malformed IPC.
+    return childrenById.size ? sortByFocus(list, order) : ranked;
 }
 
 function isWindow(node) {

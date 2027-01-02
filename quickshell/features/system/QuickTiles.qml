@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.theme
 import "../../logic/quick-settings.mjs" as Rules
+import "../../logic/network.mjs" as NetworkLogic
 
 // The control center's tiles as data: what each one shows (title, status, icon, on or off) and what a
 // press does. The control center grid and the tiles pinned to the bar read the same list, so a tile
@@ -19,6 +20,8 @@ QtObject {
     property string tailscaleRequest: ""
     property string tailscaleError: ""
     property string themeRequest: ""
+    property string networkRequest: ""
+    property string networkError: ""
     signal detailsRequested(string section)
 
     function tile(key) {
@@ -34,7 +37,8 @@ QtObject {
         const canIssue = kind => !quickOp || quickOp.kind === kind;
         const ready = quickState.kind === "ready" ? quickState.value : ({});
         const networkState = services.network ? services.network.state : ({ kind: "unavailable" });
-        const wifi = Rules.wifiTileState(networkState, t);
+        const wifi = Rules.wifiTileState(networkState, t, networkOp);
+        const wifiControl = NetworkLogic.wifiControlState(networkState, networkOp);
         const notifyState = services.notifications ? services.notifications.state : ({});
         const profileState = services.power ? services.power.profileState : ({ kind: "unavailable" });
         const themeDocument = services.config.documents.theme || ({});
@@ -52,7 +56,7 @@ QtObject {
         return [
             { key: "modes", title: t("Modes"), subtitle: modes && modes.activeId ? modes.activeName : t("Off"), icon: "activity/target-symbolic.svg", available: !!modes && modes.writable, active: !!modes && !!modes.activeId, pending: !!modes && modes.busy, section: "modes" },
             { key: "tailscale", title: "Tailscale", subtitle: services.desktop && services.desktop.tailscaleAvailable ? t("Open Trayscale") : t("Trayscale unavailable"), icon: "shield-symbolic.svg", available: !!services.desktop && services.desktop.tailscaleAvailable === true, active: false, pending: !!tailscaleRequest, error: tailscaleError },
-            { key: "network", title: "Wi-Fi", subtitle: wifi.subtitle, icon: "controls/wifi-symbolic.svg", available: wifi.available && !services.network.safeMode && (!networkOp || networkOp.kind === "wifi"), active: wifi.active, pending: !!networkOp && networkOp.kind === "wifi", section: "network" },
+            { key: "network", title: "Wi-Fi", subtitle: wifi.subtitle, icon: "controls/wifi-symbolic.svg", available: wifi.available && !services.network.safeMode && (!networkOp || networkOp.kind === "wifi") && (!networkRequest || wifiControl.pending), active: wifi.active, pending: wifiControl.pending, error: networkError, section: "network" },
             { key: "bluetooth", title: "Bluetooth", subtitle: bluetoothAvailable ? (ready.bluetooth ? ((ready.bluetoothDevices || []).find(function(item) { return item.connected; })?.label || t("Not connected")) : "") : t("Unavailable"), icon: "controls/bluetooth-symbolic.svg", available: bluetoothAvailable && canIssue("bluetooth"), active: ready.bluetooth === true, pending: ready.busy && quickSettings.operation && quickSettings.operation.kind === "bluetooth", error: ready.errorSetting === "bluetooth" ? ready.error : "", section: "bluetooth" },
             { key: "vpn", title: "VPN", subtitle: vpn ? vpn.name : t("No saved VPN"), icon: "controls/vpn-key-symbolic.svg", available: vpnProfiles.length > 0 && canIssue("vpn"), active: !!vpn && vpn.active, pending: ready.busy && quickSettings.operation && quickSettings.operation.kind === "vpn", error: ready.errorSetting === "vpn" ? ready.error : "", section: "vpn", vpns: vpnProfiles },
             { key: "airplane", title: t("Airplane mode"), subtitle: ready.airplaneAvailable === true ? "" : t("Unavailable"), icon: "controls/flight-symbolic.svg", available: ready.airplaneAvailable === true && canIssue("airplane"), active: ready.airplane === true, pending: ready.busy && quickSettings.operation && quickSettings.operation.kind === "airplane", error: ready.errorSetting === "airplane" ? ready.error : "" },
@@ -91,7 +95,10 @@ QtObject {
         const action = Rules.actionForTile(tile.key, tile);
         if (!action) return;
         if (action.kind === "desktop") openTailscale();
-        else if (action.kind === "wifi") services.network.setWifiEnabled(action.enabled);
+        else if (action.kind === "wifi" && !networkRequest) {
+            networkError = "";
+            networkRequest = services.network.setWifiEnabled(action.enabled) || "";
+        }
         else if (action.kind === "details") detailsRequested(action.section);
         else if (action.kind === "toggle" && action.setting === "bluetooth") quickSettings.toggleBluetooth();
         else if (action.kind === "toggle" && action.setting === "airplane") quickSettings.toggleAirplane();
@@ -132,6 +139,16 @@ QtObject {
             root.tailscaleRequest = "";
             root.tailscaleError = result.ok ? "" : root.services.text("Could not open Trayscale.");
             if (result.ok && root.services.popups) root.services.popups.close();
+        }
+    }
+
+    property Connections networkReplies: Connections {
+        target: root.services.network || null
+        ignoreUnknownSignals: true
+        function onCommandFinished(requestId, result) {
+            if (!root.networkRequest || requestId !== root.networkRequest) return;
+            root.networkRequest = "";
+            root.networkError = result.ok ? "" : root.services.text("Could not switch Wi-Fi.");
         }
     }
 

@@ -43,30 +43,14 @@ Item {
         maximumLineCount: 1
         Accessible.ignored: true
     }
-    Item {
+    PentadCountBadge {
         id: badge
-        visible: root.hasCount
+        count: root.count
+        hideZero: false
+        accessibleName: ""
         anchors.left: label.right
         anchors.leftMargin: Metrics.space2
         anchors.verticalCenter: parent.verticalCenter
-        height: Metrics.space4
-        width: Math.max(height, countLabel.implicitWidth + 2 * Metrics.space1)
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.tokens.surfaceOverlay
-            radius: Metrics.radiusPill
-        }
-        PentadText {
-            id: countLabel
-            anchors.centerIn: parent
-            text: String(root.count)
-            textFormat: Text.PlainText
-            role: "caption"
-            color: Theme.tokens.textMuted
-            font.features: ({ tnum: 1 })
-            wrapMode: Text.NoWrap
-            Accessible.ignored: true
-        }
     }
     Row {
         id: trailingRow

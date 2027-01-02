@@ -13,6 +13,7 @@ Item {
     property url leadingIcon: ""
     property int slotSize: 0
     property real rasterScale: 1
+    property point leadingOffset: Qt.point(0, 0)
     property bool showLeading: true
     property bool showLabel: true
     property bool startAligned: false
@@ -26,8 +27,9 @@ Item {
 
     PentadIcon {
         visible: face.showLeading && face.leadingIcon.toString() !== ""
-        x: face.slotX
+        x: face.slotX + face.leadingOffset.x
         anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: face.leadingOffset.y
         source: face.leadingIcon
         pixelSize: face.slotSize
         rasterScale: face.rasterScale

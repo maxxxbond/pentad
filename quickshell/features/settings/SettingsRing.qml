@@ -6,6 +6,7 @@ import qs.theme
 import qs.features.ring
 import "../../logic/hotkeys.mjs" as Keys
 import "../../logic/ring.mjs" as Ring
+import "../../logic/vendor/ring-interaction-v1.mjs" as Geometry
 
 // Settings > Ring. `panel` picks the card:
 //   ring-keys    what opens the ring: a key (recorded like any shortcut) and a mouse button (chosen
@@ -136,8 +137,8 @@ Item {
         Item {
             id: stage
             objectName: "settings-ring-stage"
-            width: root.wide ? Math.min(2 * (Ring.GEOMETRY.subOuter + Metrics.space4), Math.round(pieces.width * 0.48)) : pieces.width
-            height: 2 * (Ring.GEOMETRY.subOuter + Metrics.space4)
+            width: root.wide ? Math.min(2 * (Geometry.GEOMETRY.subOuter + Metrics.space4), Math.round(pieces.width * 0.48)) : pieces.width
+            height: 2 * (Geometry.GEOMETRY.subOuter + Metrics.space4)
             RingView {
                 id: preview
                 anchors.fill: parent
@@ -165,14 +166,14 @@ Item {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 onClicked: mouse => {
-                    const dx = mouse.x - width / 2, dy = mouse.y - height / 2;
-                    const picked = Ring.pick(dx, dy, root.slots, preview.openGroup);
+                    const dx = (mouse.x - width / 2) / preview.geometryScale, dy = (mouse.y - height / 2) / preview.geometryScale;
+                    const picked = Geometry.pick(dx, dy, root.slots, preview.openGroup);
                     if (picked.group >= 0 && picked.group === root.selected && picked.sub >= 0) {
                         editor.child = picked.sub;
                         return;
                     }
-                    const place = Ring.placeAt(dx, dy);
-                    if (place < 0 || Math.sqrt(dx * dx + dy * dy) > Ring.GEOMETRY.outer + Ring.GEOMETRY.gap)
+                    const place = Geometry.placeAt(dx, dy);
+                    if (place < 0 || Math.sqrt(dx * dx + dy * dy) > Geometry.GEOMETRY.outer + Geometry.GEOMETRY.gap)
                         return;
                     editor.child = -1;
                     root.selected = place;

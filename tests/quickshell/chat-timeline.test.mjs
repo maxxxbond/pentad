@@ -116,3 +116,36 @@ test('filtered old branch retains truthful ancestor tree and date, not unmatched
  assert.equal(output[1].at,a.updated);
  assert.equal(rows(input,{conversations})[0].at,b.updated);
 });
+
+test('bucketed Activity clock preserves order, grouping, filters and active branching at future ties',async()=>{
+ const {activityTimelineTimes,activityTimelineTime,dayStart}=await import('../../quickshell/logic/activity-feed.mjs');
+ const base=new Date(2026,11,26,12).getTime();
+ const job=(id,at,state='done')=>({id,state,label:'Image convert',createdAt:at,startedAt:at,finishedAt:state==='done'?at:0,inputs:[{name:'fixture.png'}],outputs:[]});
+ const t=(id,at,parentId='',status='done')=>({id,at,title:'Fixture '+id,parentId,status});
+ const held={id:'held',at:base-4,title:'Held',status:'needs',pending:{kind:'held',label:'Accent',cardId:'held-card',until:base+500}};
+ const data={jobs:[job('active',base-100,'running'),job('queued',base-99,'queued'),job('future',base+8),job('done',base-2)],
+   threads:[t('root',base-2,'','working'),t('future-child',base+15,'root'),t('old-child',base-3,'root'),t('idle',base+9),t('zero',0,'','needs'),held],
+   changes:{entries:[{id:'s1',at:base+5,source:'settings',document:'theme',session:'session-1',changes:[{key:'accent',before:'#112233',after:'#223344'}]}]},
+   allDates:true,includeSessions:true};
+ const times=activityTimelineTimes(data);
+ const conversations={held:{items:[{kind:'change',id:'held-card',state:'held',label:'Accent',before:'#112233',after:'#223344',until:base+500}]}};
+ const opts={conversations,busy:{root:true}};
+ const signature=rows=>rows.map(row=>{
+   const copy=Object.assign({},row);
+   // Only the representative timestamp of a synthetic live row may differ.
+   // Change/session and other dated rows must preserve their actual date.
+   if(copy.kind==='job'&&['running','queued'].includes(copy.job.state)||copy.kind==='thread'&&['working','needs'].includes(copy.thread.status)) {
+     copy.at=dayStart(copy.at);
+   }
+   return copy;
+ });
+ for(const n of [base-5,base-4,base-3,base-2,base-1,base,base+5,base+6,base+8,base+9,base+10,base+15,base+16,base+100,base-3]){
+  const frozen=activityTimelineTime(n,times);
+  const old=feedRows({...data,now:n}), next=feedRows({...data,now:frozen});
+  for(const category of ['all','chat','settings','tools'])for(const filter of ['all','needs','errors','results'])for(const query of ['','Fixture','Accent']){
+   const a=timelineRows(old,{...opts,now:n,category,filter,query});
+   const b=timelineRows(next,{...opts,now:frozen,category,filter,query});
+   assert.deepEqual(signature(b),signature(a),JSON.stringify({n,frozen,category,filter,query}));
+  }
+ }
+});

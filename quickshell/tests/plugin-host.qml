@@ -103,7 +103,7 @@ ShellRoot {
                 root.judgeFacade();
                 var shared = root.first.view.services.media === root.second.view.services.media
                     && root.second.view.services.media === root.third.view.services.media;
-                var synchronized = root.first.view.observedMedia.value.playback === 'paused'
+                var mediaSynchronized = root.first.view.observedMedia.value.playback === 'paused'
                     && root.second.view.observedMedia.value.playback === 'paused' && root.third.view.observedMedia.value.playback === 'paused';
                 var timerSynchronized = root.first.controllerWrapper.item.timerState.status === 'running'
                     && root.second.controllerWrapper.item.timerState.status === 'running';
@@ -113,7 +113,7 @@ ShellRoot {
                 root.second.destroy();
                 root.second = root.createView('island-readded', 'center');
                 root.registry.reconcile([root.placement]);
-                root.checkShared = shared && synchronized && timerSynchronized && retained;
+                root.checkShared = shared && mediaSynchronized && timerSynchronized && retained;
             } else if (root.step === 4) {
                 root.controllerShared = root.first.controllerWrapper === root.second.controllerWrapper
                     && root.third.controllerWrapper === null && root.fakeServices.media.controllerCreates === 1

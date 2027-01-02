@@ -200,3 +200,76 @@ test('confirms navigation requests only from matching fresh identity and destina
     assert.deepEqual(confirmOverviewCommand({ kind: 'workspace', destinationId: '22' }, snapshot, '22', 100),
         { ok: true });
 });
+
+test('wide identity snapshots keep the first previous match, not a new duplicate or NaN', () => {
+    const tracker = createOverviewIdentityTracker(3);
+    const objects = Array.from({ length: 256 }, () => ({}));
+    const repeated = {};
+    objects.push(repeated, repeated, NaN, NaN, 0, -0, undefined, null);
+    const addresses = objects.map((_, i) => '0x' + i.toString(16));
+    const first = tracker.sync(objects, addresses).instanceIds;
+    assert.notEqual(first[256], first[257]);
+    assert.notEqual(first[258], first[259]);
+    assert.notEqual(first[260], first[261]);
+    assert.deepEqual(tracker.activate(addresses[257]), [first[257]]);
+    const newObject = {};
+    const next = [...objects, newObject, newObject];
+    const nextAddresses = [...addresses, '0xfff', '0xeee'];
+    const second = tracker.sync(next, nextAddresses);
+    assert.deepEqual(second.instanceIds.slice(0, 256), first.slice(0, 256));
+    assert.deepEqual(second.instanceIds.slice(256, 258), [first[256], first[256]]);
+    assert.notEqual(second.instanceIds[258], first[258]);
+    assert.notEqual(second.instanceIds[259], second.instanceIds[258]);
+    assert.deepEqual(second.instanceIds.slice(260, 262), [first[260], first[260]]);
+    assert.deepEqual(second.instanceIds.slice(262, 264), first.slice(262, 264));
+    assert.notEqual(second.instanceIds[264], second.instanceIds[265]);
+    assert.deepEqual(second.mru, []);
+    assert.deepEqual(tracker.activate(addresses[256]), [first[256]]);
+    const third = tracker.sync([...next].reverse(), [...nextAddresses].reverse());
+    assert.equal(third.instanceIds[0], second.instanceIds[264]);
+    assert.equal(third.instanceIds[1], second.instanceIds[264]);
+    assert.deepEqual(third.mru, [first[256]]);
+    tracker.clear();
+    const afterClear = tracker.sync([repeated], [addresses[256]]);
+    assert.notEqual(afterClear.instanceIds[0], first[256]);
+    assert.deepEqual(afterClear.mru, []);
+});
+
+test('indexed and small identity snapshots agree with a strict first-match reference through churn', () => {
+    const tracker = createOverviewIdentityTracker(17);
+    let entries = [], serial = 0, history = [];
+    function syncReference(objects, addresses) {
+        const previous = entries;
+        entries = Array.from({ length: objects.length }, (_, i) => {
+            const object = objects[i];
+            for (const entry of previous) if (entry.object === object) return entry;
+            return { object, id: 'quickshell:' + (++serial) + ':' + addresses[i], address: addresses[i] };
+        });
+        const instanceIds = entries.map(e => e.id);
+        history = history.filter(id => instanceIds.includes(id));
+        return { instanceIds, mru: history.slice() };
+    }
+    function activateReference(address) {
+        for (const entry of entries) if (entry.address === address) {
+            history = [entry.id, ...history.filter(id => id !== entry.id)].slice(0, 17);
+            break;
+        }
+        return history.slice();
+    }
+    let seed = 1559;
+    const random = n => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % n; };
+    const pool = Array.from({ length: 380 }, (_, i) => ({ i }));
+    pool.push(NaN, NaN, 0, -0, null, undefined, 'fixture', Symbol('fixture'));
+    for (let round = 0; round < 90; round++) {
+        const size = [0, 35, 255, 256, 320, 500][Math.floor(round / 3) % 6];
+        if (round % 13 === 0) { tracker.clear(); entries = []; history = []; }
+        if (round % 7 === 0) pool[random(380)] = {};
+        const objects = Array.from({ length: size }, () => pool[random(pool.length)]);
+        const addresses = objects.map((_, i) => '0x' + ((i + random(64)) % 400).toString(16));
+        assert.deepEqual(tracker.sync(objects, addresses), syncReference(objects, addresses), 'round ' + round);
+        for (let i = 0; i < 4; i++) {
+            const address = addresses[random(Math.max(1, addresses.length))] || 'absent';
+            assert.deepEqual(tracker.activate(address), activateReference(address), 'activate ' + round);
+        }
+    }
+});

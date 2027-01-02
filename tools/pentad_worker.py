@@ -35,7 +35,7 @@ Ops: `ops` maps an op name to `handler(payload, ctx) -> result`. The built-in on
 `file.run` (payload is exactly a `pentad_file_tool.py` job object; value is exactly that
 helper's success object; progress lines carry {fraction: 0..1} in whole percents where the
 action can tell: files done out of many, encoded length for ffmpeg, bytes for checksums), `image.ocr` ({uri, language?, psm?, filterInstalled?, words?} -> {text, words? [{text, x, y, width, height, line}]}),
-`image.barcode` ({uri} -> {codes: [{type, text}]}), `pdf.text` ({uri} -> {text, truncated}),
+`image.barcode` ({uri} -> {codes: [{type, text, bounds?}], binaryCodes?}), `pdf.text` ({uri} -> {text, truncated}),
 `ocr.languages` ({refresh?} -> {languages}), `worker.stats` and `worker.clear-cache` (empties the
 result cache, only inside its root -> {removed, cache}). After them the worker imports
 `pentad_secrets`, `pentad_worker_llm` and `pentad_worker_system` when present and calls their
@@ -72,7 +72,6 @@ content hash. A settled file's stat key (see `_Input`) maps to that hash in the 
 so a repeated request for an unchanged file is answered without copying or hashing it.
 """
 import argparse
-import base64
 import hashlib
 import importlib
 import json
@@ -99,6 +98,7 @@ import pentad_file_tool as file_tool  # noqa: E402
 import pentad_tool_core as core  # noqa: E402
 import pentad_tool_image as image  # noqa: E402
 import pentad_tool_pdf as pdf  # noqa: E402
+import pentad_tools_barcode_client as barcode  # noqa: E402
 from pentad_tool_core import MAX_TEXT, Cancelled, Job, ToolError, check_cancelled, file_path, run, split_name  # noqa: E402
 from pentad_worker_cache import WorkerCache, cache_key, default_root  # noqa: E402
 from pentad_worker_cache import stat_key as input_stat_key  # noqa: E402
@@ -117,7 +117,6 @@ SHUTDOWN_WAIT_S = 3.0
 MAX_INPUT_BYTES = 256 * 1024 * 1024
 # A file's stat key is trusted only once its times are this old (above FAT's 2 s granularity).
 INPUT_SETTLE_NS = 3 * 1000 * 1000 * 1000
-MAX_CODES = 64
 ENGINE_TTL = 300.0
 EXTENSIONS = ('pentad_secrets', 'pentad_worker_llm', 'pentad_worker_system')
 OP_NAME = re.compile(r'^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$')
@@ -729,7 +728,7 @@ def engine_version(argv):
     return version
 
 
-def _cached(ctx, op, options, payload, engine, compute):
+def _cached(ctx, op, options, payload, engine, compute, *, cacheable=lambda value: True):
     source = _Input(payload)
     try:
         # Fast path: a settled, unchanged file whose content hash and result are both cached
@@ -761,7 +760,8 @@ def _cached(ctx, op, options, payload, engine, compute):
     finally:
         source.close()
     ctx.check()
-    ctx.cache.put(key, value)
+    if cacheable(value):
+        ctx.cache.put(key, value)
     ctx.check()
     return ok(value)
 
@@ -784,35 +784,15 @@ def op_image_ocr(payload, ctx):
     return _cached(ctx, 'image.ocr', options, payload, engine, compute)
 
 
-_SYMBOL = re.compile(r'<symbol\b[^>]*?\btype=[\'"]([^\'"]{0,64})[\'"][^>]*>(.*?)</symbol>', re.S)
-_DATA = re.compile(r'<data\b([^>]*)><!\[CDATA\[(.*?)\]\]></data>', re.S)
-
-
-def parse_zbar_xml(text):
-    codes = []
-    for match in _SYMBOL.finditer(text):
-        data = _DATA.search(match.group(2))
-        if not data:
-            continue
-        content = data.group(2)
-        if re.search(r'\bformat=[\'"]base64[\'"]', data.group(1)):
-            try:
-                content = base64.b64decode(''.join(content.split()), validate=True).decode('utf-8', 'replace')
-            except ValueError:
-                continue
-        codes.append({'type': match.group(1), 'text': content[:MAX_TEXT]})
-        if len(codes) >= MAX_CODES:
-            break
-    return codes
-
-
 def op_image_barcode(payload, ctx):
-    engine = engine_version(['zbarimg', '--version'])
+    owner = barcode.backend()
 
     def compute(job):
-        code, out, _ = run(['zbarimg', '--quiet', '--xml', job.link(job.inputs[0])], job.work, 60, ok_codes=(0, 4))
-        return {'codes': parse_zbar_xml(out.decode('utf-8', 'replace')) if code == 0 else []}
-    return _cached(ctx, 'image.barcode', {}, payload, engine, compute)
+        return barcode.worker_value(barcode.scan(owner, job.inputs, job.work))
+    # Old parser results cannot hit this namespace. Binary results are returned
+    # explicitly but are not written to the persistent result cache.
+    return _cached(ctx, 'image.barcode', {}, payload, owner[2], compute,
+                   cacheable=lambda value: not value.get('binaryCodes'))
 
 
 def op_pdf_text(payload, ctx):
@@ -838,12 +818,41 @@ def op_file_run(payload, ctx):
             sent[0] = percent
             ctx.progress({'fraction': percent / 100})
     with core.bind_progress(progress):
-        return ok(file_tool.execute(payload))
+        return ok(file_tool.dispatch(payload))
+
+
+def op_file_input(payload, ctx):
+    """Host-only, read-only local input. No bytes enter the result cache."""
+    limit = payload.get('maxBytes')
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 512 * 1024:
+        return failure('invalid-input', 'Resident file reader input limit exceeded')
+    if len(encode(payload)) - 1 > 512 * 1024:
+        return failure('invalid-input', 'Input request is too large')
+    try:
+        from pentad_read_input import read_input_result
+    except ImportError:
+        # A partial/older helper installation does not start a read.
+        return ok({'fallback': 'reader-unavailable'})
+    try:
+        value = read_input_result(payload, ctx.check)
+    except Exception as error:
+        # Do not log local paths or selected text from unexpected reader failures.
+        log(f'file.input failed: {type(error).__name__}')
+        return failure('io', 'Local file reader failed.')
+    ctx.check()
+    result = ok(value)
+    # A legitimate text selection or escaped metadata can exceed the JSON-line
+    # frame even when its byte budget is valid. Do not truncate or emit it;
+    # the active client may choose its original one-shot reader once.
+    if len(encode({'type': 'result', 'id': ctx.request_id, 'result': result})) > MAX_RESULT_LINE:
+        return ok({'fallback': 'reader-size'})
+    return result
 
 
 def builtin_ops(server):
     return {
         'file.run': op_file_run,
+        'file.input': op_file_input,
         'image.ocr': op_image_ocr,
         'image.barcode': op_image_barcode,
         'pdf.text': op_pdf_text,

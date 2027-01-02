@@ -4,15 +4,19 @@ import { createNotificationController, parseNotificationArchive, groupNotificati
   notificationButtons, hasDefaultAction, formatNotificationTime, popupPolicy,
   notificationPopupFrame, notificationText, isNotice, offersOpen, heldSummary, passesDnd } from '../../quickshell/logic/notifications.mjs';
 
-function harness() {
+function harness({ captureCancelled = false, failFirstSchedule = false } = {}) {
   let wall = 1000, mono = 0, next = 1;
-  const timers = new Map(), closed = [], actions = [], changes = [], summaries = [];
+  const timers = new Map(), closed = [], actions = [], changes = [], summaries = [], cancelled = [];
   const scheduler = {
     wallNow: () => wall,
     monotonicNow: () => mono,
     schedule(delay, callback) {
+      if (failFirstSchedule) { failFirstSchedule = false; throw new Error('fixture scheduler failure'); }
       const id = next++; timers.set(id, { at: mono + delay, callback });
-      return () => timers.delete(id);
+      return () => {
+        if (captureCancelled && timers.has(id)) cancelled.push(timers.get(id).callback);
+        timers.delete(id);
+      };
     },
   };
   const effects = { closed: (id, reason) => closed.push([id, reason]), action: (id, key) => actions.push([id, key]),
@@ -29,7 +33,11 @@ function harness() {
     return controller.notify(Object.assign({ app: 'Example', replacesId: 0, icon: '', title: 'Title', body: 'Body',
       actions: [], hints: {}, expireTimeout: -1, sender: ':1.42' }, extra));
   }
-  return { controller, advance, notify, closed, actions, changes, summaries };
+  function fireCancelled() {
+    const callbacks = cancelled.splice(0);
+    callbacks.forEach(callback => callback());
+  }
+  return { controller, advance, notify, closed, actions, changes, summaries, fireCancelled, pending: () => timers.size };
 }
 
 test('expanded notification stacks stay within the work area yet keep shadow room at desktop sizes', () => {
@@ -584,4 +592,93 @@ test('a mode pauses the saved DND switch without persisting its overlay', () => 
   const newKey=controller.read().history.find(record=>record.wireId===refreshed).key;
   assert.equal(controller.read().popups.length,0);controller.dismiss(newKey);
   assert.equal(controller.invoke(newKey,'fix'),false);
+});
+
+test('a replaced persistent popup cannot inherit or be closed by the previous timeout', () => {
+  const { controller, notify, advance, closed, fireCancelled, pending } = harness({ captureCancelled: true });
+  const id = notify({ expireTimeout: 1000 });
+  const key = controller.read().history[0].key;
+  controller.setPresented(key, true);
+  assert.equal(pending(), 1);
+  notify({ replacesId: id, title: 'Persistent replacement', expireTimeout: 0 });
+  fireCancelled();
+  assert.equal(controller.read().popups[0].title, 'Persistent replacement');
+  assert.equal(closed.length, 0);
+  controller.setPresented(key, true);
+  controller.setHovered(key, true);
+  controller.setHovered(key, false);
+  assert.equal(pending(), 0, 'no stale remaining duration');
+  advance(5000);
+  assert.equal(controller.read().popups[0].title, 'Persistent replacement');
+  assert.equal(closed.length, 0);
+});
+
+test('hovered and replaced timers cannot retire a newly scheduled popup', () => {
+  const { controller, notify, advance, closed, fireCancelled, pending } = harness({ captureCancelled: true });
+  const id = notify({ expireTimeout: 1000 });
+  const key = controller.read().history[0].key;
+  controller.setPresented(key, true);
+  advance(300);
+  controller.setHovered(key, true);
+  fireCancelled();
+  assert.equal(controller.read().popups.length, 1);
+  controller.setHovered(key, false);
+  notify({ replacesId: id, title: 'New timeout', expireTimeout: 2000 });
+  controller.setPresented(key, true);
+  fireCancelled();
+  assert.equal(pending(), 1);
+  advance(1999);
+  assert.equal(controller.read().popups.length, 1);
+  advance(1);
+  assert.equal(controller.read().popups.length, 0);
+  assert.deepEqual(closed, [[id, 1]]);
+});
+
+test('retired or disconnected notifications and disposed controllers reject late callbacks', () => {
+  const { controller, notify, closed, fireCancelled, pending } = harness({ captureCancelled: true });
+  const a = notify({ title: 'Interactive', actions: ['open', 'Open'], expireTimeout: 1000 });
+  const aKey = controller.read().history[0].key;
+  controller.setPresented(aKey, true);
+  controller.setDnd(true);
+  assert.equal(controller.read().popups.length, 0);
+  fireCancelled();
+  assert.equal(controller.read().history.find(record => record.key === aKey).wireId, a, 'still live in center');
+  controller.setDnd(false);
+  const b = notify({ title: 'Sender lost', expireTimeout: 1000, sender: ':1.77' });
+  const bKey = controller.read().history.find(record => record.wireId === b).key;
+  controller.setPresented(bKey, true);
+  controller.senderLost(':1.77');
+  fireCancelled();
+  assert.equal(controller.read().history.find(record => record.key === bKey).wireId, null);
+  const c = notify({ title: 'Dispose', expireTimeout: 1000 });
+  controller.setPresented(controller.read().history.find(record => record.wireId === c).key, true);
+  controller.dispose();
+  fireCancelled();
+  assert.equal(pending(), 0);
+  assert.ok(!closed.some(([id]) => id === a || id === b || id === c));
+});
+
+test('replacement timeout zero cancels the previous remaining duration without waiting for a late callback', () => {
+  const { controller, notify, advance, pending } = harness();
+  const id = notify({ expireTimeout: 1000 });
+  const key = controller.read().history.find(record => record.wireId === id).key;
+  controller.setPresented(key, true);
+  advance(300);
+  notify({ replacesId: id, title: 'Never expire', expireTimeout: 0 });
+  controller.setPresented(key, true);
+  assert.equal(pending(), 0);
+  advance(5000);
+  assert.equal(controller.read().popups[0].title, 'Never expire');
+});
+
+test('a failed schedule leaves no phantom timer and the popup can retry', () => {
+  const { controller, notify, advance, closed, pending } = harness({ failFirstSchedule: true });
+  const id = notify({ expireTimeout: 1000 });
+  const key = controller.read().history.find(record => record.wireId === id).key;
+  assert.throws(() => controller.setPresented(key, true), /fixture scheduler failure/);
+  assert.equal(pending(), 0);
+  controller.setPresented(key, true);
+  assert.equal(pending(), 1);
+  advance(1000);
+  assert.deepEqual(closed, [[id, 1]]);
 });

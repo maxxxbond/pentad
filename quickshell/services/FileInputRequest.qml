@@ -5,6 +5,7 @@ Process {
     id: request
     required property string helperPath
     required property var payload
+    property int timeoutMs: 8000
     property bool startedOnce: false
     property bool settled: false
     signal completed(var result)
@@ -40,7 +41,7 @@ Process {
         } catch (error) { finish({ ok: false, reason: 'Local file reader returned invalid data.' }); }
     }
     property Timer deadline: Timer {
-        interval: 8000
+        interval: request.timeoutMs
         running: false
         onTriggered: {
             request.finish({ ok: false, reason: 'Local file read timed out.' });

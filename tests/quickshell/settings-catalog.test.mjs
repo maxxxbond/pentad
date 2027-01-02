@@ -28,7 +28,7 @@ test('the sidebar has 26 entries and detail views keep direct routes', () => {
   // switch that reads them, and the widget, game adapter, game store and cut-out model installers sit with what they install,
   // and the layout studio edits the layout through the layout editor's session on the Widgets page;
   // every other panel shows a live device or system service.
-  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources', 'catalog', 'extensions', 'layout-studio', 'studio-cards', 'network-tray', 'ring-keys', 'ring-pieces', 'drag-motion', 'modes'].includes(item.panel)))
+  for (const [page, item] of items.filter(([, item]) => item.control === 'panel' && !['notification-apps', 'important-notifications', 'game-apps', 'game-launch', 'game-stores', 'game-art', 'game-profiles', 'game-adapters', 'gamepad', 'widget-sources', 'catalog', 'extensions', 'layout-studio', 'studio-cards', 'network-tray', 'ring-keys', 'ring-pieces', 'drag-motion', 'modes', 'spotlight-aliases', 'spotlight-saved-actions'].includes(item.panel)))
     assert.ok(['devices', 'system'].includes(page.group), `${page.id}.${item.key} panels live on device or system pages`);
   const result = validateCatalog(pages);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
@@ -88,7 +88,9 @@ test('icons exist and the emoji languages key is listed once', () => {
   assert.equal(items.filter(([, item]) => item.document === 'spotlight' && item.path === 'emoji.languages').length, 1);
   assert.deepEqual(pages.find(page => page.id === 'spotlight').sections.flatMap(s => s.items).map(item => item.key),
     ['sourceSsh', 'sourceVscode', 'sourceTmux', 'sourceObsidian', 'sourceCaptures', 'sourceGames', 'sourceSnippets',
-      'calculator', 'webSearch', 'windows', 'fileIndex', 'spotlightSnippets', 'webEngine', 'layoutFallback',
+      'calculator', 'webSearch', 'windows', 'fileIndex', 'spotlightSnippets', 'webEngine', 'layoutFallback', 'useGameActivity',
+      'spotlightProfile', 'spotlightWidth', 'spotlightDensity', 'spotlightHomeTiles', 'spotlightPreview', 'spotlightSurface', 'spotlightSelection', 'spotlightCorners',
+      'spotlightSavedActions', 'spotlightAliases',
       'clipboardEnter', 'pasteShortcut', 'emojiLanguages']);
 });
 

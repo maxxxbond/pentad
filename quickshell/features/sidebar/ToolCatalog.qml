@@ -17,7 +17,7 @@ Item {
     // At rest the catalog reads as sections under pinned tiles; any filter flattens it.
     readonly property bool resting: !state.searchQuery && state.catalogView === 'all' && !state.catalogCategory && !state.pendingInput
     readonly property var rows: Tools.catalogRows(entries, { sectioned: resting })
-    readonly property var pendingTiles: state.pendingInput ? Files.quickActions(state.pendingInput.value || [], sidebar.toolIds) : []
+    readonly property var pendingTiles: state.pendingInput && state.pendingInput.qrExportRevision === undefined && state.pendingInput.resultRevision === undefined ? Files.quickActions(state.pendingInput.value || [], sidebar.toolIds) : []
     readonly property var pinned: resting ? Tools.pinnedTools(sidebar.toolEntries, state.favorites, state.recent)
         .map(entry => ({ toolId: entry.manifest.id, label: root.t(entry.manifest.name), symbol: sidebar.toolSymbol(entry.manifest.id), purpose: root.t(sidebar.toolPurpose(entry.manifest)) })) : []
     // What the sheet shows: the Activity feed, the tool catalog, one assistant thread or the list
@@ -213,6 +213,9 @@ Item {
         if (results.currentIndex >= 0 && results.currentIndex < rows.length) openTool(rows[results.currentIndex].manifest.id);
     }
     function openTool(id) {
+        const pending = state.pendingInput;
+        if ((pending?.qrExportRevision !== undefined || pending?.resultRevision !== undefined)
+                && (state.deliveryOutput !== sidebar.outputId || !pending.compatibleIds.includes(id))) return;
         // Stored relative to the list origin: the pinned/activity header gives the list a negative originY.
         state.catalogScrollY = results.contentY - results.originY;
         state.selectTool(id, !!sidebar.toolState.pendingInput);

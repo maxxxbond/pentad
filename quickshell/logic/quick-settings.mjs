@@ -1,4 +1,5 @@
 import { chargePercent } from './accessories.mjs';
+import { wifiControlState } from './network.mjs';
 
 function splitEscaped(line) {
   const fields = [];
@@ -131,22 +132,13 @@ export function actionForTile(key, snapshot) {
   return null;
 }
 
-export function wifiTileState(networkState, text) {
-  if (!networkState || networkState.kind !== 'ready')
-    return { available: false, active: false, subtitle: text('Unavailable') };
-  const value = networkState.value || {};
-  if (!(value.devices || []).some((device) => device.type === 'wifi'))
-    return { available: false, active: false, subtitle: text('No adapter') };
-  if (value.wifiHardwareEnabled !== true)
-    return { available: false, active: false, subtitle: text('Hardware blocked') };
-  const active = value.wifiEnabled === true;
-  const connected = (value.accessPoints || []).find((point) => point.connected);
-  return {
-    available: value.wifiHardwareEnabled === true && typeof value.wifiEnabled === 'boolean',
-    active,
-    subtitle: value.wifiEnabled === false ? '' : connected ? connected.name : value.wifiEnabled === null
-      ? text('State unknown') : text('Not connected')
-  };
+export function wifiTileState(networkState, text, operation = null) {
+  const wifi = wifiControlState(networkState, operation);
+  const labels = { 'service-unavailable': 'Unavailable', 'no-adapter': 'No adapter',
+    'hardware-blocked': 'Hardware blocked', 'state-unknown': 'State unknown' };
+  return { available: wifi.available || wifi.pending, active: wifi.active,
+    subtitle: wifi.pending ? text('In progress') : wifi.reason ? text(labels[wifi.reason])
+      : wifi.state === 'off' ? '' : wifi.connectedName || text('Not connected') };
 }
 
 // BlueZ aliases a device that has no name to its own address ("3E-72-BA-90-95-9C"), so a name

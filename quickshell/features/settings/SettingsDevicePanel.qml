@@ -4,6 +4,7 @@ import qs.components
 import qs.theme
 import qs.features.system
 import "../../logic/settings-devices.mjs" as Devices
+import "../../logic/network.mjs" as NetworkLogic
 import "../../logic/battery-care.mjs" as BatteryCare
 
 // A live device panel on a settings page (`control: 'panel'`). Wi-Fi and sound reuse the control
@@ -44,11 +45,9 @@ Item {
             objectName: "settings-panel-wifi"
             readonly property var network: root.services.network
             readonly property var adapter: network ? network.state : ({ kind: "unavailable" })
-            readonly property bool wifiOn: adapter.kind === "ready" && adapter.value.wifiEnabled === true
-            readonly property bool wifiPresent: adapter.kind === "ready"
-                && (adapter.value.devices || []).some(function(device) { return device.type === "wifi"; })
-            readonly property bool switchedOff: wifiPresent && adapter.value.wifiHardwareEnabled === true
-                && adapter.value.wifiEnabled === false
+            readonly property var wifi: NetworkLogic.wifiControlState(adapter, network ? network.operation : null)
+            readonly property bool wifiOn: wifi.active
+            readonly property bool switchedOff: wifi.state === "off"
             property string pendingRequest: ""
             property string toggleError: ""
 
@@ -68,14 +67,14 @@ Item {
                 implicitHeight: Metrics.controlSmall
                 accessibleName: "Wi-Fi"
                 checked: wifiCard.wifiOn
-                pending: wifiCard.pendingRequest !== ""
+                pending: wifiCard.wifi.pending
                 pendingDescription: root.t("In progress")
-                requestedEnabled: wifiCard.adapter.kind === "ready" && wifiCard.adapter.value.wifiHardwareEnabled
-                    && !root.services.safeMode && wifiCard.pendingRequest === ""
-                onToggled: {
+                requestedEnabled: !!wifiCard.network && wifiCard.wifi.available && !wifiCard.network.operation
+                    && !root.services.safeMode && !wifiCard.network.safeMode && wifiCard.pendingRequest === ""
+                checkable: false
+                onClicked: {
                     wifiCard.toggleError = "";
-                    wifiCard.pendingRequest = wifiCard.network.setWifiEnabled(checked);
-                    checked = Qt.binding(function() { return wifiCard.wifiOn; });
+                    wifiCard.pendingRequest = wifiCard.network.setWifiEnabled(!wifiCard.wifiOn) || "";
                 }
             }
             // Outside a section (no heading to hold it) the switch keeps a row of its own.

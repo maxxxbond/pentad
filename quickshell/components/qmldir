@@ -11,6 +11,7 @@ PentadCard 1.0 PentadCard.qml
 PentadSlider 1.0 PentadSlider.qml
 PentadScrubber 1.0 PentadScrubber.qml
 PentadToggle 1.0 PentadToggle.qml
+PentadSwitch 1.0 PentadSwitch.qml
 PentadRow 1.0 PentadRow.qml
 PentadFieldSurface 1.0 PentadFieldSurface.qml
 PentadTextField 1.0 PentadTextField.qml
@@ -60,6 +61,8 @@ PentadSectionHeader 1.0 PentadSectionHeader.qml
 PentadListRow 1.0 PentadListRow.qml
 PentadEmptyState 1.0 PentadEmptyState.qml
 PentadChip 1.0 PentadChip.qml
+PentadSelectionChip 1.0 PentadSelectionChip.qml
+PentadFilterChip 1.0 PentadFilterChip.qml
 PentadKeycap 1.0 PentadKeycap.qml
 PentadSpringDropdown 1.0 PentadSpringDropdown.qml
 PentadWheelColumn 1.0 PentadWheelColumn.qml
@@ -86,3 +89,9 @@ QuickLookPopup 1.0 QuickLookPopup.qml
 WallpaperTone 1.0 WallpaperTone.qml
 WallpaperSurface 1.0 WallpaperSurface.qml
 StudioCard 1.0 StudioCard.qml
+PentadIconAction 1.0 PentadIconAction.qml
+PentadIconActionGroup 1.0 PentadIconActionGroup.qml
+PentadCountBadge 1.0 PentadCountBadge.qml
+
+PentadRowGeometry 1.0 PentadRowGeometry.qml
+PentadRowText 1.0 PentadRowText.qml

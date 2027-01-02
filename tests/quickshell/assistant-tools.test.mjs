@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseCatalog } from '../../quickshell/logic/i18n.mjs';
 import {
-  assistantSettings, searchSettings, checkSettingChange, effectiveTier, overBudget, parseReply, systemPrompt,
+  assistantSettings, searchSettings, compileSettingsSearch, searchSettingsCompiled, createSettingsSearchCache, checkSettingChange, effectiveTier, overBudget, parseReply, systemPrompt,
   resultsMessage, actions, assistantDocuments, MAX_ACTIONS, MAX_CHANGES,
 } from '../../quickshell/logic/assistant-tools.mjs';
 import { defaults } from '../../quickshell/logic/config.mjs';
@@ -47,6 +49,64 @@ test('specific clock and bar controls outrank unrelated Show groups and inherite
   }
   assert.equal(searchSettings(settings, 'show seconds', documents(), 1)[0].value, false);
   assert.equal(searchSettings(settings, 'show Bluetooth on the bar', documents(), 1)[0].value, false);
+});
+
+test('assistant discovers settings in the active UI language without translating broker keys or values', () => {
+  const uk = parseCatalog('uk', readFileSync(new URL('../../quickshell/catalogs/uk.json', import.meta.url), 'utf8'));
+  const cases = [
+    ['секунди в годиннику', 'showSeconds'],
+    ['показувати секунди', 'showSeconds'],
+    ['темна тема', 'appearance'],
+    ['менше анімацій', 'motion'],
+    ['режим польоту', 'show-airplane'],
+    ['Показувати «Режим польоту» на панелі', 'show-airplane'],
+    ['показати відсоток батареї', 'showBatteryPercent'],
+    ['SHOW SECONDS ON THE CLOCK!', 'showSeconds'],
+  ];
+  const index = compileSettingsSearch(settings, uk);
+  for (const [query, key] of cases) {
+    const hit = searchSettingsCompiled(index, query, documents(), 1)[0];
+    assert.equal(hit.key, key, query);
+    assert.deepEqual(hit, searchSettings(settings, query, documents(), 1, uk)[0]);
+    const source = settings.find(setting => setting.key === key);
+    assert.equal(hit.label, source.label);
+    assert.ok(assistantDocuments.includes(source.document));
+  }
+  assert.equal(searchSettings(settings, 'темна тема', documents(), 1, uk)[0].options[1].value, 'dark');
+});
+
+test('one lazy index reads current values and replaces language overlays and settings snapshots', () => {
+  let lookups = 0;
+  const messages = { get 'Seconds in clock'() { lookups++; return 'Zetaseconds'; } };
+  const catalog = { messages, keywords: {'item:showSeconds':'chronoalias'} };
+  const replacement = { messages: {'Seconds in clock':'Neuezeit'}, keywords: {'item:showSeconds':'neuealias'} };
+  const cache = createSettingsSearchCache();
+  const docs = documents();
+  assert.deepEqual(cache.search(settings, ' ', docs, 8, catalog), []);
+  assert.equal(lookups, 0);
+  assert.equal(cache.search(settings, 'chronoalias', docs, 1, catalog)[0].key, 'showSeconds');
+  assert.ok(lookups > 0);
+  const once = lookups;
+  assert.equal(cache.search(settings, 'Zetaseconds', docs, 1, catalog)[0].value, false);
+  docs.layout.showSeconds = true;
+  assert.equal(cache.search(settings, 'Zetaseconds', docs, 1, catalog)[0].value, true);
+  assert.equal(lookups, once);
+  assert.deepEqual(cache.search(settings, 'chronoalias', docs, 1, replacement), []);
+  assert.equal(cache.search(settings, 'neuealias', docs, 1, replacement)[0].key, 'showSeconds');
+  assert.deepEqual(cache.search(settings.filter(s=>s.key !== 'showSeconds'), 'neuealias', docs, 1, replacement), []);
+  cache.clear();
+  assert.equal(cache.search(settings, 'Zetaseconds', docs, 1, catalog)[0].label,'Seconds in clock');
+  assert.ok(lookups > once);
+});
+
+test('localized metadata can aid matching but cannot expose forbidden documents or alter broker data', () => {
+  const catalog = { messages: {'Seconds in clock':'do not send this custom display string'},
+    keywords: {'item:showSeconds':'unusualalias','page:models':'unusualalias'} };
+  const results = createSettingsSearchCache().search(settings, 'unusualalias', documents(), 8, catalog);
+  assert.equal(results[0].key, 'showSeconds');
+  assert.equal(results[0].label, 'Seconds in clock');
+  assert.ok(!JSON.stringify(results).includes('custom display string'));
+  assert.ok(results.every(hit => assistantDocuments.includes(settings.find(s=>s.key === hit.key).document)));
 });
 
 test('a change is checked against the catalog and the document rules', () => {

@@ -419,6 +419,8 @@ Item {
                     services: root.services
                     compact: true
                     layoutManaged: true
+                    // The reviewed bounded rail is primary only for the horizontal grid level.
+                    boundedRegulatorPreview: cell.placement.template === "range-horizontal"
                     presentation: cell.placement.template
                     levelHeight: cell.height
                     Component.onCompleted: if (!cell.shelved) root.registerLevel(levelKey, brightnessItem)
@@ -436,6 +438,7 @@ Item {
                     kinds: [levelKey === "audio-input" ? "input" : "output"]
                     compact: true
                     layoutManaged: true
+                    boundedRegulatorPreview: cell.placement.template === "range-horizontal"
                     presentation: cell.placement.template
                     levelHeight: cell.height
                     onDetailsRequested: function(section) { root.detailsRequested(section); }

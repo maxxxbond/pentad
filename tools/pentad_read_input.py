@@ -37,7 +37,10 @@ def sniff(prefix):
         detected = BRANDS.get(prefix[8:12], 'video/mp4')
     return detected
 
-def read_inputs(request):
+def read_inputs(request, check=None):
+    # The resident worker supplies its cancellation/deadline check. The one-shot
+    # helper has the same parser and bounds without a cooperative caller.
+    check = check or (lambda: None)
     if not isinstance(request, dict) or not isinstance(request.get('uris'), list):
         raise ValueError('Expected a list of file URIs')
     limit = request.get('maxBytes')
@@ -49,22 +52,21 @@ def read_inputs(request):
     items = []
     consumed = 0
     for uri in uris:
+        check()
         path = _file_path(uri)
         descriptor = os.open(path, os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_CLOEXEC', 0))
-        info = os.fstat(descriptor)
-        if not stat.S_ISREG(info.st_mode):
-            os.close(descriptor)
-            raise ValueError('Folders cannot be opened as tool input')
-        mime_type, encoding = mimetypes.guess_type(path)
-        if encoding and not mime_type:
-            mime_type = COMPRESSED.get(encoding)
-        mime_type = mime_type or 'application/octet-stream'
-        item = {'kind': 'file', 'mimeType': mime_type, 'uri': uri, 'name': os.path.basename(path), 'sizeBytes': info.st_size}
-        if mime_type.startswith('image/') or mime_type == 'application/pdf':
-            os.close(descriptor)
-            items.append(item)
-            continue
         try:
+            info = os.fstat(descriptor)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError('Folders cannot be opened as tool input')
+            mime_type, encoding = mimetypes.guess_type(path)
+            if encoding and not mime_type:
+                mime_type = COMPRESSED.get(encoding)
+            mime_type = mime_type or 'application/octet-stream'
+            item = {'kind': 'file', 'mimeType': mime_type, 'uri': uri, 'name': os.path.basename(path), 'sizeBytes': info.st_size}
+            if mime_type.startswith('image/') or mime_type == 'application/pdf':
+                items.append(item)
+                continue
             prefix = os.read(descriptor, min(info.st_size, 32))
             detected = sniff(prefix)
             if detected:
@@ -80,6 +82,7 @@ def read_inputs(request):
             chunks = []
             remaining = min(limit - consumed + 1, info.st_size + 1)
             while remaining:
+                check()
                 chunk = os.read(descriptor, min(65536, remaining))
                 if not chunk:
                     break
@@ -88,6 +91,7 @@ def read_inputs(request):
             raw = b''.join(chunks)
         finally:
             os.close(descriptor)
+        check()
         if len(raw) > limit - consumed:
             raise ValueError('Selected text files exceed this tool input limit')
         if b'\0' in raw:
@@ -98,10 +102,18 @@ def read_inputs(request):
         if mime_type == 'application/json':
             compatible.insert(0, 'application/json')
         items.append({'kind': 'text', 'mimeType': mime_type, 'value': value, 'compatibleTypes': list(dict.fromkeys(compatible)), 'name': item['name'], 'uri': uri, 'sizeBytes': len(raw)})
+    check()
     for item in items:
         # Tools that work on any local file (archives, checksums) accept this marker instead of every MIME type.
         item['compatibleTypes'] = list(dict.fromkeys(item.get('compatibleTypes') or [item['mimeType']])) + [LOCAL_FILE]
     return {'ok': True, 'items': items}
+
+def read_input_result(request, check=None):
+    try:
+        return read_inputs(request, check)
+    except (OSError, UnicodeError, ValueError, TypeError) as error:
+        return {'ok': False, 'reason': str(error)[:200]}
+
 
 def main():
     try:
@@ -109,7 +121,7 @@ def main():
         if len(raw) > 512 * 1024:
             raise ValueError('Input request is too large')
         request = json.loads(raw.decode('utf-8'))
-        result = read_inputs(request)
+        result = read_input_result(request)
     except (OSError, UnicodeError, ValueError, TypeError, json.JSONDecodeError) as error:
         result = {'ok': False, 'reason': str(error)[:200]}
     sys.stdout.write(json.dumps(result, ensure_ascii=False, separators=(',', ':')) + '\n')

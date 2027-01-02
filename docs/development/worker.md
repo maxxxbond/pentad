@@ -17,11 +17,12 @@ The QML engine is single-threaded: a model call, an OCR run or a large file read
 | `tools/pentad_secrets.py` | `secret.*` ops and key resolution through `secret-tool`. |
 | `tools/pentad_worker_system.py` | `system.vram`: the graphics memory from the amdgpu sysfs files or `nvidia-smi`, read-only and best effort. |
 | `tools/pentad_worker_cache.py` | The result cache. |
-| `quickshell/logic/worker-protocol.mjs` | The client side: ids, queueing before hello, callbacks and the restart decision. Pure, tested with `node:test`. |
+| `quickshell/logic/worker-protocol.mjs` | Compatibility entry point for the pinned Pentad Core worker client in `logic/core/worker-v1.mjs`: ids, queueing before hello, callbacks and restart decisions. Pure, tested with `node:test`. |
 | `quickshell/services/Worker.qml` | Owns the `Process`, the hello timer, the restart timer and the idle timer. `services.worker` on the shared container, for built-in services only: widget views and controllers are not given it. |
 | `quickshell/services/Capabilities.qml` | The capability service: binds widgets to manifests (`attach`/`detach`, host only) and sends capability calls. Policy lives in `quickshell/logic/capabilities.mjs`. |
 | `quickshell/plugins/WidgetServices.qml`, `CapabilityFacade.qml` | What a widget receives as `services` and `services.capabilities`: for a built-in widget the container without the worker, for an external one only the documented services (`quickshell/logic/widget-services.mjs`), and the capability service fixed to that widget's instance (`quickshell/logic/capability-port.mjs`). |
-| `quickshell/services/FileTools.qml` | Sends `file.run` to the worker, and falls back to the one-shot `pentad_file_tool.py` when the worker is unavailable or does not know the op. |
+| `quickshell/services/FileInput.qml` | Requests optional `file.input` only from a ready, idle worker. Cold/busy/old workers or a bounded frame refusal use the same one-shot reader. Selected content is never cached. |
+| `quickshell/services/FileTools.qml` | Sends `file.run` to the worker; only a client-proven pre-dispatch failure may select the one-shot helper. Never replay a sent request. |
 | `quickshell/logic/models.mjs` | The `models` document and role resolution. |
 
 The shell starts it as `python3 -I pentad_worker.py --serve --cache-root <dir> --cache-mib <n>`. `-I` keeps the script directory off `sys.path`, so the worker appends its own directory itself, after the standard library.
@@ -64,9 +65,10 @@ worker -> host  {"type":"result","id":7,"result":{"ok":false,"reason":"timeout",
 
 | Op | Payload | Value |
 | --- | --- | --- |
+| `file.input` (optional, host-only) | `{ uris, maxBytes }`, at most 512 KiB inline plus existing request/frame limits | reader result `{ ok, items? ,reason? }` or explicit `{ fallback: "reader-size" or "reader-unavailable" }`. No cache; same one-shot reader. |
 | `file.run` | exactly a `pentad_file_tool.py` job object | that helper's success object |
 | `image.ocr` | `{ uri, language?, psm?, filterInstalled? }` | `{ text }` |
-| `image.barcode` | `{ uri }` | `{ codes: [{ type, text }] }` |
+| `image.barcode` | `{ uri }` | `{ codes: [{ type, text, bounds? }], binaryCodes? }` |
 | `pdf.text` | `{ uri }` | `{ text, truncated }` |
 | `ocr.languages` | `{ refresh? }` | `{ languages }` |
 | `text.translate` | `{ text, target, source? }` | `{ text }`, through `trans` |
@@ -101,9 +103,18 @@ A request's timeout counts from the moment the worker reads it, so time spent qu
 
 A `cancel` for a queued request answers `cancelled` and releases its queue entry at once. For a running one, the job's child process groups are killed and its HTTP connection is closed; the job answers `cancelled` when it unwinds. A job that has not unwound 2 s later is answered anyway and finishes in the background. A timeout works the same way with the reason `timeout`. A cancel for an unknown or finished id is ignored. On the host side, `WorkerClient.cancel` settles a request that was never sent immediately, without involving the worker.
 
+### Portable file owner
+
+The resident file runner selects the installed Tools host protocol 1 before dispatch and creates a fresh FileSession with the worker's cancellation callback and progress reporter. It imports the owner lazily in the same Python interpreter, separately from CLI QR/barcode discovery. Missing, older or partial owner installations report unavailable without running a duplicate writer, including PDF passwords, archives and local speech. The one-shot helper classifies the request first and replaces itself with the same installed owner's isolated protocol-1 runner, restoring bounded JSON stdin through an anonymous private descriptor. It retains the runner's SIGTERM cleanup and does not create a nested supervisor or put passwords in arguments.
+
+Explicit host-only exceptions are translation, replay reel, marked/game-branded vertical exports, precise trim and selected audio mix, replay-shared fit, and timed GIF. Basic sidebar barcode reads remain on the existing canonical CLI client; an explicit QR-only request can use the installed host owner. These branches are selected by operation/options before dispatch, never by an owner error. Existing native replay and cached OCR/PDF routes remain unchanged. The package and ISO must pin the reviewed compatible artifact in the worker's interpreter before enabling this migration in a release.
+
+The client marks a locally rejected, unsent `unavailable` or `unsupported` result with `notDispatched: true`; this marker cannot originate from a worker reply. Only that marker permits the helper fallback. A sent request, even one whose owner reports unavailable, is terminal; no repeat of potential file publication.
+
 ## The result cache
 
-- **What is cached:** only deterministic local ops that depend on nothing but the input bytes, the options and the engine version: `image.ocr`, `image.barcode` and `pdf.text`. Never `llm.*`, translations, secret ops or anything derived from a secret.
+- **Barcode owner:** the bar, worker and sidebar file tool discover the installed Pentad Tools barcode protocol 1 lazily. The list must declare the read-only `image.barcode` operation and its boolean `qrOnly` option. Catalog discovery is single-flight, bounded, and refreshed after five minutes or a launcher/native decoder identity change. Use the package version from the catalog when present; older protocol-1 owners fall back to a separate version query. Cache keys include the owner protocol and executable/version identity, so results from the removed XML parser cannot hit. The legacy `codes` list retains exact UTF-8 strings; optional `binaryCodes` carries explicitly labelled Base64 and is not cached. Binary bytes are not substituted for text. Bounds, when present, are half-open pixel coordinates. Private snapshots, fixed argv with JSON stdin, output limits and cancellation retain the resident fast path. Sidebar barcode batches are limited to 256 MiB in total to bound private snapshot space. Missing/incompatible Tools reports unavailable. No runtime install.
+- **What is cached:** only deterministic local ops that depend on nothing but the input bytes, the options and the engine version: `image.ocr`, `image.barcode` and `pdf.text`. Never `llm.*`, translations, secret ops, binary barcode results or anything derived from a secret.
 - **Key:** sha256 over the op, the canonical options, the input's content hash and the engine version (the first line of `tesseract --version` and similar). A changed file, option or engine is a miss; nothing needs invalidating. On a miss the worker copies the input into a private scratch directory and hashes the copy, so a cached result always matches the bytes it was computed from.
 - **Fast path:** after a full copy, the worker also records an index entry keyed by the file's real path, device, inode, size, mtime and ctime (from `fstat` on the open descriptor). The next call on the same unchanged file finds its content hash there and answers without copying or hashing: a cached `pdf.text` on a 64 MiB PDF takes about 0.2 ms instead of about 58 ms. A file whose mtime or ctime is less than 3 s old, or that changed during the copy, is never indexed, which covers coarse filesystem timestamps; any change moves ctime, so it misses. Index entries live in the same cache and share its size cap.
 - **Cancellation:** long pure-Python loops (input copy and hashing, archive checksums) call `check_cancelled()` per chunk, so a cancelled or timed-out job gives its thread back instead of running to the end.
@@ -111,19 +122,23 @@ A `cancel` for a queued request answers `cancelled` and releases its queue entry
 - **Size:** capped by `worker.cacheMiB` (default 64) and 1000 entries; the entries with the oldest modification time go first, and a hit refreshes the entry's time. Any cache failure degrades to a miss and never fails the request.
 - A result served from the cache has `cached: true`.
 
+## Shared client ownership
+
+[Pentad Core](https://github.com/maxxxbond/pentad-core) owns `src/worker-v1.mjs` (GPL-3.0-only, originally extracted from Pentad). Shell retains its original module entry point as a pure re-export so all existing callers use one implementation. The offline source snapshot and its exact Core revision/SHA-256 are in `quickshell/logic/core/`; `tests/quickshell/core-worker-owner.test.mjs` verifies the digest and identity of every existing export. Changes go to Core first; then refresh the pin in a reviewed Shell PR. The original review pair was [Core #2](https://github.com/maxxxbond/pentad-core/pull/2) and [Shell #190](https://github.com/maxxxbond/pentad/pull/190). The current owner source was reviewed in [Core #4](https://github.com/maxxxbond/pentad-core/pull/4); the Shell pin refresh is reviewed separately. No runtime download or unpublished package dependency; Shell keeps process supervision, actual input grants and UI consent.
+
 ## Adding an op
 
 1. Write `handler(payload, ctx)` in a module the worker can import, returning `{"ok": True, "value": {...}}` or `{"ok": False, "reason": ..., "message": ...}`. Raising `OpError(reason, message)` or `ToolError` works too; any other exception becomes `io`.
 2. Honour cancellation: call `ctx.check()` between steps, use `ctx.on_cancel(fn)` to close a socket, and use `pentad_tool_core.run()` for child processes so they are tracked and killed. Report progress with `ctx.progress(dict)` and streamed output with `ctx.partial(dict)`.
 3. Expose `register_ops(ops)` that adds your handlers to the table. The worker imports the modules named in `EXTENSIONS` in `pentad_worker.py` (`pentad_secrets`, `pentad_worker_llm`, `pentad_worker_system`) and calls it; a module that fails to import is skipped with a stderr note. Op names are dotted lowercase (`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`); an invalid name is dropped.
 4. Use `ctx.cache` only for results that depend on nothing but the input, the options and the engine version.
-5. Add the op name to `WORKER_OPS` in `worker-protocol.mjs` (the client accepts only listed ops before the worker has said hello), and, if a capability should reach it, to `knownCapabilities` and `routeCall` in `capabilities.mjs`. A new Python module also goes into the helper lists in `scripts/test-quickshell.mjs`, as for any helper.
+5. Add the op name to `WORKER_OPS` in Pentad Core `src/worker-v1.mjs`, then refresh the exact offline snapshot (the client accepts only listed ops before the worker has said hello), and, if a capability should reach it, to `knownCapabilities` and `routeCall` in `capabilities.mjs`. A new Python module also goes into the helper lists in `scripts/test-quickshell.mjs`, as for any helper.
 6. Never log payloads: they may carry secrets.
 
 ## Testing
 
 - `node --test tests/quickshell/worker-protocol.test.mjs tests/quickshell/capabilities.test.mjs tests/quickshell/models.test.mjs` covers the client, the policy and the document with no process.
-- `python3 -m unittest tests.tools.test_pentad_worker tests.tools.test_pentad_worker_cache tests.tools.test_pentad_worker_llm tests.tools.test_pentad_worker_system tests.tools.test_pentad_secrets` runs the real worker over its protocol (`system.vram` reads a fake `/sys` tree and a fake `nvidia-smi`). Fake `tesseract`, `zbarimg`, `qpdf` and `secret-tool` scripts are put first on `PATH`, and a loopback `http.server` speaks the Ollama, OpenAI, Anthropic and Gemini wire formats, so nothing touches the real keyring, desktop or a model.
+- `python3 -m unittest tests.tools.test_pentad_worker tests.tools.test_pentad_worker_cache tests.tools.test_pentad_worker_llm tests.tools.test_pentad_worker_system tests.tools.test_pentad_secrets` runs the real worker over its protocol (`system.vram` reads a fake `/sys` tree and a fake `nvidia-smi`). Fake `tesseract`, `pentad-tools`, `zbarimg` (presence marker), `qpdf` and `secret-tool` scripts are put first on `PATH`, and a loopback `http.server` speaks the Ollama, OpenAI, Anthropic and Gemini wire formats, so nothing touches the real keyring, desktop or a model.
 - The `worker` fixture exercises `Worker.qml`, `Capabilities.qml` and `FileTools.qml` against the real `pentad_worker.py`, started without its model module so nothing can reach a network, with a recording fake `tesseract` and a stand-in worker that speaks a future protocol. Run it through the isolated runner, for example `node scripts/test-quickshell-headless.mjs --scenario worker --report /tmp/worker-report.json`.
 - The opt-in live check against a local Ollama is described in [models](models.md#running-the-live-tests).
 

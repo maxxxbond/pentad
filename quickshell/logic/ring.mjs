@@ -4,25 +4,31 @@
 //
 // Written for the QML JavaScript engine too: no object spread, no flat/flatMap, no `??`.
 import { canonical } from './hotkeys.mjs';
+import * as Interaction from './vendor/ring-interaction-v1.mjs';
+// Named aliases preserve the existing public module and QML tooling's lookup.
+export const SLOTS = Interaction.SLOTS;
+export const MAX_GROUP = Interaction.MAX_GROUP;
+export const GEOMETRY = Interaction.GEOMETRY;
+export const slotAngle = Interaction.slotAngle;
+export const subAngle = Interaction.subAngle;
+export const piecePath = Interaction.piecePath;
+export const slotPath = Interaction.slotPath;
+export const subPath = Interaction.subPath;
+export const rimPath = Interaction.rimPath;
+export const pick = Interaction.pick;
+export const placeAt = Interaction.placeAt;
+export const chosen = Interaction.chosen;
+export const centreFor = Interaction.centreFor;
+export const geometryScaleFor = Interaction.geometryScaleFor;
+export const labelPlace = Interaction.labelPlace;
+export const keyboardBack = Interaction.keyboardBack;
 
 export const SCHEMA_VERSION = 1;
-// Eight compass places, clockwise from the top. A place keeps its direction when its neighbours
-// are empty, so the hand can learn where an action lives.
-export const SLOTS = 8;
-// A group opens as a second ring outside its piece; five pieces fit beside it without crowding.
-export const MAX_GROUP = 5;
 export const KINDS = Object.freeze(['action', 'app', 'command', 'keys', 'group']);
 const ID = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 const APP_ID = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/;
 const MAX_LABEL = 40;
 const MAX_COMMAND = 400;
-
-// Radii in pixels at scale 1. `dead` is the calm middle where nothing is chosen.
-export const GEOMETRY = Object.freeze({
-  inner: 40, outer: 112, subInner: 120, subOuter: 176, gap: 4, round: 5, dead: 28,
-  iconRadius: 76, subIconRadius: 148, labelGap: 18, lift: 4,
-  subStep: 25 * Math.PI / 180,
-});
 
 // The icons a group or a command can carry, by name; paths are under assets/icons/.
 export const ICONS = Object.freeze({
@@ -247,99 +253,16 @@ export function describe(item, actions) {
   return { label: '', icon: '', ready: false, translate: false };
 }
 
-// ---- geometry ----
-
-export function slotAngle(index) {
-  return -Math.PI / 2 + index * 2 * Math.PI / SLOTS;
+// Host-only readiness: the shared interaction source does not know the
+// Shell's action registry or compositor capabilities.
+export function keyboardReady(item, actions, sendsKeys) {
+  return describe(item, actions).ready && (item.kind !== 'keys' || (sendsKeys === true && sendKeys(item.combo) !== null));
 }
-
-// The direction of piece `index` of a group of `count` at place `slot`: fanned around the group's own.
-export function subAngle(slot, index, count) {
-  return slotAngle(slot) + (index - (count - 1) / 2) * GEOMETRY.subStep;
+export function keyboardStep(choice, slots, by, actions, sendsKeys) {
+  return Interaction.keyboardStep(choice, slots, by, item => keyboardReady(item, actions, sendsKeys));
 }
-
-function point(radius, angle) {
-  return (radius * Math.cos(angle)).toFixed(2) + ' ' + (radius * Math.sin(angle)).toFixed(2);
-}
-
-// The outline of a ring piece between two directions and two radii, as an SVG path around (0, 0).
-// Neighbours keep a straight gap of `gap` pixels between them. The outline is drawn `round` pixels
-// inside the piece; a round-joined stroke of twice that width gives the piece its rounded corners.
-export function piecePath(from, to, inner, outer, gap, round) {
-  const half = gap / 2 + round;
-  const ri = inner + round;
-  const ro = outer - round;
-  const di = Math.asin(Math.min(1, half / ri));
-  const d = Math.asin(Math.min(1, half / ro));
-  return 'M ' + point(ri, from + di) + ' L ' + point(ro, from + d)
-    + ' A ' + ro + ' ' + ro + ' 0 0 1 ' + point(ro, to - d)
-    + ' L ' + point(ri, to - di) + ' A ' + ri + ' ' + ri + ' 0 0 0 ' + point(ri, from + di) + ' Z';
-}
-
-export function slotPath(index) {
-  const half = Math.PI / SLOTS;
-  const angle = slotAngle(index);
-  return piecePath(angle - half, angle + half, GEOMETRY.inner, GEOMETRY.outer, GEOMETRY.gap, GEOMETRY.round);
-}
-
-export function subPath(slot, index, count) {
-  const angle = subAngle(slot, index, count);
-  const half = GEOMETRY.subStep / 2;
-  return piecePath(angle - half, angle + half, GEOMETRY.subInner, GEOMETRY.subOuter, GEOMETRY.gap, GEOMETRY.round);
-}
-
-// The lit rim of the chosen piece: an arc just inside its outer edge.
-export function rimPath(angle, halfSpan, radius) {
-  const from = angle - halfSpan;
-  const to = angle + halfSpan;
-  return 'M ' + point(radius, from) + ' A ' + radius + ' ' + radius + ' 0 0 1 ' + point(radius, to);
-}
-
-function angleBetween(a, b) {
-  let diff = (a - b) % (2 * Math.PI);
-  if (diff > Math.PI) diff -= 2 * Math.PI;
-  if (diff < -Math.PI) diff += 2 * Math.PI;
-  return diff;
-}
-
-// The piece of a group under direction `angle`, or -1 outside its fan.
-function subAt(angle, slot, count) {
-  if (count <= 0) return -1;
-  const offset = angleBetween(angle, slotAngle(slot)) / GEOMETRY.subStep + (count - 1) / 2;
-  const index = Math.round(offset);
-  // Half a piece of forgiveness past either end of the fan.
-  if (offset < -1 || offset > count) return -1;
-  return Math.max(0, Math.min(count - 1, index));
-}
-
-// What the pointer at (dx, dy) from the centre chooses: { slot, sub, group }.
-//   slot   the place pointed at, or -1 in the calm middle and over an empty place
-//   group  the place whose group is open (its second ring shows), or -1
-//   sub    the piece of that group pointed at, or -1
-// Only the direction picks a place; the distance matters twice: the middle chooses nothing, and
-// past the first ring an open group keeps the pointer, so its fan can be wider than its own place.
-// `openGroup` is the group that was open before this move.
-export function pick(dx, dy, slots, openGroup) {
-  const none = { slot: -1, sub: -1, group: -1 };
-  const distance = Math.sqrt(dx * dx + dy * dy);
-  if (distance < GEOMETRY.dead) return none;
-  const angle = Math.atan2(dy, dx);
-  const outside = distance >= GEOMETRY.subInner - GEOMETRY.gap;
-  if (outside && openGroup >= 0 && slots[openGroup] && slots[openGroup].kind === 'group')
-    return { slot: openGroup, sub: subAt(angle, openGroup, slots[openGroup].items.length), group: openGroup };
-  const step = 2 * Math.PI / SLOTS;
-  const slot = ((Math.round((angle + Math.PI / 2) / step) % SLOTS) + SLOTS) % SLOTS;
-  const item = slots[slot];
-  if (!item) return none;
-  if (item.kind !== 'group') return { slot: slot, sub: -1, group: -1 };
-  return { slot: slot, sub: outside ? subAt(angle, slot, item.items.length) : -1, group: slot };
-}
-
-// The place direction (dx, dy) points at, filled or not, or -1 in the calm middle: the editor's pick.
-export function placeAt(dx, dy) {
-  if (Math.sqrt(dx * dx + dy * dy) < GEOMETRY.dead) return -1;
-  const step = 2 * Math.PI / SLOTS;
-  return ((Math.round((Math.atan2(dy, dx) + Math.PI / 2) / step) % SLOTS) + SLOTS) % SLOTS;
+export function keyboardEnterGroup(choice, slots, actions, sendsKeys) {
+  return Interaction.keyboardEnterGroup(choice, slots, item => keyboardReady(item, actions, sendsKeys));
 }
 
 // A group with its piece `index` replaced by `item`, added at the end (index = its length) or,
@@ -361,25 +284,6 @@ export function complete(item) {
   return KINDS.indexOf(item.kind) >= 0;
 }
 
-// The piece a choice runs, or null: a group itself runs nothing.
-export function chosen(choice, slots) {
-  if (!choice || choice.slot < 0) return null;
-  const item = slots[choice.slot];
-  if (!item) return null;
-  if (item.kind !== 'group') return item;
-  return choice.sub >= 0 && choice.sub < item.items.length ? item.items[choice.sub] : null;
-}
-
-// Where the ring's centre goes so the whole ring, with an open group, stays on a screen of
-// `width` x `height`: the pointer's place, pulled in from the edges.
-export function centreFor(x, y, width, height) {
-  const margin = GEOMETRY.subOuter + 8;
-  const fit = function(value, size) {
-    return size < margin * 2 ? size / 2 : Math.max(margin, Math.min(size - margin, value));
-  };
-  return { x: Math.round(fit(x, width)), y: Math.round(fit(y, height)) };
-}
-
 // Hyprland cursorpos and QScreen geometry use layout/logical coordinates, including scale and
 // output rotation. Validate against the screen, never a layer window awaiting its configure.
 export function cursorOnScreen(cursor, screen) {
@@ -390,20 +294,10 @@ export function cursorOnScreen(cursor, screen) {
 }
 
 // A late layer configure may correct the initial clamp, but must never move a ring in use.
-export function placementFor(origin, width, height, interacted) {
+export function placementFor(origin, width, height, interacted, scale = 1) {
   if (!origin || interacted || width <= 0 || height <= 0) return null;
-  const centre = centreFor(origin.x, origin.y, width, height);
+  const centre = centreFor(origin.x, origin.y, width, height, scale);
   return { centre: centre, armed: centre.x === Math.round(origin.x) && centre.y === Math.round(origin.y) };
-}
-
-// Where the name of the chosen piece sits: beside it, away from the centre.
-// `side` is 'left' | 'right' | 'above' | 'below' of the anchor point.
-export function labelPlace(angle, outerRadius) {
-  const radius = outerRadius + GEOMETRY.labelGap;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const side = cos > 0.35 ? 'right' : cos < -0.35 ? 'left' : sin < 0 ? 'above' : 'below';
-  return { x: radius * cos, y: radius * sin, side: side };
 }
 
 // The Hyprland arguments that press `combo` in the focused window: { mods: 'CTRL SHIFT', key: 'code:55' }.

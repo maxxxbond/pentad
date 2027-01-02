@@ -169,7 +169,7 @@ Most of a working day is moving something from where it is to where it needs to 
 
 [System Recovery](native/pentad-recovery/README.md) is an experimental, separate package for disposable Arch test systems. It is disabled by default.
 
-Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it. The Geist typeface and three wallpapers ship with Pentad.
+Pentad needs Hyprland, Quickshell 0.3.2 or newer with the Qt 5 Compatibility and Qt SVG modules, and Python 3. Everything else is optional: a missing program only turns off the feature that uses it. The Geist typeface and three wallpapers ship with Pentad. The styled QR widget, QR/barcode reading and portable file operations require a compatible [Pentad Tools](https://github.com/maxxxbond/pentad-tools) installation with QR/barcode protocol 1 and Python host protocol 1. Install the reviewed package into the Python environment that runs Shell (not only a separate CLI environment); see [packaging dependencies](packaging/README.md#dependencies).
 
 ### Works on
 

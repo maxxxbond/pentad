@@ -22,7 +22,11 @@ ShellRoot {
         property bool pointerHovered: false
         property var leftContent: sidebar
         property var prepared: []
-        function prepareSide(side) { prepared = prepared.concat([side]); }
+        property bool buildOnPrepare: false
+        function prepareSide(side) {
+            prepared = prepared.concat([side]);
+            if (buildOnPrepare) leftContent = root.sidebar;
+        }
     }
     property QtObject sidebar: QtObject {
         property string text: ''
@@ -64,13 +68,13 @@ ShellRoot {
                 ingress.receive(dropped);
                 root.check('island-drop-is-refused', !dropped.accepted && root.sidebar.text === '' && root.nothingOpen());
             } else if (root.phase === 1) {
-                root.check('island-hover-opens-nothing', root.nothingOpen() && ingress.zoneLift < 0.05);
+                root.check('island-hover-opens-nothing', root.nothingOpen());
                 ingress.leave();
                 ingress.destination = 'left';
                 const text = root.offer('text/plain;charset=utf-8', 'hello');
                 ingress.receive(text);
                 root.check('bar-text-drop-routes-to-sidebar', text.accepted && root.sidebar.text === 'hello'
-                    && root.popups.surface === 'left');
+                    && root.popups.surface === 'left' && root.sidebar.dragState === 'cleared');
                 // A drop is a decision to use the drawer: it no longer closes on its own.
                 root.check('dropped-on-drawer-stays-until-dismissed', ingress.openedSurface === '');
                 root.host.dragHovered = true;
@@ -101,7 +105,11 @@ ShellRoot {
             } else if (root.phase === 5) {
                 // The left zone's 150 ms dwell has passed.
                 root.check('left-dwell-opens-the-drawer', root.popups.isOpen('left', 'fixture'));
-                root.check('bar-zone-capsule-rises-over-the-left-group', ingress.zoneLift > 0.7);
+                let hasHighlight = false;
+                for (let i = 0; i < ingress.children.length; i++) {
+                    if (ingress.children[i].objectName === 'bar-drag-zone') hasHighlight = true;
+                }
+                root.check('bar-keeps-no-drag-highlight', !hasHighlight);
             } else if (root.phase === 6) {
                 root.check('left-dwell-opens-only-the-drawer', root.popups.isOpen('left', 'fixture')
                     && !root.popups.isOpen('activity', 'fixture'));
@@ -171,7 +179,20 @@ ShellRoot {
                 const kept = early.accepted && !!ingress.pendingSidebarDrop && root.sidebar.text === '';
                 root.host.leftContent = root.sidebar;
                 root.check('drop-before-the-drawer-is-built-is-delivered', kept && root.sidebar.text === 'queued'
-                    && ingress.pendingSidebarDrop === null && root.popups.isOpen('left', 'fixture'));
+                    && ingress.pendingSidebarDrop === null && root.sidebar.dragState === 'cleared' && root.popups.isOpen('left', 'fixture'));
+                root.popups.closeSurface('left', 'fixture');
+                // The runtime's side loader can build synchronously before prepareSide returns.
+                root.host.leftContent = null;
+                root.host.buildOnPrepare = true;
+                root.sidebar.dragState = '';
+                const cold = root.hover(40);
+                ingress.enter(cold);
+                root.check('synchronous-first-build-enters-drag-mode', cold.accepted && root.sidebar.dragState === 'entered'
+                    && ingress.pendingSidebarOffer === null && ingress.destination === 'left');
+                const direct = root.offer('text/plain', 'cold drop');
+                ingress.receive(direct);
+                root.check('direct-bar-drop-retires-hover-plan', direct.accepted && root.sidebar.text === 'cold drop'
+                    && root.sidebar.dragState === 'cleared' && ingress.destination === '');
                 root.popups.closeSurface('left', 'fixture');
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(c => c.passed) ? 'pass' : 'fail', checks: root.checks }));
                 Qt.quit();

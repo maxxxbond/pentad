@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placeWords, lineBoxes, wordAt, selectRange, allRange, selectionText, selectionBoxes, redactionBoxes, statusCardPosition, MAX_WORDS }
+import { placeWords, indexLines, lineBoxes, wordAt, selectRange, sameRange, allRange, selectionText, selectionBoxes, redactionBoxes, statusCardPosition, MAX_WORDS }
   from '../../quickshell/logic/live-text.mjs';
 
 const raw = [
@@ -82,4 +82,51 @@ test('OCR status moves away from a toolbar near the crop, with a contained fallb
     { x: 8, y: 8, width: 204, height: 129 }, 8);
   assert.equal(fallback.x, 8);
   assert.ok(fallback.y >= 8 && fallback.y + size.height <= 137);
+});
+
+test('prepared line geometry preserves reading-order ties, reversed drags and replacement snapshots', () => {
+  const overlap = placeWords([
+    { text: 'first', x: 10, y: 10, width: 10, height: 20, line: 'a' },
+    { text: 'second', x: 30, y: 10, width: 10, height: 20, line: 'a' },
+    { text: 'overlapping', x: 25, y: 15, width: 10, height: 20, line: 'b' },
+    { text: 'last', x: 15, y: 45, width: 20, height: 10, line: 'a' },
+  ], { x: 0, y: 0 }, 1);
+  const index = indexLines(overlap);
+  assert.deepEqual(index.map(line => [line.start, line.end]), [[0, 2], [2, 3], [3, 4]]);
+  assert.deepEqual(lineBoxes(overlap, index), lineBoxes(overlap));
+  assert.equal(wordAt(overlap, { x: 25, y: 18 }, index), 0, 'first row and first word win equal-distance ties');
+  const range = selectRange(overlap, { x: 25, y: 52 }, { x: 35, y: 18 }, index);
+  assert.deepEqual(range, { start: 1, end: 3 });
+  assert.equal(selectionText(overlap, range), 'second\noverlapping\nlast');
+  const replacement = overlap.slice(2);
+  assert.equal(wordAt(replacement, { x: 25, y: 18 }, indexLines(replacement)), 2);
+  assert.deepEqual(indexLines([]), []);
+  assert.equal(selectRange([], { x: 10, y: 10 }, { x: 20, y: 20 }, []), null);
+});
+
+test('equivalent drag ranges keep the same selection, changed endpoints and clearing do not', () => {
+  assert.equal(sameRange(null, null), true);
+  assert.equal(sameRange({ start: 2, end: 5 }, { start: 2, end: 5 }), true);
+  assert.equal(sameRange({ start: 2, end: 5 }, { start: 2, end: 6 }), false);
+  assert.equal(sameRange({ start: 2, end: 5 }, { start: 1, end: 5 }), false);
+  assert.equal(sameRange({ start: 0, end: 0 }, null), false);
+  assert.equal(sameRange(null, { start: 0, end: 0 }), false);
+});
+
+test('indexed selection boxes equal the original per-word geometry across complete and partial lines', () => {
+  const many = placeWords(Array.from({ length: 60 }, (_, i) => ({
+    text: 'w' + i, x: (i % 5) * 13 + (i % 2 ? 0.1 : 0.3),
+    y: Math.floor(i / 5) * 17 + (i % 3), width: 10 + (i % 7), height: 12 + (i % 4),
+    line: Math.floor(i / 5),
+  })), { x: 0.13, y: 0.37 }, 1.31);
+  const index = indexLines(many);
+  for (let start = -2; start <= many.length + 2; start++) {
+    for (let end = -2; end <= many.length + 2; end++) {
+      const range = { start, end };
+      assert.deepEqual(selectionBoxes(many, range, index), selectionBoxes(many, range));
+    }
+  }
+  assert.deepEqual(selectionBoxes(many, null, index), []);
+  assert.deepEqual(selectionBoxes(many, { start: 0.2, end: 5 }, index), []);
+  assert.deepEqual(selectionBoxes([], { start: 0, end: 1 }, []), []);
 });

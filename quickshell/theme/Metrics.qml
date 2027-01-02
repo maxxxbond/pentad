@@ -53,7 +53,7 @@ QtObject {
     readonly property int selectorDisc: 32
     readonly property int networkListInset: space2
     readonly property int networkListGlyphX: networkListInset + selectorDisc / 2
-    readonly property int networkListLabelX: networkListInset + selectorDisc + space3
+    readonly property int networkListLabelX: networkListInset + selectorDisc + space2
     readonly property int settingsInset: 8
     readonly property int settingsNavItem: 32
     readonly property int settingsRailItem: 40

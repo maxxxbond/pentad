@@ -13,6 +13,11 @@ ShellRoot {
     property var checks: []
     property var activations: []
     property var tabActivations: []
+    property var navigationActivations: []
+    property var organizerActivations: []
+    property int organizerIndex: 0
+    property bool organizerAccept: true
+    property bool organizerMirrored: false
     property int navClicks: 0
     property var shortcutCommits: []
 
@@ -104,19 +109,51 @@ ShellRoot {
                 value: "a"
                 onActivated: function(value) { root.activations = root.activations.concat([value]); }
             }
-            PentadSegmented {
-                id: tabsControl
-                width: 240
-                accessibleName: "Tabs"
-                tabList: true
-                activateOnPress: true
-                segmentObjectName: "seg-tab-"
-                options: [
-                    { value: 0, label: "One" },
-                    { value: 1, label: "Two" },
-                ]
-                value: 0
-                onActivated: function(value) { root.tabActivations = root.tabActivations.concat([value]); }
+            Row {
+                spacing: Metrics.space2
+                PentadSegmented {
+                    id: tabsControl
+                    width: 240
+                    accessibleName: "Tabs"
+                    tabList: true
+                    activateOnPress: true
+                    segmentObjectName: "seg-tab-"
+                    options: [
+                        { value: 0, label: "One" },
+                        { value: 1, label: "Two" },
+                    ]
+                    value: 0
+                    onActivated: function(value) { root.tabActivations = root.tabActivations.concat([value]); }
+                }
+                PentadSmoothTabs {
+                    id: navigationAuto
+                    width: 200
+                    panelHeight: 0
+                    accessibleName: "Navigation"
+                    fill: Theme.tokens.surfaceRaised
+                    navigationFeedback: true
+                    activateOnPress: true
+                    options: [{value: "a", label: "One"}, {value: "b", label: "Two"}]
+                    onActivated: function(index) { root.navigationActivations = root.navigationActivations.concat([index]); }
+                }
+                PentadSmoothTabs {
+                    id: navigationManual
+                    width: 200
+                    panelHeight: 0
+                    accessibleName: "Organizer"
+                    fill: Theme.tokens.surfaceRaised
+                    navigationFeedback: true
+                    manualActivation: true
+                    controlled: true
+                    LayoutMirroring.enabled: root.organizerMirrored
+                    activateOnPress: true
+                    options: [{value: "a", label: "One"}, {value: "b", label: "Two"}]
+                    currentIndex: root.organizerIndex
+                    onActivated: function(index) {
+                        root.organizerActivations = root.organizerActivations.concat([index]);
+                        if (root.organizerAccept) root.organizerIndex = index;
+                    }
+                }
             }
             PentadSegmented {
                 id: longLabels
@@ -249,6 +286,54 @@ ShellRoot {
                 root.pointer.mouseRelease(tabsControl, tabsControl.inset + tabsControl.segmentWidth * 1.5, tabsControl.height / 2,
                     Qt.LeftButton, Qt.NoModifier, 0);
                 root.check("tabs-release-does-not-repeat", root.tabActivations.length === 1);
+
+                // The two navigation hosts share the same A capsule without converting radio controls.
+                root.check("navigation-shared-capsule-geometry", navigationAuto.inset === Metrics.space1
+                    && navigationManual.inset === navigationAuto.inset && navigationAuto.height === Metrics.controlMedium
+                    && navigationManual.height === navigationAuto.height && navigationAuto.fill === navigationManual.fill);
+                const autoX = navigationAuto.inset + navigationAuto.segmentWidth * 1.5;
+                root.pointer.mousePress(navigationAuto, autoX, navigationAuto.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                root.check("navigation-auto-press-activates", navigationAuto.currentIndex === 1
+                    && root.navigationActivations.length === 1 && !navigationAuto.ringVisible);
+                root.pointer.mouseRelease(navigationAuto, autoX, navigationAuto.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                root.check("navigation-auto-release-does-not-repeat", root.navigationActivations.length === 1);
+                root.pointer.keyClick(Qt.Key_Left, Qt.NoModifier, 0);
+                root.check("navigation-auto-keyboard-activates-and-shows-ring-after-pointer", navigationAuto.currentIndex === 0
+                    && root.navigationActivations.length === 2 && navigationAuto.ringVisible);
+                const manualX = navigationManual.inset + navigationManual.segmentWidth * 1.5;
+                root.pointer.mouseClick(navigationManual, manualX, navigationManual.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
+                root.check("navigation-manual-pointer-commits-and-follows-owner", navigationManual.currentIndex === 1
+                    && root.organizerActivations.length === 1 && !navigationManual.ringVisible);
+                root.pointer.keyClick(Qt.Key_Left, Qt.NoModifier, 0);
+                root.check("navigation-manual-arrow-focus-only", navigationManual.currentIndex === 1 && navigationManual.focusIndex === 0
+                    && root.organizerActivations.length === 1 && navigationManual.ringVisible);
+                root.organizerAccept = false;
+                root.pointer.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+                root.check("navigation-manual-rejected-route-leaves-selection", navigationManual.currentIndex === 1
+                    && root.organizerActivations.length === 2 && navigationManual.focusIndex === 0);
+                root.organizerAccept = true;
+                root.pointer.keyClick(Qt.Key_Space, Qt.NoModifier, 0);
+                root.check("navigation-manual-enter-space-commit", navigationManual.currentIndex === 0
+                    && root.organizerActivations.length === 3);
+                root.organizerIndex = 1;
+                root.check("navigation-manual-external-owner-update", navigationManual.currentIndex === 1);
+                root.organizerMirrored = true;
+                navigationManual.focusIndex = 1;
+                root.pointer.keyClick(Qt.Key_Right, Qt.NoModifier, 0);
+                root.check("navigation-manual-rtl-right-moves-backward", navigationManual.focusIndex === 0
+                    && navigationManual.currentIndex === 1);
+                root.organizerMirrored = false;
+                navigationManual.width = 96;
+                root.check("navigation-narrow-stays-within-container", navigationManual.segmentWidth > 0
+                    && navigationManual.indicator.x >= navigationManual.inset
+                    && navigationManual.indicator.x + navigationManual.indicator.width <= navigationManual.width - navigationManual.inset + 0.01);
+                navigationManual.width = 200;
+                const oldTheme = Theme.document;
+                Theme.resolve(Object.assign({}, oldTheme, { reducedMotion: true }));
+                navigationAuto.select(1);
+                wait(0);
+                root.check("navigation-reduced-motion-snaps-pill", Theme.tokens.reducedMotion && navigationAuto.position === 1);
+                Theme.resolve(oldTheme);
 
                 root.pointer.mouseClick(navItem, navItem.width / 2, navItem.height / 2, Qt.LeftButton, Qt.NoModifier, 0);
                 root.check("nav-item-click-emits-clicked", root.navClicks === 1);

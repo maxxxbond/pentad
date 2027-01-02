@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Networking
 import "../services"
 import "../features/system"
 
@@ -85,6 +86,15 @@ ShellRoot {
         property var networks: fakeNetworks
         property bool connected: false
         property bool scannerEnabled: false
+    }
+    QtObject { id: wiredNetworks; property var values: [] }
+    QtObject {
+        id: fakeWired
+        property string name: "eth0"
+        property int type: DeviceType.Wired
+        property bool connected: true
+        property bool hasLink: true
+        property var networks: wiredNetworks
     }
     QtObject {
         id: fakeDevices
@@ -177,6 +187,25 @@ ShellRoot {
     function startMatrix() {
         const wifiToggle = findNamed(controls, "networkWifiToggle");
         check("wifi-ui-preserves-confirmed-boolean-state", wifiToggle && wifiToggle.checked && wifiToggle.enabled);
+        // A global NM radio can be enabled on an Ethernet-only computer. Its Wi-Fi UI must not look on.
+        fakeBackend.connectivity = 3;
+        fakeDevices.values = [fakeWired];
+        afterSettled(function() {
+            const empty = findNamed(controls, "networkEmptyAccessPoints");
+            const caption = findNamed(controls, "wifi-connectivity-caption");
+            check("wired-only-wifi-switch-neutral-disabled", wifiToggle && !wifiToggle.checked && !wifiToggle.enabled
+                && empty && empty.visible && empty.text === "No Wi-Fi adapter");
+            check("ethernet-limited-not-labeled-as-wifi-connectivity", caption && !caption.visible);
+            expect(network.setWifiEnabled(false), function(result) {
+                check("no-adapter-request-refused-with-no-radio-write", !result.ok && fakeBackend.wifiEnabled === true);
+                fakeDevices.values = [fakeDevice];
+                fakeBackend.connectivity = 4;
+                afterSettled(testUnknownWifi);
+            });
+        });
+    }
+    function testUnknownWifi() {
+        const wifiToggle = findNamed(controls, "networkWifiToggle");
         fakeBackend.wifiEnabled = null;
         fakeNetworks.values = [];
         afterSettled(function() {

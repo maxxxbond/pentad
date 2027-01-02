@@ -38,6 +38,8 @@ SettingsRow {
     property bool failed: false
     readonly property bool blocked: controller.pendingId !== ""
     readonly property string labelText: t(item.label, item.labelArgs)
+    readonly property var appThemeReport: item.key === "appThemes" && services ? services.appThemeStatus || null : null
+    readonly property string appThemeStatus: appThemeReport && appThemeReport.message ? t(appThemeReport.message) : ""
     // Languages are listed by their own names, so they are not translated.
     readonly property var languageOptions: item.optionsFrom === "interface-languages" && services && services.i18n
         ? services.i18n.languages.map(function(language) { return { value: language.code, label: language.name }; }) : []
@@ -143,11 +145,14 @@ SettingsRow {
     infoAccessibleName: t("About this setting")
     reviewAccessibleName: t("Reset to default")
     // An action row says what it does under its title, so its help is not hidden behind a "?".
-    helpText: !fullBleed && !isAction && (item.help !== undefined) ? t(item.help) : ""
+    helpText: !fullBleed && !isAction && (item.help !== undefined)
+        ? t(item.help) + (appThemeStatus ? "\n\n" + appThemeStatus : "") : ""
     pending: hasDesired && requestId !== "" && controller.pendingId === requestId
     error: failed || errorText !== ""
+    showErrorOutline: !appThemeReport || failed
     errorText: {
         if (failed) return controller.error;
+        if (appThemeReport && appThemeReport.status === 'failed') return appThemeStatus;
         const wallpaper = item.key === "wallpaperTint" ? services?.wallpaper : null;
         if (!wallpaper || !wallpaper.tinting) return "";
         if (wallpaper.missingRasterPoster) return t("Install FFmpeg to show a still of this video in software mode.");
@@ -155,7 +160,7 @@ SettingsRow {
             return t("Cannot tint this image in software mode. Install ImageMagick or Python Pillow, then switch from Original to Tinted.");
         return wallpaper.tintError ? t("Cannot tint this image. Try a different wallpaper or switch to Original.") : "";
     }
-    Accessible.description: pending ? t("In progress") : error ? errorText || t("Error") : ""
+    Accessible.description: pending ? t("In progress") : error ? errorText || t("Error") : appThemeStatus
 
     Connections {
         target: field.controller
@@ -369,6 +374,8 @@ SettingsRow {
                 : field.item.panel === "move" ? movePanelComponent
                 : field.item.panel === "modes" ? modesComponent
                 : field.item.panel === "snippets" ? snippetsComponent
+                : field.item.panel === "spotlight-aliases" ? spotlightAliasesComponent
+                : field.item.panel === "spotlight-saved-actions" ? spotlightSavedActionsComponent
                 : String(field.item.panel).indexOf("hotkeys-") === 0 ? hotkeysComponent
                 : String(field.item.panel).indexOf("ring-") === 0 ? ringComponent
                 : String(field.item.panel).indexOf("input-") === 0 ? inputPanelComponent
@@ -445,6 +452,14 @@ SettingsRow {
     Component {
         id: musicSourcesComponent
         SettingsMusicSources { services: field.services }
+    }
+    Component {
+        id: spotlightSavedActionsComponent
+        SettingsSpotlightSavedActions { services: field.services }
+    }
+    Component {
+        id: spotlightAliasesComponent
+        SettingsSpotlightAliases { services: field.services }
     }
     Component {
         id: gameAppsComponent

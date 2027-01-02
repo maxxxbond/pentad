@@ -510,6 +510,7 @@ Item {
             visible: root.hasTabs
             panelHeight: 0
             fill: Theme.tokens.surfaceRaised
+            navigationFeedback: true
             activateOnPress: true
             segmentObjectName: "settings-page-tab-"
             accessibleName: root.page ? root.t(root.page.label) : root.t("Tabs")

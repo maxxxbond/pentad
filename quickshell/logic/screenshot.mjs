@@ -150,8 +150,7 @@ export function segmentPoint(segment, t) {
 
 // Direction in which the path arrives at its end (or leaves its start, reversed), as an angle.
 // A cap is drawn along it. Falls back to the chord when a control point sits on the end.
-export function pathEndAngle(annotation, atStart = false) {
-  const segments = pathSegments(annotation);
+export function pathEndAngle(annotation, atStart = false, segments = pathSegments(annotation)) {
   const s = atStart ? segments[0] : segments[segments.length - 1];
   const tip = atStart ? s.a : s.b;
   for (const from of atStart ? [s.c1, s.c2, s.b] : [s.c2, s.c1, s.a]) {
@@ -163,19 +162,30 @@ export function pathEndAngle(annotation, atStart = false) {
 const FLATTEN_STEPS = 16;
 // Nearest place on the path to a point: its distance, the piece it lies on and where along that piece.
 export function nearestOnPath(annotation, point) {
+  return scanPath(annotation, point);
+}
+
+// For a yes/no hit we need only one sample chord within the radius, and can
+// discard a cubic whose control hull is outside the expanded pointer bounds.
+// Nearest-point editing still scans every chord and retains its tie ordering.
+function scanPath(annotation, point, hitRadius) {
   const segments = pathSegments(annotation);
+  const isHitTest = Number.isFinite(hitRadius) && hitRadius >= 0;
   let best = { distance: Infinity, segment: 0, t: 0 };
-  segments.forEach((segment, index) => {
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index];
+    if (isHitTest && !mayHitSegment(segment, point, hitRadius)) continue;
     let from = segment.a;
     for (let step = 1; step <= FLATTEN_STEPS; step++) {
       const to = segmentPoint(segment, step / FLATTEN_STEPS);
       const dx = to.x - from.x, dy = to.y - from.y, length = dx * dx + dy * dy;
       const along = length ? Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / length)) : 0;
       const distance = Math.hypot(point.x - (from.x + along * dx), point.y - (from.y + along * dy));
+      if (isHitTest && distance <= hitRadius) return { distance, segment: index, t: (step - 1 + along) / FLATTEN_STEPS };
       if (distance < best.distance) best = { distance, segment: index, t: (step - 1 + along) / FLATTEN_STEPS };
       from = to;
     }
-  });
+  }
   return best;
 }
 
@@ -384,14 +394,65 @@ function distanceToSegment(point, a, b) {
   return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
 }
 
+// A Catmull-Rom cubic's controls stay within one sixth of the anchor range
+// past its bounds. The cubic and its flattened chords stay in that hull.
+// A generous numerical margin keeps the existing exact hit check authoritative
+// at the boundary, including curves that overshoot their bend points.
+function mayHitPath(annotation, point, radius) {
+  const endX = annotation.x + annotation.width, endY = annotation.y + annotation.height;
+  let left = Math.min(annotation.x, endX), right = Math.max(annotation.x, endX);
+  let top = Math.min(annotation.y, endY), bottom = Math.max(annotation.y, endY);
+  const points = annotation.points || [];
+  for (let i = 0; i < points.length; i++) {
+    left = Math.min(left, points[i].x); right = Math.max(right, points[i].x);
+    top = Math.min(top, points[i].y); bottom = Math.max(bottom, points[i].y);
+  }
+  return mayHitBounds(left, right, top, bottom, point, radius, (right - left) / 6, (bottom - top) / 6);
+}
+
+function mayHitSegment(segment, point, radius) {
+  const { a, b, c1, c2 } = segment;
+  return mayHitBounds(Math.min(a.x, b.x, c1.x, c2.x), Math.max(a.x, b.x, c1.x, c2.x),
+    Math.min(a.y, b.y, c1.y, c2.y), Math.max(a.y, b.y, c1.y, c2.y), point, radius, 0, 0);
+}
+
+function mayHitBounds(left, right, top, bottom, point, radius, extraX, extraY) {
+  const magnitude = Math.max(Math.abs(left), Math.abs(right), Math.abs(top), Math.abs(bottom),
+    Math.abs(point.x), Math.abs(point.y), Math.abs(radius));
+  const margin = 1e-6 + magnitude * Number.EPSILON * 16;
+  const padX = radius + extraX + margin;
+  const padY = radius + extraY + margin;
+  return !(point.x < left - padX || point.x > right + padX
+    || point.y < top - padY || point.y > bottom + padY);
+}
+
 function contains(annotation, point, tolerance) {
   const { x, y, width, height, type, points, strokeWidth } = annotation;
   const radius = tolerance + strokeWidth / 2;
   if (type === 'brush' && points.length) {
     if (points.length === 1) return Math.hypot(point.x - points[0].x, point.y - points[0].y) <= radius;
-    return points.slice(1).some((p, i) => distanceToSegment(point, points[i], p) <= radius);
+    // The points, not the annotation's rectangle, define the stroke extent.
+    // Cull long strokes in chunks, including the preceding point at every seam.
+    const chunk = 64;
+    for (let start = 1; start < points.length; start += chunk) {
+      const end = Math.min(points.length, start + chunk);
+      if (points.length > chunk) {
+        let left = points[start - 1].x, right = left, top = points[start - 1].y, bottom = top;
+        for (let i = start; i < end; i++) {
+          const p = points[i];
+          left = Math.min(left, p.x); right = Math.max(right, p.x);
+          top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
+        }
+        if (!mayHitBounds(left, right, top, bottom, point, radius, 0, 0)) continue;
+      }
+      for (let i = start; i < end; i++) {
+        const a = points[i - 1], b = points[i];
+        if (distanceToSegment(point, a, b) <= radius) return true;
+      }
+    }
+    return false;
   }
-  if (isPath(type)) return nearestOnPath(annotation, point).distance <= radius;
+  if (isPath(type)) return mayHitPath(annotation, point, radius) && scanPath(annotation, point, radius).distance <= radius;
   if (type === 'brush') return false;
   if (type === 'ellipse') {
     if (!width || !height) return Math.hypot(point.x - x, point.y - y) <= radius;

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../logic/telemetry.mjs" as Telemetry
 import "../logic/bar-tools.mjs" as Tools
+import "../logic/local-file-uri.mjs" as LocalFile
 import "../logic/capture.mjs" as Capture
 import "../logic/tool-feedback.mjs" as Feedback
 import "../logic/keyboard-layout.mjs" as KeyboardLayout
@@ -17,8 +18,28 @@ QtObject {
     property bool preview: false
     property bool safeMode: false
     property var screenshotController: null
-    // The resident helper (services.worker); bar OCR runs there when it can, else in its script.
+    // The resident helper (services.worker); OCR and barcode use local worker operations.
     property var worker: null
+    property string barcodeHelperPath: ""
+    property var writeQrText: null
+    property var qrResults: null
+    property int qrSelectionSerial: 0
+    property int qrWorkerId: 0
+    property var qrDecodeProcess: null
+    property var qrPendingCopy: null
+    property int qrCopySerial: 0
+    property Component qrRequestFactory: Component { FileToolRequest {} }
+    property Timer qrResultsDeadline: Timer {
+        interval: 120000
+        onTriggered: root.closeQrResults()
+    }
+    property Timer qrCopyDeadline: Timer {
+        interval: 15000
+        onTriggered: if (root.qrPendingCopy)
+            root.finishQrCopy(root.qrPendingCopy.token, { ok: false })
+    }
+    onSafeModeChanged: if (safeMode) cancelQrForMode()
+    onPreviewChanged: if (preview) cancelQrForMode()
     property var barTools: null
     property int inhibitSeconds: 0
     property bool focusActive: false
@@ -882,7 +903,7 @@ QtObject {
             if (root.worker && root.worker.accepts("image.ocr")) recognizeInWorker(requestId, result.path, languages);
             else withFile(Tools.ocrScript(languages), [], "script:ocr");
         } else if (kind === "qr-scan") {
-            withFile(Tools.qrScript, [], "script:qr");
+            scanQrInOwner(requestId, result.path);
         } else if (kind === "translate") {
             closeTranslation();
             const translate = config.translate || {};
@@ -900,6 +921,143 @@ QtObject {
             }
             const specs = engines.map(engine => engine.url + "|" + (engine.upload ? engine.upload.url + "|" + engine.upload.field : "|"));
             withFile(Tools.imageCaptureScript, specs, "script:capture:" + engines.map(engine => engine.id).join(","));
+        }
+    }
+
+    function closeQrResults() {
+        if (qrResultsDeadline) qrResultsDeadline.stop();
+        qrResults = null;
+    }
+
+    function cancelQrForMode() {
+        closeQrResults();
+        if (qrWorkerId && worker) worker.cancel(qrWorkerId);
+        if (qrDecodeProcess) qrDecodeProcess.cancel("Canceled");
+    }
+
+    function finishQrScan(requestId, result, notice) {
+        if (scriptRequest !== requestId) return;
+        discardPick(requestId);
+        scriptRequest = "";
+        qrWorkerId = 0;
+        qrDecodeProcess = null;
+        if (notice)
+            run(["notify-send", "-a", "Pentad", "--", notice], "notice", requestId);
+        commandFinished(requestId, result);
+    }
+
+    function scanQrInOwner(requestId, path) {
+        closeQrResults();
+        pickFiles[requestId] = path;
+        if (preview || safeMode) {
+            finishQrScan(requestId, { ok: false, reason: "denied", message: "" }, "");
+            return;
+        }
+        if (worker && worker.accepts("image.barcode")) {
+            qrWorkerId = worker.request("image.barcode", { uri: LocalFile.fileUri(path) }, {
+                timeoutMs: 100000,
+                onResult: answer => root.qrScanned(requestId, answer, false)
+            });
+            return;
+        }
+        // Only a worker unavailable before dispatch uses the existing one-shot
+        // file helper, which is also a client of the same installed Tools owner.
+        if (!barcodeHelperPath) {
+            finishQrScan(requestId, { ok: false, reason: "missing-tool", message: "" }, "Install compatible Pentad Tools and retry");
+            return;
+        }
+        const request = qrRequestFactory.createObject(root, {
+            helperPath: barcodeHelperPath,
+            payload: { operation: "image.barcode", inputs: [LocalFile.fileUri(path)], options: {} },
+            timeoutMs: 100000
+        });
+        if (!request) {
+            finishQrScan(requestId, { ok: false, reason: "unavailable", message: "" }, "Could not start QR scanner");
+            return;
+        }
+        qrDecodeProcess = request;
+        request.completed.connect(answer => {
+            root.qrScanned(requestId, answer, true);
+            if (!request.startedOnce) request.destroy();
+        });
+        request.running = true;
+    }
+
+    function qrScanned(requestId, answer, oneShot) {
+        if (scriptRequest !== requestId || !pickFiles[requestId]) return;
+        qrWorkerId = 0;
+        qrDecodeProcess = null;
+        const area = toolArea;
+        discardPick(requestId);
+        if (preview || safeMode) {
+            finishQrScan(requestId, { ok: false, reason: "denied", message: "" }, "");
+            return;
+        }
+        if (!answer || answer.ok !== true) {
+            const reason = answer && answer.cancelled ? (answer.reason === "Stopped after the time limit" ? "timeout" : "cancelled") : answer && answer.reason;
+            const missing = reason === "unavailable" || reason === "unsupported" || reason === "service-missing"
+                || (oneShot && typeof reason === "string" && reason.startsWith("Install compatible Pentad Tools"));
+            const terminal = reason === "cancelled" || reason === "timeout" ? reason : missing ? "missing-tool" : "service-failed";
+            finishQrScan(requestId, { ok: false, reason: terminal, message: "" },
+                terminal === "cancelled" ? "" : missing ? "Install compatible Pentad Tools and retry" : "QR scan failed");
+            return;
+        }
+        const records = Tools.qrScanRecords(oneShot ? answer : answer.value, oneShot);
+        const choice = Tools.qrScanChoice(records);
+        if (choice === "empty" || choice === "invalid") {
+            finishQrScan(requestId, { ok: false, reason: choice === "empty" ? "no-text" : "invalid-response", message: "" },
+                choice === "empty" ? "No code found" : "QR scan failed");
+        } else if (choice === "copy" && !qrPendingCopy) {
+            startQrCopy(requestId, 0, records[0]);
+        } else {
+            // Multiple, binary or empty codes are held only in memory until
+            // the user chooses or dismisses them. Nothing is copied yet.
+            closeQrResults();
+            qrResults = { token: ++qrSelectionSerial, records: records, area: area, error: false };
+            qrResultsDeadline.restart();
+            finishQrScan(requestId, { ok: true, reason: "choose", message: "" }, "");
+        }
+    }
+
+    function copyQrResult(token, index) {
+        const results = qrResults;
+        if (!results || results.token !== token || !Number.isInteger(index)
+                || index < 0 || index >= results.records.length || preview || safeMode || qrPendingCopy) return false;
+        return startQrCopy("", token, results.records[index]);
+    }
+
+    function startQrCopy(requestId, selectionToken, record) {
+        if (preview || safeMode || !record || !record.text || qrPendingCopy) {
+            if (requestId) finishQrScan(requestId, { ok: false, reason: "denied", message: "" }, "");
+            return false;
+        }
+        const token = ++qrCopySerial;
+        qrPendingCopy = { token: token, requestId: requestId, selectionToken: selectionToken, record: record };
+        qrCopyDeadline.restart();
+        let started = false;
+        try {
+            started = typeof writeQrText === "function" && writeQrText(record.text, answer => root.finishQrCopy(token, answer));
+        } catch (error) { }
+        if (!started) finishQrCopy(token, { ok: false });
+        return started;
+    }
+
+    function finishQrCopy(token, answer) {
+        const pending = qrPendingCopy;
+        if (!pending || pending.token !== token) return;
+        qrPendingCopy = null;
+        qrCopyDeadline.stop();
+        const ok = !!answer && answer.ok === true && !preview && !safeMode;
+        const result = { ok: ok, reason: ok ? pending.record.binary ? "binary-copied" : "ok" : "service-failed",
+            message: ok && !pending.record.binary ? pending.record.text : "" };
+        const notice = ok ? pending.record.binary ? "Base64 copied" : "Code copied" : "Could not copy the code";
+        if (pending.requestId) {
+            finishQrScan(pending.requestId, result, notice);
+        } else if (qrResults && qrResults.token === pending.selectionToken) {
+            if (ok) closeQrResults();
+            else qrResults = Object.assign({}, qrResults, { error: true });
+            run(["notify-send", "-a", "Pentad", "--", notice], "notice", "");
+            root.toolFinished("qr-scan", result);
         }
     }
 
@@ -970,6 +1128,7 @@ QtObject {
             Qt.callLater(function() { root.commandFinished(requestId, { ok: false, reason: "busy", message: "Another tool is running" }); });
             return;
         }
+        closeQrResults();
         console.log("[bar-tools] start " + kind + " " + requestId);
         scriptRequest = requestId;
         if (kind === "audio-output") {
@@ -1095,6 +1254,9 @@ QtObject {
     Component.onDestruction: {
         if (recorderProcess.running && recorderProcess.processId > 0) recorderProcess.signal(15);
         cancelRecordingDevices();
+        if (qrWorkerId && worker) worker.cancel(qrWorkerId);
+        if (qrDecodeProcess) qrDecodeProcess.cancel("Canceled");
+        closeQrResults();
     }
 
 }

@@ -275,6 +275,20 @@ ShellRoot {
                 const textRow = root.find(view, 'stash-row-text'), pdfRow = root.find(view, 'stash-row-pdf');
                 if (!tile || !textRow || !pdfRow || !root.findWhere(tile, item => item.status === Image.Ready)) return;
                 root.check('generated-thumbnail-reaches-visible-row', true);
+                const textStack = root.find(textRow, 'stash-content-text-stack');
+                const photoStack = root.find(tile, 'stash-content-text-stack');
+                const lead = root.find(textRow, 'stash-content-lead');
+                const tail = root.find(textRow, 'stash-content-tail');
+                root.check('stash-grid-fixture-id-text-is-distinct-from-content-stack',
+                    !!textStack && !!photoStack && textRow.objectName === 'stash-row-text'
+                    && textRow.entry.id === 'text' && textStack !== textRow && photoStack !== tile
+                    && textStack.objectName === 'stash-content-text-stack');
+                const beforeGeometry = textStack && lead && tail ? [textStack.x, textStack.width, lead.x, tail.x, tail.width] : [];
+                view.selectEntry('text', Qt.NoModifier);
+                root.check('stash-grid-does-not-shift-on-selection',
+                    !!textStack && !!photoStack && !!lead && !!tail && textStack.x === 48 && photoStack.x === 48 && lead.x === 8
+                    && JSON.stringify(beforeGeometry) === JSON.stringify([textStack.x, textStack.width, lead.x, tail.x, tail.width]));
+
                 root.emptyZoneHeight = root.find(quickReceiver, 'stash-quick-drop-zone').height;
                 view.selectEntry('text', Qt.NoModifier);
                 view.selectEntry('pdf', Qt.ControlModifier);

@@ -9,6 +9,8 @@
 // at most one request per key is in flight, and while it runs only the newest one waits;
 // older waiting ones settle at once as `superseded` and never cost a search.
 
+import { utf8Length } from "./worker-protocol.mjs";
+
 export const HELPER_REQUEST_LIMIT = 1024 * 1024;
 
 export class HelperClient {
@@ -30,7 +32,9 @@ export class HelperClient {
     try { body = JSON.stringify(payload); } catch (error) { return { error: 'invalid' }; }
     const id = this.nextId++;
     const line = `{"id":${id},"request":${body}}\n`;
-    if (line.length - 1 > HELPER_REQUEST_LIMIT) return { error: 'io' };
+    // The native reader limits UTF-8 bytes, not JS code units. ASCII needs no scan.
+    if (line.length - 1 > HELPER_REQUEST_LIMIT || (/[^\x00-\x7f]/.test(line) && utf8Length(line) - 1 > HELPER_REQUEST_LIMIT))
+      return { error: 'io' };
     const calls = [];
     const group = typeof key === 'string' && key ? key : '';
     if (group) for (const [other, entry] of [...this.entries]) {

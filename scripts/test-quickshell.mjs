@@ -9,7 +9,7 @@ import { meetsFloor, parseVersion } from './check-quickshell.mjs';
 import { undefinedQmlAssignment } from './qml-runtime-diagnostics.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const known = new Set(['shell-entrypoint', 'lock-entrypoint','runtime', 'icon-tint', 'ring-placement', 'output-lifecycle', 'design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'plugin-host', 'config-store', 'modes', 'organizer', 'bar', 'tray-context-menu', 'menu-pointer-native', 'bar-visual', 'workspace-capsule', 'telemetry-live', 'telemetry-motion', 'media', 'artwork', 'popups', 'menu-motion', 'control-center', 'notification-popup', 'system-controls', 'sidebar', 'sidebar-tools', 'sidebar-file-tools', 'clock-timer', 'shelf', 'shelf-files', 'stash-window', 'sidebar-stash', 'drag-and-drop', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight', 'spotlight-service', 'screenshot-editor', 'replay-copy', 'spotlight-emoji-grid', 'settings-primitives', 'settings-field', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'spotlight-lifecycle', 'menu-prebuild', 'cheatsheet', 'submap-hint', 'overnight', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'worker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit']);
+  const known = new Set(['shell-entrypoint', 'lock-entrypoint','runtime', 'icon-tint', 'ring-placement', 'output-lifecycle', 'component-naming', 'design-system', 'filter-chip', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'plugin-host', 'config-store', 'modes', 'organizer', 'bar', 'tray-context-menu', 'menu-pointer-native', 'bar-visual', 'workspace-capsule', 'telemetry-live', 'telemetry-motion', 'media', 'artwork', 'popups', 'menu-motion', 'control-center', 'notification-popup', 'system-controls', 'sidebar', 'sidebar-tools', 'sidebar-file-tools', 'clock-timer', 'shelf', 'shelf-files', 'stash-window', 'sidebar-stash', 'drag-and-drop', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight', 'spotlight-service', 'screenshot-editor', 'replay-copy', 'spotlight-emoji-grid', 'settings-primitives', 'settings-field', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'spotlight-lifecycle', 'menu-prebuild', 'cheatsheet', 'submap-hint', 'overnight', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'regulator-b11', 'audio-popup', 'hold-button', 'wheel-picker', 'worker', 'capability-dispatch-race', 'app-appearance', 'chat-models', 'settings-models', 'settings-input', 'layout-edit']);
 
 // A minimal RGB PNG so fixtures need no image tools. pixel(x, y) -> [r, g, b].
 export async function writeFixturePng(file, width, height, pixel) {
@@ -112,6 +112,13 @@ export async function main(args = process.argv.slice(2)) {
         await Promise.all(['pentad_catalog.py', 'pentad_widgets.py', 'pentad_game_adapters.py', 'pentad_adapter_rules.py', 'pentad_sources.py']
           .map(name => cp(path.join(repo, 'tools', name), path.join(helpers, name))));
       }
+      if (scenario === 'app-appearance') {
+        const helpers = path.join(stagedConfig, 'helpers');
+        await mkdir(helpers, { recursive: true, mode: 0o700 });
+        await cp(path.join(repo, 'tests/tools/fake-app-appearance.py'), path.join(helpers, 'pentad_appearance.py'));
+        // AppAppearance's unrelated terminal path must never write the test user's real settings.
+        await writeFile(path.join(helpers, 'pentad_terminal_theme.py'), '# private inert fixture\n');
+      }
       const manifests = (await readdir(path.join(stagedConfig, 'widgets'), { recursive: true }))
         .filter(name => path.basename(name) === 'manifest.json').sort();
       const registry = await Promise.all(manifests.map(async name => ({
@@ -122,9 +129,9 @@ export async function main(args = process.argv.slice(2)) {
       if (scenario === 'config-store' || scenario === 'artwork' || scenario === 'sidebar-tools' || scenario === 'sidebar-file-tools' || scenario === 'shelf-files' || scenario === 'shelf' || scenario === 'stash-window' || scenario === 'bar-tools-ui' || scenario === 'wallpaper' || scenario === 'spotlight-service' || scenario === 'spotlight' || scenario === 'worker') {
         const helpers = path.join(stagedConfig, 'helpers');
         await mkdir(helpers, { recursive: true, mode: 0o700 });
-        await Promise.all((scenario === 'worker' ? ['pentad_worker.py', 'pentad_worker_cache.py', 'pentad_worker_system.py', 'pentad_file_tool.py', 'pentad_tool_core.py', 'pentad_tool_pdf.py', 'pentad_tool_image.py', 'pentad_tool_heif.py', 'pentad_tool_media.py', 'pentad_tool_speech.py', 'pentad_tool_archive.py']
-          : scenario === 'sidebar-tools' ? ['pentad_read_input.py'] : scenario === 'sidebar-file-tools' ? ['pentad_read_input.py', 'pentad_file_tool.py', 'pentad_tool_core.py', 'pentad_tool_pdf.py', 'pentad_tool_image.py', 'pentad_tool_heif.py', 'pentad_tool_media.py', 'pentad_tool_speech.py', 'pentad_tool_archive.py', 'pentad_shelf_preview.py'] : scenario === 'shelf-files' ? ['pentad_shelf_preview.py', 'pentad_tool_core.py']
-          : scenario === 'shelf' || scenario === 'stash-window' ? ['pentad_shelf_content.py', 'pentad_shelf_preview.py', 'pentad_tool_core.py'] : scenario === 'bar-tools-ui' ? ['pentad_screenshot.py', 'pentad_screenshot_regions.py', 'pentad-files.py', 'pentad_files.py'] : scenario === 'wallpaper' ? ['pentad_recolor_wallpaper.py'] : scenario === 'spotlight-service' || scenario === 'spotlight' ? ['pentad_spotlight.py', 'pentad_files.py'] : ['pentad-files.py', 'pentad_files.py', 'pentad_lyrics_cache.py']).map((name) =>
+        await Promise.all((scenario === 'worker' ? ['pentad_worker.py', 'pentad_read_input.py', 'pentad_worker_cache.py', 'pentad_worker_system.py', 'pentad_file_tool.py', 'pentad_tools_file_client.py', 'pentad_tool_core.py', 'pentad_tool_pdf.py', 'pentad_tool_image.py', 'pentad_tools_barcode_client.py', 'pentad_tool_heif.py', 'pentad_tool_media.py', 'pentad_tool_speech.py', 'pentad_tool_archive.py']
+          : scenario === 'sidebar-tools' ? ['pentad_read_input.py'] : scenario === 'sidebar-file-tools' ? ['pentad_read_input.py', 'pentad_file_tool.py', 'pentad_tools_file_client.py', 'pentad_tool_core.py', 'pentad_tool_pdf.py', 'pentad_tool_image.py', 'pentad_tools_barcode_client.py', 'pentad_tool_heif.py', 'pentad_tool_media.py', 'pentad_tool_speech.py', 'pentad_tool_archive.py', 'pentad_shelf_preview.py'] : scenario === 'shelf-files' ? ['pentad_shelf_preview.py', 'pentad_tool_core.py']
+          : scenario === 'shelf' || scenario === 'stash-window' ? ['pentad_shelf_content.py', 'pentad_shelf_preview.py', 'pentad_tool_core.py'] : scenario === 'bar-tools-ui' ? ['pentad_screenshot.py', 'pentad_screenshot_regions.py', 'pentad-files.py', 'pentad_files.py', 'pentad_file_tool.py', 'pentad_tools_file_client.py', 'pentad_tool_core.py', 'pentad_tool_pdf.py', 'pentad_tool_image.py', 'pentad_tools_barcode_client.py', 'pentad_tool_heif.py', 'pentad_tool_media.py', 'pentad_tool_speech.py', 'pentad_tool_archive.py'] : scenario === 'wallpaper' ? ['pentad_recolor_wallpaper.py'] : scenario === 'spotlight-service' || scenario === 'spotlight' ? ['pentad_spotlight.py', 'pentad_files.py'] : ['pentad-files.py', 'pentad_files.py', 'pentad_lyrics_cache.py']).map((name) =>
           cp(path.join(repo, 'tools', name), path.join(helpers, name))));
         // The shelf service talks to the clipboard through this helper; the fixture gets a recording fake.
         if (scenario === 'shelf' || scenario === 'stash-window')
@@ -163,6 +170,17 @@ print(json.dumps(data))
           await cp(path.join(repo, 'tests/fixtures/recording-program.py'), file);
           await chmod(file, 0o700);
         }
+      }
+      if (scenario === 'sidebar-tools' || scenario === 'sidebar-file-tools' || scenario === 'bar-tools-ui') {
+        // Exercise the real client process lifecycle without installing an unreleased owner.
+        // This deterministic test double is not a QR renderer and never ships in the runtime.
+        fakeBin = path.join(scratch, 'fake-bin');
+        await mkdir(fakeBin, { recursive: true, mode: 0o700 });
+        const fakeTools = path.join(fakeBin, 'pentad-tools');
+        await cp(path.join(repo, 'tests', 'quickshell', 'fake-qr-tools.py'), fakeTools);
+        await chmod(fakeTools, 0o700);
+        // Presence-only marker: the protocol double never invokes a decoder.
+        await writeFile(path.join(fakeBin, 'zbarimg'), '#!/bin/sh\nexit 1\n', { mode: 0o700 });
       }
       if (scenario === 'artwork') {
         fakeBin = path.join(scratch, 'fake-bin');
@@ -364,6 +382,7 @@ print(json.dumps(data))
           PENTAD_REPLAY_MISSING_CONTROL: process.env.PENTAD_REPLAY_MISSING_CONTROL === '1' ? '1' : '',
         } : {}),
         ...(scenario === 'stash-window' ? { PENTAD_FAKE_OPEN: '1' } : {}),
+        ...(scenario === 'bar-tools-ui' ? { PENTAD_QR_FIXTURE_TEXT: '' } : {}),
         LANG: 'C.UTF-8',
       };
       if (process.env.PENTAD_HEADLESS === '1') {
@@ -390,7 +409,7 @@ print(json.dumps(data))
           .includes(process.env.PENTAD_MEDIA_FIXTURE) ? process.env.PENTAD_MEDIA_FIXTURE : 'playing';
         report.environment.mediaFixture = env.PENTAD_MEDIA_FIXTURE;
       }
-      if (['design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'bar', 'bar-visual', 'workspace-capsule', 'media', 'popups', 'control-center', 'window-navigation-visual', 'shelf-files', 'shelf', 'stash-window', 'sidebar-tools', 'sidebar-file-tools', 'screenshot-editor', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'notification-popup', 'cheatsheet', 'submap-hint', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit'].includes(scenario)) {
+      if (['design-system', 'filter-chip', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'bar', 'bar-visual', 'workspace-capsule', 'media', 'popups', 'control-center', 'window-navigation-visual', 'shelf-files', 'shelf', 'stash-window', 'sidebar-tools', 'sidebar-file-tools', 'screenshot-editor', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'notification-popup', 'cheatsheet', 'submap-hint', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'regulator-b11', 'audio-popup', 'hold-button', 'wheel-picker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit'].includes(scenario)) {
         const font = spawnSync('fc-match', ['-f', '%{family}\n%{file}', 'Geist'], { encoding: 'utf8', timeout: 5000 });
         const [family, fontPath] = (font.stdout || '').trim().split('\n');
         report.environment.font = { requested: 'Geist', resolved: family || 'unavailable' };
@@ -503,7 +522,7 @@ print(json.dumps(data))
         report.checks.push({ name: 'qml-runtime-errors', status: 'fail', detail: runtimeErrors.join('\n') });
       } else if (closed.code === 0 && events.length > 0 && checks.length > 0 && checks.every((check) => check.status === 'pass') && events.every((event) => event.status === 'pass')) report.status = 'pass';
       else report.status = events.length ? 'fail' : 'blocked';
-      if (['design-system', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'bar', 'bar-visual', 'workspace-capsule', 'media', 'popups', 'control-center', 'window-navigation-visual', 'shelf-files', 'shelf', 'stash-window', 'sidebar-tools', 'sidebar-file-tools', 'screenshot-editor', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'cheatsheet', 'submap-hint', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'audio-popup', 'hold-button', 'wheel-picker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit'].includes(scenario)
+      if (['design-system', 'filter-chip', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'bar', 'bar-visual', 'workspace-capsule', 'media', 'popups', 'control-center', 'window-navigation-visual', 'shelf-files', 'shelf', 'stash-window', 'sidebar-tools', 'sidebar-file-tools', 'screenshot-editor', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'cheatsheet', 'submap-hint', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'regulator-b11', 'audio-popup', 'hold-button', 'wheel-picker', 'chat-models', 'settings-models', 'settings-input', 'layout-edit'].includes(scenario)
           && (report.status === 'pass' || scenario === 'bar-visual')) {
         try {
           const capture = path.resolve(`${reportPath}.png`);

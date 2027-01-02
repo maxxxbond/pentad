@@ -23,3 +23,11 @@ test('settings and overnight logic modules avoid constructs the QML engine lacks
     }
   }
 });
+
+// A Behavior is an assignment to its target property. A readonly target makes
+// QQmlComponent fail to load the chip, even when the sidebar is hidden.
+test('the chip foreground animation has a writable target', async () => {
+  const source = await readFile(new URL('../../quickshell/components/PentadChip.qml', import.meta.url), 'utf8');
+  assert.match(source, /\bBehavior\s+on\s+foreground\s*\{/);
+  assert.match(source, /^\s*property\s+color\s+foreground\s*:/m);
+});

@@ -3,6 +3,7 @@ import QtQuick
 import qs.components
 import qs.theme
 import "../../logic/settings-devices.mjs" as Devices
+import "../../logic/network.mjs" as NetworkLogic
 
 Item {
     id: root
@@ -31,16 +32,12 @@ Item {
     readonly property var activeVpn: vpnProfiles.find(function(item) { return item.active; }) || vpnProfiles[0]
     readonly property string audioKind: section === "audio-input" ? "input" : "output"
     readonly property var audioDevice: audioValue[audioKind] || null
-    readonly property bool actionOn: section === "network"
-        ? networkState.kind === "ready" && networkState.value.wifiEnabled === true
-            && (networkState.value.devices || []).some(function(device) { return device.type === "wifi"; })
+    readonly property var wifi: NetworkLogic.wifiControlState(networkState, services.network.operation)
+    readonly property bool actionOn: section === "network" ? wifi.active
         : section === "bluetooth" ? quickValue.bluetooth === true
         : section === "vpn" ? !!activeVpn && activeVpn.active === true
         : !!audioDevice && audioDevice.muted !== true
-    readonly property bool actionAvailable: section === "network"
-        ? networkState.kind === "ready" && !services.network.safeMode
-            && (networkState.value.devices || []).some(function(device) { return device.type === "wifi"; })
-            && networkState.value.wifiHardwareEnabled && typeof networkState.value.wifiEnabled === "boolean"
+    readonly property bool actionAvailable: section === "network" ? wifi.available && !services.network.safeMode
         : section === "bluetooth" ? quickValue.bluetoothAvailable === true && !services.quickSettings.safeMode
         : section === "vpn" ? !!activeVpn && !services.quickSettings.safeMode
         : !!audioDevice && services.audio.active && !services.audio.safeMode
@@ -51,7 +48,8 @@ Item {
     property real wifiListScroll: 0
     property bool restoreWifiScrollPending: false
     readonly property string headerKind: section === "network" ? "wifi" : section
-    readonly property bool actionPending: !!headerRequestId || (!!headerOperation && headerOperation.kind === headerKind)
+    readonly property bool actionPending: section === "network" ? wifi.pending
+        : !!headerRequestId || (!!headerOperation && headerOperation.kind === headerKind)
     readonly property bool actionBlocked: !!headerOperation && headerOperation.kind !== headerKind
     signal backRequested()
     signal trayscaleRequested()
@@ -90,7 +88,7 @@ Item {
     }
 
     function toggleCurrent() {
-        if (!actionAvailable || actionPending || actionBlocked) return;
+        if (!actionAvailable || actionPending || actionBlocked || headerRequestId) return;
         let id = "";
         if (section === "network") id = services.network.setWifiEnabled(!actionOn);
         else if (section === "bluetooth") id = services.quickSettings.toggleBluetooth();
@@ -309,7 +307,7 @@ Item {
                 height: 36
                 text: ""
                 accessibleName: root.section === "network"
-                    ? (root.actionOn ? root.services.text("Turn off Wi-Fi") : root.services.text("Turn on Wi-Fi"))
+                    ? (root.wifi.state === "unavailable" ? root.services.text("Wi-Fi state unavailable") : root.actionOn ? root.services.text("Turn off Wi-Fi") : root.services.text("Turn on Wi-Fi"))
                     : root.section === "audio-output" || root.section === "audio-input"
                     ? (root.actionOn ? root.services.text("Mute") : root.services.text("Unmute"))
                     : (root.actionOn ? root.services.text("Turn off") : root.services.text("Turn on"))
@@ -319,10 +317,11 @@ Item {
                 }
                 Binding on checked {
                     value: root.actionOn
-                    when: !headerAction.down && !root.actionPending
+                    when: !headerAction.down && (root.section === "network" || !root.actionPending)
                     restoreMode: Binding.RestoreNone
                 }
-                requestedEnabled: root.actionAvailable && !root.actionPending && !root.actionBlocked
+                requestedEnabled: root.actionAvailable && !root.actionPending && !root.actionBlocked && !root.headerRequestId
+                checkable: root.section !== "network"
                 pending: root.actionPending
                 pendingDescription: root.services.text("In progress")
                 onClicked: root.toggleCurrent()

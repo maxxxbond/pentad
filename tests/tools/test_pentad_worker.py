@@ -21,6 +21,12 @@ WORKER = Path(worker.__file__).resolve()
 core = worker.core
 image = worker.image
 
+try:
+    from pentad_tools.host import HOST_PROTOCOL as FILE_OWNER_PROTOCOL
+    HAS_FILE_OWNER = FILE_OWNER_PROTOCOL == 1
+except ImportError:
+    HAS_FILE_OWNER = False
+
 FAKE_TESSERACT = r'''#!/bin/sh
 case "$1" in
   --version) echo "tesseract 9.9-fake"; exit 0 ;;
@@ -54,10 +60,61 @@ printf 'read: %s\n\n   \nargs: %s\n' "$(cat "$1")" "$*"
 '''
 
 FAKE_ZBARIMG = r'''#!/bin/sh
-case "$1" in --version) echo "0.0-fake"; exit 0 ;; esac
-echo "zbar $*" >> "$FAKE_DIR/log"
-[ -n "$FAKE_ZBAR_EXIT" ] && exit "$FAKE_ZBAR_EXIT"
-cat "$FAKE_DIR/zbar.xml"
+# Presence only: a Shell client must never invoke the native decoder itself.
+echo "unexpected-zbar $*" >> "$FAKE_DIR/log"
+exit 3
+'''
+
+FAKE_TOOLS = r'''#!/usr/bin/env python3
+import json, os, sys, time
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+root = Path(os.environ["FAKE_DIR"])
+mode = os.environ.get("FAKE_TOOLS_MODE", "")
+args = sys.argv[1:]
+def log(value):
+    with (root / "log").open("a") as out:
+        out.write(value + "\n")
+if args == ["list"]:
+    log("tools-list")
+    catalog = {"protocol": 2 if mode == "incompatible" else 1, "operations": [
+        {"id": "image.barcode", "minimum": 1, "maximum": 20, "readOnly": True,
+         "missing": [], "optionFields": [{"id": "qrOnly", "kind": "boolean"}]}
+    ]}
+    if mode != "legacy":
+        catalog["version"] = "bad version" if mode == "bad-version" else "0.1.0-fixture"
+    print(json.dumps(catalog))
+elif args == ["--version"]:
+    log("tools-version")
+    print("0.1.0-fixture")
+elif args == ["run", "--protocol", "1"]:
+    log("tools-run")
+    request = json.load(sys.stdin)
+    assert request["operation"] == "image.barcode" and request["options"] == {"qrOnly": False}
+    paths = [Path(unquote(urlsplit(uri).path)) for uri in request["inputs"]]
+    for path in paths:
+        assert path.is_file() and not path.is_symlink() and path.parent.name.startswith(".pentad-tool-")
+        assert path.stat().st_mode & 0o777 == 0o600
+    if mode == "wait":
+        (paths[0].parent / ".pentad-tool-owner").mkdir()
+        (root / "tools-pid").write_text(str(os.getpid()))
+        time.sleep(30)
+    if mode == "oversized":
+        sys.stdout.write("x" * (2 * 1024 * 1024 + 1)); sys.exit(0)
+    if mode == "oversized-stderr":
+        sys.stderr.write("x" * (2 * 1024 * 1024 + 1)); sys.exit(0)
+    if mode == "failure":
+        print("private-payload-fixture", file=sys.stderr); sys.exit(1)
+    records = [] if mode == "empty" else [record for i in range(len(paths)) for record in (
+        {"type": "QR-Code", "inputIndex": i, "bounds": [2, 3, 10, 11], "text": "https://example.com/a?b=1"},
+        {"type": "EAN-13", "inputIndex": i, "bounds": None, "text": "hello\r\nworld\n "},
+    )]
+    if mode == "binary":
+        records = [{"type": "QR-Code", "inputIndex": 0, "bounds": None, "text": None,
+                    "encoding": "base64", "dataBase64": "AP+A"}]
+    print(json.dumps({"ok": True, "outputs": [], "truncated": mode == "truncated", "codes": records}))
+else:
+    sys.exit(2)
 '''
 
 FAKE_QPDF = r'''#!/bin/sh
@@ -72,17 +129,6 @@ echo "pdftotext" >> "$FAKE_DIR/log"
 printf 'page text of %s\n' "$(head -c 20 "$4")" > "$5"
 '''
 
-ZBAR_XML = '''<barcodes xmlns='http://zbar.sourceforge.net/2008/barcode'>
-<source href='input-1.png'>
-<index num='0'>
-<symbol type='QR-Code' quality='1' orientation='UP'><polygon points='+12,+12'/><data><![CDATA[https://example.com/a?b=1]]></data></symbol>
-<symbol type='EAN-13' quality='1'><data format='base64' length='11'><![CDATA[
-aGVsbG8Kd29ybGQ=
-]]></data></symbol>
-</index>
-</source>
-</barcodes>
-'''
 
 
 def uri(path):
@@ -194,12 +240,11 @@ class WorkerTestCase(unittest.TestCase):
         self.tmp = self.root / 'tmp'
         self.tmp.mkdir()
         self.cache = self.root / 'cache' / 'pentad' / 'worker'
-        for name, script in (('tesseract', FAKE_TESSERACT), ('zbarimg', FAKE_ZBARIMG), ('qpdf', FAKE_QPDF),
+        for name, script in (('tesseract', FAKE_TESSERACT), ('zbarimg', FAKE_ZBARIMG), ('pentad-tools', FAKE_TOOLS), ('qpdf', FAKE_QPDF),
                              ('pdftotext', FAKE_PDFTOTEXT)):
             path = self.bin / name
             path.write_text(script)
             path.chmod(0o755)
-        (self.fake / 'zbar.xml').write_text(ZBAR_XML)
         self.workers = []
 
     def tearDown(self):
@@ -399,15 +444,176 @@ class OcrTests(WorkerTestCase):
 
 
 class OtherOpTests(WorkerTestCase):
+    def test_resident_file_input_matches_reader_and_does_not_cache(self):
+        from tools.pentad_read_input import read_input_result
+        text_path = self.root / 'дані %20.txt'
+        text_path.write_text('fixture \u0404\n', encoding='utf-8')
+        picture = self.image('local.png', 'synthetic')  # reference, not inline
+        payload = {'uris': [uri(text_path), uri(picture)], 'maxBytes': 512 * 1024}
+        process = self.start()
+        self.assertIn('file.input', process.call(10, 'worker.stats')['value']['ops'])
+        for ident in (1, 2):
+            expected = read_input_result(payload)
+            result = process.call(ident, 'file.input', payload)
+            self.assertEqual(result, {'ok': True, 'value': expected, 'cached': False})
+            text_path.write_text('changed '+str(ident), encoding='utf-8')
+        bad = {'uris': ['https://example.test/a.txt'], 'maxBytes': 1024}
+        self.assertEqual(process.call(3, 'file.input', bad)['value'], read_input_result(bad))
+        self.assertFalse(process.call(4, 'file.input', {**payload,'maxBytes': 524289})['ok'])
+        stats = process.call(5, 'worker.stats')['value']
+        self.assertEqual(stats['cached'],0)
+        self.assertEqual(stats['cache']['entries'],0)
+        self.assertEqual(process.close(),0)
+
+    def test_resident_file_input_cancel_races_are_terminal_only_once(self):
+        path = self.root / 'reader.txt'
+        path.write_text('fixture' * 32768, encoding='utf-8')
+        process = self.start()
+        for ident in range(1,21):
+            process.request(ident, 'file.input', {'uris': [uri(path)], 'maxBytes': 524288})
+            process.send({'type': 'cancel', 'id': ident})
+        for ident in range(1,21):
+            result = process.result(ident)
+            self.assertTrue(result['ok'] or result['reason'] == 'cancelled')
+        self.assertTrue(process.call(100, 'worker.stats')['ok'])
+        self.assertEqual(process.close(),0)
+        self.assertEqual(process.results_by_id(),{ident:1 for ident in list(range(1,21))+[100]})
+
+    def test_resident_file_input_explicit_oversized_frame_refusal(self):
+        from tools.pentad_read_input import read_input_result
+        path = self.root / 'escaped.txt';path.write_bytes(b'\x01' * 524288)
+        payload = {'uris': [uri(path)], 'maxBytes': 524288}
+        self.assertEqual(len(read_input_result(payload)['items'][0]['value']),524288)
+        process = self.start()
+        result = process.call(1, 'file.input', payload)
+        self.assertEqual(result, {'ok': True, 'value': {'fallback': 'reader-size'}, 'cached': False})
+        self.assertTrue(process.call(2, 'worker.stats')['ok'])
+        self.assertEqual(process.close(),0)
+        self.assertEqual(process.results_by_id(),{1:1,2:1})
+
     def test_barcode_codes_with_types_and_none_found(self):
         process = self.start()
-        result = process.call(1, 'image.barcode', {'uri': uri(self.image('qr.png', 'qr'))})
-        self.assertEqual(result['value'], {'codes': [{'type': 'QR-Code', 'text': 'https://example.com/a?b=1'},
-                                                     {'type': 'EAN-13', 'text': 'hello\nworld'}]})
-        self.assertTrue(process.call(2, 'image.barcode', {'uri': uri(self.image('qr.png', 'qr'))})['cached'])
+        picture = self.image('- Київ.png', 'qr')
+        result = process.call(1, 'image.barcode', {'uri': uri(picture)})
+        self.assertEqual(result['value'], {'codes': [{'type': 'QR-Code', 'text': 'https://example.com/a?b=1', 'bounds': [2, 3, 10, 11]},
+                                                     {'type': 'EAN-13', 'text': 'hello\r\nworld\n '}]})
+        self.assertTrue(process.call(2, 'image.barcode', {'uri': uri(picture)})['cached'])
+        self.assertEqual(len(self.log('tools-list')), 1)
+        self.assertEqual(len(self.log('tools-version')), 0)
+        self.assertEqual(len(self.log('tools-run')), 1)
+        self.assertEqual(self.log('unexpected-zbar'), [])
+        # Replacing the backend invalidates the probe and result key.
+        launcher = self.bin / 'pentad-tools'
+        launcher.write_text(FAKE_TOOLS + '\n# upgraded\n')
+        self.assertFalse(process.call(3, 'image.barcode', {'uri': uri(picture)})['cached'])
+        self.assertEqual(len(self.log('tools-run')), 2)
         process.close()
-        process = self.start(FAKE_ZBAR_EXIT='4')
-        self.assertEqual(process.call(3, 'image.barcode', {'uri': uri(self.image('blank.png', 'blank'))})['value'], {'codes': []})
+        process = self.start(FAKE_TOOLS_MODE='empty')
+        self.assertEqual(process.call(4, 'image.barcode', {'uri': uri(self.image('blank.png', 'blank'))})['value'], {'codes': []})
+        process.close()
+        self.assertEqual(self.scratch_dirs(), [])
+
+    def test_legacy_owner_version_probe_only_if_field_is_absent(self):
+        picture = self.image('legacy.png','legacy')
+        process = self.start(FAKE_TOOLS_MODE='legacy')
+        self.assertTrue(process.call(1, 'image.barcode', {'uri': uri(picture)})['ok'])
+        self.assertTrue(process.call(2, 'image.barcode', {'uri': uri(picture)})['cached'])
+        process.close()
+        self.assertEqual(len(self.log('tools-version')), 1)
+        process = self.start(FAKE_TOOLS_MODE='bad-version')
+        self.assertEqual(process.call(1, 'image.barcode', {'uri': uri(picture)})['reason'], 'unavailable')
+        process.close()
+        self.assertEqual(len(self.log('tools-version')), 1)
+
+    def test_barcode_binary_is_explicit_and_never_cached(self):
+        process = self.start(FAKE_TOOLS_MODE='binary')
+        payload = {'uri': uri(self.image('binary.png', 'binary'))}
+        for ident in (1, 2):
+            result = process.call(ident, 'image.barcode', payload)
+            self.assertFalse(result['cached'])
+            self.assertEqual(result['value'], {'codes': [], 'binaryCodes': [
+                {'type': 'QR-Code', 'encoding': 'base64', 'dataBase64': 'AP+A'}]})
+        self.assertEqual(len(self.log('tools-run')), 2)
+        process.close()
+        self.assertEqual(self.scratch_dirs(), [])
+
+    def test_barcode_missing_or_invalid_owner_does_not_dispatch(self):
+        picture = self.image('input.png', 'qr')
+        process = self.start(FAKE_TOOLS_MODE='incompatible')
+        self.assertEqual(process.call(1, 'image.barcode', {'uri': uri(picture)})['reason'], 'unavailable')
+        self.assertEqual(self.log('tools-run'), [])
+        process.close()
+        (self.bin / 'pentad-tools').unlink()
+        # The isolated PATH has no other compatible executable.
+        process = self.start(PATH=str(self.bin))
+        self.assertEqual(process.call(2, 'image.barcode', {'uri': uri(picture)})['reason'], 'unavailable')
+        process.close()
+
+    def test_barcode_rejects_truncation_oversize_and_redacts_failure(self):
+        picture = self.image('input.png', 'qr')
+        for mode, reason in [('truncated', 'invalid-response'), ('oversized', 'invalid-response'),
+                             ('oversized-stderr', 'invalid-response'), ('failure', 'io')]:
+            with self.subTest(mode=mode):
+                process = self.start(FAKE_TOOLS_MODE=mode)
+                result = process.call(1, 'image.barcode', {'uri': uri(picture)})
+                self.assertEqual(result['reason'], reason, result)
+                self.assertNotIn('private-payload-fixture', json.dumps(result))
+                process.close()
+                self.assertNotIn(b'private-payload-fixture', process.stderr)
+                self.assertEqual(self.scratch_dirs(), [])
+        process = self.start()
+        self.assertTrue(process.call(1, 'image.barcode', {'uri': uri(picture)})['ok'])
+
+    def test_barcode_cancellation_kills_owner_and_cleans_nested_work(self):
+        process = self.start(FAKE_TOOLS_MODE='wait')
+        payload = {'uri': uri(self.image('input.png', 'qr'))}
+        process.request(1, 'image.barcode', payload)
+        marker = self.fake / 'tools-pid'
+        self.assertTrue(self.wait_for(lambda: marker.exists() and marker.read_text().strip()))
+        pid = int(marker.read_text())
+        process.send({'type': 'cancel', 'id': 1})
+        self.assertEqual(process.result(1)['reason'], 'cancelled')
+        self.assert_dead(pid)
+        self.assertTrue(self.wait_for(lambda: not self.scratch_dirs()))
+        process.close()
+        self.assertEqual(process.results_by_id(), {1: 1})
+
+    def test_concurrent_barcode_jobs_share_one_capability_probe(self):
+        process = self.start()
+        for ident in (1, 2, 3):
+            process.request(ident, 'image.barcode', {'uri': uri(self.image(f'{ident}.png', str(ident)))})
+        for ident in (1, 2, 3):
+            self.assertTrue(process.result(ident)['ok'])
+        process.close()
+        self.assertEqual(len(self.log('tools-list')), 1)
+        self.assertEqual(len(self.log('tools-version')), 0)
+        self.assertEqual(len(self.log('tools-run')), 3)
+
+    def test_barcode_timeout_discards_nested_work_and_late_reply(self):
+        process = self.start(FAKE_TOOLS_MODE='wait')
+        process.request(1, 'image.barcode', {'uri': uri(self.image('input.png','qr'))}, timeoutMs=1500)
+        marker = self.fake / 'tools-pid'
+        self.assertTrue(self.wait_for(lambda: marker.exists() and marker.read_text().strip()))
+        pid = int(marker.read_text())
+        self.assertEqual(process.result(1)['reason'], 'timeout')
+        self.assert_dead(pid)
+        self.assertTrue(self.wait_for(lambda: not self.scratch_dirs()))
+        process.close()
+        self.assertEqual(process.results_by_id(), {1: 1})
+
+    def test_sidebar_barcode_uses_identical_owner_and_private_snapshots(self):
+        process = self.start()
+        paths = [self.image('- first ☃.png', 'first'), self.image('second.png', 'second')]
+        response = process.call(1, 'file.run', {'operation': 'image.barcode', 'inputs': [uri(p) for p in paths], 'options': {}})
+        self.assertTrue(response['ok'], response)
+        value = response['value']
+        self.assertEqual(value['text'], ('https://example.com/a?b=1\nhello\r\nworld\n \n') + 'https://example.com/a?b=1\nhello\r\nworld\n ')
+        self.assertEqual([code['inputIndex'] for code in value['codes']], [0, 0, 1, 1])
+        self.assertEqual(value['outputs'], [])
+        self.assertEqual([p.read_text() for p in paths], ['first', 'second'])
+        process.close()
+        self.assertEqual(self.scratch_dirs(), [])
+        self.assertEqual(self.log('unexpected-zbar'), [])
 
     def test_pdf_text_is_returned_without_writing_files(self):
         process = self.start()
@@ -420,15 +626,30 @@ class OtherOpTests(WorkerTestCase):
         not_pdf = self.image('note.pdf', 'plain text')
         self.assertEqual(process.call(3, 'pdf.text', {'uri': uri(not_pdf)})['reason'], 'io')
 
+    @unittest.skipIf(HAS_FILE_OWNER, "Missing-owner scenario")
+    def test_file_run_missing_owner_does_not_run_legacy_writer(self):
+        process = self.start()
+        source = self.root / 'file.bin'
+        source.write_bytes(b'fixture')
+        result = process.call(1, 'file.run', {'operation': 'archive.create', 'inputs': [uri(source)], 'options': {'format': 'zip'}})
+        self.assertEqual(result['reason'], 'unavailable')
+        self.assertIn('Pentad Tools', result['message'])
+        self.assertEqual(source.read_bytes(), b'fixture')
+        self.assertFalse((self.root / 'file.zip').exists())
+        self.assertEqual(self.scratch_dirs(), [])
+
+    @unittest.skipUnless(HAS_FILE_OWNER, "Requires compatible installed Pentad Tools host API")
     def test_file_run_returns_the_one_shot_result(self):
         process = self.start()
         job = {'operation': 'checksum', 'inputs': [], 'text': 'abc', 'options': {}}
         result = process.call(1, 'file.run', job)
-        self.assertEqual(result['value'], worker.file_tool.execute(job))
+        self.assertEqual(result['value'], json.loads(subprocess.run([sys.executable, '-I', str(Path(worker.file_tool.__file__).resolve())],
+            input=json.dumps(job).encode(), capture_output=True, check=True, timeout=10).stdout))
         self.assertEqual(result['cached'], False)
         failed = process.call(2, 'file.run', {'operation': 'nope'})
         self.assertEqual((failed['ok'], failed['reason'], failed['message']), (False, 'io', 'Unknown operation nope'))
 
+    @unittest.skipUnless(HAS_FILE_OWNER, "Requires compatible installed Pentad Tools host API")
     def test_file_run_reports_progress_in_whole_percents(self):
         process = self.start()
         data = self.root / 'data.bin'
@@ -490,6 +711,7 @@ class ConcurrencyTests(WorkerTestCase):
         self.assertEqual(process.close(), 0)
         self.assertEqual(process.results_by_id(), {1: 1, 2: 1})
 
+    @unittest.skipUnless(HAS_FILE_OWNER, "Requires compatible installed Pentad Tools host API")
     def test_cancel_stops_a_file_run_job_and_removes_partial_work(self):
         marker = self.root / 'started'
         process = self.start(FAKE_QPDF_MARKER=str(marker))
@@ -530,7 +752,10 @@ class ConcurrencyTests(WorkerTestCase):
         self.assertTrue(process.call(100, 'worker.stats')['ok'])
         for ident in range(1, 61):
             result = process.result(ident)
-            self.assertTrue(result['ok'] or result['reason'] == 'cancelled', result)
+            allowed = {'cancelled'}
+            if not HAS_FILE_OWNER and ident % 2 == 0:
+                allowed.add('unavailable')
+            self.assertTrue(result['ok'] or result['reason'] in allowed, result)
         self.assertEqual(process.close(), 0)
         self.assertEqual(process.results_by_id(), {ident: 1 for ident in list(range(1, 61)) + [100]})
         answered = set()
@@ -744,10 +969,19 @@ class InProcessTests(unittest.TestCase):
         self.assertEqual(worker.normalize('nope')['reason'], 'io')
         self.assertEqual(worker.normalize({'ok': True, 'value': [1]})['reason'], 'io')
 
-    def test_zbar_xml_parsing(self):
-        self.assertEqual(worker.parse_zbar_xml(ZBAR_XML), [{'type': 'QR-Code', 'text': 'https://example.com/a?b=1'},
-                                                          {'type': 'EAN-13', 'text': 'hello\nworld'}])
-        self.assertEqual(worker.parse_zbar_xml('<barcodes></barcodes>'), [])
+    def test_barcode_response_validation(self):
+        client = worker.barcode
+        code = {'type': 'QR-Code', 'inputIndex': 0, 'bounds': None, 'text': '  a\r\nКиїв\n'}
+        raw = lambda records: json.dumps({'ok': True, 'outputs': [], 'truncated': False, 'codes': records}).encode()
+        self.assertEqual(client._validated(raw([code]), 1)['text'], code['text'])
+        for bad in [dict(code, inputIndex=True), dict(code, inputIndex=1), dict(code, bounds=[0, 0, 0, 5]),
+                    dict(code, text='x'*8193), dict(code, text=None, encoding='base64', dataBase64='!'),
+                    dict(code, text=None, encoding='base64', dataBase64='YQ==')]:
+            with self.subTest(bad=str(bad)[:70]), self.assertRaises(core.ToolError):
+                client._validated(raw([bad]), 1)
+        with self.assertRaises(core.ToolError):
+            client._validated(raw([code]*65), 1)
+        self.assertIsNone(client._validated(raw([dict(code, bounds=[-1, 0, 1, 2])]), 1)['codes'][0]['bounds'])
 
     def test_ocr_option_resolution(self):
         self.assertEqual(image.ocr_language('', ['ukr', 'eng']), 'eng')
@@ -842,12 +1076,13 @@ class CancellableLoopTests(unittest.TestCase):
     def results(self, output):
         return {line['id']: line['result'] for line in self.lines(output) if line['type'] == 'result'}
 
-    def assert_slots_free_after_stop(self, server, output, stop, chunks):
+    def assert_slots_free_after_stop(self, server, output, stop, chunks, *, checksum=False):
         self.wait(lambda: sum(1 for digest in _SlowDigest.updates if digest.count) >= 3)
         started = time.monotonic()
         stop()
-        server.handle(b'{"type":"request","id":4,"op":"file.run","payload":'
-                      b'{"operation":"checksum","inputs":[],"text":"abc","options":{}}}\n')
+        op = 'file.run' if checksum else 'test.ping'
+        payload = {'operation': 'checksum', 'inputs': [], 'text': 'abc', 'options': {}} if checksum else {}
+        server.handle(json.dumps({'type': 'request', 'id': 4, 'op': op, 'payload': payload}).encode())
         self.wait(lambda: 4 in self.results(output))
         self.assertLess(time.monotonic() - started, 1.5)
         self.wait(lambda: {1, 2, 3} <= set(self.results(output)))
@@ -868,6 +1103,7 @@ class CancellableLoopTests(unittest.TestCase):
             return worker._cached(ctx, 'test.copy', {}, payload, 'engine', lambda job: {'done': True})
         ops = worker.builtin_ops(None)
         ops['test.copy'] = copy
+        ops['test.ping'] = lambda payload, ctx: worker.ok({'done': True})
         server, output = self.server(ops)
         for ident in (1, 2, 3):
             server.handle(json.dumps({'type': 'request', 'id': ident, 'op': 'test.copy', 'payload': {'uri': source},
@@ -883,8 +1119,9 @@ class CancellableLoopTests(unittest.TestCase):
         self.assertEqual([path for path in self.tmp.iterdir() if path.name.startswith('.pentad-tool-')], [])
         self.assertEqual(server.cache.stats()['entries'], 0)
 
+    @unittest.skipUnless(HAS_FILE_OWNER, "Requires compatible installed Pentad Tools host API")
     def test_a_cancelled_checksum_stops_and_frees_its_slot(self):
-        archive = sys.modules[worker.file_tool.checksum.__module__]
+        from pentad_tools.engine import pentad_tool_archive as archive
         real = archive.hashlib
         slow = mock.Mock(new=lambda name, data=b'': _SlowDigest(real.new(name, data)))
         self.enterContext(mock.patch.object(archive, 'hashlib', slow))
@@ -898,7 +1135,7 @@ class CancellableLoopTests(unittest.TestCase):
         def stop():
             server.handle(b'{"type":"cancel","id":1}\n')
             server.handle(b'{"type":"cancel","id":2}\n')
-        results = self.assert_slots_free_after_stop(server, output, stop, 32)
+        results = self.assert_slots_free_after_stop(server, output, stop, 32, checksum=True)
         self.assertEqual({ident: results[ident].get('reason') for ident in (1, 2, 3)},
                          {1: 'cancelled', 2: 'cancelled', 3: 'timeout'})
         self.assertEqual(results[4]['value']['text'], real.sha256(b'abc').hexdigest())

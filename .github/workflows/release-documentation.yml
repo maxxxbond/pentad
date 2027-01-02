@@ -1,0 +1,103 @@
+# Verify then sign release facts; only a separate publication job can write release assets.
+name: Release documentation
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Current stable tag (also bootstraps an already published release)
+        type: string
+        required: true
+      provenance_run:
+        description: Successful exact-tag Release/Live ISO workflow run ID
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: release-documentation
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'maxxxbond/pentad' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Verify published release and exact-tag ISO provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          RUN: ${{ inputs.provenance_run }}
+        run: bash scripts/verify-release-manifest.sh "$TAG" "$RUNNER_TEMP/pentad-release.json" "$RUN"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release-facts
+          path: ${{ runner.temp }}/pentad-release.json
+          if-no-files-found: error
+  sign:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-release-facts
+          path: facts
+      - name: Sign verified facts with the configured release key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PACMAN_GPG_PRIVATE_KEY: ${{ secrets.PACMAN_GPG_PRIVATE_KEY_V2 }}
+        run: bash scripts/sign-release-manifest.sh "$TAG" facts/pentad-release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-release-facts
+          path: facts/pentad-release.json*
+          if-no-files-found: error
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-release-facts
+          path: facts
+      - name: Verify signature and current ref, then attach immutable release facts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          bash scripts/verify-manifest-signature.sh facts/pentad-release.json facts/pentad-release.json.sig packaging/pacman/pentad.asc
+          test "$(bash scripts/release-tag-commit.sh "$TAG")" = "$(jq -er .sourceCommit facts/pentad-release.json)"
+          # Both assets are checked before either is uploaded. Site builds refuse an incomplete pair.
+          bash scripts/upload-release-assets.sh upload "$TAG" facts/pentad-release.json facts/pentad-release.json.sig
+      - name: Rebuild documentation websites
+        env:
+          PENTAD_SITE_DEPLOY_HOOK: ${{ secrets.PENTAD_SITE_DEPLOY_HOOK }}
+          MBXND_DEPLOY_HOOK: ${{ secrets.MBXND_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          test -n "$PENTAD_SITE_DEPLOY_HOOK" || { echo '::error::Configure the Pentad site deploy hook'; exit 1; }
+          curl --silent --fail --max-time 30 --request POST "$PENTAD_SITE_DEPLOY_HOOK" >/dev/null || { echo '::error::Pentad site rebuild failed'; exit 1; }
+          if [ -n "$MBXND_DEPLOY_HOOK" ]; then
+            curl --silent --fail --max-time 30 --request POST "$MBXND_DEPLOY_HOOK" >/dev/null || { echo '::error::MBXND rebuild failed'; exit 1; }
+          fi

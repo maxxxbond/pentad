@@ -6,6 +6,7 @@ import qs.plugins
 import qs.theme
 import '../../logic/sidebar.mjs' as Sidebar
 import '../../logic/tool-catalog.mjs' as ToolLogic
+import '../../logic/spotlight-text-actions.mjs' as TextActions
 import '../../logic/drag-drop.mjs' as DropLogic
 import '../../logic/file-tools.mjs' as Files
 import '../../logic/drop-plan.mjs' as Plan
@@ -93,14 +94,36 @@ Item {
         onDropped: function(drop) { root.dropOnTile(drop, null, entry); }
     }
 
+    function currentResultOffer() {
+        const pending = root.toolState.pendingInput;
+        const id = root.toolState.selectedTool;
+        if (pending?.resultRevision === undefined || !id || root.toolState.deliveryOutput !== root.outputId) return true;
+        if (!root.services.preview && !root.services.safeMode && pending.resultRevision === root.services.plugins.revision
+                && Files.prepareResultHandoff(root.services.plugins.catalog, pending.value).targets.includes(id)) return true;
+        root.toolState.clearIngress();
+        ingressError = root.tr('This action is unavailable right now.');
+        return false;
+    }
+    function currentQrExport() {
+        const pending = root.toolState.pendingInput;
+        const id = root.toolState.selectedTool;
+        if (pending?.qrExportRevision === undefined || !id || root.toolState.deliveryOutput !== root.outputId) return true;
+        if (!root.services.preview && !root.services.safeMode && pending.qrExportRevision === root.services.plugins.revision
+                && Files.qrExportTargets(root.services.plugins.catalog, pending.qrExportFormat).includes(id)) return true;
+        root.toolState.clearIngress();
+        ingressError = root.tr('This action is unavailable right now.');
+        return false;
+    }
     function tr(source, args) { return typeof root.services.text === 'function' ? root.services.text(source, args) : I18n.english.text(source, args); }
     function offer(drag, accepted) {
         drag.accepted = accepted;
         if (accepted) drag.accept(Qt.CopyAction);
     }
 
-    function routeItems(items, targetId, preset) {
-        const compatible = ToolLogic.compatibleTools(root.toolEntries, items).map(entry => entry.manifest.id);
+    function routeItems(items, targetId, preset, localTextRevision) {
+        const entries = localTextRevision === undefined ? root.toolEntries
+            : [TextActions.localTextTool(root.services.plugins.catalog, targetId)].filter(Boolean);
+        const compatible = ToolLogic.compatibleTools(entries, items).map(entry => entry.manifest.id);
         if (!compatible.length) {
             ingressError = 'No available tool accepts this input.';
             root.toolState.preset = null;
@@ -121,7 +144,7 @@ Item {
         root.toolState.preset = preset || null;
         if (targetId) root.toolState.selectTool(targetId, true);
         else root.toolState.selectedTool = '';
-        root.toolState.receive(items, compatible, targetId || '');
+        root.toolState.receive(items, compatible, targetId || '', localTextRevision);
         if (targetId) root.toolState.deliveryOutput = root.outputId;
         if (targetId) inputDelivery.restart();
         return true;
@@ -242,6 +265,8 @@ Item {
     // Pressing a tile opens its tool; with pending input it delivers that input, as a drop would.
     function openTile(tile) {
         const pending = root.toolState.pendingInput;
+        if ((pending?.qrExportRevision !== undefined || pending?.resultRevision !== undefined)
+                && (tile.actionId || root.toolState.deliveryOutput !== root.outputId || !pending.compatibleIds.includes(tile.toolId))) return;
         const deliver = !!pending && pending.compatibleIds.indexOf(tile.toolId) >= 0;
         root.toolState.preset = tile.actionId ? { toolId: tile.toolId, actionId: tile.actionId, options: tile.options || {} } : null;
         root.toolState.selectTool(tile.toolId, deliver);
@@ -347,12 +372,25 @@ Item {
     }
     // PluginHost loads arbitrary widget components; every view is created for one instance.
     function receivingView(view) { return view && view.instanceId === root.activeInstanceId; }
+    function cancelIncoming() {
+        root.toolState.clearIngress();
+        ingressError = '';
+    }
     function applyIncoming(choice) {
+        if (root.toolState.pendingInput?.qrExportRevision !== undefined && !root.currentQrExport()) return;
+        if (root.toolState.pendingInput?.resultRevision !== undefined && !root.currentResultOffer()) return;
         const pending = root.toolState.pendingInput;
         const id = root.toolState.selectedTool;
         if (!pending || !id || pending.compatibleIds.indexOf(id) < 0
             || (pending.targetId && pending.targetId !== id)
             || (root.toolState.deliveryOutput && root.toolState.deliveryOutput !== root.outputId)) return;
+        if (pending.localTextRevision !== undefined && (root.services.preview || root.services.safeMode
+                || pending.localTextRevision !== root.services.plugins.revision
+                || !TextActions.localTextTool(root.services.plugins.catalog, id))) {
+            root.cancelIncoming();
+            ingressError = root.tr('This action is unavailable right now.');
+            return;
+        }
         const entry = root.toolEntries.find(item => item.manifest.id === id);
         // A Loader can briefly have no view or still expose the previous instance. onViewChanged
         // retries. Do not lose the action or append/replace choice before the recipient exists.
@@ -361,7 +399,8 @@ Item {
             return;
         }
         // A quick action works on what was just dropped; files picked with Add are appended.
-        if (!choice && root.toolState.preset && root.toolState.preset.toolId === id) choice = 'replace';
+        if (!choice && root.toolState.preset && root.toolState.preset.toolId === id
+                && !root.toolState.preset.confirmReplace) choice = 'replace';
         if (!choice && root.toolState.nextChoice) choice = root.toolState.nextChoice;
         root.toolState.nextChoice = '';
         if (ToolLogic.inputBytes(pending.value) > entry.manifest.tool.maxBytes) {
@@ -371,7 +410,9 @@ Item {
         if (typeof activeTool.view.acceptInput !== 'function'
             || !activeTool.view.acceptInput(pending.value, choice || '')) {
             ingressError = 'This tool could not read the supplied input; its draft is unchanged.';
-            root.toolState.preset = null;
+            // Spotlight setup must preserve both the draft and preset until
+            // the person explicitly chooses Replace or Append.
+            if (!root.toolState.preset?.confirmReplace) root.toolState.preset = null;
             return;
         }
         root.toolState.clearIngress();
@@ -411,6 +452,17 @@ Item {
         const picked = root.toolState.picked;
         if (!picked || (picked.outputId && picked.outputId !== root.outputId)) return;
         root.toolState.picked = null;
+        if (picked.localTextRevision !== undefined) {
+            if (root.services.preview || root.services.safeMode || picked.localTextRevision !== root.services.plugins.revision
+                    || !root.toolState.canRequestToolSetup('', '')
+                    || !TextActions.localTextTool(root.services.plugins.catalog, picked.targetId)) return;
+            root.droppedInput = true;
+            root.ingressError = '';
+            root.cancelFileRead();
+            root.toolState.nextChoice = '';
+            root.routeItems([ToolLogic.classifyText(picked.text)], picked.targetId, null, picked.localTextRevision);
+            return;
+        }
         root.droppedInput = !!picked.outputId;
         root.toolState.nextChoice = picked.targetId ? picked.choice || '' : '';
         if (!picked.targetId) root.toolState.selectedTool = '';
@@ -552,7 +604,7 @@ Item {
                         width: parent.width; spacing: Metrics.space2
                         SidebarButton { text: 'Replace'; visible: !!root.ingressError; requestedEnabled: !!root.toolState.pendingInput && root.toolState.pendingInput.compatibleIds.indexOf(root.toolState.selectedTool) >= 0; onClicked: root.applyIncoming('replace') }
                         SidebarButton { text: 'Append'; visible: !!root.ingressError && !!activeTool.view && !!activeTool.view.canAppendInput; requestedEnabled: !!root.toolState.pendingInput; onClicked: root.applyIncoming('append') }
-                        SidebarButton { text: 'Cancel'; onClicked: root.toolState.clearIngress() }
+                        SidebarButton { text: 'Cancel'; onClicked: root.cancelIncoming() }
                     }
                     PentadText {
                         visible: !!root.ingressError || !!root.toolState.ingressMessage

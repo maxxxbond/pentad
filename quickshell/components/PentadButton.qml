@@ -37,6 +37,9 @@ Button {
     property int iconSize: Metrics.statusIcon
     // PentadIcon.rasterScale for the button's icons, inside a surface zoomed as a whole.
     property real iconRasterScale: 1
+    // Opt-in optical adjustment for an icon-only face; ordinary buttons retain their existing layout.
+    property point iconOpticalOffset: Qt.point(0, 0)
+    property bool localFocusMark: false
     property string chevron: ""
     // Where the button stands among its neighbours. One surface (a card, a sheet, a tray) has at
     // most one "primary": the action that commits or finishes. "secondary" (the default) is every
@@ -87,6 +90,7 @@ Button {
         slotSize: control.glyph || control.stableSlot || control.pendingWithLabel ? control.iconSize
             : control.hasLeading ? Metrics.statusIcon : 0
         rasterScale: control.iconRasterScale
+        leadingOffset: control.glyph ? control.iconOpticalOffset : Qt.point(0, 0)
         ink: control.enabled ? (control.accentFilled ? Theme.tokens.onAccent : control.checked ? Theme.tokens.accent : control.ink)
             : control.pending ? (control.primary ? Theme.tokens.onAccent : Theme.tokens.textMuted) : Theme.tokens.textFaint
         Behavior on ink { enabled: control.visible && !Theme.tokens.reducedMotion; PentadColorAnimation { speed: "fast" } }
@@ -121,6 +125,7 @@ Button {
         owner: control
         pressed: control.down
         error: control.error
+        localFocusMark: control.localFocusMark
         readonly property color baseFill: control.accentFilled ? Theme.tokens.accent
             : control.checked
             ? (control.customFill ? Qt.tint(control.restFill, Theme.tokens.layerWell) : Theme.tokens.surfaceOverlay)

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  audioOutputScript, pickLabel, qrScript, regionActions, scriptActions, barTools, barToolsDefaults, colorFormats, enabledEngines, focusPath, imageCaptureScript, inhibitCommand,
+  audioOutputScript, pickLabel, qrScanRecords, qrScanChoice, regionActions, scriptActions, barTools, barToolsDefaults, colorFormats, enabledEngines, focusPath, imageCaptureScript, inhibitCommand,
   ocrScript, parseBarTools, pickerCommand, searchEngines, searchPlan, translateScript, visibleTools,
 } from '../../quickshell/logic/bar-tools.mjs';
 
@@ -119,7 +119,6 @@ test('generated shell scripts parse', () => {
   assert.ok(syntaxOk(imageCaptureScript));
   assert.ok(syntaxOk(translateScript({ target: 'UK', languages: 'eng', provider: 'deepl' })));
   assert.ok(syntaxOk(translateScript({ target: 'DE', languages: 'eng', provider: 'google' })));
-  assert.ok(syntaxOk(qrScript));
   assert.ok(syntaxOk(audioOutputScript));
 });
 
@@ -194,7 +193,7 @@ test('overnight settings default, parse and reject bad values', () => {
 });
 
 test('text from the screen never reaches notify-send as an option', () => {
-  const scripts = [ocrScript('eng'), qrScript, audioOutputScript, translateScript({ provider: 'google', target: 'EN' }), translateScript({ provider: 'deepl', target: 'EN' })];
+  const scripts = [ocrScript('eng'), audioOutputScript, translateScript({ provider: 'google', target: 'EN' }), translateScript({ provider: 'deepl', target: 'EN' })];
   for (const script of scripts) {
     const calls = script.match(/notify-send [^;|}]*"\$[^;|}]*/g) || [];
     assert.ok(calls.length > 0, script);
@@ -208,4 +207,26 @@ test('a translation is copied and printed for the card over the area, with no no
     assert.match(script, /printf %s "\$out" \| wl-copy; printf %s "\$out"$/);
     assert.doesNotMatch(script, /Translation copied/);
   }
+});
+
+test('bar QR consumes exact text and makes an explicit choice for multiple, binary and empty codes', () => {
+  const text = '  - Київ 💙\r\nline\n ';
+  const code = {type:'QR-Code', text};
+  const worker = qrScanRecords({codes:[code]});
+  assert.deepEqual(worker,[{type:'QR-Code',text,binary:false}]);
+  assert.equal(qrScanChoice(worker),'copy');
+  const binary={type:'QR-Code',encoding:'base64',dataBase64:'AP+A'};
+  const mixed=qrScanRecords({codes:[code],binaryCodes:[binary]});
+  assert.deepEqual(mixed,[{type:'QR-Code',text,binary:false},{type:'QR-Code',text:'AP+A',binary:true}]);
+  assert.equal(qrScanChoice(mixed),'choose');
+  assert.equal(qrScanChoice(qrScanRecords({codes:[{...code,text:''}]})),'choose');
+  assert.equal(qrScanChoice(qrScanRecords({codes:[]})),'empty');
+  const oneShot={ok:true,outputs:[],truncated:false,codes:[{...code,inputIndex:0},{...binary,text:null,inputIndex:0}]};
+  assert.deepEqual(qrScanRecords(oneShot,true),mixed);
+  for(const bad of [{...oneShot,truncated:true},{...oneShot,outputs:[{}]},{...oneShot,codes:[{...code,inputIndex:1}]}])
+    assert.equal(qrScanRecords(bad,true),null);
+  for(const bad of [{codes:[{...code,text:'x'.repeat(8193)}]},{codes:[{...code,text:'\ud800'}]},{codes:[{...code,text:'\udc00'}]},
+      {codes:[{...code,text:'t',encoding:'base64'}]},{codes:[],binaryCodes:[{...binary,dataBase64:'bad!'}]},
+      {codes:Array.from({length:65},()=>code)}]) assert.equal(qrScanRecords(bad),null);
+  assert.equal(qrScanRecords({codes:Array.from({length:17},()=>({...code,text:'x'.repeat(8192)}))}),null);
 });

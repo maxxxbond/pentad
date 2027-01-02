@@ -31,6 +31,12 @@ The control center keeps the compact month with the day's events below it. Selec
 
 In the desktop Month view, a dot beside a date means that events are present even when their names cannot fit. Select the date or the overflow count to open the day agenda. In Week view, tightly packed overlapping events share a count at their time range; select it to open the day's agenda at the first event in that group. A short appointment's time marker stays at its real start; its click target can be larger. A fall-back week shows the repeated hour twice with UTC offsets. Other days in that week skip the extra row. On smaller windows, search and calendar sources are behind the search button rather than squeezing the planner beside open event details. Use Tab to enter the dates and arrows to move between dates; Home and End reach the week edges. Activate a focused date to open its agenda from the main grid or jump to it from the calendar list.
 
+## Shared desktop planner views
+
+[Pentad Calendar](https://github.com/maxxxbond/pentad-calendar) owns the seven portable planner view files listed in `quickshell/features/calendar/calendar-ui-v1.json`. The Shell includes an offline, GPL-3.0-only snapshot of that source revision and adapts only the component and theme imports to its host modules. The workspace and sidebar remain host-specific because their services, localization and navigation differ. The editor keeps Save and Cancel outside its scrolling form, so they do not disappear below long notes on a narrow window.
+
+Update shared views in Calendar first, then refresh the pinned source revision and both sets of SHA-256 digests in Shell. The offline test `tests/quickshell/calendar-owner.test.mjs` rejects independent edits to these views; it reverses the two local import adaptations and validates the original source digest too. There is no runtime download and no new dependency. Original authorship and GPL-3.0-only licensing are retained; Calendar's origin is documented in its `NOTICE.md`.
+
 ## Local calendar
 
 Local entries use the existing revision-checked `$XDG_STATE_HOME/pentad/organizer.json` (by default `~/.local/state/pentad/organizer.json`), alongside tasks and the selected tab. Existing version 1 files without `localEvents` open with an empty local calendar. Up to 256 series are stored. No account, external application or network access is required.

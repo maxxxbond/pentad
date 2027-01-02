@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import qs.theme
 import "../logic/spring.mjs" as SpringLogic
+import "../logic/regulator-geometry.mjs" as Regulator
 
 // The scrubber: a quiet tonal capsule (fully rounded, per the design contract) with a soft fill, a row of
 // tick marks, the label on the left and the value on the right. A slim capsule rides the fill edge; at
@@ -53,6 +54,34 @@ Control {
     // What the device last confirmed; a value it has not confirmed after a moment shows in muted ink.
     property real confirmedValue: NaN
     property real wheelStepSize: NaN
+    // Opt-in prototype: a bounded rail with independent icon/value/trailing regions.
+    // Existing callers stay legacy until this geometry is reviewed in native fixtures.
+    property bool boundedRegulator: false
+    property int regulatorIconSize: Metrics.menuIcon
+    readonly property real regulatorValueInkWidth: {
+        const font = regulatorValueMetrics.font;
+        return Math.max(regulatorValueMetrics.advanceWidth("100%"), regulatorValueMetrics.advanceWidth(shownValue));
+    }
+    readonly property real regulatorValueBaseline: {
+        const font = regulatorValueMetrics.font;
+        const bounds = regulatorValueMetrics.tightBoundingRect("100%");
+        return availableHeight / 2 - (bounds.y + bounds.height / 2);
+    }
+    readonly property var regulatorLayout: Regulator.regulatorLayout({
+        width: availableWidth, height: availableHeight, leading: leadingSlot,
+        trailing: trailingSlot, valueInkWidth: regulatorValueInkWidth,
+        rtl: mirrored
+    })
+    readonly property bool regulatorActive: boundedRegulator && regulatorLayout.usable
+    readonly property var regulatorFill: Regulator.fillGeometry(regulatorLayout, shown, confirmedShown, showsReal, valueKnown)
+    readonly property real regulatorMarker: Regulator.markerAt(regulatorLayout, shown)
+    FontMetrics {
+        id: regulatorValueMetrics
+        font.family: Theme.tokens.fontFamily
+        font.pixelSize: Regulator.regulatorMetrics.valueSize
+        font.weight: Regulator.regulatorMetrics.valueWeight
+        font.features: ({ "tnum": 1 })
+    }
     signal moved(real value)
     signal iconPressed
 
@@ -139,10 +168,12 @@ Control {
     implicitWidth: 240
     implicitHeight: Metrics.space6 + Metrics.space1
     focusPolicy: Qt.StrongFocus
-    opacity: enabled ? 1 : Metrics.stateDisabled
+    opacity: enabled || regulatorActive ? 1 : Metrics.stateDisabled
     Accessible.role: Accessible.Slider
     Accessible.name: accessibleName !== "" ? accessibleName : label
-    Accessible.description: valueKnown ? (muted ? label + " · " + shownValue : shownValue) : unknownDescription
+    Accessible.description: regulatorActive && label !== ""
+        ? label + " · " + (valueKnown ? shownValue : unknownDescription)
+        : valueKnown ? (muted ? label + " · " + shownValue : shownValue) : unknownDescription
 
     // A position along the whole range, 0..1.
     function setPosition(target) {
@@ -158,7 +189,7 @@ Control {
     }
     // The last 8 px before the separator (or the capsule end) mean 100 %: the end of the fill lies under the action.
     function positionAt(x) {
-        return x >= span - Metrics.space2 ? 1 : x / travel;
+        return regulatorActive ? Regulator.positionAt(regulatorLayout, x) : x >= span - Metrics.space2 ? 1 : x / travel;
     }
     function handleWheel(event) {
         const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y / 40 : event.angleDelta.y / 120;
@@ -229,6 +260,7 @@ Control {
         // at 1 % follows the curve of the end instead of poking out of it. The band between the real
         // and the asked level is a second, fainter window right after it.
         Item {
+            visible: !root.regulatorActive
             width: root.solidExtent
             height: parent.height
             clip: true
@@ -244,7 +276,7 @@ Control {
         }
         Item {
             objectName: "scrubberAskedBand"
-            visible: root.bandExtent > root.solidExtent + 0.5
+            visible: !root.regulatorActive && root.bandExtent > root.solidExtent + 0.5
             x: root.solidExtent
             width: root.bandExtent - root.solidExtent
             height: parent.height
@@ -259,7 +291,7 @@ Control {
         }
         // Ticks stay between the icon and the separator, where they do not meet either.
         Repeater {
-            model: root.ticks
+            model: root.regulatorActive ? 0 : root.ticks
             Rectangle {
                 required property int index
                 readonly property real centre: (index + 1) / (root.ticks + 1) * track.width
@@ -274,7 +306,7 @@ Control {
             }
         }
         Rectangle {
-            visible: root.trailingSlot > 0
+            visible: !root.regulatorActive && root.trailingSlot > 0
             x: root.separatorAt
             y: (track.height - height) / 2
             width: 1
@@ -287,7 +319,7 @@ Control {
             clip: true
             Rectangle {
                 id: thumb
-                visible: root.valueKnown
+                visible: !root.regulatorActive && root.valueKnown
                 width: 4
                 height: 22
                 radius: width / 2
@@ -303,18 +335,25 @@ Control {
             anchors.fill: parent
             radius: parent.radius
             color: "transparent"
-            border.width: root.visualFocus ? Metrics.focusRing : 0
+            border.width: !root.regulatorActive && root.visualFocus ? Metrics.focusRing : 0
             border.color: Theme.tokens.accent
+        }
+        Loader {
+            anchors.fill: parent
+            active: root.regulatorActive
+            sourceComponent: Component { BoundedFace {} }
         }
     }
 
     contentItem: Item {
         Ink {
             id: baseInk
+            visible: !root.regulatorActive
             anchors.fill: parent
         }
         // The same glyphs again in the ink for the fill, seen only over the fill.
         Item {
+            visible: !root.regulatorActive
             width: root.fillExtent
             height: parent.height
             clip: true
@@ -378,46 +417,183 @@ Control {
         }
     }
 
+    // Pure visual projection of the same logical lane that pointer and keyboard use. The outer
+    // capsule stays quiet and neither action nor percentage is ever crossed by the rail marker.
+    component BoundedFace: Item {
+        id: face
+        readonly property var g: root.regulatorLayout
+        readonly property var m: Regulator.regulatorMetrics
+        readonly property color foreground: root.inkMuted || !root.enabled ? Theme.tokens.textMuted : Theme.tokens.text
+        readonly property color railFill: Qt.tint(Theme.tokens.surfaceOverlay,
+            root.muted ? Theme.tokens.layerWell : Theme.tokens.layerTrack)
+        Rectangle {
+            id: lane
+            opacity: root.enabled ? 1 : Metrics.stateDisabled
+            x: face.g.rail.x
+            y: face.g.railY
+            width: face.g.rail.width
+            height: face.g.railHeight
+            radius: height / 2
+            color: Theme.tokens.surfaceRaised
+            Item {
+                x: root.regulatorFill.solidX
+                width: root.regulatorFill.solid
+                height: parent.height
+                clip: true
+                Rectangle {
+                    x: -root.regulatorFill.solidX
+                    width: lane.width
+                    height: lane.height
+                    radius: lane.radius
+                    color: face.railFill
+                }
+            }
+            Item {
+                objectName: "regulatorAskedBand"
+                x: root.regulatorFill.bandX
+                width: root.regulatorFill.band
+                height: parent.height
+                clip: true
+                Rectangle {
+                    x: -root.regulatorFill.bandX
+                    width: lane.width
+                    height: lane.height
+                    radius: lane.radius
+                    color: Theme.tokens.layerWell
+                }
+            }
+        }
+        Repeater {
+            // Fixed quarter marks for normal level controls, no decorative ticks behind status text.
+            model: root.ticks > 0 && root.label === "" ? 3 : 0
+            Rectangle {
+                required property int index
+                x: Regulator.markerAt(face.g, (index + 1) / 4) - width / 2
+                y: (face.height - height) / 2
+                width: face.m.tickWidth
+                height: face.m.tickHeight
+                radius: width / 2
+                color: Qt.alpha(Theme.tokens.textMuted, face.m.tickOpacity)
+            }
+        }
+        Text {
+            id: statusLabel
+            textFormat: Text.PlainText
+            visible: text !== ""
+            text: root.label
+            x: face.g.rail.x + (face.g.rtl ? Math.max(8, face.g.rail.width - 8 - width) : 8)
+            width: Math.min(implicitWidth, Math.max(0, face.g.rail.width - 16))
+            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: face.g.rtl ? Text.AlignRight : Text.AlignLeft
+            elide: Text.ElideRight
+            color: face.foreground
+            font.family: Theme.tokens.fontFamily
+            font.pixelSize: face.m.valueSize
+            font.weight: face.m.valueWeight
+            Accessible.ignored: true
+        }
+        Rectangle {
+            id: valueMarker
+            objectName: "regulatorMarker"
+            visible: root.valueKnown && !Regulator.markerIntersectsLabel(face.g, root.shown,
+                statusLabel.x, statusLabel.visible ? statusLabel.width : 0)
+            width: root.visualFocus || root.held ? face.m.focusWidth : face.m.markerWidth
+            height: root.visualFocus || root.held ? face.m.focusHeight : face.m.markerHeight
+            radius: width / 2
+            x: root.regulatorMarker - width / 2
+            y: (face.height - height) / 2
+            color: root.visualFocus ? Theme.tokens.accent : Theme.tokens.textMuted
+        }
+        Rectangle {
+            objectName: "regulatorKeyboardFocusCue"
+            readonly property var cue: Regulator.regulatorFocusCue(face.g, {
+                keyboardFocus: root.visualFocus, enabled: root.enabled, markerVisible: valueMarker.visible
+            })
+            // Focus is not selection. Keep the keyboard cue in the lower gutter when
+            // status text covers the normal marker; never outline the capsule.
+            visible: cue.visible
+            x: cue.x
+            y: cue.y
+            width: cue.width
+            height: cue.height
+            radius: height / 2
+            color: Theme.tokens.text
+            Accessible.ignored: true
+        }
+        PentadIcon {
+            visible: root.iconSource !== ""
+            x: face.g.leading.x + (face.g.leading.width - width) / 2
+            y: (face.height - height) / 2
+            pixelSize: root.regulatorIconSize
+            source: root.iconSource
+            symbolic: root.iconSymbolic
+            color: face.foreground
+            Accessible.ignored: true
+        }
+        Text {
+            objectName: "regulatorValue"
+            textFormat: Text.PlainText
+            x: face.g.value.x + face.m.valueLeadingPadding
+            width: face.g.value.width - face.m.valueLeadingPadding - face.m.valueTrailingPadding
+            // Stable digit ink baseline rather than line-box centring (different glyph heights).
+            y: root.regulatorValueBaseline - baselineOffset
+            horizontalAlignment: Text.AlignRight
+            text: root.valueKnown ? root.shownValue : "—"
+            color: root.lagging ? Theme.tokens.textMuted : face.foreground
+            font.family: Theme.tokens.fontFamily
+            font.pixelSize: face.m.valueSize
+            font.weight: face.m.valueWeight
+            font.features: ({ "tnum": 1 })
+            Accessible.ignored: true
+        }
+    }
+
     MouseArea {
         id: pointer
         property real origin: 0
         property real originPosition: 0
+        property var originLayout: null
         property bool dragged: false
         // The range up to the separator; the trailing slot belongs to the parent's action.
-        width: root.trailingSlot > 0 ? root.span + 4 : root.width
+        x: root.regulatorActive ? root.regulatorLayout.rail.x : 0
+        width: root.regulatorActive ? root.regulatorLayout.rail.width : root.trailingSlot > 0 ? root.span + 4 : root.width
         height: root.height
         enabled: root.enabled
         z: 1
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
         onPressed: function(mouse) {
-            origin = mouse.x;
+            originLayout = root.regulatorActive ? root.regulatorLayout : null;
+            origin = originLayout ? mouse.x + pointer.x : mouse.x;
             originPosition = root.position;
             dragged = false;
-            if (!root.relativeDrag) root.setPosition(root.positionAt(mouse.x));
+            if (root.regulatorActive) root.forceActiveFocus(Qt.MouseFocusReason);
+            if (!root.relativeDrag) root.setPosition(root.positionAt(mouse.x + pointer.x));
         }
         onPositionChanged: function(mouse) {
             if (!pressed) return;
             if (!root.relativeDrag) {
-                root.setPosition(root.positionAt(mouse.x));
+                root.setPosition(root.positionAt(mouse.x + pointer.x));
                 return;
             }
-            const delta = mouse.x - origin;
+            const delta = (originLayout ? mouse.x + pointer.x : mouse.x) - origin;
             if (!dragged && Math.abs(delta) < Application.styleHints.startDragDistance) return;
             dragged = true;
-            root.setPosition(originPosition + delta / root.travel);
+            root.setPosition(originLayout ? Regulator.dragPosition(originLayout, originPosition, delta) : originPosition + delta / root.travel);
         }
         onReleased: function(mouse) {
-            if (root.relativeDrag && !dragged) root.setPosition(root.positionAt(mouse.x));
+            if (root.relativeDrag && !dragged) root.setPosition(root.positionAt(mouse.x + pointer.x));
             dragged = false;
+            originLayout = null;
         }
-        onCanceled: dragged = false
+        onCanceled: { dragged = false; originLayout = null; }
     }
     Button {
         id: iconPad
         objectName: root.iconButtonObjectName
         visible: root.iconButton && root.iconSource !== ""
         enabled: root.enabled && root.iconButtonEnabled
+        x: root.regulatorActive ? root.regulatorLayout.leading.x : 0
         width: root.leadingSlot
         height: root.height
         z: 2
@@ -463,8 +639,10 @@ Control {
 
     Keys.onPressed: function(event) {
         const step = Math.max(stepSize, 0.000001);
-        if (event.key === Qt.Key_Right || event.key === Qt.Key_Up) setValue(value + step);
-        else if (event.key === Qt.Key_Left || event.key === Qt.Key_Down) setValue(value - step);
+        if (event.key === Qt.Key_Right) setValue(value + (root.regulatorActive && root.mirrored ? -step : step));
+        else if (event.key === Qt.Key_Left) setValue(value + (root.regulatorActive && root.mirrored ? step : -step));
+        else if (event.key === Qt.Key_Up) setValue(value + step);
+        else if (event.key === Qt.Key_Down) setValue(value - step);
         else if (event.key === Qt.Key_Home) setValue(from);
         else if (event.key === Qt.Key_End) setValue(to);
         else return;

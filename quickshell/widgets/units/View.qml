@@ -22,7 +22,7 @@ Item {
     property string shownFrom: fromId
     readonly property var category: Tools.unitCategory(shownCategory)
     readonly property var resultItem: ({ kind: 'text', mimeType: 'text/plain', value: root.rows.map(row => row.value).join('\n'), compatibleTypes: ['text/plain'] })
-    readonly property var resultTargets: Tools.compatibleTools(Tools.toolEntries(root.services.plugins.catalog), [root.resultItem]).map(entry => entry.manifest.id)
+    readonly property var resultTargets: root.services.toolWorkspace.resultTargets([root.resultItem], root.services.plugins.catalog, root.context.outputId, 'pentad.units')
     implicitWidth: 330
     implicitHeight: content.implicitHeight
     function t(source) { return root.services && typeof root.services.text === 'function' ? root.services.text(source) : source; }
@@ -108,7 +108,7 @@ Item {
         PentadActionBar {
             width: parent.width
             actions: [{ id: 'handoff', symbol: 'tools/input', name: root.t('Use in another tool'), enabled: root.rows.length > 0 && root.resultTargets.length > 0 }]
-            onActivated: function(id) { if (id === 'handoff') root.services.toolWorkspace.receive([root.resultItem], root.resultTargets, ''); }
+            onActivated: function(id) { if (id === 'handoff') root.services.toolWorkspace.offerResult([root.resultItem], root.services.plugins.catalog, root.services.plugins.revision, root.context.outputId, 'pentad.units'); }
         }
     }
 }

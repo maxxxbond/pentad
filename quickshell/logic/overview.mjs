@@ -48,9 +48,18 @@ export function createOverviewIdentityTracker(mruLimit) {
         sync(objects, addresses) {
             const nextEntries = [];
             const instanceIds = [];
+            // Keep the small-list scan. For wide lists index only the previous entries;
+            // the first old match wins, and new duplicate objects still get separate IDs.
+            const byObject = entries.length >= 256 && objects.length >= 256 ? new Map() : null;
+            if (byObject) {
+                for (const entry of entries) if (!byObject.has(entry.object)) byObject.set(entry.object, entry);
+            }
             for (let i = 0; i < objects.length; i++) {
                 const object = objects[i];
-                let entry = entries.find(item => item.object === object);
+                // Map uses SameValueZero; unlike strict equality it matches NaN with itself.
+                let entry = byObject
+                    ? (Number.isNaN(object) ? undefined : byObject.get(object))
+                    : entries.find(item => item.object === object);
                 if (!entry) entry = { object, id: 'quickshell:' + (++serial) + ':' + addresses[i], address: addresses[i] };
                 nextEntries.push(entry);
                 instanceIds.push(entry.id);

@@ -17,7 +17,8 @@ QtObject {
     property var models: Models.modelsDefaults
     // instanceId -> { manifest, builtin, count }: views and controllers of one placement share an id.
     property var bindings: ({})
-    // requestId -> { workerId, cancelled }
+    property int bindingSerial: 0
+    // requestId -> { owningWorker, workerId, cancelled, cancelForwarded, dispatching }
     property var calls: ({})
     property var warming: ({})
     property int serial: 0
@@ -105,7 +106,9 @@ QtObject {
         next[instanceId] = {
             manifest: manifest,
             builtin: builtin === true,
-            count: previous ? previous.count + 1 : 1
+            count: previous ? previous.count + 1 : 1,
+            generation: previous && previous.manifest === manifest && previous.builtin === (builtin === true)
+                ? previous.generation : ++bindingSerial
         };
         bindings = next;
     }
@@ -118,7 +121,8 @@ QtObject {
             next[instanceId] = {
                 manifest: previous.manifest,
                 builtin: previous.builtin,
-                count: previous.count - 1
+                count: previous.count - 1,
+                generation: previous.generation
             };
         else
             delete next[instanceId];
@@ -165,16 +169,11 @@ QtObject {
         }
         return result;
     }
-    function call(name, input, options) {
-        const requestId = 'capability-' + (++serial);
-        const opts = options && typeof options === 'object' ? options : {};
-        const binding = bound(opts.instanceId);
+    function prepareBoundCall(name, input, opts, binding) {
         const source = registryFor(binding, opts);
-        if (!source.ok) {
-            finishLater(requestId, source);
-            return requestId;
-        }
-        const prepared = Rules.prepareCall({
+        if (!source.ok)
+            return source;
+        return Rules.prepareCall({
             manifest: binding ? binding.manifest : null,
             builtin: binding ? binding.builtin : false,
             name: name,
@@ -182,8 +181,15 @@ QtObject {
             options: opts,
             registry: source.registry,
             preview: preview,
-            safeMode: safeMode
+            safeMode: safeMode,
+            dispatchIdentity: true
         });
+    }
+    function call(name, input, options) {
+        const requestId = 'capability-' + (++serial);
+        const opts = options && typeof options === 'object' ? options : {};
+        const binding = bound(opts.instanceId);
+        const prepared = prepareBoundCall(name, input, opts, binding);
         if (!prepared.ok) {
             finishLater(requestId, failure(prepared.reason, prepared.message));
             return requestId;
@@ -192,25 +198,85 @@ QtObject {
             finishLater(requestId, failure('service-missing', 'The worker is not available'));
             return requestId;
         }
+        // Only validated fields are retained; do not keep caller-owned mutable option/input objects.
+        // The initial prepareCall has already checked declaration, route and consent.
+        const checked = Rules.validateInput(name, input);
+        if (!checked.ok) {
+            finishLater(requestId, failure(checked.reason, checked.message));
+            return requestId;
+        }
+        const frozenOpts = { instanceId: opts.instanceId };
+        if (name === 'llm.chat' && opts.role !== undefined)
+            frozenOpts.role = opts.role;
+        if (opts.assistantResponse !== undefined)
+            frozenOpts.assistantResponse = AssistantResponse.cleanResponse(opts.assistantResponse);
+        if (opts.provider !== undefined) {
+            const provider = Models.inlineProvider(opts.provider);
+            if (!provider.ok) {
+                finishLater(requestId, failure(provider.reason, provider.message));
+                return requestId;
+            }
+            frozenOpts.provider = provider.provider;
+            frozenOpts.model = opts.model.trim();
+        }
+        const intent = {
+            name: name,
+            input: checked.value,
+            options: frozenOpts,
+            manifest: binding.manifest,
+            manifestRevision: JSON.stringify(binding.manifest),
+            builtin: binding.builtin,
+            generation: binding.generation,
+            routeRevision: JSON.stringify(prepared),
+            worker: worker
+        };
         reviveWorker();
         const next = Object.assign({}, calls);
         next[requestId] = {
+            owningWorker: intent.worker,
             workerId: 0,
-            cancelled: false
+            cancelled: false,
+            cancelForwarded: false,
+            dispatching: false
         };
         calls = next;
-        Qt.callLater(() => root.dispatch(requestId, prepared));
+        Qt.callLater(() => root.dispatch(requestId, intent));
         return requestId;
     }
-    function dispatch(requestId, prepared) {
+    // A grant, privacy policy, safe mode, placement binding, or model configuration can change
+    // in the deferred turn or synchronously inside a progress listener. Rebuild the decision with
+    // current policy; a different still-authorized route is not permission to change destination.
+    function recheckDispatch(intent) {
+        const binding = bound(intent.options.instanceId);
+        if (!binding || binding.manifest !== intent.manifest || binding.builtin !== intent.builtin
+                || binding.generation !== intent.generation || JSON.stringify(binding.manifest) !== intent.manifestRevision)
+            return failure('denied', 'The widget binding changed before dispatch; try again');
+        const current = prepareBoundCall(intent.name, intent.input, intent.options, binding);
+        if (!current.ok)
+            return failure(current.reason, current.message);
+        if (JSON.stringify(current) !== intent.routeRevision)
+            return failure('conflict', 'The capability route changed before dispatch; try again');
+        if (worker !== intent.worker)
+            return failure('conflict', 'The worker changed before dispatch; try again');
+        if (workerDown())
+            return failure(worker ? 'unavailable' : 'service-missing', 'The worker is not available');
+        return current;
+    }
+    function dispatch(requestId, intent) {
         const entry = calls[requestId];
-        if (!entry)
+        if (!entry || entry.dispatching)
             return;
         if (entry.cancelled) {
             finish(requestId, failure('cancelled', 'Canceled'));
             return;
         }
-        const disclosure = prepared.disclosure;
+        entry.dispatching = true;
+        const initial = recheckDispatch(intent);
+        if (!initial.ok) {
+            finish(requestId, initial);
+            return;
+        }
+        const disclosure = initial.disclosure;
         progress(requestId, {
             stage: 'started',
             disclosure: {
@@ -222,13 +288,28 @@ QtObject {
         });
         if (!calls[requestId])
             return;
-        // A listener may have cancelled while handling the started progress.
+        // A listener may have cancelled or changed policy while handling started progress.
         if (calls[requestId].cancelled) {
             finish(requestId, failure('cancelled', 'Canceled'));
             return;
         }
-        const workerId = worker.request(prepared.op, prepared.payload, {
+        const prepared = recheckDispatch(intent);
+        if (!prepared.ok) {
+            finish(requestId, prepared);
+            return;
+        }
+        const workerId = intent.worker.request(prepared.op, prepared.payload, {
             timeoutMs: prepared.timeoutMs,
+            // Core may queue until hello/retirement. This local synchronous guard runs at the
+            // actual wire boundary, not just at the service's acceptance boundary. No user data
+            // or authorization marker is serialized by the guard.
+            beforeSend: () => {
+                const pending = root.calls[requestId];
+                if (!pending || pending.cancelled)
+                    return { ok: false, reason: 'cancelled' };
+                const checked = root.recheckDispatch(intent);
+                return checked.ok ? { ok: true } : { ok: false, reason: checked.reason };
+            },
             onProgress: data => {
                 if (root.calls[requestId])
                     root.progress(requestId, data);
@@ -240,17 +321,32 @@ QtObject {
             onResult: result => root.finish(requestId, result)
         });
         const current = calls[requestId];
-        if (current)
+        if (current) {
             current.workerId = workerId;
+            // A cancellation can occur synchronously inside request() before the id is returned.
+            if (current.cancelled)
+                forwardCancellation(current);
+        }
+    }
+    function forwardCancellation(entry) {
+        // Worker request ids are local to the worker/client that created them. Never cancel an
+        // unrelated request on a replacement worker, even if its numeric id matches.
+        if (entry.workerId <= 0 || entry.cancelForwarded || !entry.owningWorker)
+            return;
+        entry.cancelForwarded = true;
+        try {
+            entry.owningWorker.cancel(entry.workerId);
+        } catch (error) {
+            // If the original worker has gone away, the local cancelled flag is still authoritative
+            // for any pending beforeSend guard; do not fall back to the current worker.
+        }
     }
     function cancel(requestId) {
         const entry = calls[requestId];
         if (!entry)
             return;
-        if (entry.workerId > 0)
-            worker.cancel(entry.workerId);
-        else
-            entry.cancelled = true;
+        entry.cancelled = true;
+        forwardCancellation(entry);
     }
     // Loads the model behind a capability ahead of Run (R14). Returns { ok, warming } or a failure;
     // a no-op for remote providers, local ops and servers other than Ollama.
@@ -508,8 +604,8 @@ QtObject {
     Component.onDestruction: {
         for (const requestId of Object.keys(calls)) {
             const entry = calls[requestId];
-            if (entry.workerId > 0 && worker)
-                worker.cancel(entry.workerId);
+            entry.cancelled = true;
+            forwardCancellation(entry);
         }
     }
 }

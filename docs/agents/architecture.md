@@ -55,7 +55,7 @@ User data: config documents in `$XDG_CONFIG_HOME/pentad/*.json`, state (notifica
 | New Python helper module | `tools/pentad_<name>.py`; the entry appends its own directory to `sys.path` (see [before splitting](#before-splitting-a-file)); add it to the helper lists in `scripts/test-quickshell.mjs` |
 | Model provider, role or capability | `logic/models.mjs` (document), `logic/capabilities.mjs` (input, routing, consent), `tools/pentad_worker_llm.py` (provider wire formats), the capability list in `packages/widget-api/v1/` and `docs/development/models.md`, in one change |
 | Assistant action, change journal or the Activity feed | `logic/assistant-tools.mjs` (the action registry and tiers), `services/Assistant.qml`, `logic/change-journal.mjs`/`services/ChangeJournal.qml`, `logic/activity-feed.mjs`/`features/sidebar/ActivityFeed.qml`; see [assistant](../development/assistant.md) |
-| New worker op | a handler and `register_ops` in a `tools/pentad_*.py` module listed in `EXTENSIONS` of `pentad_worker.py`, the name in `WORKER_OPS` of `logic/worker-protocol.mjs`, a test in `tests/tools/`; see [worker](../development/worker.md#adding-an-op) |
+| New worker op | a handler and `register_ops` in a `tools/pentad_*.py` module listed in `EXTENSIONS` of `pentad_worker.py`, the name in Pentad Core `src/worker-v1.mjs` and the refreshed pinned copy under `logic/core/`, a test in `tests/tools/`; see [worker](../development/worker.md#adding-an-op) |
 | Widget API | `packages/widget-api/v1/` (schema, `contracts.d.ts`, README, `examples/greeting/`), `logic/plugin-manifest.mjs`, `tests/fixtures/migration/manifests.json`, `docs/development/create-a-widget.md`, compatibility notes, in one change |
 
 ## Text and translations

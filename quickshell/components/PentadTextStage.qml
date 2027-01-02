@@ -12,7 +12,7 @@ PentadStage {
     property string problem: ''
     readonly property alias resultEdit: result
 
-    readonly property bool short: resultText.length <= 64 && resultText.indexOf('\n') < 0
+    readonly property bool shortResult: resultText.length <= 64 && resultText.indexOf('\n') < 0
 
     Text {
         id: struck
@@ -52,7 +52,7 @@ PentadStage {
             selectionColor: Qt.alpha(Theme.tokens.accent, 0.35)
             selectedTextColor: Theme.tokens.textStrong
             font.family: Theme.tokens.fontFamily
-            font.pixelSize: root.short ? Metrics.textTitle : Metrics.textBody
+            font.pixelSize: root.shortResult ? Metrics.textTitle : Metrics.textBody
             font.features: ({ tnum: 1 })
             Accessible.role: Accessible.StaticText
             Accessible.name: text

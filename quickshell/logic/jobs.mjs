@@ -1,4 +1,5 @@
 import { formatBytes } from './file-tools.mjs';
+import { JOB_TEXT_LIMIT, archiveText, completeArchivedText } from './result-text.mjs';
 
 // Tool jobs: one run of a tool action over a set of inputs. A job lives apart from the tool view
 // that started it, so the view is free for the next input while the Activity feed shows what is
@@ -7,7 +8,7 @@ export const JOBS_VERSION = 1;
 export const MAX_FINISHED = 50;
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_RUNNING = 3;
-export const MAX_TEXT_LENGTH = 20000;
+export const MAX_TEXT_LENGTH = JOB_TEXT_LIMIT;
 
 // Encoding video and transcribing speech take every core, so only one of these runs at a time.
 const HEAVY = ['media.video', 'media.gif', 'media.subtitles', 'media.silence'];
@@ -57,7 +58,7 @@ export function createJob(spec, id, now) {
     options: cleanOptions(input.options), inputs: (input.inputs || []).map(cleanFile).filter(Boolean),
     timeoutMs: time(input.timeoutMs), source: string(input.source, 32) || 'panel',
     state: 'queued', createdAt: time(now), startedAt: 0, finishedAt: 0,
-    outputs: [], text: '', summary: '', inputBytes: -1, outputBytes: -1, reason: '',
+    outputs: [], text: '', textComplete: true, summary: '', inputBytes: -1, outputBytes: -1, reason: '',
   };
 }
 
@@ -94,9 +95,8 @@ export function finishJob(jobs, id, result, now) {
       return { state: value.cancelled ? 'cancelled' : 'failed', finishedAt,
         reason: value.cancelled ? '' : string(value.reason, 512) || 'The action failed.' };
     }
-    return { state: 'done', finishedAt, outputs: Array.prototype.slice.call(value.outputs || []).map(cleanFile).filter(Boolean),
-      text: string(value.text, MAX_TEXT_LENGTH), summary: string(value.summary, 512),
-      inputBytes: bytes(value.inputBytes), outputBytes: bytes(value.outputBytes) };
+    return Object.assign({ state: 'done', finishedAt, outputs: Array.prototype.slice.call(value.outputs || []).map(cleanFile).filter(Boolean),
+      summary: string(value.summary, 512), inputBytes: bytes(value.inputBytes), outputBytes: bytes(value.outputBytes) }, archiveText(value));
   });
 }
 
@@ -104,8 +104,11 @@ export function finishJob(jobs, id, result, now) {
 // its job finished.
 export function jobResult(job) {
   if (!job || isActive(job)) return null;
-  if (job.state === 'done')
-    return { ok: true, outputs: job.outputs.slice(), text: job.text, summary: job.summary, inputBytes: job.inputBytes, outputBytes: job.outputBytes };
+  if (job.state === 'done') {
+    const result = { ok: true, outputs: job.outputs.slice(), text: job.text, summary: job.summary, inputBytes: job.inputBytes, outputBytes: job.outputBytes };
+    if (job.text) result.textComplete = completeArchivedText(job);
+    return result;
+  }
   if (job.state === 'failed') return { ok: false, reason: job.reason };
   return { ok: false, cancelled: true, reason: job.state === 'interrupted' ? 'Interrupted' : 'Canceled' };
 }
@@ -219,7 +222,9 @@ function cleanJob(input) {
   job.startedAt = time(input.startedAt);
   job.finishedAt = time(input.finishedAt);
   job.outputs = Array.isArray(input.outputs) ? input.outputs.map(cleanFile).filter(Boolean) : [];
-  job.text = string(input.text, MAX_TEXT_LENGTH);
+  const storedText = archiveText(input, true);
+  job.text = storedText.text;
+  job.textComplete = storedText.textComplete;
   job.summary = string(input.summary, 512);
   job.inputBytes = bytes(input.inputBytes);
   job.outputBytes = bytes(input.outputBytes);
@@ -309,9 +314,12 @@ export function jobPresentation(job, jobs, now, text = english, plural = english
         detail: Number.isFinite(progress) ? `${Math.min(99, Math.floor(progressFraction(progress) * 100))}%` : '' };
     case 'done': {
       const ago = agoText(now - job.finishedAt, text, plural);
-      if (job.text)
-        return { title: text('Text from {name}', { name }), state: text('Copied'), tone: 'success', action: 'copy',
+      if (job.text) {
+        const complete = completeArchivedText(job);
+        return { title: text('Text from {name}', { name }), state: text(complete ? 'Ready' : 'Saved text preview only'),
+          tone: 'success', action: !complete && job.outputs.length ? 'show' : 'copy',
           detail: join([doneDetail(job, plural), ago]) };
+      }
       const title = job.outputs.length === 1 ? job.outputs[0].name : doing;
       return { title, state: text('Ready'), tone: 'success', action: job.outputs.length ? 'show' : '',
         detail: join([doneDetail(job, plural), ago]) };

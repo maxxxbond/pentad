@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { keyboardLayoutState, otherLayoutQueries } from '../../quickshell/logic/keyboard-layout.mjs';
+import * as GameIdentity from '../../quickshell/logic/spotlight-game-identity.mjs';
+import * as Personalization from '../../quickshell/logic/spotlight-personalization.mjs';
 import * as Search from '../../quickshell/logic/spotlight-providers.mjs';
 import * as Sources from '../../quickshell/logic/spotlight-sources.mjs';
 import * as Intent from '../../quickshell/logic/spotlight-intent.mjs';
@@ -53,13 +55,13 @@ test('wrong-layout hits get normal launch and focus actions but no fuzzy, keywor
   assert.deepEqual(Sources.searchWindows(text, [window]), []);
 });
 
-test('window suggestions look up icons only for the retained rows', () => {
+test('window suggestions batch icon lookup for the retained rows', () => {
   let lookups = 0;
   const apps = [{ get id() { lookups++; return 'firefox.desktop'; } }];
   const windows = Array.from({ length: 200 }, (_, i) => ({ ...window, address: '0x' + i.toString(16) }));
   const rows = Sources.searchWindows(text, windows, apps, ['firefox']);
   assert.equal(rows.length, 10);
-  assert.equal(lookups, rows.length);
+  assert.equal(lookups, 1, 'ten retained windows of one class share the first catalog lookup');
 });
 
 test('pinned suggestions never outrank direct matches or crowd them out of provider limits', () => {
@@ -82,10 +84,10 @@ const body = ['accept', 'settleQuery', 'search'].map(name =>
 async function run(layoutFallback, windowsEnabled = true) {
   const calls = [];
   const ctx = vm.createContext({
-    Search, Sources, Dispatch, Intent, askDraftAvailable: false, console, query: text, visible: true, choosingWindowsFor: null,
+    Search, Sources, Dispatch, Intent, appSearchCache: null, Personalization, GameIdentity, steamRoutes:null, rankingHistory:Dispatch.emptyHistory(), aliasIndex: Personalization.compileAliasIndex([]), dedupCatalog: null, askDraftAvailable: false, console, query: text, visible: true, choosingWindowsFor: null,
     session: new Dispatch.LauncherSession(), dispatcher: Dispatch.createSearchDispatcher([]),
     services: { config: { documents: { spotlight: { layoutFallback } } }, desktop: { keyboardLayoutValue: keyboard(1) } },
-    windows: [window], windowsEnabled, catalog: [browser], commands: [], clipboard: [], emojiRecords: {}, emojiOptions: {},
+    windows: [window], windowsEnabled, catalog: [browser], commands: [], toolCommands: [], clipboard: [], emojiRecords: {}, emojiOptions: {},
     files: [], filesQuery: '', sources: [], sourceItems: {}, snippetItems: [], results: [], history: Dispatch.emptyHistory(),
     selectedIndex: 0, rankedQuery: '', tr: (source, args) => args?.query || source,
     findFiles: q => calls.push(['files', q]), askSources: q => calls.push(['sources', q]),
@@ -105,4 +107,34 @@ test('the option changes only in-memory matches, never what providers or web sea
   assert.deepEqual(on.items.at(-1), off.items[0]);
   assert.deepEqual(on.calls, off.calls);
   assert.deepEqual(on.calls, [['files', text], ['sources', text]]);
+});
+
+
+test('compiled layout scoring preserves exact words, alias weighting, ties and fallback shapes', () => {
+  const values = ['Firefox', '  FIREFOX  ', 'Wildfirefox', 'An Editor', 'Café', 'İmage', '😀 photo', 'a'.repeat(513), '', null];
+  const lists = [['firefox'], [' firefox ', 'FIREFOX'], ['editor', 'café', 'photo'], [], ['ı', 'i'], ['a', 'b', 'c', 'd'], [undefined, 'firefox'], new Set(['firefox']), Array(2)];
+  const custom = ['unrelated'];
+  custom[Symbol.iterator] = function* () { yield 'firefox'; };
+  lists.push(custom);
+  for (const queries of lists) {
+    const compiled = Search.compileLayoutMatcher(queries);
+    for (const title of values)
+      for (const alias of values)
+        assert.deepEqual(compiled(title, alias), Search.layoutMatch(queries, title, alias));
+  }
+  const input = ['firefox'];
+  const compiled = Search.compileLayoutMatcher(input);
+  input[0] = 'editor';
+  assert.deepEqual(compiled('Firefox'), { layoutQuery: 'firefox', score: 100 });
+  assert.equal(compiled('Editor'), null);
+});
+
+test('app layout score is recomputed on the next search after catalog edits and replacement', () => {
+  const apps = [{ id: 'fixture.desktop', name: 'Firefox', keywords: ['fixture'] }];
+  assert.equal(Search.searchIndexedApps('zzz', apps, ['firefox'])[0].layoutQuery, 'firefox');
+  apps[0].name = 'Editor';
+  assert.deepEqual(Search.searchIndexedApps('zzz', apps, ['firefox']), []);
+  assert.equal(Search.searchIndexedApps('zzz', apps, ['editor'])[0].title, 'Editor');
+  apps[0] = { id: 'fixture.desktop', name: 'Photo', keywords: ['zzz'] };
+  assert.equal(Search.searchIndexedApps('zzz', apps, ['firefox'])[0].layoutQuery, undefined);
 });

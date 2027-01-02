@@ -264,13 +264,22 @@ function translationPrompt(value) {
 }
 
 // -> { ok: true, op, payload, disclosure, timeoutMs } | { ok: false, reason, message }
-export function routeCall(name, input, options, registry) {
+export function routeCall(name, input, options, registry, dispatchIdentity = false) {
   const checked = validateInput(name, input);
   if (!checked.ok) return checked;
   const value = checked.value;
   const route = target(name, value, options, registry);
   if (!route.ok) return route;
-  const done = (op, payload, timeoutMs) => ({ ok: true, op, payload, disclosure: route.disclosure, timeoutMs });
+  const done = (op, payload, timeoutMs) => {
+    const result = { ok: true, op, payload, disclosure: route.disclosure, timeoutMs };
+    // Host-only dispatch revalidation identity. Provider id is not part of the public
+    // disclosure/worker payload (two registry providers can have the same visible name).
+    if (dispatchIdentity) result.routeIdentity = {
+      kind: route.kind, role: route.role || '',
+      providerId: route.provider && typeof route.provider.id === 'string' ? route.provider.id : '',
+    };
+    return result;
+  };
   if (route.kind === 'local') return done(name, value, defaultTimeoutMs);
   if (route.kind === 'helper') return done('text.translate', value, defaultTimeoutMs);
   if (name === 'text.embed') return done('llm.embed', llmPayload(route, { input: value.input }), llmTimeoutMs);
@@ -348,7 +357,7 @@ export function prepareCall(args) {
   const input = object(args) ? args : {};
   const gated = gate(input);
   if (!gated.ok) return gated;
-  const route = routeCall(input.name, input.input, input.options, input.registry);
+  const route = routeCall(input.name, input.input, input.options, input.registry, input.dispatchIdentity === true);
   if (!route.ok) return route;
   const allowed = consent(input, route.disclosure);
   return allowed.ok ? route : allowed;

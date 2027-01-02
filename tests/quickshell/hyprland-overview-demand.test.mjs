@@ -60,7 +60,7 @@ function fixture() {
   const handler = vm.runInContext(`(${rawEventHandler.replace(/^\s*function onRawEvent/, 'function')})`, c);
   return {
     c, native, stats,
-    raw(name) { handler({ name }); },
+    raw(name, data) { handler({ name, data }); },
     flush() {
       while (deferred.length) deferred.shift()();
     },
@@ -272,4 +272,164 @@ test('a same-turn native model notice cannot dispatch to a replacement with the 
   assert.equal(c.activateWindow(fresh), true);
   flush();
   assert.deepEqual(events, ['focuswindow address:' + fresh.address]);
+});
+
+
+test('keyboard layout events do not dirty or republish a clean demanded overview', () => {
+  const { c, stats, raw, flush, publishCount } = fixture();
+  c.overviewDemanded = true;
+  c.invalidateOverview();
+  flush();
+  const first = c.overviewSnapshot;
+  assert.equal(first.kind, 'ready');
+  const before = { ...stats };
+  const publishes = publishCount();
+  const notices = [];
+  const note = c.noteFocusEvent;
+  c.noteFocusEvent = (name, data) => { notices.push([name, data]); note(name, data); };
+  for (let i = 0; i < 60; i++) { raw('activelayout', 'keyboard,English'); flush(); }
+  for (let i = 0; i < 60; i++) raw('activelayout', 'keyboard,Ukrainian');
+  flush();
+  assert.equal(notices.length, 120);
+  assert.deepEqual(notices.at(-1), ['activelayout', 'keyboard,Ukrainian']);
+  assert.equal(c.overviewCache.dirty, false);
+  assert.equal(c.overviewCache.identityQueued, false);
+  assert.equal(c.overviewSnapshot, first);
+  assert.equal(c.currentOverviewSnapshot(), first);
+  assert.equal(stats.builds, before.builds);
+  assert.equal(stats.identitySyncs, before.identitySyncs);
+  assert.equal(publishes(), 0);
+});
+
+test('layout-only events retain on-demand caching and metadata repair', () => {
+  const { c, native, stats, raw, flush } = fixture();
+  const first = c.currentOverviewSnapshot();
+  flush();
+  const before = stats.builds;
+  raw('activelayout');
+  flush();
+  assert.equal(c.currentOverviewSnapshot(), first);
+  assert.equal(stats.builds, before);
+  assert.equal(c.nativeRefreshTimer.running, false);
+  native.hyprland.toplevels.values[0].lastIpcObject.at = [];
+  raw('activelayout');
+  flush();
+  assert.equal(c.nativeRefreshTimer.running, true, 'incomplete native metadata still schedules repair');
+  assert.equal(stats.builds, before);
+  c.safeMode = true;
+  assert.equal(c.activationSnapshot().kind, 'unavailable');
+});
+
+test('layout interleave leaves title, minimized, and unknown event invalidation intact', () => {
+  const { c, native, stats, raw, flush, publishCount } = fixture();
+  c.overviewDemanded = true;
+  c.invalidateOverview();
+  flush();
+  const publishes = publishCount();
+  const first = c.overviewSnapshot;
+  const before = stats.builds;
+  native.hyprland.toplevels.values[0].title = 'Updated title';
+  raw('windowtitlev2');
+  raw('activelayout');
+  assert.equal(c.overviewCache.dirty, true);
+  flush();
+  assert.equal(publishes(), 1);
+  assert.equal(c.overviewSnapshot.value.clients[0].title, 'Updated title');
+  native.hyprland.toplevels.values[0].lastIpcObject.hidden = true;
+  raw('minimized');
+  raw('activelayout');
+  flush();
+  assert.equal(publishes(), 2);
+  assert.equal(c.overviewSnapshot.value.clients[0].hidden, true);
+  raw('unrecognized');
+  raw('activelayout');
+  flush();
+  assert.equal(publishes(), 3);
+  assert.equal(stats.builds, before + 3);
+  assert.notEqual(c.overviewSnapshot, first);
+});
+
+test('keyboard layout cannot cancel structural refresh or authorize a recycled address', () => {
+  const { c, native, raw, flush } = fixture();
+  c.overviewDemanded = true;
+  c.invalidateOverview();
+  flush();
+  const old = c.overviewSnapshot.value.clients[0];
+  const replacement = native.window(old.address, 40);
+  native.workspace.toplevels.values = [replacement, native.workspace.toplevels.values[1]];
+  native.hyprland.toplevels.values = native.workspace.toplevels.values;
+  native.hyprland.activeToplevel = replacement;
+  raw('closewindow');
+  raw('openwindow');
+  raw('activelayout');
+  assert.equal(c.overviewCache.identityQueued, true);
+  assert.equal(c.overviewCache.dirty, true);
+  const fresh = c.activationSnapshot();
+  const next = fresh.value.clients.find(client => client.address === old.address);
+  assert.notEqual(next.instanceId, old.instanceId);
+  assert.equal(c.findClient(old, fresh.value), null);
+  flush();
+  assert.equal(c.overviewSnapshot.value.clients[0].instanceId, next.instanceId);
+  native.hyprland.monitors.values = [];
+  raw('monitorremoved');
+  raw('activelayout');
+  flush();
+  assert.equal(c.activationSnapshot().kind, 'unavailable');
+});
+
+test('identity-only refresh reads no row metadata and preserves the full row filter', () => {
+  const { c, native } = fixture();
+  const valid = native.hyprland.toplevels.values;
+  const duplicate = native.window(' 0XA ', 300);
+  const special = native.window('c', 700);
+  special.workspace = { id: -10, name: 'special:notes' };
+  const withoutWorkspace = native.window('0xd', 200);
+  withoutWorkspace.workspace = null;
+  const invalid = native.window('not-an-address', 200);
+  native.hyprland.toplevels.values = [null, valid[0], invalid, withoutWorkspace, duplicate, valid[1], special];
+  let reads = 0;
+  for (const window of [...valid, duplicate, special, invalid, withoutWorkspace]) {
+    const details = window.lastIpcObject;
+    Object.defineProperty(window, 'lastIpcObject', { get() { reads++; return details; } });
+  }
+  const full = c.nativeClientRows();
+  assert.equal(reads, 5, 'full row gathering retains the original metadata read order');
+  reads = 0;
+  const identity = c.nativeClientRows(true);
+  assert.equal(reads, 0);
+  assert.deepEqual([...identity.rows], []);
+  assert.deepEqual([...identity.addresses], ['0xa', '0xa', '0xb', '0xc']);
+  assert.deepEqual([...identity.addresses], [...full.addresses]);
+  assert.deepEqual([...identity.objects], [...full.objects]);
+  assert.equal(full.rows[3].workspace.id, 'special:notes');
+  c.refreshNativeIdentities();
+  assert.equal(reads, 0);
+  assert.ok(c.overviewCache.identities.byAddress['0xa']);
+  assert.ok(c.overviewCache.identities.byAddress['0xb']);
+  assert.ok(c.overviewCache.identities.byAddress['0xc']);
+  assert.equal(c.overviewCache.identities.byAddress['0xd'], undefined);
+  const again = c.nativeClientRows();
+  assert.equal(JSON.stringify(again.rows), JSON.stringify(full.rows));
+});
+
+test('precomputed full rows are reused and identity refresh keeps recycled targets distinct', () => {
+  const { c, native } = fixture();
+  const full = c.nativeClientRows();
+  const before = c.nativeClientRows;
+  let collections = 0;
+  c.nativeClientRows = (...args) => { collections++; return before(...args); };
+  c.refreshNativeIdentities(full);
+  assert.equal(collections, 0);
+  const original = c.overviewCache.identities.byAddress['0xa'];
+  const replacement = native.window('0xa', 570);
+  native.hyprland.toplevels.values = [replacement, native.hyprland.toplevels.values[1]];
+  native.hyprland.activeToplevel = replacement;
+  native.workspace.toplevels.values = native.hyprland.toplevels.values;
+  c.refreshNativeIdentities();
+  assert.equal(collections, 1);
+  assert.notEqual(c.overviewCache.identities.byAddress['0xa'], original);
+  const visible = c.currentOverviewSnapshot();
+  assert.equal(collections, 2);
+  assert.equal(visible.value.clients.find(client => client.address === '0xa').instanceId, c.overviewCache.identities.byAddress['0xa']);
+  assert.equal(visible.value.clients.find(client => client.address === '0xa').x, 570);
 });
