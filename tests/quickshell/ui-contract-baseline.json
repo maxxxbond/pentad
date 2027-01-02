@@ -35,7 +35,6 @@
   "glyph-icon:features/media/LyricsView.qml:♪": 2,
   "ink-literal:components/PentadKeycap.qml": 8,
   "ink-literal:features/cheatsheet/CheatsheetKeyboard.qml": 1,
-  "ink-literal:shell/DragIngress.qml": 1,
   "ink-literal:shell/SpotlightHost.qml": 11,
   "motion-literal:components/PentadMarquee.qml:1200": 2,
   "motion-literal:features/screenshot/ScreenshotIconButton.qml:800": 2,
