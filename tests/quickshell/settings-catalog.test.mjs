@@ -155,17 +155,16 @@ test('model editors are refused outside the models document', () => {
   assert.ok(result.errors.some(error => /untitled must be a boolean/.test(error)));
 });
 
-test('appearance starts with wallpaper and keeps window controls available even when transparency is off', () => {
+test('appearance starts with wallpaper and transparency is controlled by one slider', () => {
   const sections = pages.find(page => page.id === 'appearance').sections;
   assert.equal(sections[0].id, 'gallery');
   const section = sections.find(entry => entry.id === 'transparency');
-  const [toggle, slider] = section.items;
-  assert.equal(toggle.key, 'transparentWindows');
-  assert.equal(readValue(documents(), toggle), false);
+  const [slider] = section.items;
+  assert.equal(section.items.length, 1);
   assert.equal(slider.key, 'windowTransparency');
   assert.equal(slider.control, 'slider');
   assert.equal(slider.visibleWhen, undefined);
-  assert.equal(readValue(documents(), slider), 40);
+  assert.equal(readValue(documents(), slider), 0);
 });
 
 test('every internal action has a destination and old field links follow moved controls', () => {

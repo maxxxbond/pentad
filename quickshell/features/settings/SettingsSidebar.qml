@@ -19,7 +19,7 @@ FocusScope {
     readonly property string iconRoot: Qt.resolvedUrl("../../assets/icons/")
     readonly property string selectedPage: services.settings.parentPage || services.settings.pageId
     readonly property var groupModels: {
-        const flat = Nav.flatPages(Catalog.pages);
+        const flat = Nav.navPages(Catalog.pages);
         return Object.keys(Catalog.groupCaptions).map(function(group) {
             return {
                 group: group,

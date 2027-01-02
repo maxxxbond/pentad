@@ -211,44 +211,37 @@ Item {
                 }
             }
         }
+        // A layout can have dozens of variants (German has twenty), so they are a list in one row's
+        // room, not a wall of chips that pushes the card down.
         SettingsRow {
             id: variantRow
             readonly property var variants: root.selected ? Rules.variantsOf(root.selected.code, root.names) : []
+            readonly property var options: [{ value: "", label: root.t("Standard") }]
+                .concat(variants.map(item => ({ value: item.variant, label: item.name })))
             visible: root.section === "keyboard" && variants.length > 0
             width: rows.width
-            wideControl: true
             label: root.selected ? root.t("Variant of {layout}", {
                 layout: root.names[root.selected.code] || root.selected.code
             }) : ""
-            Flow {
+            PentadComboBox {
+                id: variantPicker
                 objectName: "settings-input-variants"
-                width: parent ? parent.width : implicitWidth
-                spacing: Metrics.space1
-                layoutDirection: LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
-                Repeater {
-                    model: [
-                        {
-                            variant: "",
-                            name: root.t("Standard")
-                        }
-                    ].concat(variantRow.variants)
-                    delegate: PentadChip {
-                        required property var modelData
-                        objectName: "settings-input-variant-" + (modelData.variant || "standard")
-                        text: modelData.name
-                        checked: !!root.selected && root.selected.variant === modelData.variant
-                        enabled: !root.locked
-                        Accessible.onPressAction: if (enabled)
-                            toggled()
-                        onToggled: {
-                            const list = root.layouts.slice();
-                            list[root.selectedIndex] = {
-                                code: root.selected.code,
-                                variant: modelData.variant
-                            };
-                            root.setLayouts(list);
-                        }
-                    }
+                implicitHeight: Metrics.controlSmall
+                width: Metrics.settingsFieldWidth
+                fill: Theme.tokens.surfaceOverlay
+                enabled: !root.locked
+                model: variantRow.options
+                textRole: "label"
+                valueRole: "value"
+                accessibleName: variantRow.label
+                currentIndex: Math.max(0, variantRow.options.findIndex(item => !!root.selected && item.value === root.selected.variant))
+                onActivated: function(index) {
+                    const choice = variantRow.options[index];
+                    if (!choice || !root.selected) return;
+                    const list = root.layouts.slice();
+                    list[root.selectedIndex] = { code: root.selected.code, variant: choice.value };
+                    root.setLayouts(list);
+                    currentIndex = Qt.binding(() => Math.max(0, variantRow.options.findIndex(item => !!root.selected && item.value === root.selected.variant)));
                 }
             }
         }

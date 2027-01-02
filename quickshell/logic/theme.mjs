@@ -298,7 +298,8 @@ export const motionStyles = Object.freeze(["jelly", "smooth"]);
 
 // Spotlight already has a translucent background when the user has no override.
 export function windowAlpha(config, original = 1) {
-  return config.transparentWindows === true ? (100 - config.windowTransparency) / 100 : original;
+  const amount = Number(config.windowTransparency);
+  return config.transparentWindows !== false && amount > 0 ? (100 - amount) / 100 : original;
 }
 
 export function resolveTheme(config) {

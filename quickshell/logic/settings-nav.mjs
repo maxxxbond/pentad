@@ -11,6 +11,13 @@ export function flatPages(pages) {
     .map(entry => entry.page);
 }
 
+// The pages the sidebar lists. A page that only opens a surface of its own module (the game hub,
+// the screenshot editor) is left out: that module opens its settings itself, and search still finds
+// the page.
+export function navPages(pages) {
+  return flatPages(pages).filter(page => page.opens === undefined);
+}
+
 function firstTabId(page) {
   return page?.tabs?.[0]?.id ?? '';
 }
@@ -39,7 +46,7 @@ export function selectTab(nav, pages, tabId) {
 }
 
 export function moveSelection(nav, pages, delta) {
-  const flat = flatPages(pages);
+  const flat = navPages(pages);
   if (flat.length === 0) return Object.assign({}, nav);
   const selected = pageById(pages, nav.pageId);
   const current = flat.findIndex((page) => page.id === (selected?.sidebarParent || nav.pageId));

@@ -11,6 +11,7 @@ import "../../logic/settings-bindings.mjs" as Bindings
 import "../../logic/settings-schema.mjs" as Schema
 import "../../logic/settings-state.mjs" as State
 import "../../logic/settings-groups.mjs" as Groups
+import "../../logic/settings-layout.mjs" as Frames
 
 Item {
     id: root
@@ -628,6 +629,9 @@ Item {
                         Layout.minimumWidth: 0
                         Layout.preferredWidth: 1
                         prominent: true
+                        readonly property var bodyRoom: Frames.bodyRoom(modelData.items)
+                        bodyMin: bodyRoom.min
+                        bodyMax: bodyRoom.max
                         // An untitled section (the Models page's poster strip and provider cards) shows no caption.
                         title: modelData.source.untitled === true ? "" : root.t(modelData.source.label)
                         // A section made only of editors that bring their own cards (widget catalog, wallpaper gallery,

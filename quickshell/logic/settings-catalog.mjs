@@ -108,11 +108,10 @@ export const pages = [
           { keywords: ['apps too'], help: 'Requests light or dark for apps that follow the system preference. Switches GTK 3 between installed light and dark variants, and gives kitty, fish, btop, lazygit and yazi the Pentad colors. Apps with their own themes keep those choices.' }),
       ] },
       { id: 'transparency', label: 'Windows and menus', items: [
-        toggle('transparentWindows', 'theme', 'transparentWindows', 'Translucent windows', false, {
-          keywords: ['transparency', 'opacity', 'menus', 'background'],
-          help: 'Show what is behind Pentad windows and menus. Text and icons stay solid.' }),
         { key: 'windowTransparency', kind: 'integer', control: 'slider', document: 'theme', path: 'windowTransparency',
-          min: 0, max: 80, step: 1, unit: '%', default: 40, label: 'Background transparency' },
+          min: 0, max: 80, step: 1, unit: '%', default: 0, label: 'Transparency',
+          keywords: ['translucent', 'transparency', 'opacity', 'menus', 'background'],
+          help: 'Show what is behind Pentad windows and menus. Text and icons stay solid. At 0 % they are solid.' },
       ] },
       { id: 'motion', label: 'Font & motion', items: [
         { key: 'fontFamily', kind: 'text', control: 'font', document: 'theme', path: 'fontFamily', default: 'Geist',
@@ -753,7 +752,7 @@ export const pages = [
             + 'While new windows float, Settings floats too. Applies the next time Settings opens.' },
       ] },
       { id: 'borders', label: 'Borders', items: [
-        { key: 'windowBorders', kind: 'select', control: 'segmented', document: 'interface', path: 'windowBorders', default: 'own',
+        { key: 'windowBorders', kind: 'select', control: 'segmented', document: 'interface', path: 'windowBorders', default: 'pentad',
           label: 'Window borders', keywords: ['border', 'outline', 'frame', 'colour', 'color', 'gradient'],
           options: [opt('own', 'From Hyprland'), opt('pentad', 'Pentad')],
           help: 'Pentad draws a thin quiet line around the window in use and a fainter one around the rest. '

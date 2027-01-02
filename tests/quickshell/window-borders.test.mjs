@@ -5,9 +5,9 @@ import { resolveTheme } from '../../quickshell/logic/theme.mjs';
 
 test("window borders are the user's own unless Pentad's are chosen", () => {
   assert.deepEqual(STYLES, ['own', 'pentad']);
-  assert.equal(DEFAULT_STYLE, 'own');
+  assert.equal(DEFAULT_STYLE, 'pentad');
   assert.equal(normalizeStyle('pentad'), 'pentad');
-  for (const bad of [undefined, '', 'Pentad', 1, null]) assert.equal(normalizeStyle(bad), 'own');
+  for (const bad of [undefined, '', 'Pentad', 1, null]) assert.equal(normalizeStyle(bad), 'pentad');
 });
 
 test('a colour becomes one Hyprland reads, with the opacity moved to the end', () => {
