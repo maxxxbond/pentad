@@ -19,11 +19,13 @@ shrinking two cards past their useful size.
 
 ## Apps
 
-With `theme.appThemes` on (Settings → Appearance → Applications → Match apps to the theme, on by default), `shell/AppAppearance.qml` runs `tools/pentad_appearance.py dark|light` once the saved theme is loaded and whenever the appearance in effect changes. The helper:
+With `theme.appThemes` on (Settings → Appearance → Apply theme to apps, on by default), `shell/AppAppearance.qml` runs `tools/pentad_appearance.py dark|light` once the saved theme is loaded and whenever the appearance in effect changes. The existing switch shows a verified **system preference**, not confirmation that each application changed its own colors. The helper:
 
 - sets `org.gnome.desktop.interface color-scheme` to `prefer-dark` or `prefer-light` (`default` on schemas older than GNOME 47). GTK 4, libadwaita, Qt 6 through the desktop portal, Firefox and Chromium follow it.
 - switches `gtk-theme` for GTK 3 apps only between two installed variants of the current theme (`Adwaita` and `Adwaita-dark`, `Foo` and `Foo-dark`). A theme without a variant is left alone.
-- writes nothing when the values already match, and does nothing when `gsettings` is missing.
+- writes nothing when values already match; verifies the actual color-scheme and any requested GTK variant by reading them back, and reports missing/refused/unverified settings rather than treating process launch as success.
+
+The Shell serializes one tracked appearance request at a time and coalesces rapid changes to the latest resolved appearance. Only a genuine successful readback of that request can confirm it; a stale completion is discarded. Transient errors get at most two retries (three attempts in that appearance epoch); missing schema, refused settings and unsafe sessions stop without automatic retries. Turning the switch off or entering safe/preview mode cancels queued work and stops the helper; a GSettings write already in flight may finish, but no replacement runs while disabled. A private per-user session lock under `XDG_RUNTIME_DIR` also serializes across helper/shell restart, held by any in-flight GSettings child. A helper whose original Shell parent has exited stops issuing new commands. No KDE/qt6ct/Kvantum config, application-specific palettes, portal backend or global environment is overwritten.
 
 The same switch gives the terminal and its TUI apps the Pentad palette. `logic/terminal-theme.mjs` derives both variants from `resolveTheme()` (so the accent and a wallpaper palette carry over): sixteen ANSI colours whose chromatic ones keep Lc 45 on the surface, the foreground, cursor and selection. `shell/AppAppearance.qml` hands them to `tools/pentad_terminal_theme.py` whenever they change, which writes, for programs that are installed or already configured:
 

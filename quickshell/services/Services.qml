@@ -8,6 +8,8 @@ QtObject {
     id: container
     property bool safeMode: false
     property bool preview: false
+    // Status data only, set by the full Shell host; never expose its worker via the service graph.
+    property var appThemeStatus: null
     readonly property string apiVersion: "1"
     readonly property var state: ({ kind: "ready", phase: "Q05" })
     // The organizer's calendars; tests and previews may assign their own sources.

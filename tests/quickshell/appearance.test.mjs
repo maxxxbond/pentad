@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appCommand, effectiveAppearance, nextSwitch, resolvedAt } from '../../quickshell/logic/appearance.mjs';
+import { readFileSync } from 'node:fs';
+import { appCommand, appSyncInitial, appSyncDesired, appSyncBegin, appSyncFinish, appSyncRetry, appSyncReply, appSyncMessage, effectiveAppearance, nextSwitch, resolvedAt } from '../../quickshell/logic/appearance.mjs';
 import { resolveTheme } from '../../quickshell/logic/theme.mjs';
 
 const auto = { appearance: 'auto', lightFrom: '07:00', darkFrom: '19:00', accent: '#869677', fontFamily: 'Geist', reducedMotion: false };
@@ -49,4 +50,126 @@ test('a pale accent is darkened on the light theme and kept on the dark one', ()
   assert.equal(dark.accent, '#C9D6BE');
   const strong = resolveTheme({ appearance: 'light', accent: '#2F5D3A', fontFamily: 'Geist', reducedMotion: false });
   assert.equal(strong.accent, '#2F5D3A', 'an accent that already reads stays exact');
+});
+
+
+const succeeded = { ok: true, reason: '' };
+const failed = reason => ({ ok: false, reason });
+
+test('current epoch waits for actual completion; delayed dark cannot confirm newer light', () => {
+  let s = appSyncBegin(appSyncDesired(appSyncInitial(), 'dark'));
+  const old = s.active.id;
+  assert.equal(s.confirmed, '');
+  assert.equal(s.status, 'syncing');
+  s = appSyncDesired(s, 'light');
+  assert.equal(s.status, 'pending');
+  assert.strictEqual(appSyncBegin(s), s, 'never run a new process while the old one is active');
+  s = appSyncFinish(s, old, succeeded);
+  assert.equal(s.confirmed, '');
+  assert.equal(s.desired, 'light');
+  s = appSyncBegin(s);
+  assert.equal(s.active.appearance, 'light');
+  assert.strictEqual(appSyncFinish(s, old, succeeded), s, 'duplicate/stale completion ignored');
+  s = appSyncFinish(s, s.active.id, succeeded);
+  assert.equal(s.confirmed, 'light');
+  assert.equal(s.status, 'confirmed');
+  assert.match(appSyncMessage(s), /System theme preference verified.*Apps may keep/);
+  assert.strictEqual(appSyncDesired(s, 'light'), s, 'save without appearance change sends nothing');
+  assert.strictEqual(appSyncBegin(s), s);
+});
+
+test('rapid switches coalesce to last requested epoch, even if it equals original active value', () => {
+  let s = appSyncBegin(appSyncDesired(appSyncInitial(), 'dark'));
+  const old = s.active.id;
+  for (const desired of ['light', 'dark', 'light', 'dark']) s = appSyncDesired(s, desired);
+  assert.equal(s.active.id, old);
+  assert.strictEqual(appSyncBegin(s), s);
+  s = appSyncBegin(appSyncFinish(s, old, succeeded));
+  assert.equal(s.active.appearance, 'dark');
+  assert.notEqual(s.active.id, old);
+  assert.equal(s.attempts, 1);
+  assert.equal(appSyncFinish(s, s.active.id, succeeded).confirmed, 'dark');
+});
+
+test('disabled, not-ready, cancellation and re-enable exclude work and stale completion', () => {
+  let s = appSyncInitial();
+  assert.strictEqual(appSyncBegin(s), s);
+  s = appSyncBegin(appSyncDesired(s, 'light'));
+  const old = s.active.id;
+  s = appSyncDesired(s, '');
+  assert.equal(s.status, 'idle');
+  assert.equal(s.confirmed, '');
+  assert.strictEqual(appSyncBegin(s), s);
+  s = appSyncDesired(s, 'dark');
+  assert.strictEqual(appSyncBegin(s), s, 'wait for actual cancelled helper to retire');
+  s = appSyncBegin(appSyncFinish(s, old, failed('cancelled')));
+  assert.equal(s.active.appearance, 'dark');
+  s = appSyncFinish(s, s.active.id, succeeded);
+  assert.equal(s.confirmed, 'dark');
+  const restarted = appSyncBegin(appSyncDesired(appSyncInitial(), 'dark'));
+  assert.equal(restarted.confirmed, '', 'new shell requires fresh readback');
+});
+
+test('only bounded transient retry; retry timer and terminal failures never carry over epochs', () => {
+  for (const reason of ['missing', 'no-schema', 'refused', 'refused-gtk', 'unsafe-runtime', 'cancelled']) {
+    let s = appSyncBegin(appSyncDesired(appSyncInitial(), 'dark'));
+    s = appSyncFinish(s, s.active.id, failed(reason));
+    assert.equal(s.status, 'failed');
+    assert.equal(s.confirmed, '');
+    assert.notEqual(appSyncMessage(s), '');
+    assert.strictEqual(appSyncRetry(s, s.epoch), s);
+    assert.strictEqual(appSyncBegin(s), s);
+  }
+  let s = appSyncBegin(appSyncDesired(appSyncInitial(), 'dark'));
+  const oldEpoch = s.epoch;
+  s = appSyncFinish(s, s.active.id, failed('readback'));
+  assert.equal(s.status, 'waiting');
+  assert.strictEqual(appSyncBegin(s), s);
+  assert.strictEqual(appSyncRetry(s, oldEpoch - 1), s);
+  s = appSyncBegin(appSyncRetry(s, oldEpoch));
+  assert.equal(s.attempts, 2);
+  s = appSyncBegin(appSyncRetry(appSyncFinish(s, s.active.id, failed('busy')), oldEpoch));
+  assert.equal(s.attempts, 3);
+  s = appSyncFinish(s, s.active.id, failed('transport'));
+  assert.equal(s.status, 'failed');
+  assert.strictEqual(appSyncRetry(s, oldEpoch), s);
+  s = appSyncBegin(appSyncDesired(s, 'light'));
+  assert.equal(s.attempts, 1);
+  const waiting = appSyncFinish(s, s.active.id, failed('failed'));
+  const off = appSyncDesired(waiting, '');
+  assert.strictEqual(appSyncRetry(off, waiting.epoch), off);
+  assert.strictEqual(appSyncBegin(off), off);
+});
+
+test('helper report must verify correct requested scope/value and normal process exit', () => {
+  const report = { ok: true, changed: ['color-scheme'], reason: '', appearance: 'light', scope: 'gnome-interface', verified: true };
+  assert.deepEqual(appSyncReply(JSON.stringify(report), 0, 0, 'light'), succeeded);
+  for (const bad of [{ verified: false }, { scope: 'all-apps' }, { appearance: 'dark' }, { changed: ['kdeglobals'] }, { reason: 'failed' }])
+    assert.deepEqual(appSyncReply(JSON.stringify({ ...report, ...bad }), 0, 0, 'light'), failed('transport'));
+  assert.deepEqual(appSyncReply(JSON.stringify(report), 1, 0, 'light'), failed('transport'));
+  assert.deepEqual(appSyncReply(JSON.stringify(report), 0, 1, 'light'), failed('transport'));
+  assert.deepEqual(appSyncReply('garbled', 0, 0, 'light'), failed('transport'));
+  assert.deepEqual(appSyncReply(JSON.stringify({ ...report, ok: false, reason: 'no-schema', verified: false }), 0, 0, 'light'), failed('no-schema'));
+  assert.deepEqual(appCommand(auto, 'dark', '/h/x.py', 1234), ['python3', '-I', '/h/x.py', 'dark', '--parent-pid', '1234']);
+  assert.equal(appCommand(auto, 'dark', '/h/x.py', 0), null);
+});
+
+
+test('actual Shell wiring tracks the helper and only publishes truthful status data', () => {
+  const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  const app = read('quickshell/shell/AppAppearance.qml');
+  assert.doesNotMatch(app, /execDetached\(command\)/);
+  assert.match(app, /appSyncDesired\(syncState, ready && wanted \? appearance : ''\)/);
+  assert.match(app, /!initialized \|\| !ready \|\| !wanted \|\| currentWorker/);
+  assert.match(app, /appSyncReply\(stdout.text, code, status, requestedAppearance\)/);
+  assert.match(app, /Number\(Quickshell.processId\)/);
+  assert.match(app, /if \(!syncState.desired && currentWorker\) currentWorker.cancel\(\)/);
+  const shell = read('quickshell/shell.qml');
+  assert.match(shell, /appThemeStatus: appThemeSync \? \(\{ status: appThemeSync.syncStatus, message: appThemeSync.syncMessage \}\)/);
+  const field = read('quickshell/features/settings/SettingsField.qml');
+  assert.match(field, /appThemeReport.status === 'failed'\) return appThemeStatus/);
+  assert.match(field, /showErrorOutline: !appThemeReport \|\| failed/);
+  const runner = read('scripts/test-quickshell.mjs');
+  assert.match(runner, /scenario === 'app-appearance'[\s\S]*fake-app-appearance.py[\s\S]*private inert fixture/);
+  assert.match(read('scripts/verify-quickshell.mjs'), /'app-appearance'/);
 });

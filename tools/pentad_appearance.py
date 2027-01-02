@@ -5,13 +5,18 @@ Sets org.gnome.desktop.interface color-scheme, which GTK 4 and libadwaita apps, 
 desktop portal, Firefox and Chromium follow. GTK 3 apps only follow gtk-theme, so that is switched too,
 but only between two variants of the same theme that are both installed (Adwaita and Adwaita-dark, or
 Foo and Foo-dark); any other theme the user picked stays as it is. Nothing is written when the values
-already match. Prints one JSON line: {"ok": bool, "changed": [keys], "reason": str}.
+already match, and success requires readback. The shell optionally supplies its parent PID. A private
+session lock prevents overlapping writes across helper restarts. Prints one JSON line with the verified
+GNOME-interface scope, requested appearance, changed keys and a fixed reason on failure.
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+import stat
+import time
 import shutil
 import subprocess
 import sys
@@ -20,6 +25,8 @@ from pathlib import Path
 SCHEMA = "org.gnome.desktop.interface"
 DARK_SUFFIXES = ("-dark", "-Dark")
 TIMEOUT = 5
+LOCK_WAIT = 8.0
+LOCK_NAME = "pentad-app-appearance.lock"
 
 
 def theme_dirs(env) -> list[Path]:
@@ -62,15 +69,26 @@ def unquote(value: str) -> str:
 class Settings:
     """gsettings for one schema; replaceable in tests."""
 
-    def __init__(self, program: str):
+    def __init__(self, program: str, lock_fd: int = -1, parent_pid: int | None = None):
         self.program = program
+        self.lock_fd = lock_fd
+        self.parent_pid = parent_pid
+
+    def run(self, args):
+        # If the shell has exited, its superseded helper cannot start another write. The lock
+        # descriptor is inherited by the short-lived gsettings child so a killed helper cannot
+        # release the lane until any already dispatched write has itself finished.
+        if self.parent_pid is not None and os.getppid() != self.parent_pid:
+            raise InterruptedError("parent exited")
+        inherited = (self.lock_fd,) if self.lock_fd >= 0 else ()
+        return subprocess.run([self.program, *args], capture_output=True, text=True, timeout=TIMEOUT, pass_fds=inherited)
 
     def get(self, key: str) -> str | None:
-        result = subprocess.run([self.program, "get", SCHEMA, key], capture_output=True, text=True, timeout=TIMEOUT)
+        result = self.run(["get", SCHEMA, key])
         return unquote(result.stdout) if result.returncode == 0 else None
 
     def set(self, key: str, value: str) -> bool:
-        result = subprocess.run([self.program, "set", SCHEMA, key, value], capture_output=True, text=True, timeout=TIMEOUT)
+        result = self.run(["set", SCHEMA, key, value])
         return result.returncode == 0
 
 
@@ -86,27 +104,89 @@ def apply(appearance: str, settings, available: set[str]) -> dict:
             changed.append("color-scheme")
         else:
             return {"ok": False, "changed": changed, "reason": "refused"}
+    # A successful command is not confirmation until the desktop setting reads back.
+    actual_scheme = settings.get("color-scheme")
+    if actual_scheme != scheme and not (appearance == "light" and actual_scheme == "default"):
+        return {"ok": False, "changed": changed, "reason": "readback"}
     current_theme = settings.get("gtk-theme")
     if current_theme:
         wanted = gtk_theme_for(current_theme, appearance, available)
-        if wanted != current_theme and settings.set("gtk-theme", wanted):
+        if wanted != current_theme:
+            if not settings.set("gtk-theme", wanted):
+                return {"ok": False, "changed": changed, "reason": "refused-gtk"}
             changed.append("gtk-theme")
+            if settings.get("gtk-theme") != wanted:
+                return {"ok": False, "changed": changed, "reason": "readback"}
+    actual_scheme = settings.get("color-scheme")
+    if actual_scheme != scheme and not (appearance == "light" and actual_scheme == "default"):
+        return {"ok": False, "changed": changed, "reason": "readback"}
     return {"ok": True, "changed": changed, "reason": ""}
 
 
-def main(argv: list[str], env=os.environ) -> int:
-    if len(argv) != 2 or argv[1] not in ("dark", "light"):
-        print("usage: pentad_appearance.py dark|light", file=sys.stderr)
-        return 2
-    program = shutil.which("gsettings", path=env.get("PATH"))
-    if not program:
-        print(json.dumps({"ok": False, "changed": [], "reason": "missing"}))
-        return 0
+def acquire_lock(env, parent_pid, wait=LOCK_WAIT):
+    """Return a user-owned private session lock fd or a fixed failure reason. Never unlink it."""
+    runtime = env.get("XDG_RUNTIME_DIR", "")
+    if not runtime or not os.path.isabs(runtime):
+        return -1, "unsafe-runtime"
+    directory = fd = -1
     try:
-        result = apply(argv[1], Settings(program), installed_themes(env))
-    except (OSError, subprocess.SubprocessError):
-        result = {"ok": False, "changed": [], "reason": "failed"}
-    print(json.dumps(result))
+        directory = os.open(runtime, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        info = os.fstat(directory)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            return -1, "unsafe-runtime"
+        fd = os.open(LOCK_NAME, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                     0o600, dir_fd=directory)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1 or info.st_mode & 0o077:
+            return -1, "unsafe-runtime"
+        until = time.monotonic() + wait
+        while True:
+            if parent_pid is not None and os.getppid() != parent_pid:
+                return -1, "cancelled"
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                result = fd
+                fd = -1
+                return result, ""
+            except BlockingIOError:
+                if time.monotonic() >= until:
+                    return -1, "busy"
+                time.sleep(0.1)
+    except OSError:
+        return -1, "unsafe-runtime"
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        if directory >= 0:
+            os.close(directory)
+
+
+def main(argv: list[str], env=os.environ) -> int:
+    if len(argv) not in (2, 4) or argv[1] not in ("dark", "light") or (len(argv) == 4 and
+            (argv[2] != "--parent-pid" or not argv[3].isdigit() or len(argv[3]) > 12 or int(argv[3]) <= 1)):
+        print("usage: pentad_appearance.py dark|light [--parent-pid PID]", file=sys.stderr)
+        return 2
+    appearance = argv[1]
+    parent_pid = int(argv[3]) if len(argv) == 4 else None
+    program = shutil.which("gsettings", path=env.get("PATH"))
+    result = {"ok": False, "changed": [], "reason": "missing"}
+    if parent_pid is not None and os.getppid() != parent_pid:
+        result["reason"] = "cancelled"
+    elif program:
+        fd, reason = acquire_lock(env, parent_pid)
+        if fd < 0:
+            result["reason"] = reason
+        else:
+            try:
+                result = apply(appearance, Settings(program, fd, parent_pid), installed_themes(env))
+            except InterruptedError:
+                result = {"ok": False, "changed": [], "reason": "cancelled"}
+            except (OSError, subprocess.SubprocessError):
+                result = {"ok": False, "changed": [], "reason": "failed"}
+            finally:
+                # Close, not LOCK_UN: an inherited fd keeps any dispatched child in the lane.
+                os.close(fd)
+    print(json.dumps({**result, "appearance": appearance, "scope": "gnome-interface", "verified": result["ok"]}))
     return 0
 
 
