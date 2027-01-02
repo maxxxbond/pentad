@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import time
+from types import SimpleNamespace
 import sys
 import tempfile
 import unittest
@@ -18,10 +19,14 @@ SPEC.loader.exec_module(appearance)
 
 
 class FakeSettings:
-    def __init__(self, values, refuse=()):
+    def __init__(self, values, refuse=(), schemes=("default", "prefer-dark", "prefer-light")):
         self.values = dict(values)
         self.refuse = set(refuse)
         self.writes = []
+        self.schemes = schemes
+
+    def scheme_values(self):
+        return None if self.schemes is None else set(self.schemes)
 
     def get(self, key):
         return self.values.get(key)
@@ -63,12 +68,37 @@ class ApplyTests(unittest.TestCase):
         again = appearance.apply("dark", settings, {"Adwaita", "Adwaita-dark"})
         self.assertEqual(again["changed"], [], "nothing is written when the values already match")
 
-    def test_light_falls_back_to_default_on_old_schemas(self):
-        settings = FakeSettings({"color-scheme": "prefer-dark", "gtk-theme": "Custom"}, refuse={("color-scheme", "prefer-light")})
+    def test_modern_default_requires_explicit_prefer_light_readback(self):
+        settings = FakeSettings({"color-scheme": "default", "gtk-theme": "Custom"})
         result = appearance.apply("light", settings, set())
         self.assertTrue(result["ok"])
-        self.assertEqual(settings.values["color-scheme"], "default")
-        self.assertEqual(settings.values["gtk-theme"], "Custom")
+        self.assertEqual(settings.writes, [("color-scheme", "prefer-light")])
+        self.assertEqual(settings.values["color-scheme"], "prefer-light")
+
+    def test_legacy_default_is_best_effort_but_never_confirmed_light(self):
+        for start in ("prefer-dark", "default"):
+            settings = FakeSettings({"color-scheme": start, "gtk-theme": "Custom"}, schemes=("default", "prefer-dark"))
+            result = appearance.apply("light", settings, set())
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["reason"], "legacy-default")
+            self.assertEqual(settings.values["color-scheme"], "default")
+            self.assertEqual(settings.values["gtk-theme"], "Custom")
+
+    def test_modern_refusal_or_unreadable_enum_never_infers_legacy_default(self):
+        for schemes in (("default", "prefer-light", "prefer-dark"), None):
+            settings = FakeSettings({"color-scheme": "prefer-dark", "gtk-theme": "Custom"},
+                                    refuse={("color-scheme", "prefer-light")}, schemes=schemes)
+            result = appearance.apply("light", settings, set())
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["reason"], "refused")
+            self.assertEqual(settings.values["color-scheme"], "prefer-dark")
+            self.assertEqual(settings.writes, [])
+
+    def test_modern_default_readback_after_claimed_write_is_failure(self):
+        class LyingSettings(FakeSettings):
+            def set(self, key, value): return True
+        settings = LyingSettings({"color-scheme": "default", "gtk-theme": "Custom"})
+        self.assertEqual(appearance.apply("light", settings, set())["reason"], "readback")
 
     def test_missing_schema_is_reported(self):
         self.assertEqual(appearance.apply("dark", FakeSettings({}), set())["reason"], "no-schema")
@@ -82,6 +112,17 @@ class ApplyTests(unittest.TestCase):
 
     def test_bad_arguments(self):
         self.assertEqual(appearance.main(["x", "sepia"], {"PATH": ""}), 2)
+
+    def test_actual_gsettings_range_parser_requires_complete_valid_enum(self):
+        settings = appearance.Settings('/unused')
+        def read(text, code=0):
+            settings.run = lambda _args: SimpleNamespace(stdout=text, returncode=code)
+            return settings.scheme_values()
+        self.assertEqual(read("enum\n'default'\n'prefer-dark'\n'prefer-light'\n"), {'default', 'prefer-dark', 'prefer-light'})
+        self.assertEqual(read("enum\n'default'\n'prefer-dark'\n"), {'default', 'prefer-dark'})
+        for bad in ("", "enum\n'default'\n", "enum\n'default'\nprefer-dark\n", "enum\n'default'\n'prefer-dark'\nwarning\n", "enum\n'default'\n'prefer-dark'\n'default'\n", "range\n'default'\n'prefer-dark'\n"):
+            self.assertIsNone(read(bad), bad)
+        self.assertIsNone(read("enum\n'default'\n'prefer-dark'\n", 1))
 
     def test_report_only_confirms_readback_and_refusal(self):
         class LyingSettings(FakeSettings):
@@ -128,6 +169,8 @@ if args[0] == 'set' and args[2:] == ['color-scheme','prefer-dark']:
 values = json.loads(state.read_text())
 if args[0] == 'get':
     print(repr(values[args[2]]))
+elif args[0] == 'range':
+    print("enum\n'default'\n'prefer-dark'\n'prefer-light'")
 else:
     values[args[2]] = args[3]
     tmp = root / ('settings-' + str(os.getpid()))

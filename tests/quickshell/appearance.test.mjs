@@ -73,7 +73,7 @@ test('current epoch waits for actual completion; delayed dark cannot confirm new
   s = appSyncFinish(s, s.active.id, succeeded);
   assert.equal(s.confirmed, 'light');
   assert.equal(s.status, 'confirmed');
-  assert.match(appSyncMessage(s), /System theme preference verified.*Apps may keep/);
+  assert.match(appSyncMessage(s), /GTK\/GNOME appearance preference verified.*Apps may keep/);
   assert.strictEqual(appSyncDesired(s, 'light'), s, 'save without appearance change sends nothing');
   assert.strictEqual(appSyncBegin(s), s);
 });
@@ -111,7 +111,7 @@ test('disabled, not-ready, cancellation and re-enable exclude work and stale com
 });
 
 test('only bounded transient retry; retry timer and terminal failures never carry over epochs', () => {
-  for (const reason of ['missing', 'no-schema', 'refused', 'refused-gtk', 'unsafe-runtime', 'cancelled']) {
+  for (const reason of ['missing', 'no-schema', 'refused', 'refused-gtk', 'unsafe-runtime', 'cancelled', 'legacy-default']) {
     let s = appSyncBegin(appSyncDesired(appSyncInitial(), 'dark'));
     s = appSyncFinish(s, s.active.id, failed(reason));
     assert.equal(s.status, 'failed');
@@ -150,6 +150,7 @@ test('helper report must verify correct requested scope/value and normal process
   assert.deepEqual(appSyncReply(JSON.stringify(report), 0, 1, 'light'), failed('transport'));
   assert.deepEqual(appSyncReply('garbled', 0, 0, 'light'), failed('transport'));
   assert.deepEqual(appSyncReply(JSON.stringify({ ...report, ok: false, reason: 'no-schema', verified: false }), 0, 0, 'light'), failed('no-schema'));
+  assert.deepEqual(appSyncReply(JSON.stringify({ ...report, ok: false, reason: 'legacy-default', verified: false }), 0, 0, 'light'), failed('legacy-default'));
   assert.deepEqual(appCommand(auto, 'dark', '/h/x.py', 1234), ['python3', '-I', '/h/x.py', 'dark', '--parent-pid', '1234']);
   assert.equal(appCommand(auto, 'dark', '/h/x.py', 0), null);
 });

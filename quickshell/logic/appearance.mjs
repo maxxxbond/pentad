@@ -88,7 +88,7 @@ export function appSyncBegin(state) {
   return Object.assign({}, state, { serial, attempts: state.attempts + 1, status: 'syncing', reason: '',
     active: { id: serial, epoch: state.epoch, appearance: state.desired } });
 }
-const appSyncReasons = ['busy', 'failed', 'readback', 'transport', 'no-schema', 'missing', 'refused', 'refused-gtk', 'unsafe-runtime', 'cancelled'];
+const appSyncReasons = ['busy', 'failed', 'readback', 'transport', 'no-schema', 'missing', 'refused', 'refused-gtk', 'unsafe-runtime', 'cancelled', 'legacy-default'];
 export function appSyncReply(text, code, exitStatus, appearance) {
   try {
     const reply = typeof text === 'string' && text.length <= 2048 ? JSON.parse(text) : null;
@@ -119,13 +119,14 @@ export function appSyncRetry(state, epoch) {
 
 // UI describes the verified system preference, not the colors of individual applications.
 export function appSyncMessage(state) {
-  if (state.status === 'confirmed') return 'System theme preference verified. Apps may keep their own colors.';
+  if (state.status === 'confirmed') return 'GTK/GNOME appearance preference verified. Apps may keep their own colors.';
   if (state.status === 'pending' || state.status === 'syncing') return 'Synchronizing the system theme preference…';
   if (state.status === 'waiting') return 'Retrying the system theme preference…';
   if (state.status !== 'failed') return '';
   if (state.reason === 'missing' || state.reason === 'no-schema') return 'System theme settings are unavailable. Check the GTK settings backend.';
   if (state.reason === 'refused' || state.reason === 'refused-gtk') return 'The desktop refused the theme change.';
   if (state.reason === 'readback') return 'Could not verify the system theme preference.';
+  if (state.reason === 'legacy-default') return 'This system has no explicit light preference. Apps may choose their own theme.';
   if (state.reason === 'unsafe-runtime') return 'System theme synchronization needs a private desktop session.';
   return 'Could not synchronize the system theme preference. Toggle this setting to try again.';
 }

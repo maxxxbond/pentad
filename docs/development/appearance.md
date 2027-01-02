@@ -19,9 +19,9 @@ shrinking two cards past their useful size.
 
 ## Apps
 
-With `theme.appThemes` on (Settings → Appearance → Apply theme to apps, on by default), `shell/AppAppearance.qml` runs `tools/pentad_appearance.py dark|light` once the saved theme is loaded and whenever the appearance in effect changes. The existing switch shows a verified **system preference**, not confirmation that each application changed its own colors. The helper:
+With `theme.appThemes` on (Settings → Appearance → Apply theme to apps, on by default), `shell/AppAppearance.qml` runs `tools/pentad_appearance.py dark|light` once the saved theme is loaded and whenever the appearance in effect changes. The existing switch shows a verified **GTK/GNOME appearance preference**, not confirmation that each application changed its own colors. The helper:
 
-- sets `org.gnome.desktop.interface color-scheme` to `prefer-dark` or `prefer-light` (`default` on schemas older than GNOME 47). GTK 4, libadwaita, Qt 6 through the desktop portal, Firefox and Chromium follow it.
+- sets `org.gnome.desktop.interface color-scheme` to `prefer-dark` or `prefer-light`. Only an explicitly verified legacy schema enum without `prefer-light` uses the best-effort `default` fallback, reported as no explicit light preference, never as verified light. GTK 4, libadwaita, Qt 6 through the desktop portal, Firefox and Chromium follow it.
 - switches `gtk-theme` for GTK 3 apps only between two installed variants of the current theme (`Adwaita` and `Adwaita-dark`, `Foo` and `Foo-dark`). A theme without a variant is left alone.
 - writes nothing when values already match; verifies the actual color-scheme and any requested GTK variant by reading them back, and reports missing/refused/unverified settings rather than treating process launch as success.
 

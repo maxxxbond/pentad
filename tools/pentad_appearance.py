@@ -91,6 +91,26 @@ class Settings:
         result = self.run(["set", SCHEMA, key, value])
         return result.returncode == 0
 
+    def scheme_values(self) -> set[str] | None:
+        result = self.run(["range", SCHEMA, "color-scheme"])
+        lines = result.stdout.splitlines()
+        if result.returncode != 0 or not lines or lines[0].strip() != "enum":
+            return None
+        values = set()
+        for line in lines[1:]:
+            value = line.strip()
+            if not value:
+                continue
+            # gsettings prints an enum as singly quoted strings, never infer support from
+            # a partial or malformed listing (for example a warning mixed into stdout).
+            if len(value) < 3 or value[0] != "'" or value[-1] != "'":
+                return None
+            name = value[1:-1]
+            if not name or any(ch not in "abcdefghijklmnopqrstuvwxyz-" for ch in name) or name in values:
+                return None
+            values.add(name)
+        return values if {"default", "prefer-dark"}.issubset(values) else None
+
 
 def apply(appearance: str, settings, available: set[str]) -> dict:
     changed = []
@@ -98,15 +118,21 @@ def apply(appearance: str, settings, available: set[str]) -> dict:
     current_scheme = settings.get("color-scheme")
     if current_scheme is None:
         return {"ok": False, "changed": changed, "reason": "no-schema"}
-    if current_scheme != scheme and not (appearance == "light" and current_scheme == "default"):
-        # Schemas older than GNOME 47 have no prefer-light; "default" means light there.
-        if settings.set("color-scheme", scheme) or (appearance == "light" and settings.set("color-scheme", "default")):
-            changed.append("color-scheme")
-        else:
+    # Modern schemas support an explicit prefer-light. A default/no-preference value is not it.
+    # Only a successfully read legacy enum may authorize the best-effort default fallback; a
+    # refused write or an unreadable enum is never evidence of old schema support.
+    legacy_default = False
+    if appearance == "light" and current_scheme != scheme:
+        values = settings.scheme_values()
+        if values is not None and scheme not in values and "default" in values:
+            scheme = "default"
+            legacy_default = True
+    if current_scheme != scheme:
+        if not settings.set("color-scheme", scheme):
             return {"ok": False, "changed": changed, "reason": "refused"}
+        changed.append("color-scheme")
     # A successful command is not confirmation until the desktop setting reads back.
-    actual_scheme = settings.get("color-scheme")
-    if actual_scheme != scheme and not (appearance == "light" and actual_scheme == "default"):
+    if settings.get("color-scheme") != scheme:
         return {"ok": False, "changed": changed, "reason": "readback"}
     current_theme = settings.get("gtk-theme")
     if current_theme:
@@ -117,9 +143,10 @@ def apply(appearance: str, settings, available: set[str]) -> dict:
             changed.append("gtk-theme")
             if settings.get("gtk-theme") != wanted:
                 return {"ok": False, "changed": changed, "reason": "readback"}
-    actual_scheme = settings.get("color-scheme")
-    if actual_scheme != scheme and not (appearance == "light" and actual_scheme == "default"):
+    if settings.get("color-scheme") != scheme:
         return {"ok": False, "changed": changed, "reason": "readback"}
+    if legacy_default:
+        return {"ok": False, "changed": changed, "reason": "legacy-default"}
     return {"ok": True, "changed": changed, "reason": ""}
 
 
