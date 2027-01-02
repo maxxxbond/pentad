@@ -4,8 +4,11 @@
 // validated here before it can become a result or an action.
 import { otherLayoutQueries } from './keyboard-layout.mjs';
 import { detectIntent } from './spotlight-intent.mjs';
+import { usageRanking } from './spotlight-dispatch.mjs';
+import { safeAliasCommand } from './spotlight-personalization.mjs';
+import { sourceSteamKey, pairedDesktop } from './spotlight-game-identity.mjs';
 import { isGameTool } from './game-identification.mjs';
-import { fuzzyScore, searchIndexedApps, layoutMatch, localMatchOrder } from './spotlight-providers.mjs';
+import { fuzzyScore, compileFuzzyScorer, searchIndexedApps, compileLayoutMatcher, localMatchOrder, wordStartScore } from './spotlight-providers.mjs';
 
 const MAX_QUERY = 256;
 const MAX_SOURCE_ITEMS = 500;
@@ -126,20 +129,47 @@ export function layoutSearchQueries(query, keyboard, sources = []) {
   return otherLayoutQueries(query, keyboard);
 }
 
-function itemScore(query, item) {
-  const title = fuzzyScore(query, item.title);
-  const subtitle = item.subtitle ? fuzzyScore(query, item.subtitle) * 0.6 : 0;
-  const keywords = item.keywords.reduce((best, word) => Math.max(best, fuzzyScore(query, word) * 0.9), 0);
-  return Math.max(title, subtitle, keywords);
+function itemScore(scorer, item) {
+  const { score, upperBound } = scorer;
+  let best = score(item.title);
+  const keywords = item.keywords;
+  // Validated sources have arrays. Keep the previous failure/score path for
+  // malformed direct callers rather than hiding a missing reduce method.
+  if (!Array.isArray(keywords)) {
+    const subtitle = item.subtitle ? score(item.subtitle) * 0.6 : 0;
+    return Math.max(best, subtitle, keywords.reduce((max, word) => Math.max(max, score(word) * 0.9), 0));
+  }
+  if (best < upperBound * 0.6 && item.subtitle) best = Math.max(best, score(item.subtitle) * 0.6);
+  const keywordBound = upperBound * 0.9;
+  // As with Array.reduce, skip holes; stop once no later keyword can improve best.
+  for (let i = 0, length = keywords.length; i < length && best < keywordBound; i++)
+    if (i in keywords) best = Math.max(best, score(keywords[i]) * 0.9);
+  return best;
 }
 
-function sourceResult(source, item, score) {
+export function sourceResult(source, item, score) {
   return {
     id: item.id, category: 'source', source: source.id, group: source.title, title: item.title,
     subtitle: item.subtitle, icon: item.icon || source.icon, score,
     actions: item.actions.map((entry, index) => action(`source-${index}`, entry.label, index === 0 ? 'Enter' : '', entry)),
     preview: { type: 'source', content: item.content || item.subtitle || item.title, image: item.image || '', metadata: { Source: source.title } },
   };
+}
+
+// Route only sources that can answer this bounded query. Both the dispatch
+// precheck and direct search use the same grammar; search rechecks the route.
+function sourceQueryMode(raw, source, answered) {
+  if (source.query) {
+    const typed = sourceQueryText(raw, source);
+    return typed && typed === answered ? 'live' : '';
+  }
+  // raw has already been trimmed and bounded, so the first character is
+  // the same command marker commandQuery would inspect after re-trimming.
+  const command = raw.startsWith(COMMAND_PREFIX);
+  if (source.commands) return command ? 'command' : '';
+  if (command) return '';
+  if (source.keyword && (raw === source.keyword || raw.startsWith(source.keyword + ' '))) return 'own';
+  return source.global && raw.length >= 2 ? 'global' : '';
 }
 
 // Results of one source for a query. A source with a keyword ("ssh") lists everything after
@@ -150,39 +180,46 @@ function sourceResult(source, item, score) {
 export function searchSource(query, source, items, answered = '') {
   const raw = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!source || !Array.isArray(items)) return [];
-  if (source.query) {
-    const typed = sourceQueryText(raw, source);
-    if (!typed || typed !== answered) return [];
+  const mode = sourceQueryMode(raw, source, answered);
+  if (!mode) return [];
+  if (mode === 'live')
     return items.slice(0, 100).map((item, index) => sourceResult(source, item, 110 - index * 0.01));
+  const own = mode === 'own';
+  const text = own ? raw.slice(source.keyword.length).trim() : mode === 'command' ? raw.slice(1).trim() : raw;
+  const limit = own || source.commands ? 100 : 8;
+  // Source items have already been validated. Listing without text assigns
+  // descending scores in source order, so only project the retained prefix.
+  if (!text) {
+    const results = [];
+    for (const item of items) {
+      if (results.length === limit) break;
+      results.push(sourceResult(source, item, 60 - results.length * 0.01));
+    }
+    return results;
   }
-  const command = commandQuery(raw);
-  let text;
-  let own = false;
-  if (source.commands) {
-    if (command === null) return [];
-    text = command;
-  } else {
-    if (command !== null) return [];
-    if (source.keyword && (raw === source.keyword || raw.startsWith(source.keyword + ' '))) {
-      text = raw.slice(source.keyword.length).trim();
-      own = true;
-    } else if (source.global && raw.length >= 2) text = raw;
-    else return [];
-  }
+  const scorer = compileFuzzyScorer(text);
   const results = [];
   for (const item of items) {
-    if (!text) { if (own || source.commands) results.push(sourceResult(source, item, 60 - results.length * 0.01)); continue; }
-    const score = itemScore(text, item);
+    const score = itemScore(scorer, item);
     // Sources rank below applications (which score up to 150) unless asked for by keyword.
-    if (score > 15) results.push(sourceResult(source, item, own ? score + 50 : score * 0.7));
+    if (score > 15) results.push({ item, score: own ? score + 50 : score * 0.7 });
   }
-  return results.sort((a, b) => b.score - a.score).slice(0, own || source.commands ? 100 : 8);
+  // Keep the existing sort, including runtime-specific ordering of equal scores.
+  // Only the retained items need action/preview projection. Reuse this local array.
+  if (!results.length) return results;
+  results.sort((a, b) => b.score - a.score);
+  results.length = Math.min(limit, results.length);
+  for (let i = 0; i < results.length; i++) {
+    const { item, score } = results[i];
+    results[i] = sourceResult(source, item, score);
+  }
+  return results;
 }
 
 // Launchers write desktop shortcuts for their games ("steam steam://rungameid/730"), and a game
 // source lists the same game with its art. Applications whose command opens a link that a source
 // item opens first are left out, so each game shows once.
-export function withoutSourceDuplicates(apps, itemLists) {
+export function sourceDuplicateLinks(itemLists) {
   const links = [];
   for (const items of Array.isArray(itemLists) ? itemLists : []) {
     for (const item of Array.isArray(items) ? items : []) {
@@ -191,15 +228,47 @@ export function withoutSourceDuplicates(apps, itemLists) {
       if (first?.kind === 'open' && !first.target.startsWith('/') && !/^file:/i.test(first.target)) links.push(first.target);
     }
   }
+  return links;
+}
+
+export function withoutSourceDuplicates(apps, itemLists) {
+  return withoutSourceLinks(apps, sourceDuplicateLinks(itemLists));
+}
+
+export function withoutSourceLinks(apps, links) {
   if (!links.length || !Array.isArray(apps)) return apps;
+  const byLength = Object.create(null);
+  for (const link of links) {
+    if (!byLength[link.length]) byLength[link.length] = Object.create(null);
+    byLength[link.length][link] = true;
+  }
+  const lengths = Object.keys(byLength).map(Number);
+  // A Steam library has many links of just a few lengths. Scan argument ends and
+  // look up only possible suffixes; retain the simple scan for small/mixed lists
+  // and unusually long commands. No command parsing or launch semantics change.
+  const useSuffixes = links.length >= 8 && lengths.length * 4 <= links.length;
+  function matches(exec, link) {
+    const at = exec.indexOf(link);
+    // Keep the first occurrence and exact right boundary of the original predicate.
+    return at >= 0 && /^\s?$/.test(exec.charAt(at + link.length));
+  }
+  function matchesAt(exec, end) {
+    for (const length of lengths) {
+      if (length > end) continue;
+      const link = exec.slice(end - length, end);
+      if (byLength[length][link] && matches(exec, link)) return true;
+    }
+    return false;
+  }
   return apps.filter(app => {
     const exec = String(app?.exec || '').replace(/["']/g, ' ');
-    for (const link of links) {
-      const at = exec.indexOf(link);
-      // The link must end where the argument ends: rungameid/73 is not rungameid/730.
-      if (at >= 0 && /^\s?$/.test(exec.charAt(at + link.length))) return false;
+    if (useSuffixes && exec.length <= 4096) {
+      const spaces = /\s/g;
+      let boundary;
+      while ((boundary = spaces.exec(exec)) !== null) if (matchesAt(exec, boundary.index)) return false;
+      return !matchesAt(exec, exec.length);
     }
-    return true;
+    return !links.some(link => matches(exec, link));
   });
 }
 
@@ -246,37 +315,99 @@ export function createGameAppsProvider(apps, heading = 'Games') {
   };
 }
 
+// Home and a short ordinary query can show a learned Steam game even when its desktop
+// shortcut does not exist. Keep the original validated source result/action, not an app fake.
+export function learnedSteamItems(items, identity, history, aliases = new Map()) {
+  const ranking = usageRanking(history);
+  return (Array.isArray(items) ? items : []).filter(item =>
+    sourceSteamKey(item) && !pairedDesktop(identity, item.id) && (ranking.preferred(item.id) || aliases.has(item.id)));
+}
+
+export function createLearnedSteamProvider(source, items, history, aliases = new Map()) {
+  const ranking = usageRanking(history);
+  return {
+    id: 'learned-steam', category: 'app',
+    matches: query => !!query.trim(),
+    browse(signal) { return Promise.resolve(signal?.aborted ? [] : items.map(item => sourceResult(source, item, 0))); },
+    search(query, signal) {
+      if (signal?.aborted) return Promise.resolve([]);
+      const rows = [];
+      for (const item of items) {
+        const alias = aliases.get(item.id);
+        const score = Math.round(Math.max(fuzzyScore(query, item.title) * 1.5, alias?.score || 0));
+        if (score > 15) {
+          const result = sourceResult(source, item, score);
+          if (alias) result.matchedAlias = alias.alias;
+          rows.push(result);
+        }
+      }
+      return Promise.resolve(rows.sort((a, b) => b.score + ranking.bonus(b.id) - a.score - ranking.bonus(a.id)).slice(0, 40));
+    },
+  };
+}
+
 export function createSourceProvider(source, items, answered = '') {
   return {
     // A command source answers in the ">" mode, which only asks providers of the command category.
     id: `source-${source.id}`, category: source.commands ? 'command' : 'source',
-    matches: query => typeof query === 'string' && query.trim().length > 0,
+    matches: query => typeof query === 'string' && !!sourceQueryMode(query.trim().slice(0, MAX_QUERY), source, answered),
     search(query, signal) { return Promise.resolve(signal?.aborted ? [] : searchSource(query, source, items, answered)); },
   };
 }
+
+// The previous full-ID equality implies equality of the last dot segment.
+// Keep the first catalog entry whose final segment matches, including an entry
+// without an icon (do not skip it in favor of a later duplicate).
+const lastIdSegment = id => id.slice(id.lastIndexOf('.') + 1);
+const windowClassKey = name => lastIdSegment(name.toLowerCase());
+const desktopClassKey = entry => lastIdSegment(String(entry?.id || '').replace(/\.desktop$/, '').toLowerCase());
 
 // Open windows from Hyprland. `apps` is the application catalog, used to find each window's icon.
 export function windowIcon(windowClass, apps = []) {
   const name = String(windowClass || '').trim();
   if (!name) return 'application-x-executable';
-  const lower = name.toLowerCase();
-  const short = lower.split('.').pop();
-  const app = (Array.isArray(apps) ? apps : []).find(entry => {
-    const id = String(entry?.id || '').replace(/\.desktop$/, '').toLowerCase();
-    return id === lower || id.split('.').pop() === short;
-  });
+  const short = windowClassKey(name);
+  const app = (Array.isArray(apps) ? apps : []).find(entry => desktopClassKey(entry) === short);
   return app?.iconName || name;
+}
+
+// One search-local pass for the retained rows, rather than one catalog scan per
+// row. Only keep the requested keys and stop once every key has its first match.
+function retainedWindowIcons(rows, apps) {
+  if (rows.length < 2) return name => windowIcon(name, apps);
+  const wanted = new Set(), matches = new Map();
+  for (const row of rows) {
+    const name = row.windowClass.trim();
+    if (name) wanted.add(windowClassKey(name));
+  }
+  if (Array.isArray(apps)) for (let i = 0, length = apps.length; i < length && wanted.size; i++) {
+    const entry = apps[i], key = desktopClassKey(entry);
+    if (wanted.delete(key)) matches.set(key, entry);
+  }
+  return raw => {
+    // cleanText bounds the class after trimming; truncation can expose a trailing space.
+    const name = raw.trim();
+    return name ? matches.get(windowClassKey(name))?.iconName || name : 'application-x-executable';
+  };
 }
 
 export function searchWindows(query, windows, apps = [], layoutQueries = []) {
   const clean = typeof query === 'string' ? query.trim().slice(0, MAX_QUERY) : '';
   if (!clean || commandQuery(clean) !== null || !Array.isArray(windows)) return [];
+  const scorer = compileFuzzyScorer(clean);
+  const classBound = scorer.upperBound * 0.9;
+  let matchLayout;
   const results = [];
   for (const window of windows.slice(0, MAX_WINDOWS)) {
     if (!window || typeof window.address !== 'string' || !/^0x[0-9a-f]+$/i.test(window.address)) continue;
     const title = cleanText(window.title, 256), windowClass = cleanText(window.class, 128);
-    const score = Math.max(fuzzyScore(clean, title), fuzzyScore(clean, windowClass) * 0.9);
-    const match = score <= 15 && layoutQueries.length ? layoutMatch(layoutQueries, title, windowClass) : null;
+    const titleScore = scorer.score(title);
+    const score = titleScore >= classBound ? titleScore : Math.max(titleScore, scorer.score(windowClass) * 0.9);
+    let match = null;
+    if (score <= 15 && layoutQueries.length) {
+      if (!matchLayout) matchLayout = compileLayoutMatcher(layoutQueries);
+      match = matchLayout(title, windowClass);
+    }
     if (score <= 15 && !match) continue;
     const workspace = cleanText(String(window.workspace ?? ''), 32);
     results.push({ address: window.address, instanceId: window.instanceId, title, windowClass, workspace,
@@ -284,9 +415,11 @@ export function searchWindows(query, windows, apps = [], layoutQueries = []) {
   }
   // An icon lookup can walk the entire app list. Resolve only the retained windows,
   // even when a short alternate spelling matches hundreds of browser tabs.
-  return results.sort(localMatchOrder).slice(0, 10).map(({ address, instanceId, title, windowClass, workspace, score, layoutQuery }) => ({
+  const retained = results.sort(localMatchOrder).slice(0, 10);
+  const iconFor = retainedWindowIcons(retained, apps);
+  return retained.map(({ address, instanceId, title, windowClass, workspace, score, layoutQuery }) => ({
     id: `window-${address}`, category: 'window', title: title || windowClass, subtitle: windowClass,
-    icon: windowIcon(windowClass, apps), score, workspace, layoutQuery,
+    icon: iconFor(windowClass), score, workspace, layoutQuery,
     actions: [action('focus-window', 'Switch to window', 'Enter', instanceId ? { address, instanceId } : { address })],
     preview: { type: 'window', content: title, metadata: { Application: windowClass, Workspace: workspace } },
   }));
@@ -349,9 +482,25 @@ function commandResult(command, score) {
   return {
     id: command.id, category: 'command', title: command.title, subtitle: command.subtitle || '',
     icon: command.icon, score, run: command.run,
-    actions: [action('run-command', 'Run', 'Enter', command.run)],
+    actions: [action('run-command', command.run?.kind === 'tool-setup' ? 'Open' : 'Run', 'Enter', command.run)],
     preview: { type: 'command', content: command.title, metadata: {} },
   };
+}
+
+// Host commands use at most sixteen keywords. Keep the legacy map/spread path
+// for other callers, and preserve the NaN produced by holes in a mapped array.
+function commandScore(scorer, command) {
+  const { score, upperBound } = scorer;
+  let best = score(command.title);
+  const keywords = command.keywords || [];
+  if (!Array.isArray(keywords) || keywords.length > 16 || keywords.map !== Array.prototype.map)
+    return Math.max(best, ...keywords.map(word => score(word) * 0.8));
+  const bound = upperBound * 0.8;
+  for (let i = 0, length = keywords.length; i < length; i++) {
+    if (!(i in keywords)) return NaN;
+    if (best < bound) best = Math.max(best, score(keywords[i]) * 0.8);
+  }
+  return best;
 }
 
 // Commands matching the text after ">". Text that matches nothing well can still be run as a
@@ -360,10 +509,10 @@ export function searchCommands(query, commands, translate = english) {
   const t = typeof translate === 'function' ? translate : english;
   const typed = commandQuery(query);
   if (typed === null || !Array.isArray(commands)) return [];
+  const scorer = typed ? compileFuzzyScorer(typed) : null;
   const results = [];
   for (const command of commands) {
-    const score = typed ? Math.max(fuzzyScore(typed, command.title),
-      ...(command.keywords || []).map(word => fuzzyScore(typed, word) * 0.8)) : 50;
+    const score = scorer ? commandScore(scorer, command) : 50;
     if (score > 15) results.push(commandResult(command, score));
   }
   results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
@@ -375,6 +524,58 @@ export function searchCommands(query, commands, translate = english) {
       icon: 'asset:material/tools/input-symbolic.svg', run: { kind: 'shell', argv, terminal: true } }, 11));
   }
   return results;
+}
+
+export function createAliasCommandsProvider(commands, aliases) {
+  return {
+    id: 'alias-commands', category: 'command',
+    matches: query => !!query.trim(),
+    search(query, signal) {
+      if (signal?.aborted) return Promise.resolve([]);
+      const rows = [];
+      for (const command of commands) {
+        const alias = aliases.get(command.id);
+        if (!alias || !safeAliasCommand(command)) continue;
+        const result = commandResult(command, alias.score);
+        result.matchedAlias = alias.alias; rows.push(result);
+      }
+      return Promise.resolve(rows);
+    },
+  };
+}
+
+// Ordinary Spotlight search only offers high-confidence name/word starts. The
+// command palette still provides fuzzy recall, and exact user aliases keep their
+// existing provider/priority. Use the same command score and result shape.
+export function createGlobalToolCommandsProvider(commands, aliases) {
+  return {
+    id:'tool-commands', category:'command',
+    matches:query => query.trim().length >= 2 && detectIntent(query).mode === 'all',
+    search(query, signal) {
+      if (signal?.aborted) return Promise.resolve([]);
+      const clean = query.trim().slice(0, MAX_QUERY);
+      if (clean.length < 2 || detectIntent(clean).mode !== 'all') return Promise.resolve([]);
+      const scorer = compileFuzzyScorer(clean), words = clean.split(/\s+/);
+      const rows = [];
+      for (const command of commands) {
+        if (aliases?.has(command.id) || !Array.isArray(command.globalTerms)) continue;
+        const starts = (word,terms) => terms.some(term=>wordStartScore(word,term)>0);
+        const operation = command.actionTerms;
+        // A bare tool name must not flood search with every operation. Mixed
+        // terms can describe an operation and its tool in either word order.
+        if (operation && !words.some(word=>word.length >= 2 && starts(word,operation))) continue;
+        const phraseMatch = starts(clean,command.globalTerms);
+        const allWordsMatch = operation && words.length > 1
+          && words.every(word=>starts(word,operation) || starts(word,command.toolTerms || []));
+        if (!phraseMatch && !allWordsMatch) continue;
+        const exactIdentity = command.identityTerms?.some(term=>wordStartScore(clean,term)===100);
+        const score = Math.max(commandScore(scorer,command),exactIdentity ? 100 : allWordsMatch ? 50 : 0);
+        rows.push(commandResult(command,score));
+      }
+      rows.sort((a,b)=>b.score-a.score || a.title.localeCompare(b.title));
+      return Promise.resolve(rows.slice(0,6));
+    }
+  };
 }
 
 export function createCommandsProvider(commands, translate = english) {

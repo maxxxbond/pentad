@@ -3,7 +3,7 @@
 
 Uses the xdg-desktop-portal FileChooser (a regular top-level dialog styled by the desktop),
 falling back to zenity when no portal answers. Request JSON on stdin:
-{"title": str, "multiple": bool, "filters": ["PDF documents (*.pdf *.PDF)", ...]}
+{"title": str, "multiple": bool, "directory": bool (optional, single-folder mode), "filters": ["PDF documents (*.pdf *.PDF)", ...]}
 Result JSON on stdout: {"ok": true, "uris": [...]}, {"ok": false, "cancelled": true} or
 {"ok": false, "reason": str}. SIGTERM closes an open portal dialog.
 """
@@ -15,7 +15,8 @@ import shutil
 import signal
 import subprocess
 import sys
-from urllib.parse import quote, urlsplit
+import stat
+from urllib.parse import quote, urlsplit, unquote_to_bytes
 
 MAX_REQUEST = 64 * 1024
 
@@ -40,15 +41,27 @@ def validate(request):
     if not isinstance(title, str) or len(title) > 200:
         raise PickError('Invalid title')
     filters = [item for item in (parse_filter(text) for text in (request.get('filters') or [])[:16]) if item]
-    return {'title': title, 'multiple': request.get('multiple') is not False, 'filters': filters}
+    directory = request.get('directory', False)
+    if type(directory) is not bool:
+        raise PickError('Invalid directory selection')
+    spec = {'title': title, 'multiple': request.get('multiple') is not False, 'filters': filters}
+    if directory:
+        spec.update(directory=True, multiple=False, filters=[])
+    return spec
 
 
 def local_uris(values):
     """Keep only local file URIs, normalised to file:///absolute/path."""
     uris = []
     for value in values:
-        parsed = urlsplit(value)
-        if parsed.scheme != 'file' or parsed.netloc not in ('', 'localhost') or not parsed.path.startswith('/'):
+        if not isinstance(value, str) or not value.startswith('file://') or any(ord(char) < 32 or ord(char) == 127 for char in value):
+            continue
+        try:
+            parsed = urlsplit(value)
+        except ValueError:
+            continue
+        if (parsed.scheme != 'file' or parsed.netloc not in ('', 'localhost') or not parsed.path.startswith('/')
+                or parsed.query or parsed.fragment or '?' in value or '#' in value):
             continue
         uris.append('file://' + parsed.path)
     return uris[:100]
@@ -58,12 +71,33 @@ def path_uris(paths):
     return [('file://' + quote(path, safe='/')) for path in paths if path.startswith('/')][:100]
 
 
+def validate_directory_selection(uris):
+    if uris is None:
+        return None
+    if len(uris) != 1:
+        raise PickError('Choose exactly one folder')
+    try:
+        path = unquote_to_bytes(urlsplit(uris[0]).path).decode('utf-8', 'strict')
+        if not stat.S_ISDIR(os.lstat(path).st_mode):
+            raise PickError('Choose a local folder')
+    except (OSError, UnicodeError, ValueError):
+        raise PickError('Choose a local folder') from None
+    return uris
+
+
 def pick_portal(spec):
     import gi
     gi.require_version('Gio', '2.0')
     from gi.repository import Gio, GLib
 
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    if spec.get('directory'):
+        version = bus.call_sync('org.freedesktop.portal.Desktop', '/org/freedesktop/portal/desktop',
+                                'org.freedesktop.DBus.Properties', 'Get',
+                                GLib.Variant('(ss)', ('org.freedesktop.portal.FileChooser', 'version')),
+                                GLib.VariantType('(v)'), Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+        if int(version) < 3:
+            raise RuntimeError('Directory selection unavailable')
     token = 'pentad_' + secrets.token_hex(8)
     sender = bus.get_unique_name()[1:].replace('.', '_')
     handle = f'/org/freedesktop/portal/desktop/request/{sender}/{token}'
@@ -92,6 +126,8 @@ def pick_portal(spec):
         'multiple': GLib.Variant('b', spec['multiple']),
         'modal': GLib.Variant('b', False),
     }
+    if spec.get('directory'):
+        options['directory'] = GLib.Variant('b', True)
     if spec['filters']:
         options['filters'] = GLib.Variant('a(sa(us))', [(name, [(0, pattern) for pattern in patterns]) for name, patterns in spec['filters']])
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, close)
@@ -114,6 +150,8 @@ def pick_zenity(spec):
     if not zenity:
         raise PickError('No file chooser is available (install xdg-desktop-portal or zenity)')
     argv = [zenity, '--file-selection', '--title', spec['title'], '--separator', '\n']
+    if spec.get('directory'):
+        argv.append('--directory')
     if spec['multiple']:
         argv.append('--multiple')
     for name, patterns in spec['filters']:
@@ -143,6 +181,8 @@ def main():
                 uris = pick_zenity(spec)
         else:
             uris = pick_zenity(spec)
+        if spec.get('directory'):
+            uris = validate_directory_selection(uris)
         result = {'ok': False, 'cancelled': True} if uris is None else {'ok': True, 'uris': uris}
     except PickError as error:
         result = {'ok': False, 'reason': str(error)}

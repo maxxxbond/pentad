@@ -19,6 +19,7 @@ import threading
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote, unquote_to_bytes
 
 from pentad_files import StoreError, _locked, _read, _root, _write_locked
 
@@ -515,8 +516,74 @@ def emoji_records(emoji_path, languages, cache=None):
             records[lang] = decoded[lang]
     return records
 
+# This port is deliberately reveal-only: the FileManager1 ShowItems contract selects
+# the URI in its parent, even when it is a directory. Never use OpenURI, ShowFolders,
+# xdg-open, an arbitrary launcher or a shell fallback for these saved references.
+_LOCATION_CONTROLS = re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]')
+
+
+def saved_location_path(uri):
+    if (not isinstance(uri, str) or len(uri) > 4096 or not re.fullmatch(r'file:///[^/].*', uri)
+            or _LOCATION_CONTROLS.search(uri) or any(c.isspace() for c in uri)
+            or any(c in uri for c in '\\?#') or re.search(r'%2f', uri, re.I)):
+        return None
+    try:
+        path = unquote_to_bytes(uri[len('file://'):]).decode('utf-8', 'strict')
+        if (_LOCATION_CONTROLS.search(path) or '\\' in path
+                or any(part in ('', '.', '..') for part in path[1:].split('/'))):
+            return None
+        # The QML model canonicalizes with encodeURIComponent for each path segment.
+        if 'file://' + quote(path, safe="/!~*'()") != uri:
+            return None
+        return path
+    except (ValueError, UnicodeError):
+        return None
+
+
+def show_saved_location(uri):
+    if not os.environ.get('DBUS_SESSION_BUS_ADDRESS'):
+        return False
+    try:
+        import gi
+        gi.require_version('Gio', '2.0')
+        from gi.repository import Gio, GLib
+    except (ImportError, ValueError):
+        return False
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        bus.call_sync('org.freedesktop.FileManager1', '/org/freedesktop/FileManager1',
+                      'org.freedesktop.FileManager1', 'ShowItems', GLib.Variant('(ass)', ([uri], '')),
+                      GLib.VariantType('()'), Gio.DBusCallFlags.NONE, 1500, None)
+        return True
+    except (GLib.Error, OSError, ValueError):
+        return False
+
+
+def reveal_saved_location(kind, uri):
+    """Read only the explicit target's metadata, then request file-manager selection.
+    No file contents, history, file URLs in argv, extra processes or automatic retry.
+    Replacing a regular file after lstat cannot change the D-Bus method into execution.
+    """
+    if kind not in ('reveal-file', 'reveal-folder'):
+        return dict(ok=False, reason='invalid-location')
+    path = saved_location_path(uri)
+    if path is None:
+        return dict(ok=False, reason='invalid-location')
+    try:
+        mode = os.lstat(path).st_mode
+    except OSError:
+        return dict(ok=False, reason='location-unavailable')
+    if not (stat.S_ISDIR(mode) if kind == 'reveal-folder' else stat.S_ISREG(mode)):
+        return dict(ok=False, reason='location-unavailable')
+    if not show_saved_location(uri):
+        return dict(ok=False, reason='file-manager-unavailable')
+    return dict(ok=True)
+
+
 def handle(request, state_root, emoji_path, cache=None):
     operation = request.get('operation')
+    if operation == 'reveal-saved-location':
+        return reveal_saved_location(request.get('kind'), request.get('uri'))
     if operation in ('history', 'record', 'pin'):
         root = _root(state_root, create=operation != 'history')
         if operation == 'history':
@@ -588,10 +655,23 @@ def handle(request, state_root, emoji_path, cache=None):
             raise ValueError('Invalid text')
         copy_to_clipboard(text.encode())
         return dict(ok=True)
-    if operation in ('copy-clip', 'delete-clip', 'preview-clip', 'text-clip'):
+    if operation in ('copy-clip', 'delete-clip', 'preview-clip', 'text-clip', 'tool-clip'):
         identity = request.get('id')
         if not isinstance(identity, str) or not re.fullmatch(r'\d{1,20}', identity):
             raise ValueError('Invalid clipboard identity')
+        if operation == 'tool-clip':
+            limit = request.get('maxBytes')
+            if type(limit) is not int or not 1 <= limit <= 262144:
+                raise ValueError('Invalid text limit')
+            # Decode only on explicit action. Do not reuse the lossy 4096-character
+            # preview or silently truncate, even for multiline or Unicode content.
+            data = command(['cliphist', 'decode', identity])
+            if not data or len(data) > limit or b'\0' in data:
+                return dict(ok=False, reason='invalid-tool-text')
+            try:
+                return dict(ok=True, text=data.decode('utf-8'))
+            except UnicodeDecodeError:
+                return dict(ok=False, reason='invalid-tool-text')
         if operation == 'delete-clip':
             command(['cliphist', 'delete', identity])
         else:

@@ -374,6 +374,8 @@ SettingsRow {
                 : field.item.panel === "move" ? movePanelComponent
                 : field.item.panel === "modes" ? modesComponent
                 : field.item.panel === "snippets" ? snippetsComponent
+                : field.item.panel === "spotlight-aliases" ? spotlightAliasesComponent
+                : field.item.panel === "spotlight-saved-actions" ? spotlightSavedActionsComponent
                 : String(field.item.panel).indexOf("hotkeys-") === 0 ? hotkeysComponent
                 : String(field.item.panel).indexOf("ring-") === 0 ? ringComponent
                 : String(field.item.panel).indexOf("input-") === 0 ? inputPanelComponent
@@ -450,6 +452,14 @@ SettingsRow {
     Component {
         id: musicSourcesComponent
         SettingsMusicSources { services: field.services }
+    }
+    Component {
+        id: spotlightSavedActionsComponent
+        SettingsSpotlightSavedActions { services: field.services }
+    }
+    Component {
+        id: spotlightAliasesComponent
+        SettingsSpotlightAliases { services: field.services }
     }
     Component {
         id: gameAppsComponent

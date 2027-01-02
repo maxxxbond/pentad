@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   addPlayTime, addSession, dayOf, downloadActivity, downloadRate, highlightSeconds, hubDefaults, hubSettings,
   keepSpans, keyFromClass, mixChanges, parseDownloadProgress, parseKeys, parsePlayTime,
-  playTotals, redactions, reelClips, reelJob, sessionSummary, shiftDay, temperatureStats, validateHub, withSpan,
+  playTotals, weeklyPlayTotals, redactions, reelClips, reelJob, sessionSummary, shiftDay, temperatureStats, validateHub, withSpan,
   parseFriends, friendsStarted, friendsEvent, FRIEND_QUIET_MS,
 } from '../../quickshell/logic/game-hub.mjs';
 import { LENGTHS, SAVE_WINDOWS, gameSettings, overlayStatus, replaySettings } from '../../quickshell/logic/instant-replay.mjs';
@@ -223,4 +223,39 @@ test('the island tells when a Steam friend starts a game, once per game in half 
   assert.deepEqual(friendsEvent([zed, Object.assign({}, ann, { game: 'Dota 2', appid: '570' })]),
     { kind: 'game-friends', names: ['Zed', 'Ann'], count: 2, game: '', id: '' });
   assert.equal(friendsEvent([]), null);
+});
+
+test('weekly ranking totals share the rolling local-date range and preserve each exact key', () => {
+  const history = { games: JSON.parse('{"steam-730":{"days":{"2026-03-30":28800,"2026-03-24":300,"2026-03-23":9000}},"__proto__":{"days":{"2026-03-30":6}},"constructor":{"days":{"2026-03-30":2}},"steam-42":{"days":{"2026-03-24x":8,"2026-03-30":"7","2026-03-29":2}}}') };
+  const keys = ['steam-730', 'steam-42', 'missing', '__proto__', 'constructor', 'steam-730'];
+  const day = '2026-03-30';
+  const expected = Object.create(null);
+  for (const key of keys) expected[key] = playTotals(history, key, day).week;
+  const before = JSON.stringify(history);
+  const totals = weeklyPlayTotals(history, keys, day);
+  assert.equal(Object.getPrototypeOf(totals), null);
+  assert.deepEqual(totals, expected);
+  assert.equal(totals['steam-730'], 29100);
+  assert.equal(totals['steam-42'], '872');
+  assert.equal(totals.missing, 0);
+  assert.equal(totals.__proto__, 6);
+  assert.equal(JSON.stringify(history), before);
+  history.games['steam-730'].days[day] = 100;
+  assert.equal(weeklyPlayTotals(history, keys, day)['steam-730'], 400);
+  assert.equal(totals['steam-730'], 29100);
+  assert.deepEqual(weeklyPlayTotals(history, [], day), Object.create(null));
+});
+
+test('weekly ranking totals preserve own-key enumeration and skipped civil dates', () => {
+  const dates = Object.create({ '2012-01-02': 5000 });
+  Object.defineProperty(dates, '2012-01-01', { enumerable: false, value: 10000 });
+  dates['2011-12-30'] = 40;
+  dates['2011-12-31'] = 80;
+  dates['2011-12-31x'] = 160;
+  dates['2012-01-02x'] = 320;
+  const history = { games: { 'steam-1': { days: dates } } };
+  assert.deepEqual(playTotals(history, 'steam-1', '2012-01-02'), { today: 5000, week: 280 });
+  assert.equal(weeklyPlayTotals(history, ['steam-1'], '2012-01-02')['steam-1'], 280);
+  assert.equal(weeklyPlayTotals(history, ['steam-1'], 'invalid')['steam-1'], 0);
+  assert.equal(weeklyPlayTotals(null, ['steam-1'], '2012-01-02')['steam-1'], 0);
 });

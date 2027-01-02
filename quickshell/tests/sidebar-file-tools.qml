@@ -6,6 +6,7 @@ import qs.theme
 import qs.services
 import qs.features.sidebar
 import "../logic/i18n.mjs" as I18nLogic
+import "../logic/spotlight-file-actions.mjs" as FileActions
 
 // Drives the file and text tools through the real sidebar, reader and file-tool helper.
 // Inputs are staged copies of quickshell/tests/fixtures/file-tools inside the disposable config.
@@ -40,6 +41,7 @@ ShellRoot {
     readonly property var names: newTools.concat(['json', 'text-cleaner'])
     property var manifests: ({})
     property var checks: []
+    property int canaryJobsBefore: 0
     property int stage: 0
     property int stageTicks: 0
     property int mountIndex: 0
@@ -90,6 +92,15 @@ ShellRoot {
             accept: function() { this.accepted = true; } };
         sidebar.handleDrop(offer, toolId);
         return offer.accepted;
+    }
+    function spotlightSetup(name, id) {
+        const path = decodeURIComponent(root.fixture(name).replace(/^file:\/\//, ''));
+        const result = { id: 'file-' + path, category: 'file', preview: {type:'file',path},
+            actions: [{id:'open-file',data:{path}}] };
+        const input = FileActions.fileToolInput(result, id, root.registry.catalog, 'fixture-output');
+        if (!input) return root.check('spotlight-setup-descriptor', false, id);
+        root.fakeServices.toolWorkspace.picked = input;
+        return true;
     }
     function capture(suffix) {
         captureBusy = true;
@@ -186,6 +197,19 @@ ShellRoot {
             root.check('refused-drop-explains-itself-where-it-fell', sidebar.noticeShown);
             root.fakeServices.toolWorkspace.clearIngress();
             sidebar.ingressError = '';
+            root.canaryJobsBefore = root.fakeServices.jobs.jobs.length;
+            return root.spotlightSetup('pages.pdf', 'pentad.tools/pdf.extract');
+        },
+        function() {
+            if (!root.fakeServices.toolWorkspace.pendingInput || !sidebar.ingressError) return false;
+            const tool = root.view(), oldUri = tool.files[0]?.uri;
+            sidebar.applyIncoming('append');
+            root.check('spotlight-single-file-invalid-append-keeps-draft',
+                tool.files.length === 1 && tool.files[0].uri === oldUri && root.fakeServices.jobs.jobs.length === root.canaryJobsBefore
+                && root.fakeServices.toolWorkspace.preset?.actionId === 'pdf.extract');
+            sidebar.cancelIncoming();
+            root.check('spotlight-cancel-clears-receipt', !root.fakeServices.toolWorkspace.pendingInput
+                && !root.fakeServices.toolWorkspace.preset && !sidebar.ingressError);
             return root.open('images');
         },
         function() { return !!root.view() && root.drop(root.fixture('photo.png'), 'pentad.images'); },
@@ -204,7 +228,35 @@ ShellRoot {
             root.check('image-result-can-be-handed-off', tool.handoffTargets.indexOf('pentad.checksum') >= 0, tool.handoffTargets.join(','));
             return root.capture('.images.png');
         },
-        function() { return root.open('image-text'); },
+        function() {
+            root.canaryJobsBefore = root.fakeServices.jobs.jobs.length;
+            return root.spotlightSetup('qr.png', 'pentad.tools/image.convert.format.v-webp');
+        },
+        function() {
+            if (!root.fakeServices.toolWorkspace.pendingInput || !sidebar.ingressError) return false;
+            const tool = root.view(), state = root.fakeServices.toolWorkspace;
+            root.check('spotlight-webp-keeps-old-input-until-choice', tool.files.length === 1 && tool.files[0].name === 'photo.png'
+                && root.outputName(tool) === 'photo.webp' && root.fakeServices.jobs.jobs.length === root.canaryJobsBefore);
+            sidebar.cancelIncoming();
+            root.check('spotlight-webp-cancel-keeps-output', !state.pendingInput && !state.preset && !sidebar.ingressError && root.outputName(tool) === 'photo.webp');
+            return root.spotlightSetup('qr.png', 'pentad.tools/image.convert.format.v-webp');
+        },
+        function() {
+            if (!root.fakeServices.toolWorkspace.pendingInput || !sidebar.ingressError) return false;
+            sidebar.applyIncoming('replace');
+            const tool = root.view();
+            root.check('spotlight-webp-replace-stages-no-job', tool.files.length === 1 && tool.files[0].name === 'qr.png'
+                && tool.actionId === 'image.convert' && tool.options.format === 'webp' && root.fakeServices.jobs.jobs.length === root.canaryJobsBefore);
+            tool.start('spotlight-canary');
+            return true;
+        },
+        function() {
+            const tool = root.view();
+            if (!root.settled(tool)) return false;
+            root.check('spotlight-webp-one-explicit-job', root.outputName(tool) === 'qr.webp' && root.fakeServices.jobs.jobs.length === root.canaryJobsBefore + 1
+                && root.fakeServices.jobs.jobs[root.fakeServices.jobs.jobs.length - 1].state === 'done', tool.message);
+            return root.open('image-text');
+        },
         function() { return !!root.view() && root.drop(root.fixture('qr.png'), 'pentad.image-text'); },
         function() {
             const tool = root.view();

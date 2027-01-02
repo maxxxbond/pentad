@@ -236,14 +236,33 @@ export function shiftDay(day, delta) {
   return dayOf(new Date(year, month - 1, date + delta));
 }
 
+function weekTotal(days, from, day) {
+  let week = 0;
+  for (const stamp of Object.keys(days)) if (stamp >= from && stamp <= day) week += days[stamp];
+  return week;
+}
+
 // { today, week } in seconds for one game; the week is the last seven days with today.
 export function playTotals(history, key, day) {
   const game = isObject(history) && isObject(history.games) ? history.games[key] : null;
   const days = isObject(game) && isObject(game.days) ? game.days : {};
   const from = shiftDay(day, -6);
-  let week = 0;
-  for (const [stamp, seconds] of Object.entries(days)) if (stamp >= from && stamp <= day) week += seconds;
+  const week = weekTotal(days, from, day);
   return { today: days[day] || 0, week };
+}
+
+// Weekly ranking totals for the requested keys only, using one local calendar boundary.
+// No history is retained; the caller owns the consent and lifetime of the projection.
+export function weeklyPlayTotals(history, keys, day) {
+  const totals = Object.create(null);
+  if (!Array.isArray(keys) || !keys.length) return totals;
+  const games = isObject(history) && isObject(history.games) ? history.games : {};
+  const from = shiftDay(day, -6);
+  for (const key of keys) {
+    const game = games[key];
+    totals[key] = isObject(game) && isObject(game.days) ? weekTotal(game.days, from, day) : 0;
+  }
+  return totals;
 }
 
 // --- Steam downloads -------------------------------------------------------------------------------

@@ -109,26 +109,60 @@ export function frecency(entry, now = Date.now()) {
   return Math.min(8, Math.log2(entry.count + 1) * 2) * Math.pow(0.5, age / HALF_LIFE);
 }
 
+export function usageRanking(history, now = Date.now()) {
+  const usage = Object.create(null), pins = Object.create(null), scores = Object.create(null);
+  for (const entry of history?.recent || []) {
+    usage[entry.id] = entry;
+    scores[entry.id] = frecency(entry, now);
+  }
+  // Optional derived, local game activity is deliberately separate from launch counts.
+  for (const [id, bonus] of Object.entries(history?.gameActivity || {}))
+    if (Number.isFinite(bonus) && bonus > 0) scores[id] = Math.max(scores[id] || 0, Math.min(8, bonus));
+  (history?.pinned || []).forEach((id, index) => { pins[id] = index; });
+  return {
+    preferred: id => pins[id] !== undefined || usage[id] !== undefined || scores[id] > 0,
+    bonus: id => (pins[id] !== undefined ? 6 : 0) + (scores[id] || 0),
+    homeOrder(a, b) {
+      const ap = pins[a.id], bp = pins[b.id];
+      if (ap !== undefined || bp !== undefined) return ap === undefined ? 1 : bp === undefined ? -1 : ap - bp;
+      return (scores[b.id] || 0) - (scores[a.id] || 0)
+        || (usage[b.id]?.used || 0) - (usage[a.id]?.used || 0)
+        || Number(!!b.homeShortcut) - Number(!!a.homeShortcut)
+        || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+    },
+  };
+}
+
+// Compare the same four precedence buckets as before; layout is secondary.
+const resultPriority = category => category === 'calc' ? 0
+  : category === 'assistant' ? 3 : category === 'web' ? 2 : 1;
+
+function compareResultRows(ranking, a, b) {
+  const order = resultPriority(a.category) - resultPriority(b.category);
+  if (order) return order;
+  if (!!a.layoutQuery !== !!b.layoutQuery) return a.layoutQuery ? 1 : -1;
+  return b.score + ranking.bonus(b.id) - a.score - ranking.bonus(a.id);
+}
+
 export function rankResults(results, history, home = false, now = Date.now()) {
-  const usage = new Map(history.recent.map(item => [item.id, item]));
-  const bonus = item => (history.pinned.includes(item.id) ? 6 : 0) + frecency(usage.get(item.id), now);
-  const ranked = results.slice().sort((a, b) => {
-    if (home) {
-      const ap = history.pinned.indexOf(a.id), bp = history.pinned.indexOf(b.id);
-      if (ap >= 0 || bp >= 0) return ap < 0 ? 1 : bp < 0 ? -1 : ap - bp;
-      const recent = (usage.get(b.id)?.used || 0) - (usage.get(a.id)?.used || 0);
-      return recent || a.title.localeCompare(b.title);
-    }
-    if (a.category === 'calc' && b.category !== 'calc') return -1;
-    if (b.category === 'calc' && a.category !== 'calc') return 1;
-    if (a.category === 'assistant' && b.category !== 'assistant') return 1;
-    if (b.category === 'assistant' && a.category !== 'assistant') return -1;
-    if (a.category === 'web' && b.category !== 'web') return 1;
-    if (b.category === 'web' && a.category !== 'web') return -1;
-    if (!!a.layoutQuery !== !!b.layoutQuery) return a.layoutQuery ? 1 : -1;
-    return b.score + bonus(b) - a.score - bonus(a);
+  const ranking = usageRanking(history, now);
+  if (home) return results.slice().sort(ranking.homeOrder);
+  // Sort-only keys are local to this operation, never stored on a result or in history.
+  const ranked = [];
+  for (let i = 0; i < results.length; i++) {
+    const row = results[i];
+    // Preserve native sort behavior for sparse/malformed lists as well.
+    if (row == null) return groupedByKind(results.slice().sort((a, b) => compareResultRows(ranking, a, b)));
+    ranked.push({ row, priority: resultPriority(row.category), layout: !!row.layoutQuery,
+      bonus: ranking.bonus(row.id) });
+  }
+  ranked.sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    if (a.layout !== b.layout) return a.layout ? 1 : -1;
+    // Keep the original arithmetic order, including ties and fractional scores.
+    return b.row.score + b.bonus - a.row.score - a.bonus;
   });
-  return home ? ranked : groupedByKind(ranked);
+  return groupedByKind(ranked.map(entry => entry.row));
 }
 
 // The list shows a heading wherever the kind of result changes, so a ranking that interleaves

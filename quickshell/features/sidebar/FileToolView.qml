@@ -78,11 +78,24 @@ Item {
         if ((services.toolWorkspace.pendingInput?.qrExportRevision !== undefined
                 || services.toolWorkspace.pendingInput?.resultRevision !== undefined) && running && choice !== 'replace') return false;
         if (running && !jobs) { message = 'Wait for the current job or cancel it.'; return false; }
-        // New files while a job runs start over: the job stays in the Activity feed.
+        // Ordinary drops while a job runs start over. A Spotlight setup is
+        // different: preserve the visible draft until explicit Replace/Append,
+        // even while its original job continues in Activity.
+        const offered = services.toolWorkspace.preset;
+        const confirmation = offered?.confirmReplace && offered.toolId === toolId;
+        if (confirmation && running && !choice) return false;
         const fresh = running;
-        const merged = Files.mergeFiles(fresh ? [] : files, items, accepts, fresh ? '' : choice || '');
+        const merged = Files.mergeFiles(fresh && !confirmation ? [] : files, items, accepts,
+            fresh && !confirmation ? '' : choice || '');
         if (!merged.ok) {
             if (merged.reason !== 'choose-replace-or-append') message = merged.reason;
+            return false;
+        }
+        // An explicitly chosen Spotlight preset may no longer fit after Append.
+        // Leave the draft and preset untouched rather than switching to a different action.
+        if (offered?.confirmReplace && offered.toolId === toolId
+                && !Files.availableActions(toolId, merged.files).some(action => action.id === offered.actionId)) {
+            message = tr('This action is unavailable right now.');
             return false;
         }
         if (fresh) jobId = '';
@@ -174,7 +187,8 @@ Item {
     }
     // Another surface asked for one of this tool's actions (Settings' "Marks on vertical videos").
     function takeRequestedAction() {
-        const requested = services.toolWorkspace && services.toolWorkspace.takeRequestedAction ? services.toolWorkspace.takeRequestedAction(toolId) : '';
+        const requested = services.toolWorkspace && services.toolWorkspace.takeRequestedAction ? services.toolWorkspace.takeRequestedAction(toolId, context?.outputId || '',
+            {actionId:root.actionId, files:root.files, result:root.result, jobId:root.jobId}) : '';
         if (requested && actions.some(item => item.id === requested)) selectAction(requested);
     }
     Connections {

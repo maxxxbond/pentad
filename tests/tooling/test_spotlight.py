@@ -112,6 +112,25 @@ class SpotlightPortsTest(unittest.TestCase):
             spotlight.handle({'operation': 'text-clip', 'id': '../7'}, '', '')
         command.assert_not_called()
 
+    def test_explicit_tool_clip_returns_complete_strict_utf8_or_refuses(self):
+        raw = ('  synthetic Україна\n' + 'x' * 8000).encode()
+        request = {'operation': 'tool-clip', 'id': '7', 'maxBytes': len(raw)}
+        with patch.object(spotlight, 'command', return_value=raw) as command, \
+                patch.object(spotlight, 'copy_to_clipboard') as copy:
+            self.assertEqual(spotlight.handle(request, '', ''), dict(ok=True, text=raw.decode()))
+            command.assert_called_once_with(['cliphist', 'decode', '7'])
+            copy.assert_not_called()
+        for value in (b'', b'x' * (len(raw) + 1), b'hi\0there', b'\xff'):
+            with patch.object(spotlight, 'command', return_value=value):
+                self.assertEqual(spotlight.handle(request, '', ''), dict(ok=False, reason='invalid-tool-text'))
+        for invalid in (0, True, 262145, '123', None):
+            with patch.object(spotlight, 'command') as command, self.assertRaises(ValueError):
+                spotlight.handle(dict(request, maxBytes=invalid), '', '')
+            command.assert_not_called()
+        with patch.object(spotlight, 'command') as command, self.assertRaises(ValueError):
+            spotlight.handle(dict(request, id='../7'), '', '')
+        command.assert_not_called()
+
     def test_emoji_bundle_decodes_requested_locales_without_extra_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'emoji.json'

@@ -1,5 +1,6 @@
 import "../logic/file-tools.mjs" as Files
 import QtQuick
+import "../logic/spotlight-tool-commands.mjs" as ToolCommands
 
 QtObject {
     id: root
@@ -35,11 +36,30 @@ QtObject {
         requestedAction = { toolId: toolId, actionId: actionId };
         selectTool(toolId, true);
     }
-    function takeRequestedAction(id) {
-        if (!requestedAction || requestedAction.toolId !== id) return '';
-        const actionId = requestedAction.actionId;
+    property Timer setupExpiry: Timer {
+        interval: 3000
+        running: !!root.requestedAction && !!root.requestedAction.outputId
+        onTriggered: root.requestedAction = null
+    }
+    function canRequestToolSetup(toolId, actionId) {
+        return !picked && !pendingInput && !preset && !requestedAction && !requestedAssistantThread && exports === 0
+            && ToolCommands.setupDraftFits(draftFor(toolId), actionId);
+    }
+    function requestToolSetup(toolId, actionId, outputId) {
+        if (!outputId || !canRequestToolSetup(toolId, actionId)) return false;
+        selectTool(toolId, true);
+        if (actionId) requestedAction = { toolId, actionId, outputId };
+        return true;
+    }
+    function takeRequestedAction(id, outputId, liveDraft) {
+        if (!requestedAction || requestedAction.toolId !== id
+                || (requestedAction.outputId && requestedAction.outputId !== outputId)) return '';
+        const request = requestedAction;
         requestedAction = null;
-        return actionId;
+        if (request.outputId && (picked || pendingInput || preset || requestedAssistantThread || exports > 0
+                || !ToolCommands.setupDraftFits(draftFor(id), request.actionId)
+                || !ToolCommands.setupDraftFits(liveDraft, request.actionId))) return '';
+        return request.actionId;
     }
     function takePreset(id) {
         if (!preset || preset.toolId !== id) return null;
@@ -123,6 +143,7 @@ QtObject {
         catalogScrollY = 0;
     }
     function selectTool(id, preserveInput) {
+        if (requestedAction?.outputId && requestedAction.toolId !== id) requestedAction = null;
         selectedTool = id;
         recent = [id].concat(recent.filter(function(value) { return value !== id; })).slice(0, 8);
         if (!preserveInput) pendingInput = null;
@@ -133,11 +154,21 @@ QtObject {
     function toggleFavorite(id) {
         favorites = favorites.indexOf(id) >= 0 ? favorites.filter(function(value) { return value !== id; }) : favorites.concat([id]);
     }
-    function receive(value, compatibleIds, targetId) {
+    function receive(value, compatibleIds, targetId, localTextRevision) {
         deliveryOutput = '';
         if (!targetId) selectedTool = '';
         ingressMessage = '';
-        pendingInput = { value: value, compatibleIds: compatibleIds, targetId: targetId || '' };
+        const input = { value: value, compatibleIds: compatibleIds, targetId: targetId || '' };
+        if (localTextRevision !== undefined) input.localTextRevision = localTextRevision;
+        pendingInput = input;
     }
-    function clearIngress() { pendingInput = null; deliveryOutput = ''; }
+    function clearIngress() {
+        // The confirmation belongs only to the pending input. Cancel (or a
+        // successful delivery) cannot leave a preset/choice for a later file.
+        pendingInput = null;
+        deliveryOutput = '';
+        preset = null;
+        nextChoice = '';
+        ingressMessage = '';
+    }
 }
