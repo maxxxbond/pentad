@@ -3,9 +3,9 @@ import test from "node:test";
 import {
   animatedTransitions, availableImages, builtinDefault, collapseHome, displayName, expandHome, fileUrlToPath, galleryTargets, isImagePath, parseWallpaper, pickRandom,
   pickTransition, rotateIntervals, rotateSeconds, shaderTransitions, stepWallpaper, transitionOrigin, transitions,
-  wallpaperDefaults, wallpaperFor, withWallpaper,
+  tintMakesCopy, tints, wallpaperDefaults, wallpaperFor, withWallpaper,
 } from "../../quickshell/logic/wallpaper.mjs";
-import { accentCandidates, contrastRatio, recolorStops, stopsArgument } from "../../quickshell/logic/wallpaper-palette.mjs";
+import { accentCandidates, contrastRatio, dotBackground, recolorStops, screenStops, stopsArgument } from "../../quickshell/logic/wallpaper-palette.mjs";
 import { parseDocument } from "../../quickshell/logic/config.mjs";
 
 test("an empty wallpaper document resolves to defaults", () => {
@@ -240,4 +240,35 @@ test("a live wallpaper plays, pauses under a covering window or a game, and stay
   assert.equal(livePlayback({ live: "/w/a.mp4", covered: true }), "paused");
   assert.equal(livePlayback({ live: "/w/a.mp4", held: true }), "paused");
   assert.equal(livePlayback({ live: "/w/a.mp4", reducedMotion: true, covered: true }), "still");
+});
+
+
+test("dot matrix preserves existing tint modes and uses the resolved theme surface", () => {
+  assert.deepEqual(tints, ["none", "theme", "dots"]);
+  assert.equal(parseWallpaper({tint: "dots"}).tint, "dots");
+  assert.equal(parseDocument("wallpaper", JSON.stringify({tint: "dots"})).ok, true);
+  assert.equal(tintMakesCopy("none"), false);
+  assert.equal(tintMakesCopy("theme"), true);
+  assert.equal(tintMakesCopy("dots"), true);
+  for (const appearance of ["dark", "light"]) {
+    const theme = {appearance, accent: "#869677"};
+    assert.equal(dotBackground(theme), screenStops(theme)[appearance === "dark" ? 0 : 4][1]);
+  }
+});
+
+test("dot posters are separately cached, guarded against stale completion, and never shader-tinted again", async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  const service = read('quickshell/services/Wallpaper.qml');
+  assert.match(service, /Rules.tintMakesCopy\(document.tint\) && !accentFromWallpaper/);
+  assert.match(service, /rasterTintNeeded \|\| dotting/);
+  assert.match(service, /dotting \? cacheRoot \+ '\/dots-v1' : cacheRoot/);
+  assert.match(service, /tintedMode === document.tint/);
+  assert.match(service, /'\|dots-v1:' \+ dotBackground/);
+  assert.match(service, /dots: dotBackground, cache: tintCacheRoot/);
+  assert.match(service, /root.tintTarget\(job.original\) === job.target/);
+  assert.match(service, /job.cache, job.original, job.target, job.stops, job.dots/);
+  assert.match(service, /'find', job.cache/);
+  assert.match(read('quickshell/components/WallpaperSurface.qml'), /wallpaper.tinting === true && !wallpaper.dotting/);
+  assert.match(read('quickshell/shell/WallpaperWindow.qml'), /wallpaper.tinting && \(tintSurface.raster \|\| wallpaper.dotting\) \? "still"/);
 });

@@ -26,7 +26,7 @@ Item {
     onShaderFailedChanged: Qt.callLater(syncRenderer)
     onWallpaperChanged: Qt.callLater(syncRenderer)
     Component.onCompleted: Qt.callLater(syncRenderer)
-    layer.enabled: accelerated && !!wallpaper && wallpaper.tinting === true
+    layer.enabled: accelerated && !!wallpaper && wallpaper.tinting === true && !wallpaper.dotting
     layer.effect: WallpaperTone {
         stops: surface.wallpaper.toneStops
         onStatusChanged: if (status === ShaderEffect.Error) surface.shaderFailed = true

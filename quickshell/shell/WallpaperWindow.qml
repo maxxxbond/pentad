@@ -71,7 +71,7 @@ PanelWindow {
         && services.hyprland.fullscreenOutputs.indexOf(outputId) >= 0
     // Raster Qt cannot tint moving textures. Keep the matching tinted poster instead of
     // laying an original-colour animation over it.
-    readonly property string playback: wallpaper.tinting && tintSurface.raster ? "still" : WallpaperLogic.livePlayback({ live: livePath, reducedMotion: reducedMotion,
+    readonly property string playback: wallpaper.tinting && (tintSurface.raster || wallpaper.dotting) ? "still" : WallpaperLogic.livePlayback({ live: livePath, reducedMotion: reducedMotion,
         held: wallpaper.held === true, covered: covered })
     readonly property alias liveLayer: live
     readonly property alias paintedWallpaper: tintSurface

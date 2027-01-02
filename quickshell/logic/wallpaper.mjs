@@ -14,8 +14,9 @@ export const shaderTransitions = Object.freeze(['wipe', 'disc', 'pixelate', 'iri
 export const animatedTransitions = Object.freeze(['fade'].concat(shaderTransitions));
 // 'random' picks one of the animated transitions for every change.
 export const transitions = Object.freeze(animatedTransitions.concat(['random', 'none']));
-// 'theme' shows a copy of each image recolored toward the theme palette.
-export const tints = Object.freeze(['none', 'theme']);
+// 'dots' uses the same fixed theme ramp and renders a static dot-matrix poster.
+export const tints = Object.freeze(['none', 'theme', 'dots']);
+export function tintMakesCopy(tint) { return tint === 'theme' || tint === 'dots'; }
 // How often the wallpaper changes itself; 'off' leaves it alone.
 export const rotateIntervals = Object.freeze(['off', '15m', '30m', '1h', '3h', '1d']);
 const rotateSecondsByInterval = Object.freeze({ off: 0, '15m': 900, '30m': 1800, '1h': 3600, '3h': 10800, '1d': 86400 });

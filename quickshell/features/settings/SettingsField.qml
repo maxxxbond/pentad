@@ -155,7 +155,8 @@ SettingsRow {
         if (appThemeReport && appThemeReport.status === 'failed') return appThemeStatus;
         const wallpaper = item.key === "wallpaperTint" ? services?.wallpaper : null;
         if (!wallpaper || !wallpaper.tinting) return "";
-        if (wallpaper.missingRasterPoster) return t("Install FFmpeg to show a still of this video in software mode.");
+        if (wallpaper.missingRasterPoster) return wallpaper.dotting ? t("Install FFmpeg to show a still of this video in Dot matrix mode.") : t("Install FFmpeg to show a still of this video in software mode.");
+        if (wallpaper.tintError === "Dot matrix requires ImageMagick.") return t("Dot matrix needs ImageMagick. Install it, then switch from Original to Dot matrix.");
         if (wallpaper.tintError === "Software wallpaper tint requires ImageMagick or Python Pillow.")
             return t("Cannot tint this image in software mode. Install ImageMagick or Python Pillow, then switch from Original to Tinted.");
         return wallpaper.tintError ? t("Cannot tint this image. Try a different wallpaper or switch to Original.") : "";
