@@ -121,9 +121,25 @@ FocusScope {
         ContinuousSurface {
             objectName: 'sidebar-stash-card'
             anchors { fill: parent; margins: -Metrics.space2 }
-            fill: Theme.tokens.surfaceRaised
+            fill: root.extent === 0 && quick.stripDropActive ? quick.stripDropStyle.fill : Theme.tokens.surfaceRaised
+            Behavior on fill {
+                enabled: !Theme.tokens.reducedMotion
+                ColorAnimation { duration: Motion.state; easing.type: Motion.easeStandard }
+            }
             extent: root.radius
             castsShadow: root.extent > 0
+        }
+        // When the curtain is expanded, only the quick strip takes the drop, not the whole
+        // sheet. Keep the list's existing surface and tint the strip behind its own cue.
+        ContinuousSurface {
+            objectName: 'sidebar-stash-expanded-drop-fill'
+            x: -Metrics.space2
+            y: -Metrics.space2
+            width: parent.width + 2 * Metrics.space2
+            height: quick.height + Metrics.space2
+            extent: root.radius
+            visible: root.extent > 0 && quick.stripDropActive
+            fill: quick.stripDropStyle.fill
         }
         // Blank space within the surface must not trigger the outside-press handler.
         MouseArea {

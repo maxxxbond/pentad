@@ -1,9 +1,33 @@
 import { shelfLocalUri } from './shelf.mjs';
+import { composite, contrastRatio } from './theme.mjs';
 import { decimal, formatDate, orEnglish, weekdayNames } from './i18n.mjs';
 
 // View model for the Stash window and the quick tab. Qt-free, and without Intl or
 // toLocaleDateString: the QML JavaScript engine has no reliable locale support. Text is
 // English and goes through `tr` (services.i18n, or English when it is missing).
+
+// The inline Stash's accepted-drop state uses one opaque, semantic card fill. Keep the
+// approved 29% accent mix only if its normal text still has WCAG AA contrast.
+export function stashStripDropStyle(tokens) {
+    const accentFill = composite(tokens.accent, 0.29, tokens.surfaceOverlay);
+    const fill = contrastRatio(tokens.text, accentFill) >= 4.5 ? accentFill : tokens.surfaceOverlay;
+    return { fill, ink: tokens.text };
+}
+
+// The current Stash tray SVG is 24×24; its 1.8-unit round stroke has x extent 2.1…21.9
+// and y extent 2.7…20.9. Center its visible ink (not its nominal square) with the actual
+// FontMetrics tight bounds of the title; the grip lies outside this drop area.
+export function stashStripCueGeometry(width, height, iconSize, labelInkWidth, gap, mirrored = false) {
+    const iconInkWidth = iconSize * 19.8 / 24;
+    const labelWidth = Math.max(0, labelInkWidth);
+    const groupWidth = iconInkWidth + (labelWidth > 0 ? gap + labelWidth : 0);
+    const left = (width - groupWidth) / 2;
+    const iconInkX = mirrored && labelWidth > 0 ? left + labelWidth + gap : left;
+    const labelInkX = mirrored ? left : left + iconInkWidth + gap;
+    return { groupWidth, left, centerX: width / 2, centerY: height / 2,
+        iconX: iconInkX - (iconSize - iconInkWidth) / 2,
+        iconY: height / 2 - iconSize * 11.8 / 24, labelInkX };
+}
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'heic', 'bmp', 'svg', 'tif', 'tiff'];
 const TONE_EXTENSIONS = {

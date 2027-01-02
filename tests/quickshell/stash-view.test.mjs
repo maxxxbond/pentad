@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     buildSections, clipboardFailureText, copyTarget, dayTitle, entryType, entrySubtitle, formatSize, matchesQuery,
-    newestFirst, previewKind, previewSource, rowTime, stashFailureText, typeBadge, typeCounts,
+    newestFirst, previewKind, previewSource, rowTime, stashFailureText, stashStripDropStyle, stashStripCueGeometry, typeBadge, typeCounts,
 } from '../../quickshell/logic/stash-view.mjs';
 import { english } from '../../quickshell/logic/i18n.mjs';
+import { composite, contrastRatio, resolveTheme } from '../../quickshell/logic/theme.mjs';
+import { readFileSync } from 'node:fs';
 import { catalogTranslator, marked } from './i18n-helpers.mjs';
 
 const NOW = new Date(2026, 9, 23, 15, 0);
@@ -292,4 +294,55 @@ test('every Stash text goes through the translation function', () => {
     assert.equal(stashFailureText('limit', marked), '[300 items reached. Pin what matters or remove some.]');
     assert.equal(clipboardFailureText('empty', marked), '[The clipboard is empty.]');
     assert.equal(entrySubtitle(file('a', 'x.pdf', ''), { available: false }, { tr: marked, home: '' }), '[Original not found]');
+});
+
+
+test('Stash accepted fill is opaque, theme-derived and AA across both palette families', () => {
+    for (const appearance of ['dark', 'light']) {
+        for (const palette of ['own', 'wallpaper']) {
+            for (const accent of ['#869677', '#FF0000', '#0000FF', '#FFFFFF', '#000000', '#00FF00', '#B36AF2', '#EDAE10']) {
+                const tokens = resolveTheme({ appearance, accent, palette, fontFamily: 'Geist', reducedMotion: true });
+                const { fill, ink } = stashStripDropStyle(tokens);
+                assert.match(fill, /^#[0-9A-Fa-f]{6}$/);
+                assert.equal(ink, tokens.text);
+                assert.ok(contrastRatio(ink, fill) >= 4.5, `${appearance} ${accent}`);
+                if (accent === '#869677' && palette === 'own')
+                    assert.equal(fill, composite(tokens.accent, 0.29, tokens.surfaceOverlay));
+            }
+        }
+    }
+});
+
+test('Stash cue centers the actual tray ink and label ink at both unchanged strip heights', () => {
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} ≠ ${b}`);
+    for (const height of [28, 44]) for (const width of [358, 244, 181.5]) for (const labelWidth of [108.67, 151, 0]) {
+        for (const mirrored of [false, true]) {
+            const g = stashStripCueGeometry(width, height, 18, labelWidth, 8, mirrored);
+            const trayInk = 18 * 19.8 / 24;
+            const left = g.iconX + (18 - trayInk) / 2;
+            const right = left + trayInk;
+            const bounds = labelWidth ? [Math.min(left, g.labelInkX), Math.max(right, g.labelInkX + labelWidth)] : [left, right];
+            near((bounds[0] + bounds[1]) / 2, width / 2);
+            near(g.iconY + 18 * 11.8 / 24, height / 2);
+            near(g.centerY, height / 2);
+            if (labelWidth) near(mirrored ? left - (g.labelInkX + labelWidth) : g.labelInkX - right, 8);
+        }
+    }
+});
+
+test('inline Stash uses the visual state only; no ghost overpaint, or action/geometry change', () => {
+    const quick = readFileSync(new URL('../../quickshell/features/shelf/StashQuick.qml', import.meta.url), 'utf8');
+    const curtain = readFileSync(new URL('../../quickshell/features/sidebar/StashCurtain.qml', import.meta.url), 'utf8');
+    assert.match(quick, /stripDropVisible: strip && writable && dropHeld/);
+    assert.match(quick, /stripDropActive: stripDropVisible && dropHere/);
+    assert.match(quick, /stripSize: openInline && !entries.length \? Metrics.controlSmall : Metrics.controlLarge/);
+    assert.match(quick, /DropArea \{\s*id: dropArea\s*anchors.fill: parent/);
+    assert.match(quick, /drag.accepted = root.writable && !root.exportInProgress && DropLogic.supportsShelfOffer\(drag.formats\)/);
+    assert.match(quick, /drop.accept\(Qt.CopyAction\)/);
+    assert.match(quick, /visible: root.strip && !root.stripDropVisible/);
+    assert.doesNotMatch(quick, /opacity: root.dropHeld \? 0.35/);
+    assert.match(quick, /Accessible.name: title\s*Accessible.ignored: !visible/);
+    assert.match(curtain, /fill: root.extent === 0 && quick.stripDropActive/);
+    assert.match(curtain, /enabled: !Theme.tokens.reducedMotion\s*ColorAnimation \{ duration: Motion.state/);
+    assert.match(curtain, /height: quick.height \+ Metrics.space2\s*extent: root.radius\s*visible: root.extent > 0 && quick.stripDropActive/);
 });

@@ -20,6 +20,24 @@ ShellRoot {
     function sameBounds() {
         return JSON.stringify(before) === JSON.stringify(sidebar.threadBounds());
     }
+    // The title and the tray must be centered by their visible ink inside the *drop strip*,
+    // not the card including its separately reserved grip. Inspect actual rendered QML geometry.
+    function centeredDropCue(quick) {
+        const cue = sidebar.get('stash-strip-drop-cue');
+        const icon = sidebar.get('stash-strip-drop-icon');
+        const label = sidebar.get('stash-strip-drop-label');
+        const ink = cue.labelInk, trayWidth = icon.pixelSize * 19.8 / 24;
+        const left = icon.x + (icon.pixelSize - trayWidth) / 2;
+        const right = left + trayWidth;
+        const lo = Math.min(left, label.x + ink.x);
+        const hi = Math.max(right, label.x + ink.x + ink.width);
+        return cue.visible && cue.width === quick.width && cue.height === quick.height
+            && ink.width > 0 && label.visible && icon.imageStatus === Image.Ready
+            && Math.abs((lo + hi) / 2 - quick.width / 2) <= 0.5
+            && Math.abs(label.y + label.baselineOffset + ink.y + ink.height / 2 - quick.height / 2) <= 0.5
+            && Math.abs(icon.y + icon.pixelSize * 11.8 / 24 - quick.height / 2) <= 0.5;
+    }
+    function sameColor(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
     Component.onCompleted: Theme.resolve(Object.assign({}, Theme.config, { reducedMotion: true }))
     FloatingWindow {
         visible: true
@@ -188,6 +206,69 @@ ShellRoot {
                 const row = sidebar.get('activity-file-job:preview-job');
                 root.check('activity-space-closes-and-restores-job-row-focus',
                     !sidebar.get('sidebar-activity').filePreview.visible && !!row?.activeFocus);
+                root.step = 39;
+            } else if (root.step === 40) {
+                // Exercise the existing tab-targeted / drag-awake presentation inputs with no
+                // external processes or files. Real Wayland drops remain a separate native gate.
+                const quick = sidebar.get('sidebar-stash-quick'), cue = sidebar.get('stash-strip-drop-cue');
+                root.check('stash-strip-idle-empty-keeps-original-height', quick.height === Metrics.controlSmall && !cue.visible
+                    && sidebar.get('stash-shelf').visible);
+                quick.dragAwake = true;
+            } else if (root.step === 41) {
+                const quick = sidebar.get('sidebar-stash-quick'), cue = sidebar.get('stash-strip-drop-cue');
+                root.check('stash-strip-awake-is-neutral-not-accepted', cue.visible && cue.title === 'Keep in Stash'
+                    && !quick.stripDropActive && root.sameColor(sidebar.get('sidebar-stash-card').fill, Theme.tokens.surfaceRaised)
+                    && !sidebar.get('stash-shelf').visible && !sidebar.get('stash-shelf-open-all').visible);
+                quick.tabTargeted = true;
+            } else if (root.step === 42) {
+                const quick = sidebar.get('sidebar-stash-quick'), cue = sidebar.get('stash-strip-drop-cue');
+                const card = sidebar.get('sidebar-stash-card');
+                root.check('stash-strip-accepted-empty-one-centered-cue', quick.stripDropActive && cue.title === 'Release to Stash'
+                    && quick.height === Metrics.controlSmall && root.centeredDropCue(quick)
+                    && !sidebar.get('stash-shelf').visible && !sidebar.get('stash-shelf-open-all').visible
+                    && card.extent === curtain.radius && card.edge.a === 0 && root.sameColor(card.fill, quick.stripDropStyle.fill));
+                quick.tabTargeted = false;
+                quick.dragAwake = false;
+                sidebar.services.shelf.entries = [{ id: 'existing', kind: 'text', text: 'Keep this', label: 'Keep this', addedAt: '' }];
+            } else if (root.step === 43) {
+                const quick = sidebar.get('sidebar-stash-quick');
+                root.check('stash-strip-cancel-restores-populated-content', quick.height === Metrics.controlLarge
+                    && !sidebar.get('stash-strip-drop-cue').visible && sidebar.get('stash-shelf').visible
+                    && sidebar.get('stash-shelf-open-all').visible && sidebar.services.shelf.entries[0].id === 'existing');
+                quick.tabTargeted = true;
+            } else if (root.step === 44) {
+                const quick = sidebar.get('sidebar-stash-quick');
+                root.check('stash-strip-accepted-populated-centers-without-resize', quick.height === Metrics.controlLarge && root.centeredDropCue(quick)
+                    && !sidebar.get('stash-shelf').visible && !sidebar.get('stash-shelf-open-all').visible);
+                sidebar.services.safeMode = true;
+            } else if (root.step === 45) {
+                const quick = sidebar.get('sidebar-stash-quick');
+                root.check('stash-strip-read-only-never-invites-drop', !quick.stripDropActive && !sidebar.get('stash-strip-drop-cue').visible
+                    && root.sameColor(sidebar.get('sidebar-stash-card').fill, Theme.tokens.surfaceRaised));
+                sidebar.services.safeMode = false;
+                stash.exporting = true;
+            } else if (root.step === 46) {
+                const quick = sidebar.get('sidebar-stash-quick');
+                root.check('stash-strip-export-never-invites-drop-back', !quick.stripDropActive && !sidebar.get('stash-strip-drop-cue').visible);
+                stash.exporting = false;
+                Theme.resolve(Object.assign({}, Theme.config, { appearance: 'light', reducedMotion: true }));
+            } else if (root.step === 47) {
+                const quick = sidebar.get('sidebar-stash-quick');
+                root.check('stash-strip-light-keeps-actual-centered-ink-and-opaque-fill', Theme.config.appearance === 'light'
+                    && quick.stripDropActive && root.centeredDropCue(quick)
+                    && root.sameColor(sidebar.get('sidebar-stash-card').fill, quick.stripDropStyle.fill));
+                curtain.settle(1, Qt.OtherFocusReason, false);
+            } else if (root.step === 48) {
+                const quick = sidebar.get('sidebar-stash-quick');
+                root.check('stash-strip-expanded-does-not-recolor-the-list', curtain.extent > 0 && quick.stripDropActive
+                    && sidebar.get('sidebar-stash-expanded-drop-fill').visible
+                    && root.sameColor(sidebar.get('sidebar-stash-card').fill, Theme.tokens.surfaceRaised));
+                quick.tabTargeted = false;
+                curtain.settle(0, Qt.OtherFocusReason, false);
+            } else if (root.step === 49) {
+                root.check('stash-strip-exit-restores-original-card-and-content', !sidebar.get('stash-strip-drop-cue').visible
+                    && sidebar.get('stash-shelf').visible && sidebar.get('stash-shelf-open-all').visible
+                    && root.sameColor(sidebar.get('sidebar-stash-card').fill, Theme.tokens.surfaceRaised));
                 console.log('PENTAD_TEST ' + JSON.stringify({ status: root.checks.every(c => c.passed) ? 'pass' : 'fail', checks: root.checks }));
                 stop();
                 Qt.quit();
