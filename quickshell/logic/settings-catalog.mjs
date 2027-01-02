@@ -105,7 +105,7 @@ export const pages = [
         { key: 'darkFrom', kind: 'text', control: 'text', document: 'theme', path: 'darkFrom', default: '19:00',
           label: 'Dark theme starts', keywords: ['dark from'], help: 'Local time, 24-hour, for example 19:00.', visibleWhen: { key: 'appearance', equals: 'auto' } },
         toggle('appThemes', 'theme', 'appThemes', 'Apply theme to apps', true,
-          { keywords: ['apps too'], help: 'Tells GTK, libadwaita, Qt and browsers to use light or dark too, switches a GTK 3 theme to its light or dark variant when both are installed, and gives kitty, fish, btop, lazygit and yazi the Pentad colors.' }),
+          { keywords: ['apps too'], help: 'Requests light or dark for apps that follow the system preference. Switches GTK 3 between installed light and dark variants, and gives kitty, fish, btop, lazygit and yazi the Pentad colors. Apps with their own themes keep those choices.' }),
       ] },
       { id: 'transparency', label: 'Windows and menus', items: [
         toggle('transparentWindows', 'theme', 'transparentWindows', 'Translucent windows', false, {

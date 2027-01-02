@@ -10,7 +10,7 @@ import { undefinedQmlAssignment } from './qml-runtime-diagnostics.mjs';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const graphicalScenarios = [
   'shell-entrypoint', 'runtime', 'output-lifecycle', 'component-naming', 'design-system', 'filter-chip', 'bar', 'media', 'artwork',
-  'popups', 'control-center', 'control-templates', 'tool-context', 'application-mixer', 'notification-popup', 'system-controls', 'plugin-host', 'capability-dispatch-race', 'config-store',
+  'popups', 'control-center', 'control-templates', 'tool-context', 'application-mixer', 'notification-popup', 'system-controls', 'plugin-host', 'capability-dispatch-race', 'app-appearance', 'config-store',
   'sidebar', 'clock-timer', 'shelf', 'stash-window', 'sidebar-stash', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight',
 ];
 const nativeScenarios = [

@@ -9,6 +9,7 @@ ShellRoot {
     property Services services: Services {
         safeMode: Quickshell.env("PENTAD_SAFE_MODE") === "1"
         preview: Quickshell.env("PENTAD_PREVIEW") === "1"
+        appThemeStatus: appThemeSync ? ({ status: appThemeSync.syncStatus, message: appThemeSync.syncMessage }) : null
     }
     WallpaperHost { services: root.services }
     OutputHost { services: root.services }
@@ -26,7 +27,7 @@ ShellRoot {
     GameOverlayHost { services: root.services }
     GameToastHost { services: root.services }
     PolkitAgentHost { services: root.services }
-    AppAppearance { services: root.services }
+    AppAppearance { id: appThemeSync; services: root.services }
     WelcomeHost { services: root.services }
     Loader {
         active: root.services.screenshot.settingsOpen

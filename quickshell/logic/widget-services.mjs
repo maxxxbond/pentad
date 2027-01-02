@@ -37,7 +37,8 @@ export const builtinOnly = Object.freeze(['chat', 'assistant', 'changeJournal', 
 // the backup file and lighting, which reads and replaces every setting, and the Greeter
 // appearance publisher, which opens an administrator challenge to change system-wide login data,
 // and the desktop setup controller, which holds private local Undo snapshots and applies settings.
-export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'windowBorders', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'soundFilters', 'soundProfiles', 'soundPath', 'ring', 'snippets', 'modes', 'pip', 'pointerShelf', 'steamDownloads', 'assistantToolRunner', 'resourceWatch', 'selfCheck', 'backup', 'lighting', 'greeterAppearance', 'desktopSetup', 'storeTemplates', 'studioCards', 'cloudSync']);
+// The app-theme synchronization status is Settings-only; widgets do not get even the status snapshot.
+export const withheld = Object.freeze(['worker', 'modelSettings', 'dragMotion', 'gameLaunch', 'windowMode', 'windowBorders', 'gameAdapters', 'sounds', 'firewall', 'privacy', 'zram', 'soundFilters', 'soundProfiles', 'soundPath', 'ring', 'snippets', 'modes', 'pip', 'pointerShelf', 'steamDownloads', 'assistantToolRunner', 'resourceWatch', 'selfCheck', 'backup', 'lighting', 'greeterAppearance', 'desktopSetup', 'storeTemplates', 'studioCards', 'cloudSync', 'appThemeStatus']);
 // Everything an external widget receives. `capabilities` is the per-instance facade
 // (plugins/CapabilityFacade.qml), never the container's service.
 export const externalServices = Object.freeze(['apiVersion', 'preview', 'safeMode', 'text', 'plural', 'audio', 'media',

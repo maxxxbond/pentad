@@ -9,7 +9,7 @@ import { meetsFloor, parseVersion } from './check-quickshell.mjs';
 import { undefinedQmlAssignment } from './qml-runtime-diagnostics.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const known = new Set(['shell-entrypoint', 'lock-entrypoint','runtime', 'icon-tint', 'ring-placement', 'output-lifecycle', 'component-naming', 'design-system', 'filter-chip', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'plugin-host', 'config-store', 'modes', 'organizer', 'bar', 'tray-context-menu', 'menu-pointer-native', 'bar-visual', 'workspace-capsule', 'telemetry-live', 'telemetry-motion', 'media', 'artwork', 'popups', 'menu-motion', 'control-center', 'notification-popup', 'system-controls', 'sidebar', 'sidebar-tools', 'sidebar-file-tools', 'clock-timer', 'shelf', 'shelf-files', 'stash-window', 'sidebar-stash', 'drag-and-drop', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight', 'spotlight-service', 'screenshot-editor', 'replay-copy', 'spotlight-emoji-grid', 'settings-primitives', 'settings-field', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'spotlight-lifecycle', 'menu-prebuild', 'cheatsheet', 'submap-hint', 'overnight', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'regulator-b11', 'audio-popup', 'hold-button', 'wheel-picker', 'worker', 'capability-dispatch-race', 'chat-models', 'settings-models', 'settings-input', 'layout-edit']);
+  const known = new Set(['shell-entrypoint', 'lock-entrypoint','runtime', 'icon-tint', 'ring-placement', 'output-lifecycle', 'component-naming', 'design-system', 'filter-chip', 'control-templates', 'tool-context', 'bar-tools-ui', 'application-mixer', 'plugin-host', 'config-store', 'modes', 'organizer', 'bar', 'tray-context-menu', 'menu-pointer-native', 'bar-visual', 'workspace-capsule', 'telemetry-live', 'telemetry-motion', 'media', 'artwork', 'popups', 'menu-motion', 'control-center', 'notification-popup', 'system-controls', 'sidebar', 'sidebar-tools', 'sidebar-file-tools', 'clock-timer', 'shelf', 'shelf-files', 'stash-window', 'sidebar-stash', 'drag-and-drop', 'window-navigation', 'navigation-adapter', 'window-navigation-visual', 'spotlight', 'spotlight-service', 'screenshot-editor', 'replay-copy', 'spotlight-emoji-grid', 'settings-primitives', 'settings-field', 'settings-window', 'catalog', 'level-overlay', 'wallpaper', 'lock-screen', 'showcase', 'spotlight-host', 'spotlight-lifecycle', 'menu-prebuild', 'cheatsheet', 'submap-hint', 'overnight', 'file-drop', 'spring-dropdown', 'combo-motion', 'scrubber', 'regulator-b11', 'audio-popup', 'hold-button', 'wheel-picker', 'worker', 'capability-dispatch-race', 'app-appearance', 'chat-models', 'settings-models', 'settings-input', 'layout-edit']);
 
 // A minimal RGB PNG so fixtures need no image tools. pixel(x, y) -> [r, g, b].
 export async function writeFixturePng(file, width, height, pixel) {
@@ -111,6 +111,13 @@ export async function main(args = process.argv.slice(2)) {
         await mkdir(helpers, { recursive: true, mode: 0o700 });
         await Promise.all(['pentad_catalog.py', 'pentad_widgets.py', 'pentad_game_adapters.py', 'pentad_adapter_rules.py', 'pentad_sources.py']
           .map(name => cp(path.join(repo, 'tools', name), path.join(helpers, name))));
+      }
+      if (scenario === 'app-appearance') {
+        const helpers = path.join(stagedConfig, 'helpers');
+        await mkdir(helpers, { recursive: true, mode: 0o700 });
+        await cp(path.join(repo, 'tests/tools/fake-app-appearance.py'), path.join(helpers, 'pentad_appearance.py'));
+        // AppAppearance's unrelated terminal path must never write the test user's real settings.
+        await writeFile(path.join(helpers, 'pentad_terminal_theme.py'), '# private inert fixture\n');
       }
       const manifests = (await readdir(path.join(stagedConfig, 'widgets'), { recursive: true }))
         .filter(name => path.basename(name) === 'manifest.json').sort();

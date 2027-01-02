@@ -163,3 +163,36 @@ jobs:
           install -m 755 "$(command -v kwin_wayland)" "$scratch/bin/kwin_wayland"
           timeout -k 10 300 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
             node scripts/test-quickshell-headless.mjs --startup "$scratch/base"
+          # Exercise the actual AppAppearance QML/Process lifecycle with its inert
+          # helper in a new private KWin/D-Bus session; never touch real app themes.
+          install -d -m 700 -o nobody "$scratch/app-appearance"
+          report="$scratch/app-appearance/report.json"
+          fixture_status=0
+          timeout -k 5 60 runuser -u nobody -- env "PATH=$scratch/bin:$PATH" \
+            node scripts/test-quickshell-headless.mjs --scenario app-appearance --report "$report" || fixture_status=$?
+          # Print the structured assertion report even when the runner fails or is blocked.
+          if [ -f "$report" ]; then
+            cat "$report"
+          else
+            printf '{"scenario":"app-appearance","status":"blocked","reason":"no fixture report","exitCode":%s}\n' "$fixture_status"
+            exit 1
+          fi
+          [ "$fixture_status" -eq 0 ]
+          node -e '
+            const r = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const expected = new Set([
+              "disabled-start-does-not-spawn",
+              "actual-process-start-is-not-confirmation",
+              "newer-light-awaits-dark-process-not-another-launch",
+              "actual-latest-light-only-confirmed",
+              "disabled-change-no-actual-work",
+              "actual-missing-schema-is-not-success-or-retry",
+              "actual-refusal-is-not-success-or-retry",
+              "actual-cancel-started-process",
+              "cancelled-epoch-cannot-confirm",
+              "cancel-reaped-no-spawn-while-off",
+              "reenabled-process-fresh-light-readback",
+              "safe-mode-no-new-process",
+            ]);
+            if (r.scenario !== "app-appearance" || r.status !== "pass" || !Array.isArray(r.checks) || r.checks.length !== expected.size || !r.checks.every(c => c.status === "pass" && expected.delete(c.name)) || expected.size !== 0) process.exit(1);
+          ' < "$report"
