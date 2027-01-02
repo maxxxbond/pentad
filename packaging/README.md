@@ -104,9 +104,7 @@ protocol 1 catalog. Preview and export pass JSON through stdin to
 `pentad-tools qr --protocol 1`. No QR payload goes into process arguments;
 themes and both image formats are owned by the standalone application.
 If the owner is absent or incompatible, the widget explains the dependency
-and offers Retry. The basic phone-link QR remains unchanged. The bar, resident worker and sidebar file tool use the same read-only barcode owner; missing or incompatible Tools reports unavailable instead of using an old decoder. One decoded text code is copied exactly, through stdin rather than arguments. Multiple, empty or binary codes open a transient chooser; copying a selected Base64 payload is explicit. Packaging gate: before merging this migration, make a reviewed
-compatible Tools artifact available to users and add the actual signed package
-dependency to every applicable package and ISO. The portable file runner needs the same reviewed package importable by the worker Python, not just its CLI. Host-only replay branding and editing remain explicit routes. Do not substitute an unpinned
+and offers Retry. The basic phone-link QR remains unchanged. The bar, resident worker and sidebar file tool use the same read-only barcode owner; missing or incompatible Tools reports unavailable instead of using an old decoder. One decoded text code is copied exactly, through stdin rather than arguments. Multiple, empty or binary codes open a transient chooser; copying a selected Base64 payload is explicit. The Arch packages depend on `pentad-tools`, which the `[pentad]` repository builds from a pinned revision (`packaging/pacman/tools/PKGBUILD`) for the system Python, so the worker can import it and the live ISO gets it too. Host-only replay branding and editing remain explicit routes. Do not substitute an unpinned
 source checkout or download code at runtime.
 
 ## Arch package
@@ -117,6 +115,8 @@ source checkout or download code at runtime.
 cd packaging/arch
 makepkg -si
 ```
+
+Its dependency `pentad-tools` comes from the `[pentad]` repository; without that repository, build it first with `makepkg -si` in `packaging/pacman/tools`.
 
 `makepkg` updates the `pkgver` line from git; do not commit that change.
 

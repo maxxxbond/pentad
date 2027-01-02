@@ -81,6 +81,12 @@ jobs:
           pacman -Qi pentad pentad-quickshell
           ! pacman -Q quickshell
           test -x /usr/bin/pentad
+          # The shell's worker imports Pentad Tools from the system Python.
+          pacman -Qk pentad-tools
+          pentad-tools list >/dev/null
+          printf 'pentad' > /tmp/sum.txt
+          echo '{"operation":"checksum","inputs":["file:///tmp/sum.txt"],"options":{}}' |
+            python3 /usr/share/pentad/quickshell/helpers/pentad_file_tool.py | grep -q '"ok": *true'
           test -f /usr/share/libalpm/hooks/pentad-quickshell.hook
           qs --private-check-compat
           /usr/lib/pentad/quickshell-qt-check

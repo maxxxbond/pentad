@@ -1,0 +1,44 @@
+# Maintainer: maxxxbond
+# Pentad Tools for the [pentad] repository: the file tools and QR codes of the shell's left panel run in it.
+# It is installed for the system Python, because the shell's worker imports it (host protocol 1), and it has no
+# Python dependencies. Its own window needs pyside6, which the shell does not use, so the package leaves out the
+# menu entry; `pentad-tools gui` opens the window once pyside6 is installed.
+# To follow a new revision, change _commit and pkgver (the version in its pyproject.toml) together; for another
+# revision with the same version, raise pkgrel. Published bytes never change under the same file name.
+pkgname=pentad-tools
+pkgver=0.1.0a2
+_commit=b0c2d7115e9173101fff2abf77ac1deaa8c6fddc
+pkgrel=1
+pkgdesc='Local file tools and QR codes for Linux, used by the Pentad shell'
+arch=('any')
+url='https://github.com/maxxxbond/pentad-tools'
+license=('GPL-3.0-only')
+depends=('python')
+makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+optdepends=(
+  'imagemagick: images'
+  'ffmpeg: audio and video'
+  'qpdf: PDF files'
+  'ghostscript: smaller PDF files'
+  'poppler: text and pictures from PDF files'
+  '7zip: archives'
+  'zstd: archives'
+  'tesseract: text recognition'
+  'zbar: reading QR codes'
+  'qrencode: making QR codes'
+  'pyside6: the window of its own'
+)
+source=("pentad-tools::git+$url.git#commit=$_commit")
+sha256sums=('SKIP')
+
+build() {
+  cd pentad-tools
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd pentad-tools
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  rm -rf "$pkgdir/usr/share/applications" "$pkgdir/usr/share/icons"
+  install -Dm 644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

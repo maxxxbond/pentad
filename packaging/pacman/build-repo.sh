@@ -11,10 +11,11 @@
 # the Qt version (6.12.1 gives 61201), so a Qt update always produces a newer package. When the published
 # repository already holds that exact build, it is reused instead of built again. --refresh exits with 3 when
 # nothing changed (or the release has no package yet), so the scheduled workflow skips the deployment.
+# Both modes also provide pentad-tools (packaging/pacman/tools/PKGBUILD), which the pentad package depends on.
 #
 # The result in site/:
 #   site/x86_64/pentad.db, pentad.files (+ .sig)  the repository database, signed
-#   site/x86_64/<package>.pkg.tar.zst (+ .sig)    pentad and pentad-quickshell, plus pinned Capture when enabled, signed
+#   site/x86_64/<package>.pkg.tar.zst (+ .sig)    pentad, pentad-tools and pentad-quickshell, plus pinned Capture when enabled, signed
 #   site/pentad.asc, site/install.sh, site/index.html  the key, the one-command installer, how to use it
 # Runs as root in an archlinux:base-devel container (the workflows do this). PACMAN_GPG_PRIVATE_KEY holds the
 # armored private signing key; its fingerprint must match packaging/pacman/pentad.asc, so a wrong key never signs
@@ -188,6 +189,21 @@ else
   pacman -S --noconfirm --needed "${qs_deps[@]}" >/dev/null
   build_package "$qs_pkgbuild" quickshell -e "s/^pkgrel=.*/pkgrel=$qs_pkgrel/"
   [ -f "$packages/$qs_file" ] || fail "makepkg did not produce $qs_file"
+  built=1
+fi
+
+# pentad-tools, which the pentad package depends on, at the revision pinned in its PKGBUILD.
+tools_pkgbuild=$here/tools/PKGBUILD
+tools_file=pentad-tools-$(sed -n 's/^pkgver=//p' "$tools_pkgbuild")-$(sed -n 's/^pkgrel=//p' "$tools_pkgbuild")-any.pkg.tar.zst
+if [ "${PACMAN_UNSIGNED:-}" != 1 ] && published_key_matches && fetch "$published/$arch" "$tools_file" verify 2>/dev/null; then
+  echo "Reusing the published $tools_file."
+else
+  rm -f "$packages/$tools_file" "$packages/$tools_file.sig"
+  # shellcheck disable=SC1090,SC2154  # depends and makedepends come from the PKGBUILD
+  mapfile -t tools_deps < <(source "$tools_pkgbuild"; printf '%s\n' "${depends[@]}" "${makedepends[@]}")
+  pacman -S --noconfirm --needed "${tools_deps[@]}" >/dev/null
+  build_package "$tools_pkgbuild" tools
+  [ -f "$packages/$tools_file" ] || fail "makepkg did not produce $tools_file"
   built=1
 fi
 
